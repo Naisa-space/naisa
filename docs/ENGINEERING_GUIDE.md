@@ -5,7 +5,7 @@
 ## 1. 근거와 적용 상태
 
 - **Notion 원문**: FE/BE 개발 규칙, Git/Github 규칙을 보존한다. 코드 컨벤션은 안내 문구만 있고 개발 환경의 FE/BE 하위 페이지는 비어 있다.
-- **현재 적용 결정**: Vue 3 + FSD, Java 21 + Spring Boot의 도메인 기반 계층형 구조, Node 24.12.0/JDK 21, `scripts/` 공통 검증 경로를 사용한다.
+- **현재 적용 결정**: Vue 3 + FSD, Java 21 + Spring Boot의 도메인 기반 계층형 구조, Node 24.15.0/JDK 21, `scripts/` 공통 검증 경로를 사용한다.
 - **참고 구조**: MAIRRY의 지침 읽기 순서, 공통 규칙의 단일 관리, 로컬·CI 명령 재사용 방식만 참고했다. 업무 코드와 기술 스택은 가져오지 않았다.
 
 ## 2. 작업 시작 순서
@@ -84,10 +84,12 @@ API 명세 원문은 현재 비어 있으므로 실제 API를 만들기 전에 [
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1  # npm ci, lint, typecheck, build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-backend.ps1   # Gradle Wrapper clean test build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1           # 두 영역 전체
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1    # Docker 이미지·MySQL 연동·HTTP 검증
 ```
 
-- 기준 런타임: Node.js 24.12.0, npm lockfile, JDK 21.
+- 기준 런타임: Node.js 24.15.0, npm lockfile, JDK 21.
 - Windows는 `npm.cmd`와 `gradlew.bat`, Linux/macOS는 `npm`과 `./gradlew`를 스크립트가 선택한다.
+- Docker 검증은 Frontend 이미지 안에서 lint/typecheck/build, Backend 이미지 안에서 test/bootJar를 실행하고 MySQL 연동 기동까지 확인한다.
 - 사용법은 [scripts/README.md](../scripts/README.md), CI 정의는 `.github/workflows/ci.yml`에 있다.
 
 ## 8. 완료 조건

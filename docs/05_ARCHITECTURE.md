@@ -17,7 +17,7 @@
 | DB | Spring Data JPA, MySQL 로컬, H2 테스트/기동 확인 | 스키마 미구현 |
 | API 문서 | springdoc OpenAPI | 업무 API 계약은 비어 있음 |
 | 외부 연동 | OAuth2/S3/GPT 후보 | 실제 연동 미구현 |
-| CI | Node 24.12.0, JDK 21, 공통 PowerShell 검증 | PR/main 적용 |
+| CI | Node 24.15.0, JDK 21, 공통 PowerShell 검증 | PR/main 적용 |
 
 JWT, 인증 공급자, AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
 
@@ -26,11 +26,15 @@ JWT, 인증 공급자, AWS 배포 구성, GPT 모델·안전 정책은 문서 �
 ```text
 naisa/
 ├─ AGENTS.md
+├─ CLAUDE.md
+├─ compose.yaml
 ├─ frontend/
 │  ├─ AGENTS.md
+│  ├─ Dockerfile
 │  └─ src/
 ├─ backend/
 │  ├─ AGENTS.md
+│  ├─ Dockerfile
 │  ├─ gradlew / gradlew.bat
 │  └─ src/
 ├─ docs/
@@ -38,13 +42,21 @@ naisa/
 ├─ scripts/
 │  ├─ verify.ps1
 │  ├─ verify-frontend.ps1
-│  └─ verify-backend.ps1
+│  ├─ verify-backend.ps1
+│  └─ verify-docker.ps1
 └─ .github/
    ├─ workflows/ci.yml
    └─ pull_request_template.md
 ```
 
-MAIRRY에서는 루트/FE/BE의 짧은 AGENTS 진입점, 공통 가이드 단일 기준, `scripts/` 명령을 CI가 재사용하는 하네스 구조만 참고했다.
+MAIRRY에서는 루트/FE/BE의 짧은 AGENTS 진입점, 공통 가이드 단일 기준, `scripts/` 명령을 CI가 재사용하는 하네스 구조만 참고했다. Claude Code는 루트 `CLAUDE.md`에서 같은 기준 문서로 진입한다.
+
+### Docker 실행 경계
+
+- `frontend` 이미지는 Node 24에서 lint·타입 검사·Vite 빌드를 수행하고 Nginx로 정적 파일과 `/api` 프록시를 제공한다.
+- `backend` 이미지는 JDK 21에서 테스트와 bootJar를 수행하고 JRE 21에서 실행한다.
+- `db`는 MySQL 8.4와 UTF-8 설정을 사용하며 Backend는 DB 헬스체크 통과 후 기동한다.
+- 루트 `compose.yaml`은 세 서비스를 통합하고, `backend/compose.yaml`은 Backend 단독 개발을 위한 DB 전용 구성으로 유지한다.
 
 ## 4. Frontend FSD
 
@@ -155,7 +167,7 @@ API 명세가 비어 있으므로 위 흐름은 경계 설계이며 실제 엔�
 
 ## 7. 결정 대기
 
-- AWS와 OCI 중 배포 기준, Docker Compose 포함 여부.
+- AWS와 OCI 중 실제 배포 기준. Docker Compose는 로컬·CI 통합 검증 기준으로 적용했다.
 - 이메일 로그인/Google·Kakao OAuth2/JWT 조합.
 - AI 기능 목록, 모델, 평가·안전·비용·대화 보존.
 - 실시간 협업의 MVP 유지 여부와 단일/다중 인스턴스 접속 상태 저장소.

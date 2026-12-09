@@ -6,6 +6,8 @@
 
 ```text
 naisa/
+├─ CLAUDE.md  # Claude Code 문서 진입점
+├─ compose.yaml # Frontend · Backend · MySQL 통합 실행
 ├─ frontend/   # Vue 3 · TypeScript · Vite · Feature-Sliced Design
 ├─ backend/    # Java 21 · Spring Boot · 도메인 기반 계층형
 ├─ docs/       # 제품·도메인·아키텍처·협업 문서
@@ -15,10 +17,11 @@ naisa/
 
 ## 실행 환경
 
-- Node.js `^22.18.0` 또는 `>=24.12.0`
+- Node.js `^22.22.2` 또는 `>=24.15.0`
 - npm(프론트엔드 잠금 파일은 `package-lock.json`)
 - JDK 21
 - 로컬 백엔드 실행 시 MySQL 8
+- 통합 컨테이너 실행 시 Docker Desktop 또는 Docker Engine + Compose
 
 ## 프론트엔드
 
@@ -55,6 +58,19 @@ Copy-Item src/main/resources/application-secret.yml.example src/main/resources/a
 
 macOS/Linux에서는 `./gradlew`를 사용합니다.
 
+## Docker 통합 실행
+
+저장소 루트의 `compose.yaml`은 Frontend, Backend, MySQL을 함께 빌드하고 실행합니다. 기본 포트는 각각 `5173`, `8080`, `3306`입니다.
+
+```powershell
+docker compose up --build --detach --wait
+Invoke-WebRequest -UseBasicParsing http://localhost:5173/
+Invoke-WebRequest -UseBasicParsing http://localhost:8080/v3/api-docs
+docker compose down
+```
+
+환경변수 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`로 기본값을 바꿀 수 있습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
+
 ## 공통 검증
 
 로컬과 CI는 같은 스크립트를 사용합니다. 저장소 루트에서 실행합니다.
@@ -63,10 +79,12 @@ macOS/Linux에서는 `./gradlew`를 사용합니다.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-backend.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1
 ```
 
 - 프론트엔드: `npm ci` → lint → 타입 검사 → 프로덕션 빌드
 - 백엔드: Gradle Wrapper `clean test build`
+- Docker: 두 이미지 내부 빌드·테스트 → MySQL 연동 기동 → Frontend/Backend HTTP 200 확인
 - 자세한 사용법: [scripts/README.md](scripts/README.md)
 
 ## 문서
