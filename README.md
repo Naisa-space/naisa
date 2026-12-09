@@ -43,11 +43,13 @@ macOS/Linux 셸에서는 같은 명령의 `npm.cmd`를 `npm`으로 바꾸면 됩
 
 ## 백엔드
 
-처음 한 번 `application-secret.yml.example`을 복사하고 로컬 DB 값을 입력합니다.
+로컬 MySQL 접속 정보는 환경 변수로 설정합니다. 아래 값은 개발용 예시이며 실제 비밀값을 커밋하지 않습니다.
 
 ```powershell
 Set-Location backend
-Copy-Item src/main/resources/application-secret.yml.example src/main/resources/application-secret.yml
+$env:DB_URL = 'jdbc:mysql://localhost:3306/naisa?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false'
+$env:DB_USERNAME = 'naisa'
+$env:DB_PASSWORD = 'naisa'
 .\gradlew.bat bootRun
 ```
 
@@ -69,7 +71,7 @@ Invoke-WebRequest -UseBasicParsing http://localhost:8080/v3/api-docs
 docker compose down
 ```
 
-환경변수 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`로 기본값을 바꿀 수 있습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
+필요하면 루트 `.env.example`을 `.env`로 복사해 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` 기본값을 바꿀 수 있습니다. `.env`는 커밋하지 않습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
 
 ## 공통 검증
 
