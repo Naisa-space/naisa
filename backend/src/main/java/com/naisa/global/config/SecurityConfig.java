@@ -2,21 +2,43 @@ package com.naisa.global.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 
+import com.naisa.global.security.JsonAccessDeniedHandler;
+import com.naisa.global.security.JsonAuthenticationEntryPoint;
+
+import lombok.RequiredArgsConstructor;
+
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
+	private final JsonAccessDeniedHandler accessDeniedHandler;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		http
+			.cors(Customizer.withDefaults())
 			.csrf(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
-			// TODO: 인증 방식(JWT vs Session) 결정 후 경로별 권한 설정
-			.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+			.exceptionHandling(exception -> exception
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler))
+			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(
+					"/", "/error", "/favicon.ico",
+					"/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
+					"/oauth2/**", "/login/oauth2/**", "/api/auth/**")
+				.permitAll()
+				.requestMatchers("/api/**").authenticated()
+				.anyRequest().permitAll());
 		return http.build();
 	}
 }
