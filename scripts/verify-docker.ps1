@@ -26,12 +26,13 @@ try {
 
     $frontend = Invoke-WebRequest -UseBasicParsing 'http://localhost:5173/'
     $backend = Invoke-WebRequest -UseBasicParsing 'http://localhost:8080/v3/api-docs'
+    $swagger = Invoke-WebRequest -UseBasicParsing 'http://localhost:8080/swagger-ui.html'
 
-    if ($frontend.StatusCode -ne 200 -or $backend.StatusCode -ne 200) {
-        throw "Unexpected HTTP status: frontend=$($frontend.StatusCode), backend=$($backend.StatusCode)"
+    if ($frontend.StatusCode -ne 200 -or $backend.StatusCode -ne 200 -or $swagger.StatusCode -ne 200) {
+        throw "Unexpected HTTP status: frontend=$($frontend.StatusCode), backend=$($backend.StatusCode), swagger=$($swagger.StatusCode)"
     }
 
-    Write-Host "Docker verification passed: frontend=$($frontend.StatusCode), backend=$($backend.StatusCode)"
+    Write-Host "Docker verification passed: frontend=$($frontend.StatusCode), backend=$($backend.StatusCode), swagger=$($swagger.StatusCode)"
 }
 finally {
     & docker compose --project-name $projectName down --volumes --remove-orphans

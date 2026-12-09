@@ -1,11 +1,14 @@
 package com.naisa.global.exception;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.naisa.global.response.ApiResponse;
+
+import jakarta.validation.ConstraintViolationException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,6 +32,24 @@ public class GlobalExceptionHandler {
 			.orElse(code.getMessage());
 		return ResponseEntity.status(code.getStatus())
 			.body(ApiResponse.fail(code.getCode(), message));
+	}
+
+	@ExceptionHandler(ConstraintViolationException.class)
+	public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException e) {
+		ErrorCode code = ErrorCode.INVALID_INPUT;
+		String message = e.getConstraintViolations().stream()
+			.findFirst()
+			.map(violation -> violation.getMessage())
+			.orElse(code.getMessage());
+		return ResponseEntity.status(code.getStatus())
+			.body(ApiResponse.fail(code.getCode(), message));
+	}
+
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<ApiResponse<Void>> handleUnreadableMessage(HttpMessageNotReadableException e) {
+		ErrorCode code = ErrorCode.INVALID_INPUT;
+		return ResponseEntity.status(code.getStatus())
+			.body(ApiResponse.fail(code.getCode(), code.getMessage()));
 	}
 
 	@ExceptionHandler(Exception.class)
