@@ -1,20 +1,106 @@
 # 🏠 나이사 (NAISA)
 
-이사 준비부터 가구 배치, 견적 비교, 처분까지 한 번에 지원하는 이사 도우미 서비스
+평면도와 가구 배치를 중심으로 이사 준비를 돕는 서비스입니다. AI 챗봇과 기타 AI 기능을 MVP에 포함하고, 이삿짐·부피 계산·처분·견적 기능은 확장 범위로 관리합니다.
 
-## 📁 레포 구조
+## 프로젝트 구조
 
-```
+```text
 naisa/
-├── frontend/   # Vue 3 · TypeScript · Pinia · Three.js  (Feature-Sliced Design)
-├── backend/    # Spring Boot · Java 21                   (도메인 기반 계층형)
-├── docs/       # 컨벤션 문서
-└── .github/    # 이슈 · PR 템플릿
+├─ CLAUDE.md  # Claude Code 문서 진입점
+├─ compose.yaml # Frontend · Backend · MySQL 통합 실행
+├─ frontend/   # Vue 3 · TypeScript · Vite · Feature-Sliced Design
+├─ backend/    # Java 21 · Spring Boot · 도메인 기반 계층형
+├─ docs/       # 제품·도메인·아키텍처·협업 문서
+├─ scripts/    # 로컬·CI 공통 검증 명령
+└─ .github/    # CI·이슈·PR 템플릿
 ```
 
-## 📚 문서
+## 실행 환경
 
-- [Git 컨벤션](docs/git-convention.md) — 브랜치 · 커밋 · 작업 흐름
-- [GitHub 규칙](docs/github-rules.md) — 이슈 · PR
-- [FE 컨벤션](docs/frontend.md) — FSD 구조 · 실행 방법
-- [BE 컨벤션](docs/backend.md) — 도메인 기반 계층형 구조 · 실행 방법
+- Node.js `^22.22.2` 또는 `>=24.15.0`
+- npm(프론트엔드 잠금 파일은 `package-lock.json`)
+- JDK 21
+- 로컬 백엔드 실행 시 MySQL 8
+- 통합 컨테이너 실행 시 Docker Desktop 또는 Docker Engine + Compose
+
+## 프론트엔드
+
+Windows PowerShell에서는 실행 정책의 영향을 피하도록 `npm.cmd`를 사용할 수 있습니다.
+
+```powershell
+Set-Location frontend
+Copy-Item .env.example .env.local -ErrorAction SilentlyContinue
+npm.cmd ci
+npm.cmd run dev
+```
+
+- 개발 서버: <http://localhost:5173>
+- 프로덕션 빌드: `npm.cmd run build`
+- 린트: `npm.cmd run lint`
+- 변경 없는 린트 검사: `npm.cmd run lint:check`
+
+macOS/Linux 셸에서는 같은 명령의 `npm.cmd`를 `npm`으로 바꾸면 됩니다.
+
+## 백엔드
+
+처음 한 번 `application-secret.yml.example`을 복사하고 로컬 DB 값을 입력합니다.
+
+```powershell
+Set-Location backend
+Copy-Item src/main/resources/application-secret.yml.example src/main/resources/application-secret.yml
+.\gradlew.bat bootRun
+```
+
+- API: <http://localhost:8080>
+- Swagger UI: <http://localhost:8080/swagger-ui.html>
+- 전체 빌드·테스트: `.\gradlew.bat build`
+- DB 없이 기동 확인: `.\gradlew.bat bootRun --args="--spring.profiles.active=test"`
+
+macOS/Linux에서는 `./gradlew`를 사용합니다.
+
+## Docker 통합 실행
+
+저장소 루트의 `compose.yaml`은 Frontend, Backend, MySQL을 함께 빌드하고 실행합니다. 기본 포트는 각각 `5173`, `8080`, `3306`입니다.
+
+```powershell
+docker compose up --build --detach --wait
+Invoke-WebRequest -UseBasicParsing http://localhost:5173/
+Invoke-WebRequest -UseBasicParsing http://localhost:8080/v3/api-docs
+docker compose down
+```
+
+환경변수 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`로 기본값을 바꿀 수 있습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
+
+## 공통 검증
+
+로컬과 CI는 같은 스크립트를 사용합니다. 저장소 루트에서 실행합니다.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-backend.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1
+```
+
+- 프론트엔드: `npm ci` → lint → 타입 검사 → 프로덕션 빌드
+- 백엔드: Gradle Wrapper `clean test build`
+- Docker: 두 이미지 내부 빌드·테스트 → MySQL 연동 기동 → Frontend/Backend HTTP 200 확인
+- 자세한 사용법: [scripts/README.md](scripts/README.md)
+
+## 문서
+
+- [문서 안내와 조사 범위](docs/README.md)
+- [프로젝트 제안](docs/00_PROJECT_PROPOSAL.md)
+- [PRD](docs/01_PRD.md)
+- [MVP 범위·기능 명세](docs/02_MVP_SCOPE.md)
+- [사용자 흐름](docs/03_USER_FLOW.md)
+- [화면·디자인 명세](docs/04_SCREEN_SPEC.md)
+- [아키텍처](docs/05_ARCHITECTURE.md)
+- [ERD·테이블 명세](docs/06_ERD.md)
+- [API 명세 상태](docs/07_API_SPEC.md)
+- [초기 검증 시나리오](docs/09_TEST_SCENARIO.md)
+- [구현 계획](docs/10_IMPLEMENTATION_PLAN.md)
+- [팀 역할](docs/11_TEAM_OWNERSHIP.md)
+- [Phase 0 도메인·기술 결정](docs/13_PHASE0_DECISIONS.md)
+- [공통 개발 가이드](docs/ENGINEERING_GUIDE.md)
+- [Git·GitHub 협업 규칙](docs/12_GIT_CONVENTION.md)
