@@ -17,7 +17,7 @@
 | [08_AGENTS.md](08_AGENTS.md) | Codex 하네스 진입점 안내 |
 | [09_TEST_SCENARIO.md](09_TEST_SCENARIO.md) | 초기 빌드·기동 검증 시나리오 |
 | [10_IMPLEMENTATION_PLAN.md](10_IMPLEMENTATION_PLAN.md) | MVP 구현 순서와 확장 계획 |
-| [11_TEAM_OWNERSHIP.md](11_TEAM_OWNERSHIP.md) | 경로별 책임과 미확정 담당자 |
+| [11_TEAM_OWNERSHIP.md](11_TEAM_OWNERSHIP.md) | 2인 도메인 기반 풀스택 R&R과 단계별 개발 계획 |
 | [12_GIT_CONVENTION.md](12_GIT_CONVENTION.md) | 브랜치·커밋·PR 규칙 |
 | [13_PHASE0_DECISIONS.md](13_PHASE0_DECISIONS.md) | 도메인 책임·관계와 확인 대기 결정 |
 | [ENGINEERING_GUIDE.md](ENGINEERING_GUIDE.md) | 공통 개발 규칙·검증·완료 조건의 단일 기준 |
@@ -48,7 +48,7 @@
 | 개발 환경 BE | [링크](https://quaint-talk-6c5.notion.site/4182205acd88809fba48c6dafaa5abbb) | `ENGINEERING_GUIDE.md` | 빈 페이지 |
 | Git 컨벤션 | [링크](https://quaint-talk-6c5.notion.site/4182205acd8880cc967ffcccb44b91bf) | `12_GIT_CONVENTION.md` | 확인 |
 | Github 규칙 | [링크](https://quaint-talk-6c5.notion.site/4232205acd888053bff0f49dce110c41) | `12_GIT_CONVENTION.md`, PR 템플릿 | 확인 |
-| 역할 분담 | [링크](https://quaint-talk-6c5.notion.site/42c2205acd8880f1aab9eb26d7a5cf64) | `11_TEAM_OWNERSHIP.md` | 빈 페이지 |
+| 역할 분담 | [링크](https://quaint-talk-6c5.notion.site/42c2205acd8880f1aab9eb26d7a5cf64) | `11_TEAM_OWNERSHIP.md` | Notion은 빈 페이지; 별도 팀 합의 R&R 반영 |
 | 그라운드 룰 | [링크](https://quaint-talk-6c5.notion.site/4182205acd88806c86efe9ad789005ce) | `11_TEAM_OWNERSHIP.md`, `12_GIT_CONVENTION.md` | 안내 문구만 |
 | 트러블슈팅 | [링크](https://quaint-talk-6c5.notion.site/4182205acd888012aa22f5874932afe3) | 이 문서 | 안내 문구만; `troubleshooting.md` 미생성 |
 | 아이디어 보드 | [링크](https://quaint-talk-6c5.notion.site/4182205acd8880db8730f5e3683d0d70) | 이 문서 | 빈 페이지 |
@@ -62,7 +62,7 @@
 - 팀 결정은 AI 챗봇/기타 AI를 MVP, 이삿짐·부피·처분·견적을 확장으로 둔다. Notion 요구사항/기능명세/ERD의 M/S/C와 다르며 저장소 문서는 팀 결정을 현재 범위로 표시한다.
 - MIBT는 명칭과 맞춤 데이터 확보 목적만 확인했다. 상세는 확인 대기다.
 - 인증, 업로드 형식, 클라우드(AWS/OCI)는 원문 문서끼리 충돌한다.
-- API와 역할 분담 원문은 비어 있어 구현 계약과 담당자를 추정하지 않았다.
+- API 원문은 비어 있어 구현 계약을 추정하지 않았다. 역할 분담은 Notion 원문 대신 별도로 제공된 팀 합의 R&R을 적용했다.
 
 ## 외부 구조 참고
 

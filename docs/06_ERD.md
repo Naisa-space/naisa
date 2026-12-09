@@ -2,7 +2,7 @@
 
 ## 1. 출처와 적용 범위
 
-Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블, 35개 관계, 컬럼·MySQL 타입·필수/NULL·기본값·키와 제약을 확인했다. 아래는 원문을 구현 검토에 쓸 수 있게 압축한 것이다.
+Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블, 35개 관계, 컬럼·MySQL 타입·필수/NULL·기본값·키와 제약을 확인했다. 아래는 원문을 구현 검토에 사용할 수 있도록 표로 정리한 것이다.
 
 - 원문: [ERD & 테이블 명세서](https://quaint-talk-6c5.notion.site/4182205acd8880acac6ccd2edb32aa51)
 - 상세: [나이사_ERD](https://quaint-talk-6c5.notion.site/5ec2205acd8883ffbc38810a09a0f660), [나이사_테이블_명세서](https://quaint-talk-6c5.notion.site/bc12205acd8883209ef3017185b43549)
@@ -12,78 +12,362 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 - 단일 `id` PK는 `AUTO_INCREMENT`; FK는 참조 키와 같은 타입.
 - 시간은 UTC `DATETIME(3)`, 이사일·처분일은 한국 현지 `DATE`.
-- 치수와 수량은 `CHECK >= 1`; 상태·역할은 열거 코드만 허용.
+- 치수와 수량은 `CHECK >= 1`; 상태·역할은 명시된 열거 코드만 허용.
 - 별도 명시가 없으면 FK 물리 삭제는 `RESTRICT`; 서비스 트랜잭션에서 자식부터 처리.
 - 프로젝트는 `deleted_at`으로 삭제하고 저장본·편집 이력은 라이브 데이터와 분리해 보존.
-- 아래 `입력`은 DB 기본값 없이 호출자/서버가 지정한다는 뜻이다.
+- `입력`은 DB 기본값 없이 호출자 또는 서버가 지정한다는 뜻이며, `—`는 별도 명시가 없다는 뜻이다.
 
-## 3. 테이블과 컬럼
+## 3. 테이블 목록
 
-### 3.1 계정과 워크스페이스
-
-**`app_user` (M)**
-
-| 컬럼 | 타입 | NULL/기본값 | 키·설명 |
+| 영역 | 테이블 | 현재 범위 | 주요 책임 |
 | --- | --- | --- | --- |
-| id | BIGINT UNSIGNED | NOT NULL / AUTO_INCREMENT | PK |
-| email | VARCHAR(254) | NOT NULL / 입력 | UK, trim+lower 정규화 |
-| display_name | VARCHAR(60) | NOT NULL / 입력 | 참여자 표시명 |
-| password_hash | VARCHAR(255) | NULL / NULL | 이메일 가입 시 필수, 소셜 전용은 NULL |
-| created_at | DATETIME(3) | NOT NULL / 현재 시각 | 가입 시각 |
+| 계정·워크스페이스 | `app_user`, `oauth_identity`, `move_project`, `project_member`, `project_invite` | MVP | 사용자, 프로젝트, 멤버와 초대 |
+| 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
+| 편집·공유 | `manual_cargo`, `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
+| 견적·매칭 | `moving_company`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
+| 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
-**`oauth_identity` (선택)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `user_id BIGINT UNSIGNED NOT NULL FK→app_user.id`; `provider VARCHAR(12) NOT NULL`(`GOOGLE/KAKAO`); `subject VARCHAR(255) NOT NULL`. `UK(provider, subject)`, subject 대소문자 구분.
+## 4. 테이블 명세
 
-**`move_project` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `owner_id BIGINT UNSIGNED NOT NULL FK→app_user.id`; `name VARCHAR(100) NOT NULL`; `move_date DATE NOT NULL`; `create_key CHAR(36) NOT NULL`; `head_seq BIGINT UNSIGNED NOT NULL DEFAULT 0`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`; `deleted_at DATETIME(3) NULL`; `updated_at DATETIME(3) NULL`. `UK(owner_id, create_key)`, `INDEX(owner_id, deleted_at)`.
+### 4.1 계정과 워크스페이스
 
-**`project_member` (M)**: `project_id BIGINT UNSIGNED NOT NULL PK/FK→move_project.id`; `user_id BIGINT UNSIGNED NOT NULL PK/FK→app_user.id`; `role VARCHAR(10) NOT NULL`(`EDITOR/VIEWER`); `joined_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. 복합 PK, `INDEX(user_id, project_id)`, 소유자는 이 테이블에서 제외.
+#### `app_user` — 사용자 (원문 M)
 
-**`project_invite` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `target_email VARCHAR(254) NOT NULL`; `role VARCHAR(10) NOT NULL`; `state VARCHAR(10) NOT NULL DEFAULT PENDING`(`PENDING/ACCEPTED/REVOKED/EXPIRED`); `open_email VARCHAR(254) NULL`(PENDING이면 target_email, 아니면 NULL); `token_hash BINARY(32) NOT NULL UK`; `token_cipher VARBINARY(512) NULL`; `expires_at DATETIME(3) NOT NULL`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. `UK(project_id, open_email)`.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 사용자 식별자 |
+| `email` | `VARCHAR(254)` | NOT NULL | 입력 | UK | trim 후 소문자로 정규화 |
+| `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
+| `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 이메일 가입 시 필수, 소셜 전용은 NULL |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 가입 시각 |
 
-### 3.2 도면과 가구 배치
+#### `oauth_identity` — 소셜 로그인 식별자 (선택)
 
-**`file_asset` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `storage_type VARCHAR(10) NOT NULL`(`S3/LOCAL`); `object_key VARCHAR(500) NOT NULL`; `mime_type VARCHAR(100) NOT NULL`; `size_bytes BIGINT UNSIGNED NOT NULL`; `file_hash BINARY(32) NOT NULL`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. `UK(storage_type, object_key)`.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 식별자 레코드 ID |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 연결 사용자 |
+| `provider` | `VARCHAR(12)` | NOT NULL | 입력 | UK 구성 | `GOOGLE`, `KAKAO` |
+| `subject` | `VARCHAR(255)` | NOT NULL | 입력 | UK 구성 | 제공자 사용자 ID, 대소문자 구분 |
 
-**`floor_plan` (M)**: `project_id BIGINT UNSIGNED PK/FK→move_project.id`; `image_asset_id BIGINT UNSIGNED NOT NULL FK→file_asset.id`; `calibration JSON NULL`; `structure JSON NOT NULL`(초기 빈 walls/openings/rooms); `row_version BIGINT UNSIGNED NOT NULL DEFAULT 1`. 원문 형식은 PNG/JPEG·10MB 제안.
+제약: `UK(provider, subject)`.
 
-**`furniture_model` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `name VARCHAR(80) NOT NULL`; `category VARCHAR(40) NOT NULL`; `model_asset_id BIGINT UNSIGNED NULL FK→file_asset.id`; `preview_asset_id BIGINT UNSIGNED NULL FK→file_asset.id`; `width_mm/depth_mm/height_mm INT UNSIGNED NOT NULL`. `INDEX(category, name)`.
+#### `move_project` — 이사 프로젝트 (원문 M)
 
-**`furniture_item` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `model_id BIGINT UNSIGNED NULL FK`; `name VARCHAR(80) NOT NULL`; `category VARCHAR(40) NOT NULL`; `width_mm/depth_mm/height_mm INT UNSIGNED NOT NULL`; `quantity INT UNSIGNED NOT NULL`; `item_status VARCHAR(12) NOT NULL`(`OWNED/PLANNED/DISPOSAL`); `is_moving BOOLEAN NOT NULL DEFAULT FALSE`; `row_version BIGINT UNSIGNED NOT NULL DEFAULT 1`; `create_key CHAR(36) NOT NULL`; `copy_slot INT UNSIGNED NOT NULL DEFAULT 0`. `UK(project_id,id)`, `UK(project_id,create_key,copy_slot)`, `INDEX(project_id,item_status,is_moving)`, `CHECK(is_moving=0 OR item_status='OWNED')`.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 프로젝트 ID |
+| `owner_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, UK 구성 | 소유자 |
+| `name` | `VARCHAR(100)` | NOT NULL | 입력 | — | 프로젝트 이름 |
+| `move_date` | `DATE` | NOT NULL | 입력 | — | 한국 현지 이사일 |
+| `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
+| `head_seq` | `BIGINT UNSIGNED` | NOT NULL | `0` | — | 최신 편집 이벤트 순번 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
+| `deleted_at` | `DATETIME(3)` | NULL | `NULL` | INDEX 구성 | 소프트 삭제 시각 |
+| `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 최종 수정 시각 |
 
-**`furniture_placement` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `item_id BIGINT UNSIGNED NOT NULL FK`; `room_key VARCHAR(64) NULL`; `label_no INT UNSIGNED NOT NULL`; `x_mm/z_mm INT NOT NULL`; `yaw_deg DECIMAL(6,2) NOT NULL DEFAULT 0`(0≤값<360); `row_version BIGINT UNSIGNED NOT NULL DEFAULT 1`. 복합 참조 `FK(project_id,item_id)→furniture_item(project_id,id)`, `UK(project_id,label_no)`, `INDEX(project_id,room_key)`.
+제약: `UK(owner_id, create_key)`, `INDEX(owner_id, deleted_at)`.
 
-### 3.3 이삿짐·편집·공유
+#### `project_member` — 프로젝트 멤버 (원문 M)
 
-**`manual_cargo` (원문 M, 현재 확장)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `name VARCHAR(80) NOT NULL`; `category VARCHAR(40) NOT NULL`; `quantity INT UNSIGNED NOT NULL`; `room_key VARCHAR(64) NULL`; `width_mm/depth_mm/height_mm INT UNSIGNED NULL`; `create_key CHAR(36) NOT NULL`. `UK(project_id,create_key)`, `INDEX(project_id,room_key)`; 세 치수가 모두 있어야 부피 계산.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `move_project.id` | 참여 프로젝트 |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `app_user.id` | 참여 사용자 |
+| `role` | `VARCHAR(10)` | NOT NULL | 입력 | — | `EDITOR`, `VIEWER` |
+| `joined_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 참여 시각 |
 
-**`edit_event` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `seq BIGINT UNSIGNED NOT NULL`; `command CHAR(36) NOT NULL`; `actor_id BIGINT UNSIGNED NOT NULL FK`; `operation VARCHAR(24) NOT NULL`(`CREATE/UPDATE/DELETE/UNDO/REDO`); `target_type VARCHAR(24) NOT NULL`; `target_key VARCHAR(64) NOT NULL`; `result_version BIGINT UNSIGNED NOT NULL`; `delta JSON NOT NULL`; `reverses_id BIGINT UNSIGNED NULL FK→edit_event.id`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. `UK(project_id,seq)`, `UK(project_id,command_id)`(원문 설명은 command_id, 컬럼 표는 command로 불일치), 관련 인덱스와 동일 프로젝트 역참조 제약.
+제약: 복합 PK `(project_id, user_id)`, `INDEX(user_id, project_id)`. 소유자는 이 테이블에서 제외한다.
 
-**`layout_version` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `version_no INT UNSIGNED NOT NULL`; `through_seq BIGINT UNSIGNED NOT NULL`; `saved_by BIGINT UNSIGNED NOT NULL FK`; `scene JSON NOT NULL`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. `UK(project_id,version_no)`, `UK(project_id,through_seq)`, 생성 뒤 불변.
+#### `project_invite` — 프로젝트 초대 (원문 M)
 
-**`share_link` (M)**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `version_id BIGINT UNSIGNED NOT NULL FK`; `token_hash BINARY(32) NOT NULL UK`; `expires_at DATETIME(3) NOT NULL`; `revoked_at DATETIME(3) NULL`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. 복합 참조 `FK(project_id,version_id)→layout_version(project_id,id)`, `INDEX(project_id,revoked_at)`.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 초대 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK 구성 | 대상 프로젝트 |
+| `target_email` | `VARCHAR(254)` | NOT NULL | 입력 | — | 초대 대상 이메일 |
+| `role` | `VARCHAR(10)` | NOT NULL | 입력 | — | 초대 역할 |
+| `state` | `VARCHAR(10)` | NOT NULL | `PENDING` | — | `PENDING`, `ACCEPTED`, `REVOKED`, `EXPIRED` |
+| `open_email` | `VARCHAR(254)` | NULL | `NULL` | UK 구성 | PENDING이면 대상 이메일, 아니면 NULL |
+| `token_hash` | `BINARY(32)` | NOT NULL | 입력 | UK | 초대 토큰 해시 |
+| `token_cipher` | `VARBINARY(512)` | NULL | `NULL` | — | 암호화된 토큰 |
+| `expires_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 만료 시각 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
 
-### 3.4 업체 견적과 매칭(확장)
+제약: `UK(project_id, open_email)`.
 
-**`moving_company`**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `manager_id BIGINT UNSIGNED NOT NULL UK/FK→app_user.id`; `name VARCHAR(100) NOT NULL`; `active BOOLEAN NOT NULL DEFAULT TRUE`.
+### 4.2 도면과 가구 배치
 
-**`move_condition`**: `project_id BIGINT UNSIGNED PK/FK`; `from_address/to_address VARCHAR(255) NULL`; `from_floor/to_floor SMALLINT NULL`; `from_elevator/to_elevator BOOLEAN NULL`. 발송 직전 주소·층·승강기·이사일 검증.
+#### `file_asset` — 파일 메타데이터 (원문 M)
 
-**`quote_request`**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id BIGINT UNSIGNED NOT NULL FK`; `create_key CHAR(36) NOT NULL`; `brief JSON NOT NULL`; `state VARCHAR(12) NOT NULL DEFAULT OPEN`(`OPEN/CLOSED/CANCELLED`); `cancel_reason VARCHAR(255) NULL`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. `UK(project_id,create_key)`, `UK(project_id,id)`, 발송 후 brief 불변.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 파일 ID |
+| `storage_type` | `VARCHAR(10)` | NOT NULL | 입력 | UK 구성 | `S3`, `LOCAL` |
+| `object_key` | `VARCHAR(500)` | NOT NULL | 입력 | UK 구성 | 저장소 객체 키 |
+| `mime_type` | `VARCHAR(100)` | NOT NULL | 입력 | — | MIME 타입 |
+| `size_bytes` | `BIGINT UNSIGNED` | NOT NULL | 입력 | — | 파일 크기(byte) |
+| `file_hash` | `BINARY(32)` | NOT NULL | 입력 | — | 파일 해시 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 업로드 시각 |
 
-**`quote_offer`**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `request_id BIGINT UNSIGNED NOT NULL FK`; `company_id BIGINT UNSIGNED NOT NULL FK`; `state VARCHAR(12) NOT NULL DEFAULT RECEIVED`(`RECEIVED/SUBMITTED/WITHDRAWN/CLOSED`); `base_won BIGINT UNSIGNED NULL`; `included_services TEXT NULL`; `extra_terms TEXT NULL`; `valid_until/submitted_at DATETIME(3) NULL`. `UK(request_id,company_id)`, `INDEX(company_id,state)`.
+제약: `UK(storage_type, object_key)`.
 
-**`moving_match`**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `project_id/request_id/offer_id BIGINT UNSIGNED NOT NULL FK`; `state VARCHAR(18) NOT NULL DEFAULT PENDING`(`PENDING/CONFIRMED/CANCEL_PENDING/REJECTED/CANCELLED/COMPLETED/EXPIRED`); `occupied_project_id BIGINT UNSIGNED NULL`(활성/완료면 project_id); `selected_at DATETIME(3) NOT NULL DEFAULT 현재 시각`; `confirmed_at DATETIME(3) NULL`; `cancel_requested_by BIGINT UNSIGNED NULL FK`; `cancel_reason VARCHAR(255) NULL`; `cancel_approved_by BIGINT UNSIGNED NULL FK`; `closed_at DATETIME(3) NULL`. `UK(occupied_project_id)`로 활성 선택 1건.
+#### `floor_plan` — 프로젝트 평면도 (원문 M)
 
-### 3.5 처분과 사진(확장)
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `move_project.id` | 프로젝트당 현재 평면도 1개 |
+| `image_asset_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `file_asset.id` | 원본 평면도 이미지 |
+| `calibration` | `JSON` | NULL | `NULL` | — | 픽셀·실제 길이 보정 정보 |
+| `structure` | `JSON` | NOT NULL | 입력 | — | 초기 빈 walls/openings/rooms 포함 |
+| `row_version` | `BIGINT UNSIGNED` | NOT NULL | `1` | — | 낙관적 잠금 버전 |
 
-**`disposal_detail`**: `item_id BIGINT UNSIGNED PK/FK→furniture_item.id`; `condition_note TEXT NULL`; `draft_title VARCHAR(120) NULL`; `draft_body TEXT NULL`; `planned_date DATE NULL`.
+원문 업로드 형식 제안: PNG/JPEG, 최대 10MB.
 
-**`disposal_notice`**: `item_id BIGINT UNSIGNED PK/FK`; `notice_date DATE PK`; `created_at DATETIME(3) NOT NULL DEFAULT 현재 시각`; `cancelled_at DATETIME(3) NULL`. 복합 PK, 일정 변경 시 기존 알림 무효화.
+#### `furniture_model` — 공용 가구 모델 (원문 M)
 
-**`waste_guide`**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `district_code VARCHAR(12) NOT NULL`; `category VARCHAR(40) NOT NULL`(공통은 ALL); `guide_url VARCHAR(1024) NOT NULL`; `source_name VARCHAR(100) NOT NULL`; `verified_on DATE NOT NULL`. `UK(district_code,category)`, 프로젝트 FK 없는 운영 데이터.
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 모델 ID |
+| `name` | `VARCHAR(80)` | NOT NULL | 입력 | INDEX 구성 | 모델 이름 |
+| `category` | `VARCHAR(40)` | NOT NULL | 입력 | INDEX 구성 | 가구 분류 |
+| `model_asset_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `file_asset.id` | 3D 모델 파일 |
+| `preview_asset_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `file_asset.id` | 미리보기 파일 |
+| `width_mm` | `INT UNSIGNED` | NOT NULL | 입력 | — | 가로, `CHECK >= 1` |
+| `depth_mm` | `INT UNSIGNED` | NOT NULL | 입력 | — | 깊이, `CHECK >= 1` |
+| `height_mm` | `INT UNSIGNED` | NOT NULL | 입력 | — | 높이, `CHECK >= 1` |
 
-**`item_photo`**: `id BIGINT UNSIGNED PK AUTO_INCREMENT`; `item_id BIGINT UNSIGNED NOT NULL FK`; `asset_id BIGINT UNSIGNED NOT NULL FK`; `purpose VARCHAR(8) NOT NULL`(`SALE/BEFORE/AFTER`); `pair_key CHAR(36) NULL`; `view_note VARCHAR(160) NULL`; `taken_at DATETIME(3) NULL`; `uploaded_at DATETIME(3) NOT NULL DEFAULT 현재 시각`. `INDEX(item_id,pair_key,purpose,uploaded_at)`, BEFORE/AFTER는 pair_key 필수.
+제약: `INDEX(category, name)`.
 
-## 4. JSON 계약
+#### `furniture_item` — 프로젝트 보유 가구 (원문 M)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK, UK 구성 | 가구 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK·INDEX 구성 | 소속 프로젝트 |
+| `model_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `furniture_model.id` | 공용 모델, 직접 등록이면 NULL |
+| `name` | `VARCHAR(80)` | NOT NULL | 입력 | — | 가구 이름 |
+| `category` | `VARCHAR(40)` | NOT NULL | 입력 | — | 가구 분류 |
+| `width_mm` | `INT UNSIGNED` | NOT NULL | 입력 | — | 가로, `CHECK >= 1` |
+| `depth_mm` | `INT UNSIGNED` | NOT NULL | 입력 | — | 깊이, `CHECK >= 1` |
+| `height_mm` | `INT UNSIGNED` | NOT NULL | 입력 | — | 높이, `CHECK >= 1` |
+| `quantity` | `INT UNSIGNED` | NOT NULL | 입력 | — | 수량, `CHECK >= 1` |
+| `item_status` | `VARCHAR(12)` | NOT NULL | 입력 | INDEX 구성 | `OWNED`, `PLANNED`, `DISPOSAL` |
+| `is_moving` | `BOOLEAN` | NOT NULL | `FALSE` | INDEX 구성 | 이삿짐 포함 여부 |
+| `row_version` | `BIGINT UNSIGNED` | NOT NULL | `1` | — | 낙관적 잠금 버전 |
+| `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
+| `copy_slot` | `INT UNSIGNED` | NOT NULL | `0` | UK 구성 | 복제 슬롯 |
+
+제약: `UK(project_id, id)`, `UK(project_id, create_key, copy_slot)`, `INDEX(project_id, item_status, is_moving)`, `CHECK(is_moving = 0 OR item_status = 'OWNED')`.
+
+#### `furniture_placement` — 실제 가구 배치 (원문 M)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 배치 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, 복합 FK·UK·INDEX 구성 | 소속 프로젝트 |
+| `item_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | 복합 FK → `furniture_item(project_id, id)` | 배치 가구 |
+| `room_key` | `VARCHAR(64)` | NULL | `NULL` | INDEX 구성 | 방 식별 키 |
+| `label_no` | `INT UNSIGNED` | NOT NULL | 입력 | UK 구성 | 프로젝트 내 표시 번호 |
+| `x_mm` | `INT` | NOT NULL | 입력 | — | X 좌표(mm) |
+| `z_mm` | `INT` | NOT NULL | 입력 | — | Z 좌표(mm) |
+| `yaw_deg` | `DECIMAL(6,2)` | NOT NULL | `0` | — | 회전각, `0 <= 값 < 360` |
+| `row_version` | `BIGINT UNSIGNED` | NOT NULL | `1` | — | 낙관적 잠금 버전 |
+
+제약: `FK(project_id, item_id) → furniture_item(project_id, id)`, `UK(project_id, label_no)`, `INDEX(project_id, room_key)`.
+
+### 4.3 이삿짐·편집·공유
+
+#### `manual_cargo` — 직접 입력 이삿짐 (원문 M, 현재 확장)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 이삿짐 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK·INDEX 구성 | 소속 프로젝트 |
+| `name` | `VARCHAR(80)` | NOT NULL | 입력 | — | 품목명 |
+| `category` | `VARCHAR(40)` | NOT NULL | 입력 | — | 품목 분류 |
+| `quantity` | `INT UNSIGNED` | NOT NULL | 입력 | — | 수량, `CHECK >= 1` |
+| `room_key` | `VARCHAR(64)` | NULL | `NULL` | INDEX 구성 | 출발 방 식별 키 |
+| `width_mm` | `INT UNSIGNED` | NULL | `NULL` | — | 가로 |
+| `depth_mm` | `INT UNSIGNED` | NULL | `NULL` | — | 깊이 |
+| `height_mm` | `INT UNSIGNED` | NULL | `NULL` | — | 높이 |
+| `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
+
+제약: `UK(project_id, create_key)`, `INDEX(project_id, room_key)`. 세 치수가 모두 있어야 부피를 계산한다.
+
+#### `edit_event` — 편집 이벤트 (원문 M)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 이벤트 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK·INDEX 구성 | 대상 프로젝트 |
+| `seq` | `BIGINT UNSIGNED` | NOT NULL | 입력 | UK 구성 | 프로젝트 내 순번 |
+| `command` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 후보 | 명령 ID. 제약 설명에는 `command_id`로 표기 |
+| `actor_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 실행 사용자 |
+| `operation` | `VARCHAR(24)` | NOT NULL | 입력 | — | `CREATE`, `UPDATE`, `DELETE`, `UNDO`, `REDO` |
+| `target_type` | `VARCHAR(24)` | NOT NULL | 입력 | INDEX 구성 | 대상 유형 |
+| `target_key` | `VARCHAR(64)` | NOT NULL | 입력 | INDEX 구성 | 대상 키 |
+| `result_version` | `BIGINT UNSIGNED` | NOT NULL | 입력 | — | 변경 후 버전 |
+| `delta` | `JSON` | NOT NULL | 입력 | — | 변경 전후 데이터 |
+| `reverses_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `edit_event.id` | 되돌리는 원 이벤트 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | INDEX 구성 | 생성 시각 |
+
+제약: `UK(project_id, seq)`, 원문 설명의 `UK(project_id, command_id)`. `command`와 `command_id` 명칭은 확정이 필요하며 역참조는 동일 프로젝트여야 한다.
+
+#### `layout_version` — 배치 저장본 (원문 M)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK, 복합 FK 대상 | 저장본 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK 구성 | 대상 프로젝트 |
+| `version_no` | `INT UNSIGNED` | NOT NULL | 입력 | UK 구성 | 프로젝트 내 버전 번호 |
+| `through_seq` | `BIGINT UNSIGNED` | NOT NULL | 입력 | UK 구성 | 포함한 마지막 이벤트 순번 |
+| `saved_by` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 저장 사용자 |
+| `scene` | `JSON` | NOT NULL | 입력 | — | 저장 시점 전체 장면 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
+
+제약: `UK(project_id, version_no)`, `UK(project_id, through_seq)`. 생성 뒤에는 변경하지 않는다.
+
+#### `share_link` — 배치 공유 링크 (원문 M)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 공유 링크 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, 복합 FK·INDEX 구성 | 대상 프로젝트 |
+| `version_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | 복합 FK → `layout_version(project_id, id)` | 공개할 저장본 |
+| `token_hash` | `BINARY(32)` | NOT NULL | 입력 | UK | 공유 토큰 해시 |
+| `expires_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 만료 시각 |
+| `revoked_at` | `DATETIME(3)` | NULL | `NULL` | INDEX 구성 | 회수 시각 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
+
+제약: `FK(project_id, version_id) → layout_version(project_id, id)`, `INDEX(project_id, revoked_at)`.
+
+### 4.4 업체 견적과 매칭 (확장)
+
+#### `moving_company` — 이사업체
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 업체 ID |
+| `manager_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | UK, FK → `app_user.id` | 업체 관리자 |
+| `name` | `VARCHAR(100)` | NOT NULL | 입력 | — | 업체명 |
+| `active` | `BOOLEAN` | NOT NULL | `TRUE` | — | 운영 여부 |
+
+#### `move_condition` — 이사 조건
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `move_project.id` | 대상 프로젝트 |
+| `from_address` | `VARCHAR(255)` | NULL | `NULL` | — | 출발지 주소 |
+| `to_address` | `VARCHAR(255)` | NULL | `NULL` | — | 도착지 주소 |
+| `from_floor` | `SMALLINT` | NULL | `NULL` | — | 출발지 층 |
+| `to_floor` | `SMALLINT` | NULL | `NULL` | — | 도착지 층 |
+| `from_elevator` | `BOOLEAN` | NULL | `NULL` | — | 출발지 승강기 여부 |
+| `to_elevator` | `BOOLEAN` | NULL | `NULL` | — | 도착지 승강기 여부 |
+
+견적 발송 직전에 주소·층·승강기·이사일을 검증한다.
+
+#### `quote_request` — 견적 요청
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK, UK 구성 | 요청 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK 구성 | 대상 프로젝트 |
+| `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
+| `brief` | `JSON` | NOT NULL | 입력 | — | 발송 당시 조건과 이삿짐 고정본 |
+| `state` | `VARCHAR(12)` | NOT NULL | `OPEN` | — | `OPEN`, `CLOSED`, `CANCELLED` |
+| `cancel_reason` | `VARCHAR(255)` | NULL | `NULL` | — | 취소 사유 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
+
+제약: `UK(project_id, create_key)`, `UK(project_id, id)`. 발송 뒤 `brief`는 변경하지 않는다.
+
+#### `quote_offer` — 업체 견적 제안
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 제안 ID |
+| `request_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `quote_request.id`, UK 구성 | 대상 요청 |
+| `company_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `moving_company.id`, UK·INDEX 구성 | 제안 업체 |
+| `state` | `VARCHAR(12)` | NOT NULL | `RECEIVED` | INDEX 구성 | `RECEIVED`, `SUBMITTED`, `WITHDRAWN`, `CLOSED` |
+| `base_won` | `BIGINT UNSIGNED` | NULL | `NULL` | — | 기본 견적 금액(원) |
+| `included_services` | `TEXT` | NULL | `NULL` | — | 포함 서비스 |
+| `extra_terms` | `TEXT` | NULL | `NULL` | — | 추가 조건 |
+| `valid_until` | `DATETIME(3)` | NULL | `NULL` | — | 유효 시각 |
+| `submitted_at` | `DATETIME(3)` | NULL | `NULL` | — | 제출 시각 |
+
+제약: `UK(request_id, company_id)`, `INDEX(company_id, state)`.
+
+#### `moving_match` — 업체 매칭
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 매칭 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id` | 대상 프로젝트 |
+| `request_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `quote_request.id` | 선택 요청 |
+| `offer_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `quote_offer.id` | 선택 견적 |
+| `state` | `VARCHAR(18)` | NOT NULL | `PENDING` | — | `PENDING`, `CONFIRMED`, `CANCEL_PENDING`, `REJECTED`, `CANCELLED`, `COMPLETED`, `EXPIRED` |
+| `occupied_project_id` | `BIGINT UNSIGNED` | NULL | `NULL` | UK | 활성·완료면 `project_id`, 그 외 NULL |
+| `selected_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 선택 시각 |
+| `confirmed_at` | `DATETIME(3)` | NULL | `NULL` | — | 확정 시각 |
+| `cancel_requested_by` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `app_user.id` | 취소 요청자 |
+| `cancel_reason` | `VARCHAR(255)` | NULL | `NULL` | — | 취소 사유 |
+| `cancel_approved_by` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `app_user.id` | 취소 승인자 |
+| `closed_at` | `DATETIME(3)` | NULL | `NULL` | — | 종료 시각 |
+
+제약: `UK(occupied_project_id)`로 프로젝트당 활성 또는 완료 선택을 1건으로 제한한다.
+
+### 4.5 처분과 사진 (확장)
+
+#### `disposal_detail` — 처분 상세
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `item_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `furniture_item.id` | 처분할 가구 |
+| `condition_note` | `TEXT` | NULL | `NULL` | — | 상태 설명 |
+| `draft_title` | `VARCHAR(120)` | NULL | `NULL` | — | 판매 글 제목 초안 |
+| `draft_body` | `TEXT` | NULL | `NULL` | — | 판매 글 본문 초안 |
+| `planned_date` | `DATE` | NULL | `NULL` | — | 처분 예정일 |
+
+#### `disposal_notice` — 처분 알림
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `item_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `furniture_item.id` | 대상 가구 |
+| `notice_date` | `DATE` | NOT NULL | 입력 | PK | 알림 날짜 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
+| `cancelled_at` | `DATETIME(3)` | NULL | `NULL` | — | 무효화 시각 |
+
+제약: 복합 PK `(item_id, notice_date)`. 일정 변경 시 기존 알림을 무효화한다.
+
+#### `waste_guide` — 지자체 폐기 안내
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 안내 ID |
+| `district_code` | `VARCHAR(12)` | NOT NULL | 입력 | UK 구성 | 행정구역 코드 |
+| `category` | `VARCHAR(40)` | NOT NULL | 입력 | UK 구성 | 공통 안내는 `ALL` |
+| `guide_url` | `VARCHAR(1024)` | NOT NULL | 입력 | — | 안내 원문 URL |
+| `source_name` | `VARCHAR(100)` | NOT NULL | 입력 | — | 출처 기관명 |
+| `verified_on` | `DATE` | NOT NULL | 입력 | — | 최종 확인일 |
+
+제약: `UK(district_code, category)`. 프로젝트 FK가 없는 운영 데이터다.
+
+#### `item_photo` — 가구 사진
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 사진 ID |
+| `item_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `furniture_item.id`, INDEX 구성 | 대상 가구 |
+| `asset_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `file_asset.id` | 사진 파일 |
+| `purpose` | `VARCHAR(8)` | NOT NULL | 입력 | INDEX 구성 | `SALE`, `BEFORE`, `AFTER` |
+| `pair_key` | `CHAR(36)` | NULL | `NULL` | INDEX 구성 | 전후 사진 연결 키 |
+| `view_note` | `VARCHAR(160)` | NULL | `NULL` | — | 촬영 방향·설명 |
+| `taken_at` | `DATETIME(3)` | NULL | `NULL` | — | 촬영 시각 |
+| `uploaded_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | INDEX 구성 | 업로드 시각 |
+
+제약: `INDEX(item_id, pair_key, purpose, uploaded_at)`. `BEFORE`와 `AFTER`에는 `pair_key`가 필수다.
+
+## 5. JSON 계약
 
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
 - `floor_plan.structure`: `schemaVersion`, walls, rooms(방향 있는 닫힌 wall 경계), openings. 좌표는 화면 왼쪽 위 원점, +X 오른쪽, +Z 아래, 3D +Y 높이, 단위 mm. 문 기본 개방각 90°.
@@ -91,11 +375,11 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 - `edit_event.delta`: `schemaVersion, changes[{type,id,before,after,baseVersion,resultVersion}]`.
 - `quote_request.brief`: 이사일, 출발/도착 조건, cargoRows, knownVolumeM3, unknownRowCount의 발송 당시 고정본.
 
-## 5. 관계와 도메인 경계
+## 6. 관계와 도메인 경계
 
 `move_project`가 회원/멤버·평면도·가구 원장/배치·편집 이벤트·저장본/공유 링크의 중심이다. 견적·처분은 확장 도메인으로 분리한다. Backend에서는 다른 도메인의 Repository를 직접 참조하지 않고 공개 Service로 접근한다.
 
-## 6. 확인 필요
+## 7. 확인 필요
 
 - AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
 - `edit_event.command`와 제약 설명의 `command_id` 명칭 불일치.
