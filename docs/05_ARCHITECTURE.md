@@ -1,0 +1,162 @@
+# 시스템 아키텍처
+
+## 1. Notion 원문
+
+시스템 아키텍처 페이지에서 직접 확인한 텍스트는 `DB 접근 JPA`, `인증 JWT`, `자체 견적 시스템`, `파일 저장 AWS S3`, `AI 모델 GPT`, `서버 인프라 AWS`다. 첨부 인포그래픽의 세부 화살표·구성은 공개 데이터에서 이미지 파일 자체를 해석하지 못했으므로 [원문](https://quaint-talk-6c5.notion.site/4232205acd8880969e29d0c55117b13f) 확인이 필요하다.
+
+기획서의 기술안에는 Vue.js+TresJS, Spring Boot, MySQL/PostgreSQL, S3, LLM/MCP가 있고 Kafka·Redis·Vision AI 일부는 취소선이다. 인프라는 OCI ARM64+Docker Compose로 적혀 시스템 아키텍처의 AWS와 충돌한다.
+
+## 2. 이번에 적용한 결정
+
+| 영역 | 적용 | 상태 |
+| --- | --- | --- |
+| Frontend | Vue 3, TypeScript, Vite, Vue Router, Pinia, Axios, Three.js | 초기 기동 가능 |
+| Frontend 구조 | Feature-Sliced Design | 실제 필요한 경로만 생성 |
+| Backend | Java 21, Spring Boot 4.2, Gradle Wrapper | 초기 기동 가능 |
+| Backend 구조 | 도메인 우선 + 도메인 내부 계층 | 업무 기능 착수 때 생성 |
+| DB | Spring Data JPA, MySQL 로컬, H2 테스트/기동 확인 | 스키마 미구현 |
+| API 문서 | springdoc OpenAPI | 업무 API 계약은 비어 있음 |
+| 외부 연동 | OAuth2/S3/GPT 후보 | 실제 연동 미구현 |
+| CI | Node 24.12.0, JDK 21, 공통 PowerShell 검증 | PR/main 적용 |
+
+JWT, 인증 공급자, AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
+
+## 3. 저장소 구조
+
+```text
+naisa/
+├─ AGENTS.md
+├─ frontend/
+│  ├─ AGENTS.md
+│  └─ src/
+├─ backend/
+│  ├─ AGENTS.md
+│  ├─ gradlew / gradlew.bat
+│  └─ src/
+├─ docs/
+│  └─ ENGINEERING_GUIDE.md
+├─ scripts/
+│  ├─ verify.ps1
+│  ├─ verify-frontend.ps1
+│  └─ verify-backend.ps1
+└─ .github/
+   ├─ workflows/ci.yml
+   └─ pull_request_template.md
+```
+
+MAIRRY에서는 루트/FE/BE의 짧은 AGENTS 진입점, 공통 가이드 단일 기준, `scripts/` 명령을 CI가 재사용하는 하네스 구조만 참고했다.
+
+## 4. Frontend FSD
+
+### 의존 방향
+
+```text
+app → pages → widgets → features → entities → shared
+```
+
+- 상위 레이어만 아래 레이어에 의존한다.
+- 같은 레이어의 서로 다른 슬라이스는 직접 결합하지 않는다.
+- 다른 슬라이스는 `index.ts` 공개 진입점으로만 사용한다.
+- feature 간 연결은 page 또는 widget에서 조합한다.
+- slice 내부 segment(`ui/model/api/lib`)는 실제 책임이 있을 때만 만든다.
+
+### 실제 초기 구조
+
+```text
+frontend/src/
+├─ app/
+│  ├─ App.vue
+│  ├─ main.ts
+│  ├─ router/index.ts
+│  └─ styles/main.css
+├─ pages/
+│  ├─ home/{index.ts,ui/HomePage.vue}
+│  ├─ login/{index.ts,ui/LoginPage.vue}
+│  └─ mypage/{index.ts,ui/MyPage.vue}
+└─ shared/
+   ├─ api/{client.ts,index.ts}
+   └─ config/index.ts
+```
+
+아직 쓰지 않는 경로는 생성하지 않았다. 기능 착수 시 후보는 다음과 같다.
+
+```text
+pages/layout-editor/
+widgets/layout-editor/
+features/upload-floorplan/
+features/save-layout/
+features/send-ai-message/
+entities/floorplan/
+entities/furniture/
+entities/layout/
+shared/ui/
+shared/lib/
+```
+
+MIBT는 상세 계약이 확정된 뒤 feature/entity 이름을 정한다.
+
+## 5. Backend 도메인 기반 계층형
+
+### 패키지 경계
+
+```text
+com.naisa.domain.<domain>/
+├─ controller/       # HTTP와 DTO
+├─ service/          # 유스케이스·트랜잭션·조율
+├─ domain/           # 모델·규칙
+├─ repository/       # 조회·저장
+└─ integration/      # AI·S3 등 필요할 때
+```
+
+- `controller → service → domain/repository` 방향을 지킨다.
+- 다른 도메인의 Repository를 직접 호출하지 않고 공개 Service를 호출한다.
+- AI 상담은 배치 조회 Service를 사용한다. 충돌·권한·저장 규칙은 layout 도메인이 책임진다.
+- DTO는 Controller 경계에 두고 Service/Domain을 HTTP에 종속시키지 않는다.
+- 도메인 간 순환이 생기면 상위 유스케이스 조정자나 이벤트 경계로 해소한다.
+
+### 실제 초기 구조
+
+```text
+backend/src/main/java/com/naisa/
+├─ NaisaApplication.java
+└─ global/
+   ├─ config/
+   ├─ entity/
+   ├─ exception/
+   └─ response/
+```
+
+업무 코드가 없으므로 빈 도메인 패키지는 만들지 않았다. Notion 용어와 현재 범위를 기준으로 향후 후보는 `user`, `project/workspace`, `floorplan`, `furniture`, `layout`, `chat/ai`다. `moving`, `quote`, `disposal`은 현재 확장 범위다.
+
+## 6. 데이터 흐름
+
+```text
+Vue page/widget
+  → feature/entity API
+  → shared HTTP client
+  → Spring controller/DTO
+  → domain service
+  → domain/repository
+  → MySQL
+
+AI feature
+  → AI domain service
+  → layout public query service
+  → GPT integration
+  → 근거·오류 상태를 포함한 응답
+
+Floorplan upload
+  → floorplan service
+  → file integration(S3 후보)
+  → file metadata/JPA
+```
+
+API 명세가 비어 있으므로 위 흐름은 경계 설계이며 실제 엔드포인트 계약이 아니다.
+
+## 7. 결정 대기
+
+- AWS와 OCI 중 배포 기준, Docker Compose 포함 여부.
+- 이메일 로그인/Google·Kakao OAuth2/JWT 조합.
+- AI 기능 목록, 모델, 평가·안전·비용·대화 보존.
+- 실시간 협업의 MVP 유지 여부와 단일/다중 인스턴스 접속 상태 저장소.
+- MySQL 확정 여부와 마이그레이션 도구.
