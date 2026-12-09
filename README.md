@@ -68,6 +68,7 @@ macOS/Linux에서는 `./gradlew`를 사용합니다.
 docker compose up --build --detach --wait
 Invoke-WebRequest -UseBasicParsing http://localhost:5173/
 Invoke-WebRequest -UseBasicParsing http://localhost:8080/v3/api-docs
+Invoke-WebRequest -UseBasicParsing http://localhost:8080/swagger-ui.html
 docker compose down
 ```
 
@@ -86,7 +87,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1
 
 - 프론트엔드: `npm ci` → lint → 타입 검사 → 프로덕션 빌드
 - 백엔드: Gradle Wrapper `clean test build`
-- Docker: 두 이미지 내부 빌드·테스트 → MySQL 연동 기동 → Frontend/Backend HTTP 200 확인
+- Docker: 두 이미지 내부 빌드·테스트 → MySQL 연동 기동 → Frontend/OpenAPI/Swagger UI HTTP 200 확인
 - 자세한 사용법: [scripts/README.md](scripts/README.md)
 
 ## 문서
