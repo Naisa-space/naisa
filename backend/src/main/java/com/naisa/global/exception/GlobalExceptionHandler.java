@@ -1,4 +1,4 @@
-package com.naisa.global.error;
+package com.naisa.global.exception;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;

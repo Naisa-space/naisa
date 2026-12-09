@@ -1,4 +1,4 @@
-package com.naisa.global.persistence;
+package com.naisa.global.entity;
 
 import java.time.LocalDateTime;
 
@@ -12,7 +12,7 @@ import jakarta.persistence.MappedSuperclass;
 import lombok.Getter;
 
 /**
- * JPA Entity 공통 생성·수정 시각. adapter/out/persistence 의 JpaEntity가 상속해요.
+ * 모든 Entity 공통 생성·수정 시각. 각 도메인의 Entity가 상속해요.
  */
 @Getter
 @MappedSuperclass
