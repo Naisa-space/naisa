@@ -17,3 +17,4 @@ naisa/
 - [Git 컨벤션](docs/git-convention.md) — 브랜치 · 커밋 · 작업 흐름
 - [GitHub 규칙](docs/github-rules.md) — 이슈 · PR
 - [FE 컨벤션](docs/frontend.md) — FSD 구조 · 실행 방법
+- [BE 컨벤션](docs/backend.md) — 헥사고날 + 경량 DDD 구조 · 실행 방법

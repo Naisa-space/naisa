@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: naisa
+  profiles:
+    default: local
+  config:
+    # 비밀 값(DB 계정, OAuth 키 등). application-secret.yml.example 참고 (커밋 X)
+    import: optional:classpath:application-secret.yml
+  jpa:
+    open-in-view: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
