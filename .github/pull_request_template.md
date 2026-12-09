@@ -1,17 +1,39 @@
-<!-- PR 제목 = 커밋 컨벤션 형식: feat(fe): 로그인 페이지 UI · fix(be): 토큰 만료 시 500 에러 -->
+<!-- PR 제목: Conventional Commits 형식. 예: feat(fe): 로그인 페이지 UI -->
 
-## 🔗 관련 이슈
-close #
+## 변경 목적
 
-## 📝 한 일
 -
 
-## 📸 확인 방법 (선택)
-<!-- FE: 화면 캡처 / GIF  ·  BE: 바뀐 API (예: POST /api/auth/kakao) + 응답 캡처 -->
+## 주요 변경사항
 
-## ✅ 체크
-- [ ] 로컬 실행 확인 (FE `npm run lint` · BE `./gradlew build`)
-- [ ] 셀프 리뷰 완료
-- [ ] API·DB가 바뀌었다면 API 명세서 / ERD 수정하고 공유
+-
 
-## 💬 리뷰어에게 (선택)
+## 검증 결과
+
+- [ ] `./scripts/verify-frontend.ps1`
+- [ ] `./scripts/verify-backend.ps1`
+- [ ] 수동 동작 확인(필요한 경우 아래에 방법·결과 기록)
+
+실행하지 못한 검증과 사유:
+
+- 없음
+
+## API·스키마 변경
+
+- [ ] 변경 없음
+- [ ] API 변경: `docs/api-spec.md`, Backend 구현, Frontend 타입·호출, 테스트를 함께 갱신함
+- [ ] DB 변경: `docs/erd.md`, 영속 모델·마이그레이션·테스트를 함께 갱신함
+
+변경 계약 또는 마이그레이션 요약:
+
+-
+
+## 화면 변경
+
+<!-- 화면이 바뀌면 스크린샷 또는 GIF를 첨부합니다. -->
+
+## 관련 이슈와 리뷰 포인트
+
+Closes #
+
+-
