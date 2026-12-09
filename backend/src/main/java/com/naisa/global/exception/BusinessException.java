@@ -1,4 +1,4 @@
-package com.naisa.global.error;
+package com.naisa.global.exception;
 
 import lombok.Getter;
 
