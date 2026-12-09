@@ -3,7 +3,7 @@
 > 코드 스타일·Git 규칙은 [Git 컨벤션](./git-convention.md)을 따르고, 여기엔 BE만의 약속만 적어요.
 
 **스택**: Java 21 · Spring Boot 4.2 · Spring Security + OAuth2 Client · Spring Data JPA · MySQL · springdoc(Swagger) · Lombok
-**구조**: 헥사고날 아키텍처(Ports & Adapters) + 경량 DDD
+**구조**: 도메인 기반 계층형 아키텍처 (도메인별 패키지 + Controller → Service → Repository)
 
 ## 실행
 
@@ -20,65 +20,50 @@ docker compose up -d     # 로컬 MySQL (직접 설치한 MySQL을 써도 OK)
 
 ## 패키지 구조
 
-도메인(Bounded Context)별로 나누고, 그 안을 헥사고날 레이어로 나눠요.
-
 ```
 com.naisa
-├── user/        # 회원 · 인증(OAuth2)
-├── workspace/   # 워크스페이스 · 멤버 초대 · 권한(공동 편집)
-├── layout/      # 평면도 · 가구 배치(2D/3D) · 버전 관리
-├── moving/      # 이삿짐 목록
-├── quote/       # 견적 요청 · 비교
-├── disposal/    # 처분 목록 (판매 · 배출)
-├── chat/        # 남이사 챗봇 (AI)
-└── global/      # 도메인과 무관한 공통
+├── domain/
+│   ├── user/        # 회원 · 인증(OAuth2)
+│   ├── workspace/   # 워크스페이스 · 멤버 초대 · 권한(공동 편집)
+│   ├── layout/      # 평면도 · 가구 배치(2D/3D) · 버전 관리
+│   ├── moving/      # 이삿짐 목록
+│   ├── quote/       # 견적 요청 · 비교
+│   ├── disposal/    # 처분 목록 (판매 · 배출)
+│   └── chat/        # 남이사 챗봇 (AI)
+└── global/          # 도메인과 무관한 공통
     ├── config/      # Security, Swagger, JPA 설정
-    ├── error/       # ErrorCode, BusinessException, GlobalExceptionHandler
+    ├── exception/   # ErrorCode, BusinessException, GlobalExceptionHandler
     ├── response/    # ApiResponse (공통 응답 형식)
-    └── persistence/ # BaseTimeEntity
+    └── entity/      # BaseTimeEntity (생성·수정 시각)
 ```
 
-각 도메인 내부 (예: `user`)
+각 도메인 내부 (예: `user`) — 필요한 것만 만들기
 
 ```
-user/
-├── domain/                  # ① 순수 도메인: User, Email(VO), 비즈니스 규칙
-├── application/
-│   ├── port/in/             # ② UseCase 인터페이스 + Command   (RegisterUserUseCase)
-│   ├── port/out/            # ③ 밖으로 나가는 인터페이스        (LoadUserPort, SaveUserPort)
-│   └── service/             # ④ UseCase 구현                    (UserService)
-└── adapter/
-    ├── in/web/              # ⑤ Controller + Request/Response DTO
-    └── out/persistence/     # ⑥ JpaEntity, JpaRepository, PersistenceAdapter (③ 구현)
+domain/user/
+├── controller/   # UserController          API 엔드포인트
+├── service/      # UserService             비즈니스 로직 · 트랜잭션
+├── repository/   # UserRepository          JpaRepository 상속
+├── entity/       # User                    JPA Entity (BaseTimeEntity 상속)
+└── dto/          # UserResponse, SignUpRequest ...
 ```
 
-**의존 방향은 안쪽으로만**: `adapter → application → domain`
-
-```
-Controller → UseCase(in port) → Service → Domain
-                                   ↓
-                          out port (interface)
-                                   ↑ 구현
-                        PersistenceAdapter → JpaRepository
-```
+**호출 방향은 한쪽으로만**: `Controller → Service → Repository → Entity`
 
 ## 약속
 
-### 헥사고날
+### 계층
 
-- `domain`은 Spring·JPA 같은 프레임워크를 import 하지 않아요 (순수 Java, Lombok 정도는 OK)
-- JPA `@Entity`는 `adapter/out/persistence`에만. 도메인 모델 ↔ JpaEntity 변환은 어댑터에서
-- Controller는 UseCase **인터페이스**만 의존 (Service 구현체 직접 X)
-- Service는 out port **인터페이스**만 의존 (JpaRepository 직접 X)
-- 외부 API(OAuth, LLM, S3 등)도 out port + adapter로 (`adapter/out/external`)
-- 필요한 레이어만 만들기. 단순 조회는 port 하나로 합쳐도 OK
+- Controller는 요청 검증(`@Valid`)과 응답 변환만. 로직은 Service로
+- Controller는 Repository를 직접 부르지 않기 (항상 Service 거쳐서)
+- `@Transactional`은 Service에 (조회는 `@Transactional(readOnly = true)`)
+- Entity는 `@Setter` 금지. 상태 변경은 의미 있는 메서드로 (`quote.accept()`, `workspace.rename(name)`)
+- 외부 API(OAuth, LLM, S3 등) 호출 코드는 해당 도메인 안 `client/` 또는 `global/` 아래에 따로
 
-### 경량 DDD
+### 도메인 간 참조
 
-- 비즈니스 규칙은 Service가 아니라 **도메인 객체 메서드**에 (`quote.accept()`, `workspace.invite(member)`)
-- 다른 도메인은 **ID로만 참조** (`workspace`가 `User` 객체를 들고 있지 않고 `userId`를 가짐)
-- 다른 도메인의 기능이 필요하면 그 도메인의 in port(UseCase)를 호출. 남의 repository 직접 X
-- 같은 개념은 같은 이름으로 — 아래 용어집에 추가하고 코드·API·화면에서 똑같이 쓰기
+- 다른 도메인 기능이 필요하면 **그 도메인의 Service를 호출**. 남의 Repository 직접 X
+- 도메인끼리 순환 참조(A ↔ B) 만들지 않기
 
 ### API · 공통
 
@@ -93,7 +78,9 @@ Controller → UseCase(in port) → Service → Domain
 - DB 스키마가 바뀌면 ERD 페이지부터 수정하고 작업
 - API가 바뀌면 API 명세서 수정 + FE에 공유 (Swagger `/swagger-ui.html`에서 바로 테스트 가능)
 
-## 용어집 (Ubiquitous Language)
+## 용어집
+
+코드·API·화면에서 같은 개념은 같은 이름으로 써요. 새 개념이 생기면 여기에 추가.
 
 | 한글 | 코드 | 설명 |
 | --- | --- | --- |
