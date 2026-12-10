@@ -42,7 +42,16 @@
 - TypeScript strict 설정을 유지하고 `any`를 공개 경계에 두지 않는다.
 - 디자인 토큰·상태·전환 조건은 디자인 가이드와 사용자 흐름을 따른다.
 
-초기 저장소에는 실행에 필요한 `app`, 기본 `pages`, `shared/api`, `shared/config`만 둔다. 아직 구현하지 않은 레이어를 빈 폴더로 만들지 않는다.
+아직 구현하지 않은 슬라이스를 빈 폴더로 만들지 않는다.
+
+### 디자인 시스템(`@naisa/ui`)
+
+- 토큰·서체·공통 클래스·공통 컴포넌트는 `frontend/packages/ui`에서만 관리한다. 업무 개념(워크스페이스·가구)은 넣지 않는다.
+- 색·모서리·그림자는 `src/styles/tokens.css`의 토큰만 쓴다. Tailwind 기본 색상은 꺼져 있으므로 새 색이 필요하면 토큰을 먼저 추가한다.
+- 반복되는 모양은 준비된 클래스로 쓴다. 예: `btn btn-md btn-evergreen-primary`, `text-black-h1`, `card-white-base`, `input-white-base`.
+- 동작이나 상태가 있는 요소는 `UiButton`, `UiModal`, `UiTextField` 같은 컴포넌트를 쓴다.
+- 공통 컴포넌트를 추가·변경하면 같은 폴더의 `*.stories.ts`에 상태와 동작을 함께 적는다. 스토리는 테스트로 실행되며 접근성 위반도 실패로 처리한다.
+- 장식용 3D 이미지는 `frontend/tools/assets`의 모델을 고치고 `npm run assets`로 다시 만든다.
 
 ## 5. Backend: 도메인 기반 계층형
 
@@ -81,7 +90,7 @@ API 명세 원문은 현재 비어 있으므로 실제 API를 만들기 전에 [
 저장소 루트에서 실행한다. 로컬과 CI 모두 같은 스크립트를 사용한다.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1  # npm ci, lint, typecheck, build
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1  # npm ci, lint, typecheck, test, build, Storybook build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-backend.ps1   # Gradle Wrapper clean test build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1           # 두 영역 전체
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1    # Docker 이미지·MySQL 연동·HTTP 검증

@@ -1,0 +1,128 @@
+/*
+ * 버튼: btn + btn-(색)-(종류) + btn-lg | btn-md | btn-sm
+ * 예) class="btn btn-md btn-evergreen-primary"
+ * 한 화면에 primary는 하나만 둔다.
+ */
+@utility btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    color: var(--color-gray500);
+    background: var(--color-gray200);
+    border-color: transparent;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-lg {
+  height: 52px;
+  padding-inline: 24px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+@utility btn-md {
+  height: 44px;
+  padding-inline: 20px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+@utility btn-sm {
+  height: 32px;
+  padding-inline: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@utility btn-evergreen-primary {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-white);
+    background: var(--color-evergreen);
+
+    &:hover {
+      background: var(--color-evergreen-dark);
+    }
+  }
+}
+
+@utility btn-green50-secondary {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-evergreen);
+    background: var(--color-green50);
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-green50), var(--color-greenlily) 45%);
+    }
+  }
+}
+
+@utility btn-white-outline {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-evergreen);
+    background: var(--color-white);
+    border-color: var(--color-evergreen);
+
+    &:hover {
+      background: var(--color-green50);
+    }
+  }
+}
+
+@utility btn-gray700-ghost {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-gray700);
+    background: transparent;
+
+    &:hover {
+      background: var(--color-gray100);
+    }
+  }
+}
+
+@utility btn-pesto-accent {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-white);
+    background: var(--color-pesto);
+
+    &:hover {
+      background: var(--color-pesto-dark);
+    }
+  }
+}
+
+@utility btn-red600-dangerline {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-red600);
+    background: var(--color-white);
+    border-color: var(--color-red600);
+
+    &:hover {
+      background: var(--color-red50);
+    }
+  }
+}
+
+@utility btn-red600-danger {
+  &:not(:disabled, [aria-disabled='true']) {
+    color: var(--color-white);
+    background: var(--color-red600);
+
+    &:hover {
+      background: var(--color-red700);
+    }
+  }
+}

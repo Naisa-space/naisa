@@ -1,0 +1,304 @@
+import {
+  type Box3,
+  BoxGeometry,
+  EdgesGeometry,
+  GridHelper,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Plane,
+  Raycaster,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+
+import type { Furniture, Room } from '@/entities/workspace'
+import {
+  createPlanScene,
+  disposeObject,
+  type PlanScene,
+  positionFurniture,
+  tokenColor,
+  toWorld,
+} from '@/entities/workspace/scene'
+
+export interface ViewerState {
+  rooms: Room[]
+  furniture: Furniture[]
+  selectedId?: string
+  collisionIds: ReadonlySet<string>
+}
+
+export interface ViewerLabel {
+  id: string
+  left: number
+  top: number
+}
+
+interface ViewerEvents {
+  select: (id?: string) => void
+  dragStart: () => void
+  drag: (id: string, x: number, z: number) => void
+  labels: (labels: ViewerLabel[]) => void
+}
+
+const INITIAL_DIRECTION = new Vector3(0.75, 0.95, 1.15).normalize()
+const FLOOR = new Plane(new Vector3(0, 1, 0), 0)
+
+const sameShape = (a: Furniture, b?: Furniture) =>
+  !!b &&
+  a.kind === b.kind &&
+  a.status === b.status &&
+  a.width === b.width &&
+  a.depth === b.depth &&
+  a.height === b.height
+
+/** 실시간 3D 편집 화면. 바뀐 때만 다시 그린다. */
+export function createViewer(container: HTMLElement, events: ViewerEvents) {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
+  const element = renderer.domElement
+  element.style.cssText = 'display:block;width:100%;height:100%;touch-action:none'
+  container.append(element)
+
+  const camera = new PerspectiveCamera(30, 1, 0.1, 300)
+  const controls = new OrbitControls(camera, element)
+  controls.maxPolarAngle = Math.PI * 0.47
+  controls.minDistance = 2
+  controls.maxDistance = 80
+
+  let state: ViewerState = { rooms: [], furniture: [], collisionIds: new Set() }
+  let plan: PlanScene | undefined
+  let overlay = new Group()
+  let frame = 0
+  let fitted = false
+
+  const render = () => {
+    frame = 0
+    if (!plan || !element.width) return
+    plan.hideNearWalls(camera.position.clone().sub(controls.target).normalize())
+    renderer.render(plan.scene, camera)
+    const { clientWidth, clientHeight } = container
+    events.labels(
+      state.furniture.map((item) => {
+        const point = new Vector3(toWorld(item.x), toWorld(item.height) + 0.12, toWorld(item.z))
+        point.project(camera)
+        return {
+          id: item.id,
+          left: ((point.x + 1) / 2) * clientWidth,
+          top: ((1 - point.y) / 2) * clientHeight,
+        }
+      }),
+    )
+  }
+  const invalidate = () => {
+    frame ||= requestAnimationFrame(render)
+  }
+  controls.addEventListener('change', invalidate)
+
+  /** 선택은 외곽선, 충돌은 반투명 면으로 그려 동시에 구분되게 한다. */
+  function drawOverlay() {
+    if (!plan) return
+    plan.scene.remove(overlay)
+    disposeObject(overlay)
+    overlay = new Group()
+    for (const item of state.furniture) {
+      const isSelected = item.id === state.selectedId
+      const isCollided = state.collisionIds.has(item.id)
+      if (!isSelected && !isCollided) continue
+      const size = [item.width, item.height, item.depth].map((mm) => toWorld(mm) + 0.03)
+      const box = new BoxGeometry(...(size as [number, number, number]))
+      const holder = new Group()
+      if (isCollided) {
+        const material = new MeshBasicMaterial({
+          color: tokenColor('red600'),
+          transparent: true,
+          opacity: 0.32,
+          depthWrite: false,
+        })
+        holder.add(new Mesh(box, material))
+      }
+      if (isSelected) {
+        const edges = new LineSegmentsGeometry().fromEdgesGeometry(new EdgesGeometry(box))
+        const material = new LineMaterial({ color: tokenColor('evergreen'), linewidth: 3 })
+        holder.add(new LineSegments2(edges, material))
+      }
+      positionFurniture(holder, item)
+      holder.position.y = toWorld(item.height) / 2 + 0.005
+      overlay.add(holder)
+    }
+    plan.scene.add(overlay)
+  }
+
+  function rebuild() {
+    plan?.dispose()
+    plan = undefined
+    if (!state.rooms.length) return
+    plan = createPlanScene(state)
+    const size = plan.bounds.getSize(new Vector3())
+    const span = Math.ceil(Math.max(size.x, size.z) * 5)
+    const grid = new GridHelper(span, span, tokenColor('gray300'), tokenColor('gray200'))
+    const center = plan.bounds.getCenter(new Vector3())
+    grid.position.set(center.x, -0.125, center.z)
+    plan.scene.add(grid)
+  }
+
+  function update(next: ViewerState) {
+    const previous = new Map(state.furniture.map((item) => [item.id, item]))
+    const needsRebuild =
+      next.rooms !== state.rooms ||
+      next.furniture.length !== state.furniture.length ||
+      next.furniture.some((item) => !sameShape(item, previous.get(item.id)))
+    state = next
+    if (needsRebuild) rebuild()
+    for (const item of state.furniture) {
+      const model = plan?.furniture.get(item.id)
+      if (model) positionFurniture(model, item)
+    }
+    drawOverlay()
+    if (!fitted) fit()
+    invalidate()
+  }
+
+  function fit(room?: Room) {
+    if (!plan || !container.clientWidth) return
+    const bounds: Box3 = plan.bounds.clone()
+    if (room) {
+      bounds.min.set(toWorld(room.x), 0, toWorld(room.z))
+      bounds.max.set(
+        toWorld(room.x + room.width),
+        toWorld(room.height),
+        toWorld(room.z + room.depth),
+      )
+    }
+    const direction = fitted
+      ? camera.position.clone().sub(controls.target).normalize()
+      : INITIAL_DIRECTION
+    const center = bounds.getCenter(new Vector3())
+    // 왼쪽 위 도구와 겹치지 않도록 방의 절반 높이를 중심으로 본다.
+    camera.position.copy(center).add(direction)
+    camera.lookAt(center)
+    camera.updateMatrixWorld()
+    const tan = Math.tan((camera.fov * Math.PI) / 360)
+    let distance = 0
+    for (const x of [bounds.min.x, bounds.max.x])
+      for (const y of [bounds.min.y, bounds.max.y])
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          const point = camera.worldToLocal(new Vector3(x, y, z))
+          const reach = Math.max(Math.abs(point.y), Math.abs(point.x) / camera.aspect) / tan
+          distance = Math.max(distance, reach + point.z + 1)
+        }
+    controls.target.copy(center)
+    camera.position.copy(center).addScaledVector(direction, distance * 1.15)
+    controls.update()
+    fitted = true
+    invalidate()
+  }
+
+  function zoom(factor: number) {
+    const offset = camera.position.clone().sub(controls.target)
+    offset.setLength(
+      Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length() / factor)),
+    )
+    camera.position.copy(controls.target).add(offset)
+    controls.update()
+    invalidate()
+  }
+
+  const raycaster = new Raycaster()
+  const aim = (event: PointerEvent) => {
+    const rect = element.getBoundingClientRect()
+    raycaster.setFromCamera(
+      new Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        1 - ((event.clientY - rect.top) / rect.height) * 2,
+      ),
+      camera,
+    )
+  }
+  const floorPoint = () => raycaster.ray.intersectPlane(FLOOR, new Vector3())
+
+  let drag: { id: string; offsetX: number; offsetZ: number; moved: boolean } | undefined
+  let pressed: { x: number; y: number } | undefined
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || !plan) return
+    pressed = { x: event.clientX, y: event.clientY }
+    aim(event)
+    const hit = raycaster.intersectObjects([...plan.furniture.values()], true)[0]
+    const id = hit?.object.parent?.userData.furnitureId as string | undefined
+    const item = state.furniture.find((entry) => entry.id === id)
+    const point = floorPoint()
+    if (!item || !point) return
+    // 가구를 잡으면 시점 회전 대신 가구를 옮긴다.
+    event.stopImmediatePropagation()
+    element.setPointerCapture(event.pointerId)
+    drag = {
+      id: item.id,
+      offsetX: item.x - point.x * 1000,
+      offsetZ: item.z - point.z * 1000,
+      moved: false,
+    }
+    events.select(item.id)
+  }
+  const isClick = (event: PointerEvent) =>
+    !!pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 4
+  const onPointerMove = (event: PointerEvent) => {
+    if (!drag) return
+    if (!drag.moved) {
+      if (isClick(event)) return
+      drag.moved = true
+      events.dragStart()
+    }
+    aim(event)
+    const point = floorPoint()
+    if (point) events.drag(drag.id, point.x * 1000 + drag.offsetX, point.z * 1000 + drag.offsetZ)
+  }
+  const onPointerUp = (event: PointerEvent) => {
+    if (!drag && isClick(event)) events.select(undefined)
+    drag = undefined
+    pressed = undefined
+  }
+  element.addEventListener('pointerdown', onPointerDown, { capture: true })
+  element.addEventListener('pointermove', onPointerMove)
+  element.addEventListener('pointerup', onPointerUp)
+  element.addEventListener('pointercancel', () => (drag = pressed = undefined))
+
+  const observer = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = container
+    if (!clientWidth || !clientHeight) return
+    renderer.setSize(clientWidth, clientHeight, false)
+    camera.aspect = clientWidth / clientHeight
+    camera.updateProjectionMatrix()
+    if (!fitted) fit()
+    // 크기를 바꾸면 캔버스가 지워지므로 바로 다시 그린다.
+    cancelAnimationFrame(frame)
+    render()
+  })
+  observer.observe(container)
+
+  return {
+    update,
+    fit,
+    zoom,
+    dispose() {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      controls.dispose()
+      plan?.dispose()
+      renderer.dispose()
+      element.remove()
+    },
+  }
+}
+
+export type Viewer = ReturnType<typeof createViewer>

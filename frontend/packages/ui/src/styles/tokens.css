@@ -1,0 +1,66 @@
+/*
+ * 원색 토큰. bg-evergreen, text-gray700, border-gray300, fill-aloewash 처럼 바로 쓴다.
+ * Tailwind 기본 팔레트는 꺼 두었다(bg-green-500 같은 임의의 녹색을 막기 위해).
+ * static: Three.js가 런타임에 CSS 변수로 읽으므로 쓰지 않은 토큰도 남긴다.
+ */
+@theme static {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* green */
+  --color-evergreen: #2e6152;
+  --color-evergreen-dark: #244e42;
+  --color-darkivy: #58755b;
+  --color-pesto: #586032;
+  --color-pesto-dark: #474e28;
+  --color-oilgreen: #717b59;
+  --color-tea: #92987b;
+  --color-fairgreen: #87ad79;
+  --color-beechnut: #c4c287;
+  --color-greenlily: #b4c8b0;
+  --color-aloewash: #d1d4b9;
+  --color-green50: #e7ede7;
+
+  /* neutral */
+  --color-white: #ffffff;
+  --color-gray100: #f0f0f0;
+  --color-gray200: #e2e2df;
+  --color-gray300: #d4d4d2;
+  --color-gray400: #9b9a9a;
+  --color-gray500: #6b6b68;
+  --color-gray700: #4d4d4d;
+  --color-black: #111111;
+
+  /* status */
+  --color-red600: #b73d31;
+  --color-red700: #96301f;
+  --color-red45: #daa19e;
+  --color-red50: #fbebea;
+  --color-mint700: #2c6a4a;
+  --color-mint50: #e7f2e7;
+  --color-orange700: #8a5a0b;
+  --color-orange50: #fbf2e0;
+  --color-blue700: #24607f;
+  --color-blue50: #e2eff4;
+
+  --font-sans:
+    'Spoqa Han Sans Neo', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic',
+    sans-serif;
+
+  /* 모서리: rounded-button 6 · rounded-input 10 · rounded-card 16 */
+  --radius-button: 6px;
+  --radius-input: 10px;
+  --radius-card: 16px;
+
+  --shadow-card: 0 1px 2px rgb(17 17 17 / 4%), 0 4px 16px rgb(17 17 17 / 5%);
+  --shadow-float: 0 2px 6px rgb(17 17 17 / 6%), 0 16px 40px rgb(17 17 17 / 14%);
+
+  /* 화면 치수 */
+  --spacing-header: 72px;
+  --spacing-workspace-header: 64px;
+  --spacing-menu: 88px;
+  --spacing-panel: 360px;
+  --container-content: 1200px;
+  --container-modal: 580px;
+}

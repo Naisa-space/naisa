@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | Frontend | Vue 3, TypeScript, Vite, Vue Router, Pinia, Axios, Three.js | 초기 기동 가능 |
 | Frontend 구조 | Feature-Sliced Design | 실제 필요한 경로만 생성 |
+| 디자인 시스템 | Tailwind CSS 4, npm workspace `@naisa/ui`, Storybook | 토큰·클래스·공통 컴포넌트 적용 |
 | Backend | Java 21, Spring Boot 4.2, Gradle Wrapper | 초기 기동 가능 |
 | Backend 구조 | 도메인 우선 + 도메인 내부 계층 | 업무 기능 착수 때 생성 |
 | DB | MyBatis 4.0, MySQL 로컬, H2 테스트 | 회원 테이블 SQL 초기화 적용 |
@@ -34,6 +35,9 @@ naisa/
 ├─ frontend/
 │  ├─ AGENTS.md
 │  ├─ Dockerfile
+│  ├─ .storybook/
+│  ├─ packages/ui/   # @naisa/ui 디자인 시스템
+│  ├─ tools/assets/  # 장식용 3D 이미지 생성
 │  └─ src/
 ├─ backend/
 │  ├─ AGENTS.md
@@ -75,7 +79,7 @@ app → pages → widgets → features → entities → shared
 - feature 간 연결은 page 또는 widget에서 조합한다.
 - slice 내부 segment(`ui/model/api/lib`)는 실제 책임이 있을 때만 만든다.
 
-### 실제 초기 구조
+### 실제 구조
 
 ```text
 frontend/src/
@@ -87,24 +91,34 @@ frontend/src/
 ├─ pages/
 │  ├─ home/{index.ts,ui/HomePage.vue}
 │  ├─ login/{index.ts,ui/LoginPage.vue}
-│  └─ mypage/{index.ts,ui/MyPage.vue}
+│  ├─ mypage/{index.ts,ui/MyPage.vue}
+│  ├─ work-spaces/     # 저장한 워크스페이스 목록
+│  └─ workspace/       # 작업 화면
+├─ widgets/
+│  ├─ app-header/
+│  ├─ workspace-header/
+│  ├─ workspace-panel/    # 왼쪽 메뉴와 오른쪽 패널
+│  ├─ workspace-preview/  # 홈의 다섯 방향 + 대각선 프리뷰
+│  └─ layout-canvas/      # 2D·3D 편집 캔버스
+├─ features/
+│  └─ edit-layout/     # 방·가구 편집, 실행 취소, 자동 저장
+├─ entities/
+│  └─ workspace/       # 타입, 배치 계산, 저장소, 3D 장면
 └─ shared/
    ├─ api/{client.ts,index.ts}
-   └─ config/index.ts
+   ├─ config/index.ts
+   └─ ui/
 ```
+
+- `@naisa/ui`는 모든 레이어에서 쓸 수 있는 외부 패키지로 취급하며 `src`를 참조하지 않는다.
+- 2D·3D·프리뷰·썸네일은 같은 mm 단위 워크스페이스 데이터를 읽는다.
+- 워크스페이스 API 계약이 없어 현재는 `entities/workspace/api/workspaceRepository`가 브라우저 `localStorage`에 저장한다. 계약이 정해지면 이 파일의 구현을 서버 호출로 바꾼다.
 
 아직 쓰지 않는 경로는 생성하지 않았다. 기능 착수 시 후보는 다음과 같다.
 
 ```text
-pages/layout-editor/
-widgets/layout-editor/
 features/upload-floorplan/
-features/save-layout/
 features/send-ai-message/
-entities/floorplan/
-entities/furniture/
-entities/layout/
-shared/ui/
 shared/lib/
 ```
 

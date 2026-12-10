@@ -1,0 +1,298 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, useTemplateRef } from 'vue'
+
+import {
+  footprint,
+  formatNumber,
+  type Furniture,
+  type FurnitureStatus,
+  type Opening,
+  planBounds,
+  type Room,
+  WALL_THICKNESS,
+} from '@/entities/workspace'
+import { useLayoutEditorStore } from '@/features/edit-layout'
+
+const editor = useLayoutEditorStore()
+const svg = useTemplateRef<SVGSVGElement>('svg')
+/** mm 좌표의 화면 중심과 1px이 나타내는 mm */
+const view = reactive({ x: 0, z: 0, scale: 10, width: 0, height: 0 })
+let fitted = false
+let observer: ResizeObserver | undefined
+
+const statusFill: Record<FurnitureStatus, string> = {
+  OWNED: 'fill-darkivy-owned',
+  PLANNED: 'fill-beechnut-planned',
+  DISPOSAL: 'fill-tea-disposal',
+}
+
+const transform = computed(
+  () =>
+    `translate(${view.width / 2} ${view.height / 2}) scale(${1 / view.scale}) translate(${-view.x} ${-view.z})`,
+)
+
+function fit(room?: Room) {
+  const target = room ? [room] : editor.rooms
+  if (!target.length || !view.width) return
+  const bounds = planBounds(target)
+  view.x = (bounds.left + bounds.right) / 2
+  view.z = (bounds.top + bounds.bottom) / 2
+  view.scale = Math.max(
+    (bounds.right - bounds.left) / Math.max(view.width - 160, 100),
+    (bounds.bottom - bounds.top) / Math.max(view.height - 200, 100),
+  )
+  fitted = true
+}
+const zoom = (factor: number) => {
+  view.scale = Math.min(80, Math.max(1, view.scale / factor))
+}
+
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => {
+    if (!entry?.contentRect.width) return
+    view.width = entry.contentRect.width
+    view.height = entry.contentRect.height
+    if (!fitted) fit()
+  })
+  observer.observe(svg.value!)
+})
+onBeforeUnmount(() => observer?.disconnect())
+
+function toPlan(event: MouseEvent) {
+  const rect = svg.value!.getBoundingClientRect()
+  return {
+    x: (event.clientX - rect.left - view.width / 2) * view.scale + view.x,
+    z: (event.clientY - rect.top - view.height / 2) * view.scale + view.z,
+  }
+}
+
+function onWheel(event: WheelEvent) {
+  const before = toPlan(event)
+  zoom(event.deltaY < 0 ? 1.12 : 1 / 1.12)
+  const after = toPlan(event)
+  view.x += before.x - after.x
+  view.z += before.z - after.z
+}
+
+let gesture:
+  | { type: 'pan'; x: number; z: number; moved: boolean }
+  | { type: 'drag'; id: string; dx: number; dz: number; moved: boolean }
+  | undefined
+let pressed = { x: 0, y: 0 }
+
+function onPointerDown(event: PointerEvent, item?: Furniture) {
+  if (event.button !== 0) return
+  svg.value!.setPointerCapture(event.pointerId)
+  pressed = { x: event.clientX, y: event.clientY }
+  const point = toPlan(event)
+  if (item) {
+    editor.select(item.id)
+    gesture = {
+      type: 'drag',
+      id: item.id,
+      dx: item.x - point.x,
+      dz: item.z - point.z,
+      moved: false,
+    }
+  } else {
+    gesture = { type: 'pan', ...point, moved: false }
+  }
+}
+function onPointerMove(event: PointerEvent) {
+  if (!gesture) return
+  if (!gesture.moved) {
+    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 4) return
+    gesture.moved = true
+    if (gesture.type === 'drag') editor.checkpoint()
+  }
+  const point = toPlan(event)
+  if (gesture.type === 'drag') {
+    editor.dragFurniture(gesture.id, point.x + gesture.dx, point.z + gesture.dz)
+  } else {
+    view.x += gesture.x - point.x
+    view.z += gesture.z - point.z
+  }
+}
+function onPointerUp() {
+  if (gesture?.type === 'pan' && !gesture.moved) editor.select(undefined)
+  gesture = undefined
+}
+
+/** 벽 위 문·창의 시작점과 방향(도면 좌표) */
+function openingLine(room: Room, { wall, offset, width }: Opening) {
+  const horizontal = wall === 'north' || wall === 'south'
+  const x = horizontal ? room.x + offset : wall === 'west' ? room.x : room.x + room.width
+  const z = horizontal ? (wall === 'north' ? room.z : room.z + room.depth) : room.z + offset
+  return { x1: x, z1: z, x2: horizontal ? x + width : x, z2: horizontal ? z : z + width }
+}
+/** 벽 두께의 가운데로 옮긴 선 */
+function wallLine(room: Room, opening: Opening) {
+  const line = openingLine(room, opening)
+  const half = WALL_THICKNESS / 2
+  const dx = opening.wall === 'west' ? -half : opening.wall === 'east' ? half : 0
+  const dz = opening.wall === 'north' ? -half : opening.wall === 'south' ? half : 0
+  return { x1: line.x1 + dx, y1: line.z1 + dz, x2: line.x2 + dx, y2: line.z2 + dz }
+}
+/** 문이 안쪽으로 열리는 궤적 */
+function doorSwing(room: Room, opening: Opening) {
+  const { x1, z1, x2, z2 } = openingLine(room, opening)
+  const { wall, width } = opening
+  const tipX = x1 + (wall === 'west' ? width : wall === 'east' ? -width : 0)
+  const tipZ = z1 + (wall === 'north' ? width : wall === 'south' ? -width : 0)
+  const sweep = wall === 'south' || wall === 'west' ? 1 : 0
+  return `M ${x1} ${z1} L ${tipX} ${tipZ} A ${width} ${width} 0 0 ${sweep} ${x2} ${z2}`
+}
+
+const pieces = computed(() =>
+  // 러그가 다른 가구를 가리지 않도록 낮은 것부터 그린다.
+  [...editor.furniture]
+    .sort((a, b) => a.height - b.height)
+    .map((item) => {
+      const rect = footprint(item)
+      return {
+        item,
+        rect: {
+          x: rect.left,
+          y: rect.top,
+          width: rect.right - rect.left,
+          height: rect.bottom - rect.top,
+        },
+        collided: editor.issues.get(item.id)?.some(({ type }) => type === 'collision') ?? false,
+        selected: item.id === editor.selectedId,
+      }
+    }),
+)
+
+defineExpose({ fit, zoom })
+</script>
+
+<template>
+  <svg
+    ref="svg"
+    class="size-full touch-none select-none"
+    role="group"
+    aria-label="2D 평면도"
+    @pointerdown="onPointerDown($event)"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerUp"
+    @wheel.prevent="onWheel"
+  >
+    <defs>
+      <pattern
+        id="plan-grid"
+        width="500"
+        height="500"
+        patternUnits="userSpaceOnUse"
+        :patternTransform="transform"
+      >
+        <path d="M 500 0 H 0 V 500" fill="none" class="stroke-gray200" :stroke-width="view.scale" />
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#plan-grid)" />
+
+    <g :transform="transform">
+      <g v-for="room in editor.rooms" :key="room.id">
+        <rect
+          class="fill-black-wall"
+          :x="room.x - WALL_THICKNESS"
+          :y="room.z - WALL_THICKNESS"
+          :width="room.width + WALL_THICKNESS * 2"
+          :height="room.depth + WALL_THICKNESS * 2"
+        />
+      </g>
+      <g v-for="room in editor.rooms" :key="room.id">
+        <rect
+          :class="editor.focusedRoomId === room.id ? 'fill-greenlily-room' : 'fill-aloewash-floor'"
+          :x="room.x"
+          :y="room.z"
+          :width="room.width"
+          :height="room.depth"
+        />
+        <template v-for="opening in room.openings" :key="opening.type">
+          <line
+            v-bind="wallLine(room, opening)"
+            class="stroke-white"
+            :stroke-width="opening.type === 'door' ? WALL_THICKNESS + 2 : WALL_THICKNESS * 0.6"
+          />
+          <path
+            v-if="opening.type === 'door'"
+            :d="doorSwing(room, opening)"
+            fill="none"
+            class="stroke-gray500"
+            stroke-dasharray="6 5"
+            stroke-width="1.5"
+            vector-effect="non-scaling-stroke"
+          />
+        </template>
+        <text
+          :x="room.x + room.width / 2"
+          :y="room.z - WALL_THICKNESS - 14 * view.scale"
+          :font-size="13 * view.scale"
+          text-anchor="middle"
+          class="fill-gray700 font-semibold tabular-nums"
+        >
+          {{ room.name }} · {{ room.width.toLocaleString() }} × {{ room.depth.toLocaleString() }} mm
+        </text>
+      </g>
+
+      <g
+        v-for="{ item, rect, collided, selected } in pieces"
+        :key="item.id"
+        class="cursor-move"
+        @pointerdown.stop="onPointerDown($event, item)"
+      >
+        <rect
+          v-bind="rect"
+          rx="40"
+          class="stroke-white"
+          :class="[statusFill[item.status], { 'opacity-60': item.kind === 'rug' }]"
+          stroke-width="1.5"
+          vector-effect="non-scaling-stroke"
+        />
+        <rect v-if="collided" v-bind="rect" rx="40" class="fill-red600 opacity-45" />
+        <!-- 가구의 정면 -->
+        <line
+          :x1="-item.width / 2 + 80"
+          :x2="item.width / 2 - 80"
+          :y1="item.depth / 2 - 50"
+          :y2="item.depth / 2 - 50"
+          :transform="`translate(${item.x} ${item.z}) rotate(${item.rotation})`"
+          class="stroke-white opacity-80"
+          stroke-width="2"
+          vector-effect="non-scaling-stroke"
+        />
+        <rect
+          v-if="selected"
+          :x="rect.x - 4 * view.scale"
+          :y="rect.y - 4 * view.scale"
+          :width="rect.width + 8 * view.scale"
+          :height="rect.height + 8 * view.scale"
+          :rx="40 + 4 * view.scale"
+          fill="none"
+          class="stroke-evergreen-selected"
+          stroke-width="3"
+          vector-effect="non-scaling-stroke"
+        />
+        <g
+          :transform="`translate(${item.kind === 'rug' ? rect.x + rect.width - 16 * view.scale : item.x} ${item.kind === 'rug' ? rect.y + 16 * view.scale : item.z}) scale(${view.scale})`"
+        >
+          <circle
+            r="12"
+            stroke-width="2"
+            :class="selected ? 'fill-evergreen stroke-white' : 'fill-white stroke-evergreen'"
+          />
+          <text
+            y="4"
+            font-size="12"
+            text-anchor="middle"
+            class="font-bold tabular-nums"
+            :class="selected ? 'fill-white' : 'fill-evergreen'"
+          >
+            {{ formatNumber(item.number) }}
+          </text>
+        </g>
+      </g>
+    </g>
+  </svg>
+</template>
