@@ -53,6 +53,14 @@ public class ProjectService {
 		return findAccessible(project.id(), userId);
 	}
 
+	@Transactional
+	public void deleteProject(Long projectId, Long userId) {
+		requireOwner(projectId, userId);
+		if (moveProjectRepository.softDeleteOwnedProject(projectId, userId) != 1) {
+			throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
+		}
+	}
+
 	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String createKey) {
 		String normalizedCreateKey = UUID.fromString(createKey).toString();
 		MoveProject existing = moveProjectRepository
