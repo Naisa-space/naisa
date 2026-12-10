@@ -20,6 +20,7 @@
 | [11_TEAM_OWNERSHIP.md](11_TEAM_OWNERSHIP.md) | 2인 도메인 기반 풀스택 R&R과 단계별 개발 계획 |
 | [12_GIT_CONVENTION.md](12_GIT_CONVENTION.md) | 브랜치·커밋·PR 규칙 |
 | [13_PHASE0_DECISIONS.md](13_PHASE0_DECISIONS.md) | 도메인 책임·관계와 확인 대기 결정 |
+| [measurements/](measurements/README.md) | 보완 전후를 도구로 잰 수치와 측정 방법 |
 | [ENGINEERING_GUIDE.md](ENGINEERING_GUIDE.md) | 공통 개발 규칙·검증·완료 조건의 단일 기준 |
 
 ## Notion 원문 반영표
