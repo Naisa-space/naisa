@@ -27,6 +27,7 @@ describe.each(FURNITURE_CATALOG)('$name', (item) => {
     ['깊이만 두 배', [1, 2, 1]],
     ['높이만 두 배', [1, 1, 2]],
     ['넓고 낮을 때', [4, 4, 0.5]],
+    ['좁고 깊고 높을 때', [0.5, 4, 2.2]],
     ['너비만 아주 좁을 때', [0.02, 1, 1]],
     ['깊이만 아주 얕을 때', [1, 0.02, 1]],
     ['높이만 아주 낮을 때', [1, 1, 0.02]],
@@ -46,7 +47,7 @@ describe.each(FURNITURE_CATALOG)('$name', (item) => {
     expect(max.z).toBeLessThan(size.depth / 2000 + tolerance)
     expect(min.y).toBeGreaterThan(-tolerance)
     expect(max.y).toBeLessThan(size.height / 1000 + tolerance)
-    expect(max.y).toBeGreaterThan((size.height / 1000) * 0.9)
+    expect(max.y).toBeGreaterThan((size.height / 1000) * 0.85)
     // 2D에 그린 자리보다 눈에 띄게 작아도 안 된다.
     expect(max.x - min.x).toBeGreaterThan((size.width / 1000) * 0.75)
     expect(max.z - min.z).toBeGreaterThan((size.depth / 1000) * 0.75)

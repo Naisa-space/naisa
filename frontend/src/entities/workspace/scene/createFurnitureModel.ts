@@ -196,7 +196,7 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
           pot + h * (0.17 + level * 0.43),
           Math.sin(angle) * reach,
         ])
-        leaf.scale.set(leafLength, h * 0.028, radius * 0.22)
+        leaf.scale.set(leafLength, Math.min(h * 0.028, radius * 0.14), radius * 0.22)
         leaf.rotation.set(0, -angle, 0.55 + level * 0.5)
       }
       break
