@@ -3,6 +3,7 @@ FROM node:24.15.0-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+COPY packages/ui/package.json ./packages/ui/
 RUN npm ci
 
 COPY . .

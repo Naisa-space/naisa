@@ -22,7 +22,9 @@ try {
     Invoke-Checked @($npm, 'ci')
     Invoke-Checked @($npm, 'run', 'lint:check')
     Invoke-Checked @($npm, 'run', 'type-check')
+    Invoke-Checked @($npm, 'run', 'test')
     Invoke-Checked @($npm, 'run', 'build-only')
+    Invoke-Checked @($npm, 'run', 'build-storybook')
 }
 finally {
     Pop-Location
