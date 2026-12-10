@@ -4,6 +4,7 @@ export interface CurrentUser {
   id: number
   displayName: string
   email: string | null
+  signupCompleted: boolean
   provider: 'KAKAO'
   createdAt: string
 }

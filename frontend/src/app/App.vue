@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useAuthStore } from '@/entities/user'
 
 const auth = useAuthStore()
-const actionPath = computed(() => auth.status === 'authenticated' ? '/mypage' : '/login')
-const actionLabel = computed(() => auth.status === 'authenticated' ? '내 공간' : '내 공간 시작하기')
+onMounted(() => { void auth.checkAuth() })
+const actionPath = computed(() => auth.status === 'authenticated'
+  ? auth.user?.signupCompleted ? '/mypage' : '/signup/complete' : '/login')
+const actionLabel = computed(() => auth.status === 'authenticated'
+  ? auth.user?.signupCompleted ? '내 공간' : '가입 마무리' : '내 공간 시작하기')
 </script>
 
 <template>

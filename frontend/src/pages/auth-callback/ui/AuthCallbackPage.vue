@@ -13,7 +13,9 @@ async function confirmLogin(): Promise<void> {
   failed.value = false
   const status = await auth.checkAuth(true)
   if (status === 'authenticated') {
-    await router.replace(consumeLoginReturnPath())
+    const next = consumeLoginReturnPath()
+    await router.replace(auth.user?.signupCompleted
+      ? next : { name: 'signup-complete', query: { next } })
   } else if (status === 'anonymous') {
     await router.replace({ name: 'login', query: { error: 'oauth_failed' } })
   } else {

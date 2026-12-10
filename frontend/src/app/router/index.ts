@@ -28,6 +28,12 @@ export const router = createRouter({
       component: () => import('@/pages/mypage').then((m) => m.MyPage),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/signup/complete',
+      name: 'signup-complete',
+      component: () => import('@/pages/signup-complete').then((m) => m.SignupCompletePage),
+      meta: { requiresAuth: true },
+    },
   ],
 })
 
@@ -35,7 +41,14 @@ router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return true
 
   const status = await useAuthStore().checkAuth(true)
-  if (status === 'authenticated') return true
+  if (status === 'authenticated') {
+    const completed = useAuthStore().user?.signupCompleted
+    if (!completed && to.name !== 'signup-complete') {
+      return { name: 'signup-complete', query: { next: to.fullPath } }
+    }
+    if (completed && to.name === 'signup-complete') return { name: 'mypage' }
+    return true
+  }
 
   return {
     name: 'login',
