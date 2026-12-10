@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit 자동 리뷰 설정. 사용법은 docs/12_GIT_CONVENTION.md에 있다.
+language: ko-KR
+reviews:
+  profile: chill
+  # 템플릿으로 작성한 PR 본문은 그대로 두고 요약은 댓글에만 남긴다.
+  high_level_summary_in_walkthrough: true
+  auto_review:
+    enabled: true
+    # 다른 PR을 기다리는 Draft도 미리 리뷰받는다.
+    drafts: true
+    # main이 아닌 브랜치 위에 쌓은 PR도 리뷰한다.
+    base_branches: ['.*']
+  path_filters:
+    - '!**/package-lock.json'
+    - '!**/*.webp'
+    - '!**/*.png'
+    - '!**/*.svg'
+    - '!**/*.ico'
+    - '!backend/gradlew*'
+  path_instructions:
+    - path: 'frontend/src/**'
+      instructions: >-
+        docs/ENGINEERING_GUIDE.md의 FSD 규칙을 따른다. app → pages → widgets → features → entities → shared
+        방향으로만 의존하고 다른 슬라이스는 index.ts로만 쓴다. 색은 @naisa/ui의 토큰만 쓴다.
+    - path: 'backend/src/main/java/**'
+      instructions: >-
+        docs/ENGINEERING_GUIDE.md의 도메인 기반 계층형 규칙을 따른다. Controller는 Repository를 직접 부르지 않고,
+        다른 도메인은 공개 Service로만 쓴다. 트랜잭션 경계는 Service에 둔다.
+    - path: 'backend/src/main/resources/db/migration/**'
+      instructions: >-
+        이미 main에 있는 마이그레이션 파일은 고치면 안 된다. 변경은 새 버전 파일로 추가하고 docs/06_ERD.md와 맞는지 확인한다.
