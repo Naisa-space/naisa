@@ -10,7 +10,7 @@
 | [01_PRD.md](01_PRD.md) | REQ-FUNC-001~045, MVP·확장 차이, MIBT |
 | [02_MVP_SCOPE.md](02_MVP_SCOPE.md) | 정상·예외·상태·기능별 인수 기준 |
 | [03_USER_FLOW.md](03_USER_FLOW.md) | 화면 전환 조건과 실패/복귀 흐름 |
-| [04_SCREEN_SPEC.md](04_SCREEN_SPEC.md) | 색·폰트·컴포넌트·화면 시안 |
+| [04_SCREEN_SPEC.md](04_SCREEN_SPEC.md) | 최신 디자인 기준, 색·서체·3D·컴포넌트·화면 시안과 구현 차이 |
 | [05_ARCHITECTURE.md](05_ARCHITECTURE.md) | Notion 시스템 구성과 적용한 FSD/Spring 경계 |
 | [06_ERD.md](06_ERD.md) | 23개 테이블, 컬럼·타입·키·NULL·기본값·제약 |
 | [07_API_SPEC.md](07_API_SPEC.md) | 비어 있는 원문 상태와 API 작성 기준 |
@@ -32,7 +32,7 @@
 | [나이사] 기획서 | [링크](https://quaint-talk-6c5.notion.site/4222205acd8880d29f72e36c49f607b2) | `00_PROJECT_PROPOSAL.md`, `01_PRD.md`, `02_MVP_SCOPE.md`, `05_ARCHITECTURE.md` | 부분 확인: 컨셉 이미지 상세 제외 |
 | 요구사항 정의서 | [링크](https://quaint-talk-6c5.notion.site/4182205acd8880219801c116c1a73203) | `01_PRD.md` | 확인: REQ-FUNC-001~045 |
 | 기능명세서 | [링크](https://quaint-talk-6c5.notion.site/4102205acd8880fea748d79b5c28e5a6) | `02_MVP_SCOPE.md` | 확인: WBS 표의 핵심 정상·예외·상태 보존 |
-| 나이사 디자인 가이드 | [링크](https://quaint-talk-6c5.notion.site/4272205acd88801dac63f7e5afe80277) | `04_SCREEN_SPEC.md` | 확인 |
+| 나이사 디자인 가이드 | [링크](https://quaint-talk-6c5.notion.site/4272205acd88801dac63f7e5afe80277) | `04_SCREEN_SPEC.md` | 확인; 2026-12-10 제공 상세 지침을 최신 기준으로 추가 반영 |
 | 와이어프레임 · 시안 | [링크](https://quaint-talk-6c5.notion.site/4272205acd8880a9a5ebea416d6efeb0) | `04_SCREEN_SPEC.md`, `03_USER_FLOW.md` | 부분 확인: 10개 첨부 이미지 내부 상세 제외 |
 | USER FLOW | [링크](https://quaint-talk-6c5.notion.site/4232205acd888071a5a1cedcacb79399) | `03_USER_FLOW.md`, `01_PRD.md` | 부분 확인: 도식 이미지 내부 상세 제외 |
 | FE 개발 규칙 | [링크](https://quaint-talk-6c5.notion.site/4272205acd88804a8e7ff296a051af6e) | `ENGINEERING_GUIDE.md`, `frontend/AGENTS.md` | 확인; 원문 폴더안은 FSD 결정으로 변경 |
