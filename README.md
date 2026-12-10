@@ -38,6 +38,8 @@ npm.cmd run dev
 - 프로덕션 빌드: `npm.cmd run build`
 - 린트: `npm.cmd run lint`
 - 변경 없는 린트 검사: `npm.cmd run lint:check`
+- 공통 컴포넌트 확인: `npm.cmd run storybook` (<http://localhost:6006>)
+- 단위·Storybook 테스트: `npm.cmd run test` (Chrome 필요)
 
 macOS/Linux 셸에서는 같은 명령의 `npm.cmd`를 `npm`으로 바꾸면 됩니다.
 
