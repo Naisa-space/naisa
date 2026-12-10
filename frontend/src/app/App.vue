@@ -1,80 +1,32 @@
 <template>
   <div class="app-shell">
     <header class="app-header">
-      <RouterLink class="brand" to="/" aria-label="나이사 홈">나이사</RouterLink>
-      <nav class="app-nav" aria-label="주요 메뉴">
-        <RouterLink class="nav-link" to="/">홈</RouterLink>
-        <RouterLink class="nav-link" to="/mypage">보관함</RouterLink>
-        <RouterLink class="nav-link" to="/login">로그인</RouterLink>
-      </nav>
+      <div class="header-inner">
+        <RouterLink class="brand" to="/" aria-label="나이사 홈"><span class="brand-mark" aria-hidden="true">··</span>나이사<small>NAISA</small></RouterLink>
+        <nav class="app-nav" aria-label="주요 메뉴">
+          <RouterLink to="/#home">서비스 소개</RouterLink>
+          <RouterLink to="/#journey">이사 준비 과정</RouterLink>
+          <RouterLink to="/#guide">남이사 AI</RouterLink>
+        </nav>
+        <RouterLink class="header-action" to="/login">내 공간 시작하기</RouterLink>
+      </div>
     </header>
-
-    <main class="app-content">
-      <RouterView />
-    </main>
+    <main><RouterView /></main>
   </div>
 </template>
 
 <style scoped>
-.app-shell {
-  min-height: 100vh;
-  background: var(--color-background);
-}
-
-.app-header {
-  display: flex;
-  min-height: 4rem;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 clamp(var(--space-4), 5vw, var(--space-12));
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.brand {
-  color: var(--color-primary);
-  font-size: 1.375rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.app-nav {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.nav-link {
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-text-muted);
-  font-weight: 500;
-  text-decoration: none;
-  border-radius: var(--radius-button);
-}
-
-.nav-link:hover,
-.nav-link.router-link-exact-active {
-  color: var(--color-primary);
-  background: var(--color-secondary);
-}
-
-.app-content {
-  display: grid;
-  min-height: calc(100vh - 4rem);
-  place-items: center;
-  padding: clamp(var(--space-6), 6vw, var(--space-12));
-}
-
-@media (max-width: 34rem) {
-  .app-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding-block: var(--space-3);
-  }
-
-  .app-nav {
-    width: 100%;
-    justify-content: space-between;
-  }
-}
+.app-shell { min-height: 100vh; }
+.app-header { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.header-inner { max-width: 1240px; min-height: 72px; margin: auto; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--color-primary); font-size: 24px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.brand small { margin-left: 4px; color: var(--color-text-subtle); font-size: 11px; font-weight: 500; letter-spacing: .08em; }
+.brand-mark { width: 29px; height: 27px; display: grid; place-items: center; color: #fff; font-size: 21px; line-height: 1; background: var(--color-primary); border-radius: 7px; transform: rotate(-5deg); }
+.app-nav { display: flex; gap: 32px; }
+.app-nav a { color: var(--color-text-muted); font-size: 14px; text-decoration: none; }
+.app-nav a:hover { color: var(--color-primary); }
+.header-action { padding: 10px 18px; border: 1px solid var(--color-border); border-radius: var(--radius-button); color: var(--color-primary); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.header-action:hover { background: var(--color-secondary); }
+@media (max-width: 780px) { .header-inner { padding: 0 20px; } .app-nav { display: none; } .brand small { display: none; } }
+@media (max-width: 430px) { .header-action { padding: 9px 12px; font-size: 12px; } .brand { font-size: 21px; } }
 </style>
