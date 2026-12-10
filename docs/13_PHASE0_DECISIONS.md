@@ -11,7 +11,7 @@
 
 | 도메인 | 책임 | 주요 데이터 후보 | 핵심 규칙 후보 |
 | --- | --- | --- | --- |
-| `user` | 사용자 식별과 인증 연결 | `app_user`, `oauth_identity` | 이메일/소셜 로그인 충돌을 먼저 해소해야 함 |
+| `user` | 사용자 식별과 인증 연결 | `app_user`, `oauth_identity` | 카카오 회원번호로 식별하며 이메일로 병합하지 않음 |
 | `project` | 집 한 곳의 이사 준비 단위와 일정 | `move_project` | Notion에서는 프로젝트 생성과 워크스페이스를 1:1로 생성 |
 | `workspace` | 멤버, 초대, 편집/조회 권한과 협업 | `project_member`, `project_invite` | 소유자는 프로젝트에, 참여자는 멤버십에 기록 |
 | `preference` | MIBT 응답과 결과 관리 | 아직 ERD 없음 | 문항·채점·저장 규칙 확정 전 스키마 고정 금지 |
@@ -52,7 +52,7 @@ User ── Project ── WorkspaceMembership
 
 ## 5. 확인 대기
 
-- 인증 모델(이메일/JWT/OAuth2)의 최종 선택
+- 인증의 장기 토큰 전략. 2단계에서는 카카오 OAuth2와 Spring Security 서버 세션을 적용함
 - 공동 편집을 현재 MVP에 유지할지와 동시성 방식
 - MIBT 채점과 결과 유형
 - AI 대화 저장 여부와 보존 기간

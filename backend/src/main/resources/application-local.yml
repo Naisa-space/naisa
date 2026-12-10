@@ -15,8 +15,8 @@ spring:
       client:
         registration:
           kakao:
-            client-id: ${KAKAO_LOGIN_KEY}
-            client-secret: ${KAKAO_CLIENT_SECRET}
+            client-id: ${KAKAO_LOGIN_KEY:local-not-configured}
+            client-secret: ${KAKAO_CLIENT_SECRET:local-not-configured}
             client-authentication-method: client_secret_post
             authorization-grant-type: authorization_code
             redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:8080/login/oauth2/code/kakao}

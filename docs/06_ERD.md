@@ -36,9 +36,9 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 사용자 식별자 |
-| `email` | `VARCHAR(254)` | NOT NULL | 입력 | UK | trim 후 소문자로 정규화 |
+| `email` | `VARCHAR(254)` | NULL | `NULL` | — | 카카오 선택 동의 정보. 식별·병합에 사용하지 않음 |
 | `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
-| `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 이메일 가입 시 필수, 소셜 전용은 NULL |
+| `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 카카오 단일 로그인 단계에서는 항상 NULL |
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 가입 시각 |
 
 #### `oauth_identity` — 소셜 로그인 식별자 (선택)
@@ -47,7 +47,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | --- | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 식별자 레코드 ID |
 | `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 연결 사용자 |
-| `provider` | `VARCHAR(12)` | NOT NULL | 입력 | UK 구성 | `GOOGLE`, `KAKAO` |
+| `provider` | `VARCHAR(12)` | NOT NULL | 입력 | UK 구성 | 현재 `KAKAO`만 사용 |
 | `subject` | `VARCHAR(255)` | NOT NULL | 입력 | UK 구성 | 제공자 사용자 ID, 대소문자 구분 |
 
 제약: `UK(provider, subject)`.
@@ -383,5 +383,5 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 - AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
 - `edit_event.command`와 제약 설명의 `command_id` 명칭 불일치.
-- 인증 방식을 확정한 뒤 `password_hash`와 `oauth_identity` 사용 범위를 결정해야 한다.
+- 2단계 회원 관리에서는 카카오 단일 OAuth2와 서버 세션을 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
 - 실제 구현 전 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.

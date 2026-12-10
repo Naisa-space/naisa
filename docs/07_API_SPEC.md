@@ -51,3 +51,67 @@
 - 도메인별 오류 코드와 상태 코드는 미정이며 위 초기 공통 응답 외피를 기반으로 확정해야 한다.
 - 공유 링크의 비회원 접근, 초대 토큰, AI 대화의 인증·보존 범위가 미정이다.
 - ERD에는 `create_key`, `row_version`, `head_seq`가 있으나 HTTP 전달 위치와 충돌 응답 형식은 미정이다.
+
+## 2단계 회원·카카오 인증 계약
+
+### 적용 결정
+
+- 제공자는 카카오 하나이며 카카오 회원번호(`id`)를 `oauth_identity(provider, subject)`로 저장한다.
+- 이메일은 선택 프로필 값일 뿐 회원 식별·병합에 사용하지 않는다.
+- 나이사 인증은 Spring Security 서버 세션과 `HttpOnly` `NAISA_SESSION` 쿠키를 사용한다.
+- 세션 유효 시간은 마지막 요청 기준 30분이다. 만료·무효 세션으로 보호 API를 호출하면 `401 COMMON_401`을 반환한다.
+- 상태 변경 요청은 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더를 사용한다. 개발 FE Origin은 `http://localhost:5173`이며 자격 증명 요청을 허용한다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 인증 | 성공 |
+| --- | --- | --- | --- |
+| 카카오 로그인 시작 | `GET /oauth2/authorization/kakao` | 공개 | 카카오 인가 화면으로 `302` |
+| 카카오 서버 콜백 | `GET /login/oauth2/code/kakao` | 공개, 카카오 호출 | 성공 시 FE `/auth/callback?status=success`, 실패·취소 시 FE `/login?error=oauth_failed`로 `302` |
+| CSRF 토큰 | `GET /api/auth/csrf` | 공개 | `200`, 토큰 응답과 `XSRF-TOKEN` 쿠키 |
+| 로그아웃 | `POST /api/auth/logout` | 세션, CSRF | `200`, 세션·인증·쿠키 무효화 |
+| 내 정보 조회 | `GET /api/users/me` | 세션 | `200`, 현재 사용자 |
+| 내 정보 수정 | `PUT /api/users/me` | 세션, CSRF | `200`, 수정된 현재 사용자 |
+
+카카오 앱에는 `KAKAO_REDIRECT_URI`와 완전히 같은 Redirect URI를 등록한다. 기본 로컬 값은
+`http://localhost:8080/login/oauth2/code/kakao`다. `KAKAO_LOGIN_KEY`에는 REST API 키를 설정하고,
+REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 설정한다.
+
+### 내 정보 응답
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "displayName": "나이사 사용자",
+    "email": null,
+    "provider": "KAKAO",
+    "createdAt": "2026-12-10T09:30:00"
+  }
+}
+```
+
+`PUT /api/users/me` 요청은 다음과 같다. 변경 가능한 필드는 표시 이름 하나이며 공백이 아니고 60자 이하여야 한다.
+
+```json
+{
+  "displayName": "새 표시 이름"
+}
+```
+
+### 인증 오류
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "COMMON_401",
+    "message": "로그인이 필요합니다."
+  }
+}
+```
+
+인증은 되었지만 권한이 없으면 HTTP `403`과 `COMMON_403`을 사용한다. 입력 검증 실패는 HTTP `400`과
+`COMMON_400`을 사용한다. 로그인 실패·취소의 외부 오류 상세는 URL에 노출하지 않고 고정 코드
+`oauth_failed`만 FE에 전달한다.
