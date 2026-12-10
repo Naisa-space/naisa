@@ -1,28 +1,39 @@
 <script setup lang="ts">
 import { PanelRightClose, PanelRightOpen } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { fetchProject } from '@/entities/project'
-import { useWorkspaceStore, type Workspace } from '@/entities/workspace'
+import { createPage, useWorkspaceStore, type Workspace } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 import { ApiClientError } from '@/shared/api'
+import { FloorPlanModal } from '@/features/register-floor-plan'
 import { LayoutCanvas } from '@/widgets/layout-canvas'
 import { WorkspaceHeader } from '@/widgets/workspace-header'
-import { ChatPanel, type PanelName, PlacementPanel, WorkspaceMenu } from '@/widgets/workspace-panel'
+import { PageList } from '@/widgets/workspace-pages'
+import {
+  ChatPanel,
+  type PanelName,
+  PlacementPanel,
+  VersionPanel,
+  WorkspaceMenu,
+} from '@/widgets/workspace-panel'
 
 const { id } = defineProps<{ id: string }>()
+const route = useRoute()
 const router = useRouter()
 const library = useWorkspaceStore()
 const editor = useLayoutEditorStore()
 const panel = ref<PanelName>('placement')
 const panelOpen = ref(true)
+const registering = ref(false)
 const state = ref<'loading' | 'ready' | 'readonly' | 'missing' | 'forbidden' | 'error'>('loading')
 
 async function open() {
-  // 새 작업이 처음 저장되어 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
+  // 같은 프로젝트의 페이지 전환에서는 편집 중인 상태를 유지한다.
   if (state.value === 'ready' && editor.workspace?.id === id) return
   await editor.flush()
+  registering.value = false
   if (id === 'new' || !/^\d+$/.test(id)) {
     state.value = 'missing'
     return
@@ -50,10 +61,11 @@ async function open() {
       name: project.name,
       createdAt: now,
       updatedAt: now,
-      rooms: [],
-      furniture: [],
+      pages: [createPage('페이지 1')],
     }
     editor.open(workspace)
+    const pageId = route.query.page
+    if (workspace.pages.some((page) => page.id === pageId)) editor.openPage(String(pageId))
     state.value = 'ready'
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
@@ -67,13 +79,18 @@ async function open() {
 }
 watch(() => id, open, { immediate: true })
 
+/** 새로고침하거나 주소를 열어도 같은 페이지가 나오게 한다. */
 watch(
-  () => editor.saveState,
-  (saveState) => {
-    if (id === 'new' && saveState === 'saved' && editor.workspace)
-      void router.replace(`/work-spaces/${editor.workspace.id}`)
+  () => editor.page?.id,
+  (page) => {
+    if (id !== 'new' && editor.workspace?.id === id && !editor.preview)
+      void router.replace({ query: { page } })
   },
 )
+// 버전 기록을 벗어나면 지금 작업으로 돌아온다.
+watch(panel, (name) => {
+  if (name !== 'history') editor.showVersion(undefined)
+})
 
 function onKeydown(event: KeyboardEvent) {
   const typing = event.target instanceof Element && event.target.closest('input, textarea, select')
@@ -105,7 +122,11 @@ onBeforeUnmount(() => {
       class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
     >
       <WorkspaceMenu v-model="panel" class="max-lg:order-3" @click="panelOpen = true" />
-      <LayoutCanvas />
+      <!-- 넓은 화면에서는 페이지 목록이 왼쪽, 좁으면 위에 놓인다. -->
+      <div class="flex min-h-0 min-w-0 max-xl:flex-col">
+        <PageList />
+        <LayoutCanvas class="flex-1" @register="registering = true" />
+      </div>
       <!-- 작은 화면에서는 아래 시트로 바뀐다. -->
       <aside class="relative border-gray200 bg-white max-lg:order-2 max-lg:border-t lg:border-l">
         <button
@@ -122,11 +143,20 @@ onBeforeUnmount(() => {
           />
         </button>
         <div v-show="panelOpen" class="max-lg:h-[42dvh] lg:h-full lg:w-panel">
-          <PlacementPanel v-if="panel === 'placement'" />
+          <PlacementPanel v-if="panel === 'placement'" @register="registering = true" />
+          <VersionPanel v-else-if="panel === 'history'" />
           <ChatPanel v-else />
         </div>
       </aside>
     </main>
+    <FloorPlanModal
+      v-if="editor.workspace && editor.page && !editor.preview"
+      :key="editor.page.id"
+      v-model:open="registering"
+      :workspace-id="editor.workspace.id"
+      :page="editor.page"
+      @complete="editor.applyFloorPlan"
+    />
   </div>
 
   <main v-else class="flex h-dvh flex-col items-center justify-center gap-4 p-6 text-center">

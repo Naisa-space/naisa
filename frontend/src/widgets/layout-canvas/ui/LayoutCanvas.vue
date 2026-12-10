@@ -14,6 +14,7 @@ interface PlanView {
   zoom: (factor: number) => void
 }
 
+const emit = defineEmits<{ register: [] }>()
 const editor = useLayoutEditorStore()
 const failed = ref(false)
 const attempt = ref(0)
@@ -58,7 +59,7 @@ watch(focusedRoom, (room, previous) => {
   if (room?.id !== previous?.id) fitAll(room)
 })
 watch(
-  () => editor.rooms.map(({ width, depth }) => `${width}x${depth}`).join(),
+  () => editor.rooms.map(({ x, z, width, depth }) => [x, z, width, depth].join(':')).join(),
   () => fitAll(focusedRoom.value),
   { flush: 'post' },
 )
@@ -100,12 +101,15 @@ function onKeydown(event: KeyboardEvent) {
     >
       <UiEmptyState
         :image="characterPlan"
-        title="새집의 방 크기를 알려 주세요"
-        description="작업 패널에 치수를 입력하면 바로 2D·3D 공간이 만들어져요."
+        title="이 집의 평면도를 등록해 주세요"
+        description="평면도 이미지가 없으면 작업 패널에 방 치수를 입력해도 돼요."
       >
-        <UiButton variant="outline" @click="editor.startWithSample"
-          >예시 평면도로 시작하기</UiButton
-        >
+        <div v-if="!editor.preview" class="flex flex-wrap justify-center gap-2">
+          <UiButton @click="emit('register')">평면도 이미지 등록</UiButton>
+          <UiButton variant="outline" @click="editor.startWithSample">
+            예시 평면도로 시작하기
+          </UiButton>
+        </div>
       </UiEmptyState>
     </div>
 

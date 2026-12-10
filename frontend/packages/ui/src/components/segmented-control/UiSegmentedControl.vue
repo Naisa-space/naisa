@@ -14,7 +14,7 @@ const model = defineModel<T>({ required: true })
       :key="option.value"
       type="button"
       :aria-pressed="model === option.value"
-      class="h-8 min-w-12 flex-1 rounded-button px-3 text-sm font-semibold whitespace-nowrap text-gray700 transition-colors hover:bg-gray100 aria-pressed:bg-evergreen aria-pressed:text-white"
+      class="h-8 min-w-12 flex-auto rounded-button px-3 text-sm font-semibold whitespace-nowrap text-gray700 transition-colors hover:bg-gray100 aria-pressed:bg-evergreen aria-pressed:text-white"
       @click="model = option.value"
     >
       {{ option.label }}

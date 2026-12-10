@@ -18,7 +18,8 @@ import {
 } from 'three'
 
 import { planBounds, WALL_THICKNESS } from '../lib/geometry'
-import type { Furniture, Workspace } from '../model/types'
+import type { Furniture, Page } from '../model/types'
+import { wallpaperOf } from '../model/wallpaper'
 import { createFurnitureModel, toWorld } from './createFurnitureModel'
 import { createWalls } from './createWalls'
 import { STATUS_TOKEN, tokenColor } from './palette'
@@ -74,7 +75,8 @@ export function disposeObject(root: Object3D) {
 export function createPlanScene({
   rooms,
   furniture,
-}: Pick<Workspace, 'rooms' | 'furniture'>): PlanScene {
+  wallpaper,
+}: Pick<Page, 'rooms' | 'furniture' | 'wallpaper'>): PlanScene {
   const scene = new Scene()
   const plan = planBounds(rooms)
   const height = Math.max(...rooms.map((room) => room.height))
@@ -109,7 +111,7 @@ export function createPlanScene({
     scene.add(floor)
   }
 
-  const walls = createWalls(rooms)
+  const walls = createWalls(rooms, tokenColor(wallpaperOf(wallpaper).token))
   scene.add(...walls)
 
   const models = new Map<string, Group>()

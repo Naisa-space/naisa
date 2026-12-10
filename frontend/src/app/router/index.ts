@@ -60,7 +60,7 @@ router.beforeEach(async (to) => {
     if (!completed && to.name !== 'signup-complete') {
       return { name: 'signup-complete', query: { next: to.fullPath } }
     }
-    if (completed && to.name === 'signup-complete') return { name: 'mypage' }
+    if (completed && to.name === 'signup-complete') return { name: 'work-spaces' }
     return true
   }
 
