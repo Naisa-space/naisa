@@ -19,9 +19,13 @@ const loginLink = computed(() => ({
   query: { next: `/work-spaces/${workspace.id}` },
 }))
 
+/** 창을 닫거나 다시 열면 바뀐다. 취소한 요청의 응답을 가려낸다. */
+let visit = 0
+
 watch(
   open,
   (opened) => {
+    visit++
     if (!opened) return
     submitted.value = false
     status.value = 'idle'
@@ -34,17 +38,21 @@ async function submit() {
   submitted.value = true
   if (!moveDate.value || status.value === 'busy') return
   status.value = 'busy'
+  const current = visit
+  const { id } = workspace
+  const cancelled = () => current !== visit || id !== workspace.id
   try {
     const shared = await createSharedWorkspace({
       name: workspace.name,
       moveDate: moveDate.value,
       // 중간에 실패해 다시 눌러도 워크스페이스가 하나만 생긴다.
-      createKey: workspace.id,
+      createKey: id,
     })
+    if (cancelled()) return
     emit('created', shared)
     open.value = false
   } catch {
-    status.value = 'failed'
+    if (!cancelled()) status.value = 'failed'
   }
 }
 </script>

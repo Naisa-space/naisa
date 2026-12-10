@@ -9,7 +9,7 @@ import {
   type ServerMessage,
   type WorkspaceSocket,
 } from '../api/workspaceSocket'
-import { appendOperations, applyOperations, type EditOperation } from '../lib/operations'
+import { appendOperations, applyOperations, diffPages, type EditOperation } from '../lib/operations'
 import type { Page } from './types'
 
 /** login: 로그인이 풀림, denied: 권한이 없어졌거나 지워짐. 둘 다 스스로 다시 연결하지 않는다. */
@@ -18,6 +18,8 @@ export type ConnectionState = 'connecting' | 'online' | 'offline' | 'login' | 'd
 export interface SyncHandlers {
   /** 서버 상태에 아직 확인받지 못한 내 편집을 얹은 결과 */
   pages(pages: Page[]): void
+  /** 다른 사람이 바꾼 내용. pages로 화면에 반영한 뒤에 알린다. */
+  remote(operations: readonly EditOperation[]): void
   state(state: ConnectionState): void
   role(role: WorkspaceRole): void
   participants(participants: Participant[], connectionId: string): void
@@ -101,17 +103,29 @@ export function createSyncSession(
     }
   }
 
-  function settle(eventId: string) {
+  /** @returns 내가 보낸 편집이었는지 */
+  function settle(eventId: string): boolean {
     const before = sent.length
     sent = sent.filter((event) => event.eventId !== eventId)
-    if (sent.length === before) return
+    if (sent.length === before) return false
     sendQueue()
     handlers.pending(hasPending())
+    return true
   }
 
   function receive(message: ServerMessage) {
     switch (message.type) {
-      case 'init':
+      case 'init': {
+        // 끊긴 동안 다른 사람이 바꾼 내용. 답을 못 받은 내 편집은 이미 저장됐을 수 있어 뺀다.
+        const missed = confirmed.length
+          ? diffPages(
+              applyOperations(
+                confirmed,
+                sent.flatMap(({ operations }) => operations),
+              ),
+              message.pages,
+            )
+          : []
         confirmed = message.pages
         connectionId = message.connectionId
         online = true
@@ -124,17 +138,21 @@ export function createSyncSession(
           handlers.pending(false)
         }
         show()
+        handlers.remote(missed)
         // 연결을 알리면 새 편집이 바로 나갈 수 있어 이전에 보낸 편집부터 다시 보낸다.
         for (const event of sent) socket?.send({ type: 'edit', ...event })
         sendQueue()
         handlers.state('online')
         if (lookingAt) socket?.send({ type: 'look', pageId: lookingAt })
         break
-      case 'edit':
+      }
+      case 'edit': {
         confirmed = applyOperations(confirmed, message.operations)
-        settle(message.eventId)
+        const mine = settle(message.eventId)
         show()
+        if (!mine) handlers.remote(message.operations)
         break
+      }
       case 'ack':
         // 다시 연결할 때 받은 상태에 이미 들어 있다.
         settle(message.eventId)

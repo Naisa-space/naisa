@@ -119,7 +119,11 @@ function connect(onEdit) {
     const socket = new WebSocket(socketUrl, { headers: { cookie, origin: url } })
     const client = { socket, received: 0, positions: new Map(), closed: false }
     socket.onerror = () => reject(new Error('연결 실패'))
-    socket.onclose = () => (client.closed = true)
+    socket.onclose = ({ code }) => {
+      client.closed = true
+      // 전체 상태를 받기 전에 닫힌 경우. 받은 뒤라면 아무 일도 없다.
+      reject(new Error(`연결이 닫힘(${code})`))
+    }
     socket.onmessage = ({ data }) => {
       const now = performance.now()
       const message = JSON.parse(data)

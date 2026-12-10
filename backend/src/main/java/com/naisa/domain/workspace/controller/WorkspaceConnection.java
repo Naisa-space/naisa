@@ -24,6 +24,7 @@ class WorkspaceConnection {
 	private final BlockingQueue<TextMessage> waiting = new ArrayBlockingQueue<>(MAX_WAITING);
 	private final Thread sender;
 	private volatile String pageId;
+	private volatile boolean closing;
 
 	WorkspaceConnection(WebSocketSession session, Visitor visitor, ProjectRole role) {
 		this.session = session;
@@ -54,12 +55,14 @@ class WorkspaceConnection {
 	}
 
 	void send(TextMessage message) {
-		if (!waiting.offer(message)) {
+		if (!closing && !waiting.offer(message)) {
 			close(CloseStatus.SESSION_NOT_RELIABLE);
 		}
 	}
 
+	/** 부른 뒤로는 밀려 있던 메시지도 보내지 않는다. */
 	void close(CloseStatus status) {
+		closing = true;
 		// 닫는 동안 다른 편집이 기다리지 않도록 따로 실행한다.
 		Thread.startVirtualThread(() -> {
 			try {
@@ -78,7 +81,10 @@ class WorkspaceConnection {
 	private void sendWaiting() {
 		try {
 			while (true) {
-				session.sendMessage(waiting.take());
+				TextMessage message = waiting.take();
+				if (!closing) {
+					session.sendMessage(message);
+				}
 			}
 		}
 		catch (InterruptedException stopped) {

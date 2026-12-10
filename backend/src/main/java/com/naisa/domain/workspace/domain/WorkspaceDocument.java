@@ -20,8 +20,11 @@ import tools.jackson.databind.type.LogicalType;
 public class WorkspaceDocument {
 
 	private static final int MAX_PAGES = 50;
+	/** 페이지를 복제하면 통째로 한 메시지에 담기므로 메시지 상한(262,144자)보다 작게 둔다. */
+	private static final int MAX_PAGE_LENGTH = 220_000;
 	private static final JsonMapper MAPPER = JsonMapper.builder()
 		.enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+		.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
 		.disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
 		.withCoercionConfig(LogicalType.Textual, config -> config
 			.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
@@ -144,6 +147,9 @@ public class WorkspaceDocument {
 		}
 		catch (JacksonException exception) {
 			throw new InvalidEditException("페이지 형식이 올바르지 않습니다.", exception);
+		}
+		if (MAPPER.writeValueAsString(page).length() > MAX_PAGE_LENGTH) {
+			throw new InvalidEditException("한 페이지에 담을 수 있는 양을 넘었습니다.");
 		}
 	}
 

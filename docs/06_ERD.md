@@ -232,7 +232,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 #### `edit_event` — 편집 이벤트 (구현)
 
-다시 보낸 편집을 한 번만 반영하기 위한 기록이며 프로젝트마다 최근 1,000개만 남긴다. 실행 취소는 화면이 반대 편집을 보내는 방식이라 서버에 `UNDO` 같은 종류를 따로 두지 않는다.
+다시 보낸 편집을 한 번만 반영하기 위한 기록이다. 행은 30일 동안 남기고 매일 새벽 4시에 지운다. `delta`는 프로젝트마다 최근 1,000개만 남긴다. 실행 취소는 화면이 반대 편집을 보내는 방식이라 서버에 `UNDO` 같은 종류를 따로 두지 않는다.
 
 | 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- |
@@ -241,8 +241,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `seq` | `BIGINT UNSIGNED` | NOT NULL | UK 구성 | 프로젝트 내 순번 |
 | `command_id` | `CHAR(36)` | NOT NULL | UK 구성 | 화면이 만든 편집 ID(`eventId`) |
 | `actor_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 편집한 사용자 |
-| `delta` | `MEDIUMTEXT` | NOT NULL | — | [공동 편집 계약](07_API_SPEC.md)의 `operations` JSON |
-| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각 |
+| `delta` | `MEDIUMTEXT` | NULL | — | [공동 편집 계약](07_API_SPEC.md)의 `operations` JSON. 오래된 편집은 비운다 |
+| `created_at` | `DATETIME(3)` | NOT NULL | INDEX | 저장 시각 |
 
 제약: `UK(project_id, seq)`, `UK(project_id, command_id)`.
 

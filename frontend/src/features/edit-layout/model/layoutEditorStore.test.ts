@@ -314,6 +314,89 @@ describe('함께 편집', () => {
     expect(editor.furniture[0]!.x).toBe(first!.x + 100)
   })
 
+  const otherSets = (seq: number, value: Record<string, unknown>) =>
+    socket.handlers!.message({
+      type: 'edit',
+      seq,
+      eventId: `other-${seq}`,
+      operations: [{ type: 'set', target: 'page', pageId: home.id, value }],
+    })
+  const confirmMine = (seq: number) => {
+    const edit = socket.sent.filter((message) => message.type === 'edit').at(-1)!
+    socket.handlers!.message({ ...edit, seq })
+  }
+
+  it('내가 바꾼 속성을 다른 사람이 다시 바꾸면 실행 취소로 덮지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    confirmMine(1)
+    otherSets(2, { wallpaper: 'sky' })
+    expect(editor.canUndo).toBe(false)
+    editor.undo()
+    expect(editor.page!.wallpaper).toBe('sky')
+
+    editor.setWallpaper('blush')
+    editor.undo()
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('되돌린 속성을 다른 사람이 바꾸면 다시 실행으로 덮지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    confirmMine(1)
+    editor.undo()
+    await vi.advanceTimersByTimeAsync(100)
+    confirmMine(2)
+    otherSets(3, { wallpaper: 'sky' })
+    expect(editor.canRedo).toBe(false)
+    editor.redo()
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('저장을 기다리는 동안 다른 사람이 먼저 바꾼 값은 실행 취소하면 나온다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    otherSets(1, { wallpaper: 'sky' })
+    expect(editor.page!.wallpaper).toBe('sand')
+    confirmMine(2)
+    editor.undo()
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('연결돼 있어도 저장했다는 답을 받기 전에는 떠날 때 알린다', async () => {
+    const editor = await join()
+    expect(editor.hasUnsent).toBe(false)
+    editor.setWallpaper('sand')
+    expect(editor.connection).toBe('online')
+    expect(editor.hasUnsent).toBe(true)
+    confirmMine(1)
+    expect(editor.hasUnsent).toBe(false)
+  })
+
+  it('서버로 옮기는 동안에는 편집을 막는다', async () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.startWithSample()
+    const before = editor.pages
+    editor.locked = true
+    editor.setWallpaper('sky')
+    expect(editor.pages).toBe(before)
+
+    const opened = editor.openShared(project, before)
+    editor.addPage()
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [createPage('페이지 1')],
+    })
+    await opened
+    expect(editor.pages).toEqual(before)
+    editor.setWallpaper('sky')
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
   it('서버에 저장하고 이 브라우저의 보관함에는 남기지 않는다', async () => {
     const editor = await join()
     editor.setWallpaper('sand')

@@ -1,7 +1,10 @@
 package com.naisa.domain.workspace.domain;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * 저장할 수 있는 페이지의 형식. 길이와 좌표는 mm다.
@@ -19,8 +22,10 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		requireId(id);
 		requireText(name, 30);
 		require(wallpaper != null && WALLPAPERS.contains(wallpaper), "벽지");
-		require(rooms != null && rooms.size() <= MAX_ROOMS, "방 개수");
-		require(furniture != null && furniture.size() <= MAX_FURNITURE, "가구 개수");
+		requireItems(rooms, MAX_ROOMS, "방 목록");
+		requireItems(furniture, MAX_FURNITURE, "가구 목록");
+		requireUnique(rooms, Room::id);
+		requireUnique(furniture, Furniture::id);
 	}
 
 	record FloorPlan(String imageId, Double width, Double depth) {
@@ -43,7 +48,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requireLength(height);
 			requirePosition(x);
 			requirePosition(z);
-			require(openings != null && openings.size() <= 50, "문과 창 개수");
+			requireItems(openings, 50, "문과 창 목록");
 		}
 	}
 
@@ -82,6 +87,15 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requirePosition(z);
 			require(rotation != null && ROTATIONS.contains(rotation), "회전");
 		}
+	}
+
+	private static void requireItems(List<?> items, int max, String field) {
+		require(items != null && items.size() <= max && items.stream().noneMatch(Objects::isNull), field);
+	}
+
+	/** ID가 겹치면 서버는 첫 항목만, 화면은 모두 바꿔 서로 달라진다. */
+	private static <T> void requireUnique(List<T> items, Function<T, String> id) {
+		require(new HashSet<>(items.stream().map(id).toList()).size() == items.size(), "ID");
 	}
 
 	private static void requireId(String id) {

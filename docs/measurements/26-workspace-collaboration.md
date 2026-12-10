@@ -54,7 +54,7 @@
 - 연결이 끊긴 동안 두 사람이 고친 내용이 복구한 뒤 모두 남았다.
 - 서버를 다시 켜 로그인이 풀려도, 새 탭에서 로그인하면 남은 편집이 저장됐다.
 - 편집 중 보기 전용으로 바뀌면 그 편집을 되돌리고 입력을 막았다.
-- 편집하지 않는 사람의 권한 회수는 한 번 쟀을 때 19.5초 뒤에 화면에 나타났다. 20초마다 권한을 확인하기 때문이다.
+- 편집하지 않는 사람의 권한 회수는 한 번 쟀을 때 19.5초 뒤에 화면에 나타났다. 20초마다 권한을 확인하기 때문이다. 이후 확인 주체를 화면의 신호에서 서버로 바꿨고, 다시 한 번 쟀을 때는 12.2초였다.
 
 ## 사용한 도구
 
@@ -70,13 +70,15 @@
 
 ## 측정 방법
 
-시험용 backend는 카카오 로그인 대신 `/test/login/{userId}`로 로그인한다. 이 경로는 테스트 소스에만 있어 배포되지 않는다.
+시험용 backend는 카카오 로그인 대신 `/test/login/{userId}`로 로그인한다. 이 경로는 테스트 소스에만 있어 배포되지 않는다. 두 서버는 계속 실행되므로 터미널 세 개에서 차례로 실행한다.
 
 ```bash
-# backend/
+# 터미널 1: backend/
 ./gradlew bootTestRun --args="--spring.profiles.active=test --naisa.frontend-base-url=http://localhost:4173 --spring.sql.init.data-locations=classpath:collaboration-users.sql"
-# frontend/
+# 터미널 2: frontend/
 npx vite build && npx vite preview
+
+# 터미널 3: frontend/
 node tools/measure/collaboration.mjs http://localhost:4173 http://localhost:8080 50
 ```
 

@@ -1,10 +1,13 @@
 package com.naisa.domain.workspace.repository;
 
+import java.time.LocalDateTime;
+
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface EditEventRepository {
@@ -19,8 +22,11 @@ public interface EditEventRepository {
 	int insert(@Param("projectId") Long projectId, @Param("seq") long seq, @Param("commandId") String commandId,
 		@Param("actorId") Long actorId, @Param("delta") String delta);
 
-	@Delete("DELETE FROM edit_event WHERE project_id = #{projectId} AND seq <= #{seq}")
-	int deleteThrough(@Param("projectId") Long projectId, @Param("seq") long seq);
+	@Update("UPDATE edit_event SET delta = NULL WHERE project_id = #{projectId} AND seq = #{seq}")
+	int clearDelta(@Param("projectId") Long projectId, @Param("seq") long seq);
+
+	@Delete("DELETE FROM edit_event WHERE created_at < #{time}")
+	int deleteBefore(@Param("time") LocalDateTime time);
 
 	@Select("SELECT COUNT(*) FROM edit_event WHERE project_id = #{projectId}")
 	long count(@Param("projectId") Long projectId);

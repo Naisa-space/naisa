@@ -14,10 +14,11 @@ CREATE TABLE edit_event (
     seq BIGINT UNSIGNED NOT NULL,
     command_id CHAR(36) NOT NULL,
     actor_id BIGINT UNSIGNED NOT NULL,
-    delta MEDIUMTEXT NOT NULL,
+    delta MEDIUMTEXT NULL,
     created_at DATETIME(3) NOT NULL,
     CONSTRAINT uk_edit_event_project_seq UNIQUE (project_id, seq),
     CONSTRAINT uk_edit_event_project_command UNIQUE (project_id, command_id),
+    INDEX idx_edit_event_created (created_at),
     CONSTRAINT fk_edit_event_project FOREIGN KEY (project_id) REFERENCES move_project (id),
     CONSTRAINT fk_edit_event_actor FOREIGN KEY (actor_id) REFERENCES app_user (id)
 ) DEFAULT CHARACTER SET utf8mb4;

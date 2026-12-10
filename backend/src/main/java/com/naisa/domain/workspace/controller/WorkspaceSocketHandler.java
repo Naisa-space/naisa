@@ -11,6 +11,7 @@ import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -47,6 +48,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 	private static final int MAX_OPERATIONS = 2_000;
 	/** 화면은 20초마다 신호를 보낸다. 세 번 놓치면 끊긴 것으로 본다. */
 	private static final long IDLE_TIMEOUT_MS = 60_000;
+	private static final long ACCESS_CHECK_MS = 20_000;
 
 	private final WorkspaceDocumentService documentService;
 	private final ObjectMapper objectMapper;
@@ -117,7 +119,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 			switch (request.type()) {
 				case edit -> edit(connection, request, room.values());
 				case look -> look(connection, request);
-				case ping -> ping(connection);
+				case ping -> connection.send(message(new Pong()));
 			}
 		});
 	}
@@ -164,18 +166,22 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 	}
 
 	/** 편집하지 않는 사람도 권한이 바뀌면 여기서 끊는다. 권한이 남아 있으면 다시 연결해 새 역할을 받는다. */
-	private void ping(WorkspaceConnection connection) {
+	@Scheduled(fixedDelay = ACCESS_CHECK_MS, initialDelay = ACCESS_CHECK_MS)
+	void checkAccess() {
+		for (Long projectId : rooms.keySet()) {
+			inRoom(projectId, () -> rooms.getOrDefault(projectId, Map.of()).values().stream()
+				.filter(connection -> !hasSameRole(connection))
+				.forEach(connection -> connection.close(ACCESS_LOST)));
+		}
+	}
+
+	private boolean hasSameRole(WorkspaceConnection connection) {
+		Visitor visitor = connection.visitor();
 		try {
-			ProjectRole role = documentService.requireAccess(connection.visitor().projectId(),
-				connection.visitor().userId());
-			if (role != connection.role()) {
-				connection.close(ACCESS_LOST);
-				return;
-			}
-			connection.send(message(new Pong()));
+			return documentService.requireAccess(visitor.projectId(), visitor.userId()) == connection.role();
 		}
 		catch (BusinessException exception) {
-			connection.close(ACCESS_LOST);
+			return false;
 		}
 	}
 

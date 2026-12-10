@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +43,7 @@ import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.workspace.repository.EditEventRepository;
 import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository;
+import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -53,6 +55,10 @@ class WorkspaceSocketIntegrationTest {
 	private int port;
 	@Autowired
 	private ObjectMapper objectMapper;
+	@Autowired
+	private WorkspaceSocketHandler handler;
+	@Autowired
+	private WorkspaceDocumentService documentService;
 	@Autowired
 	private ProjectService projectService;
 	@Autowired
@@ -127,6 +133,39 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void appliesResentEditOnlyOnceEvenAfterManyEdits() throws Exception {
+		Client client = connect(owner);
+		UUID eventId = UUID.randomUUID();
+		client.edit(eventId, wallpaper(client, "sky"));
+		client.next("edit");
+		for (int count = 0; count < 1_001; count++) {
+			client.edit(UUID.randomUUID(), wallpaper(client, "sand"));
+			client.next("edit");
+		}
+
+		client.edit(eventId, wallpaper(client, "sky"));
+
+		client.next("ack");
+		assertThat(connect(owner).init.get("pages").get(0).get("wallpaper").stringValue()).isEqualTo("sand");
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM edit_event WHERE delta IS NOT NULL", Long.class))
+			.isEqualTo(1_000);
+	}
+
+	@Test
+	void deletesOnlyOldEvents() throws Exception {
+		Client client = connect(owner);
+		for (String wallpaper : List.of("sky", "sand")) {
+			client.edit(UUID.randomUUID(), wallpaper(client, wallpaper));
+			client.next("edit");
+		}
+		jdbcTemplate.update("UPDATE edit_event SET created_at = ? WHERE seq = 1", LocalDateTime.now().minusDays(31));
+
+		documentService.deleteOldEvents();
+
+		assertThat(eventRepository.count(projectId)).isEqualTo(1);
+	}
+
+	@Test
 	void rejectsInvalidEditWithoutChangingAnything() throws Exception {
 		Client client = connect(owner);
 
@@ -191,7 +230,7 @@ class WorkspaceSocketIntegrationTest {
 		projectMemberRepository.deleteAll();
 
 		editor.edit(UUID.randomUUID(), wallpaper(editor, "sky"));
-		idle.send("{\"type\":\"ping\"}");
+		handler.checkAccess();
 
 		assertThat(editor.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
 		assertThat(idle.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
@@ -205,7 +244,7 @@ class WorkspaceSocketIntegrationTest {
 		projectMemberRepository.deleteAll();
 		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
 
-		client.send("{\"type\":\"ping\"}");
+		handler.checkAccess();
 
 		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
 		assertThat(connect(member).init.get("role").stringValue()).isEqualTo("VIEWER");

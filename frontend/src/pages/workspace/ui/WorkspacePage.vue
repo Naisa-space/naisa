@@ -2,7 +2,13 @@
 import { PanelRightClose, PanelRightOpen } from '@lucide/vue'
 import { UiAlert, UiButton } from '@naisa/ui'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  type RouteLocationNormalized,
+  useRoute,
+  useRouter,
+} from 'vue-router'
 
 import {
   fetchSharedWorkspace,
@@ -38,10 +44,16 @@ const moveFailed = ref(false)
 const state = ref<'loading' | 'ready' | 'missing' | 'login' | 'error'>('loading')
 const loginLink = computed(() => ({ path: '/login', query: { next: `/work-spaces/${id}` } }))
 
+/** 다른 작업을 열거나 화면을 떠나면 바뀐다. 늦게 온 응답이 지금 작업을 바꾸지 않게 한다. */
+let visit = 0
+let unmounted = false
+
 async function open() {
+  const current = ++visit
   // 새 작업이 처음 저장되어 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
   if (state.value === 'ready' && editor.workspace?.id === id) return
   await editor.flush()
+  if (current !== visit) return
   registering.value = false
   if (id === 'new') {
     editor.openNew()
@@ -50,6 +62,7 @@ async function open() {
   }
   if (isSharedId(id)) return openShared()
   await library.load()
+  if (current !== visit) return
   const target = library.items.find((item) => item.id === id)
   if (library.status === 'error') state.value = 'error'
   else if (!target) state.value = 'missing'
@@ -65,16 +78,18 @@ function openPage(pageId: unknown) {
 }
 
 async function openShared() {
-  const requested = id
+  const current = visit
   const pageId = route.query.page
   state.value = 'loading'
   try {
-    const opened = await editor.openShared(await fetchSharedWorkspace(requested))
-    if (id !== requested) return
+    const shared = await fetchSharedWorkspace(id)
+    if (current !== visit) return
+    const opened = await editor.openShared(shared)
+    if (current !== visit) return
     if (opened) openPage(pageId)
     state.value = opened ? 'ready' : editor.connection === 'login' ? 'login' : 'missing'
   } catch (error) {
-    if (id !== requested) return
+    if (current !== visit) return
     const status = error instanceof ApiClientError ? error.status : undefined
     if (status === 401) state.value = 'login'
     else state.value = status === 403 || status === 404 ? 'missing' : 'error'
@@ -86,15 +101,22 @@ async function moveToServer(shared: SharedWorkspace) {
   const source = editor.workspace
   if (!source) return
   const pageId = editor.page?.id
+  const left = () => unmounted || editor.workspace?.id !== source.id
   moveFailed.value = false
-  await editor.flush()
+  // 옮기는 동안 고친 내용이 빠지지 않도록 다 옮길 때까지 편집을 막는다.
+  editor.locked = true
   try {
+    await editor.flush()
     await library.copyRecords(source.id, String(shared.id))
   } catch {
+    if (left()) return
+    editor.locked = false
     moveFailed.value = true
     return
   }
+  if (left()) return
   const opened = await editor.openShared(shared, source.pages)
+  if (editor.shared?.id !== shared.id) return
   if (!opened) {
     editor.open(source)
     moveFailed.value = true
@@ -151,11 +173,29 @@ function resume() {
 function warnUnsent(event: BeforeUnloadEvent) {
   if (editor.hasUnsent) event.preventDefault()
 }
-onBeforeRouteLeave(
-  () =>
+const LEAVE_WAIT = 2_000
+/** 연결돼 있으면 방금 한 편집이 저장될 때까지 잠깐 기다리고, 그래도 남으면 물어본다. */
+async function confirmLeave(to: RouteLocationNormalized) {
+  if (to.params.id === editor.workspace?.id) return true
+  if (editor.hasUnsent && editor.connection === 'online') {
+    void editor.flush()
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        stop()
+        clearTimeout(timer)
+        resolve()
+      }
+      const stop = watch(() => editor.hasUnsent && editor.connection === 'online', finish)
+      const timer = setTimeout(finish, LEAVE_WAIT)
+    })
+  }
+  return (
     !editor.hasUnsent ||
-    window.confirm('아직 서버에 저장하지 못한 작업이 있어요. 나가면 사라져요. 나갈까요?'),
-)
+    window.confirm('아직 서버에 저장하지 못한 작업이 있어요. 나가면 사라져요. 나갈까요?')
+  )
+}
+onBeforeRouteLeave(confirmLeave)
+onBeforeRouteUpdate(confirmLeave)
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
@@ -165,6 +205,8 @@ onMounted(() => {
   window.addEventListener('focus', resume)
 })
 onBeforeUnmount(() => {
+  visit++
+  unmounted = true
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flush)
   window.removeEventListener('beforeunload', warnUnsent)
@@ -242,7 +284,11 @@ onBeforeUnmount(() => {
         </button>
         <div v-show="panelOpen" class="max-lg:h-[42dvh] lg:h-full lg:w-panel">
           <!-- 보기 권한이면 입력과 버튼을 한꺼번에 막는다. -->
-          <fieldset v-if="panel === 'placement'" :disabled="editor.isViewer" class="h-full min-w-0">
+          <fieldset
+            v-if="panel === 'placement'"
+            :disabled="editor.isViewer || editor.locked"
+            class="h-full min-w-0"
+          >
             <PlacementPanel @register="registering = true" />
           </fieldset>
           <VersionPanel v-else-if="panel === 'history'" />

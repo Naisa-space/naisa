@@ -1,7 +1,9 @@
 package com.naisa.domain.workspace.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,8 +27,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WorkspaceDocumentService {
 
-	/** 다시 연결한 사람이 보낸 편집의 중복을 가릴 만큼만 남긴다. */
-	private static final int KEPT_EVENTS = 1_000;
+	/** 편집 내용은 최근 것만 남긴다. */
+	private static final int KEPT_DELTAS = 1_000;
+	/** 오래 끊겼던 화면이 다시 보낸 편집도 가려내도록 편집 ID는 더 오래 남긴다. */
+	private static final int KEPT_EVENT_DAYS = 30;
 
 	private final ProjectService projectService;
 	private final WorkspaceDocumentRepository documentRepository;
@@ -64,10 +68,13 @@ public class WorkspaceDocumentService {
 		long seq = stored.seq() + 1;
 		documentRepository.update(projectId, seq, document.toJson());
 		eventRepository.insert(projectId, seq, commandId, userId, objectMapper.writeValueAsString(operations));
-		if (seq > KEPT_EVENTS) {
-			eventRepository.deleteThrough(projectId, seq - KEPT_EVENTS);
-		}
+		eventRepository.clearDelta(projectId, seq - KEPT_DELTAS);
 		return new EditResult(seq, true);
+	}
+
+	@Scheduled(cron = "0 0 4 * * *")
+	public void deleteOldEvents() {
+		eventRepository.deleteBefore(LocalDateTime.now().minusDays(KEPT_EVENT_DAYS));
 	}
 
 	private StoredDocument load(Long projectId) {

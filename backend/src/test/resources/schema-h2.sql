@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS edit_event (
     seq BIGINT NOT NULL,
     command_id CHAR(36) NOT NULL,
     actor_id BIGINT NOT NULL,
-    delta CLOB NOT NULL,
+    delta CLOB,
     created_at TIMESTAMP(3) NOT NULL,
     CONSTRAINT uk_edit_event_project_seq UNIQUE (project_id, seq),
     CONSTRAINT uk_edit_event_project_command UNIQUE (project_id, command_id),

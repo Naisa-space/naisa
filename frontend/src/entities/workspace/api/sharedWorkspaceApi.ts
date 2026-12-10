@@ -20,11 +20,15 @@ export const isSharedId = (id: string) => /^\d+$/.test(id)
 const csrf = async () => ({ headers: { 'X-XSRF-TOKEN': await getCsrfToken() } })
 
 export async function fetchSharedWorkspaces(): Promise<SharedWorkspace[]> {
-  const { data } = await apiClient.get<ApiSuccessResponse<{ content: SharedWorkspace[] }>>(
-    '/projects',
-    { params: { size: 100 } },
-  )
-  return data.data.content
+  const found: SharedWorkspace[] = []
+  for (let page = 0, totalPages = 1; page < totalPages; page++) {
+    const { data } = await apiClient.get<
+      ApiSuccessResponse<{ content: SharedWorkspace[]; totalPages: number }>
+    >('/projects', { params: { page, size: 100 } })
+    found.push(...data.data.content)
+    totalPages = data.data.totalPages
+  }
+  return found
 }
 
 export async function fetchSharedWorkspace(id: string): Promise<SharedWorkspace> {

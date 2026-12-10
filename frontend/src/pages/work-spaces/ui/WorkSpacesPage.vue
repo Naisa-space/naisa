@@ -25,7 +25,9 @@ const ROLE_LABEL = { OWNER: '소유자', EDITOR: '편집 가능', VIEWER: '보�
 
 async function loadShared() {
   sharedFailed.value = false
-  if ((await auth.checkAuth()) !== 'authenticated' || !auth.user?.signupCompleted) return
+  const status = await auth.checkAuth()
+  sharedFailed.value = status === 'error'
+  if (status !== 'authenticated' || !auth.user?.signupCompleted) return
   try {
     shared.value = await fetchSharedWorkspaces()
   } catch {
@@ -59,7 +61,7 @@ async function remove() {
     <div class="flex flex-wrap items-center justify-between gap-4">
       <h1 class="text-black-h1">내 워크스페이스</h1>
       <RouterLink
-        v-if="library.sorted.length || shared.length"
+        v-if="library.sorted.length || shared.length || sharedFailed"
         to="/work-spaces/new"
         class="btn btn-md btn-evergreen-primary"
       >
@@ -79,7 +81,7 @@ async function remove() {
     </UiAlert>
 
     <UiEmptyState
-      v-else-if="!library.sorted.length && !shared.length"
+      v-else-if="!library.sorted.length && !shared.length && !sharedFailed"
       class="py-20"
       :image="characterPlan"
       :image-height="160"

@@ -72,6 +72,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const others = shallowRef<Participant[]>([])
   /** 서버가 받지 않은 편집을 되돌렸음을 알린다. */
   const rejected = ref(false)
+  /** 서버로 옮기거나 서버의 배치를 받는 동안에는 편집이 사라지지 않도록 막는다. */
+  const locked = ref(false)
   let session: SyncSession | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 이번에 처음 고치기 전의 상태. 지난 작업을 버전으로 남기는 데 쓴다. */
@@ -94,14 +96,15 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       : new Map<string, never>(),
   )
   const isViewer = computed(() => shared.value?.role === 'VIEWER')
-  const readOnly = computed(() => !!preview.value || isViewer.value)
+  const readOnly = computed(() => !!preview.value || isViewer.value || locked.value)
   const canUndo = computed(() => !readOnly.value && past.value.some(({ undo }) => undo.length))
-  const canRedo = computed(() => !readOnly.value && future.value.length > 0)
+  const canRedo = computed(() => !readOnly.value && future.value.some(({ redo }) => redo.length))
 
   function reset(next: Workspace, state: SaveState) {
     clearTimeout(timer)
     timer = undefined
     leave()
+    locked.value = false
     workspace.value = next
     preview.value = undefined
     pageId.value = next.pages[0]?.id ?? ''
@@ -138,6 +141,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const { id, name, createdAt, updatedAt } = target
     reset({ id: String(id), name, createdAt, updatedAt, pages: [] }, 'saved')
     shared.value = target
+    locked.value = true
     connection.value = 'connecting'
     return new Promise((resolve) => {
       let received = false
@@ -153,9 +157,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
           if (!next.some((item) => item.id === pageId.value)) pageId.value = next[0]?.id ?? ''
           dropMissing()
         },
+        remote: keepRemote,
         state(next) {
           connection.value = next
           if (next === 'online') {
+            locked.value = false
             if (upload) {
               update({ pages: upload })
               upload = undefined
@@ -251,6 +257,48 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       redo: appendOperations(step.redo, operations),
     }
     past.value = [...past.value.slice(0, -1), recorded]
+  }
+
+  /**
+   * 다른 사람이 바꾼 속성은 실행 취소와 다시 실행에서 빼서 오래된 값으로 덮지 않는다.
+   * 아직 저장되지 않은 내 편집이 그 위에 남아 있으면, 되돌렸을 때 다른 사람의 값이 나오게 한다.
+   */
+  function keepRemote(operations: readonly EditOperation[]) {
+    for (const operation of operations) {
+      if (operation.type !== 'set') continue
+      const isSame = (other: EditOperation) =>
+        other.target === operation.target &&
+        other.pageId === operation.pageId &&
+        other.id === operation.id
+      const shown = workspace.value?.pages.find(({ id }) => id === operation.pageId)
+      const item =
+        operation.target === 'page'
+          ? shown
+          : shown?.[operation.target === 'room' ? 'rooms' : 'furniture'].find(
+              ({ id }) => id === operation.id,
+            )
+      for (const [key, value] of Object.entries(operation.value)) {
+        const current = (item as Record<string, unknown> | undefined)?.[key] ?? null
+        const covered = JSON.stringify(current) !== JSON.stringify(value)
+        const rewrite = (list: EditOperation[], replace: boolean) =>
+          list.flatMap((own): EditOperation[] => {
+            if (own.type !== 'set' || !isSame(own) || !(key in own.value)) return [own]
+            const { [key]: _, ...rest } = own.value
+            const next = replace ? { ...rest, [key]: value } : rest
+            return Object.keys(next).length ? [{ ...own, value: next }] : []
+          })
+        if (covered) {
+          past.value = past.value.map((step) => ({ ...step, undo: rewrite(step.undo, true) }))
+          continue
+        }
+        for (const steps of [past, future])
+          steps.value = steps.value.map((step) => ({
+            ...step,
+            undo: rewrite(step.undo, false),
+            redo: rewrite(step.redo, false),
+          }))
+      }
+    }
   }
 
   const replacePage = (id: string | undefined, values: Partial<Page>) =>
@@ -456,10 +504,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (timer !== undefined) await save()
   }
   const reconnect = () => session?.reconnect()
-  /** 지금 떠나면 서버에 저장되지 않는 편집이 있는지 */
-  const hasUnsent = computed(
-    () => !!shared.value && saveState.value === 'saving' && connection.value !== 'online',
-  )
+  /** 서버가 저장했다고 아직 답하지 않은 편집이 있는지. 연결이 끊긴 것은 늦게 알 수 있어 답만 믿는다. */
+  const hasUnsent = computed(() => !!shared.value && saveState.value === 'saving')
 
   return {
     workspace,
@@ -482,6 +528,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     connection,
     others,
     rejected,
+    locked,
     hasUnsent,
     open,
     openShared,

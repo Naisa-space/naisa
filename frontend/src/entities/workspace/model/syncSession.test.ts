@@ -76,6 +76,7 @@ function join(server: ReturnType<typeof createServer>) {
     states: [] as string[],
     pending: false,
     rejected: 0,
+    remote: [] as EditOperation[],
     edit(change: (page: Page) => Page) {
       const next = client.pages.map((page, index) => (index ? page : change(page)))
       const operations: EditOperation[] = diffPages(client.pages, next)
@@ -88,6 +89,7 @@ function join(server: ReturnType<typeof createServer>) {
     '1',
     {
       pages: (pages) => (client.pages = pages),
+      remote: (operations) => client.remote.push(...operations),
       state: (state) => client.states.push(state),
       role: () => undefined,
       participants: () => undefined,
@@ -182,6 +184,29 @@ describe('공동 편집', () => {
     expect(a.pending).toBe(false)
   })
 
+  it('끊긴 동안 다른 사람이 바꾼 내용만 다시 연결할 때 알린다', async () => {
+    const server = createServer([createPage('페이지 1')])
+    const a = join(server)
+    await settle()
+    server.mute = true
+    a.edit((page) => ({ ...page, name: '답을 못 받은 편집' }))
+    await vi.advanceTimersByTimeAsync(200)
+    server.mute = false
+    const b = join(server)
+    await vi.advanceTimersByTimeAsync(100)
+    a.remote.length = 0
+    server.mute = true
+    b.edit((page) => ({ ...page, wallpaper: 'sand' }))
+    await vi.advanceTimersByTimeAsync(200)
+    server.mute = false
+    server.dropAll()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(a.remote).toEqual([
+      { type: 'set', target: 'page', pageId: server.pages[0]!.id, value: { wallpaper: 'sand' } },
+    ])
+    expect(a.pages).toEqual(server.pages)
+  })
+
   it('서버가 받지 않은 편집은 되돌리고 알린다', async () => {
     const server = createServer([createPage('페이지 1')])
     const a = join(server)
@@ -243,6 +268,7 @@ describe('공동 편집', () => {
       '1',
       {
         pages: () => undefined,
+        remote: () => undefined,
         state: (state) => {
           if (state !== 'online') return
           const next = server.pages.map((page) => ({ ...page, name: '옮긴 페이지' }))
