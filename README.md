@@ -66,13 +66,14 @@ $env:FRONTEND_BASE_URL = 'http://localhost:5173'
 - 전체 빌드·테스트: `.\gradlew.bat build`
 - DB 없이 기동 확인: `.\gradlew.bat bootRun --args="--spring.profiles.active=test"`
 
-회원 데이터는 MyBatis로 저장합니다. 첫 기동 시 `schema-mysql.sql`이 `app_user`와
-`oauth_identity` 테이블을 생성하고, 테스트에서는 H2용 SQL을 사용합니다. 기존 JPA로 생성된
-MySQL 테이블은 자동 변경되지 않으므로 전환 전 백업과 컬럼·유일 제약·`subject` 정렬 규칙을
-확인하세요. 운영 환경의 스키마 변경 절차는 별도 마이그레이션 도구 선정 후 확정합니다.
+회원 데이터는 MyBatis로 저장하고, MySQL 스키마는 Flyway가
+`backend/src/main/resources/db/migration`의 버전 순서로 자동 반영합니다. 기존 비어 있지 않은 DB는
+버전 1을 기준점으로 등록한 뒤 이후 마이그레이션을 적용하며, 테스트에서는 H2용 SQL을 사용합니다.
+기존 JPA로 생성된 MySQL 테이블을 전환할 때는 먼저 백업하고 컬럼·유일 제약·`subject` 정렬 규칙을
+확인하세요.
 
-기존 회원 DB를 업데이트할 때는 백업 후 `backend/src/main/resources/db/migration/V2__signup_completion.sql`을
-한 번 적용하세요. 기존 회원은 가입 완료로 이관되고, 이후 카카오로 처음 로그인한 회원은 표시 이름을
+기존 회원 DB는 애플리케이션 시작 시 `V2__signup_completion.sql`이 자동 적용됩니다. 기존 회원은 가입 완료로
+이관되고, 이후 카카오로 처음 로그인한 회원은 표시 이름을
 확인하는 `/signup/complete` 화면에서 가입을 마쳐야 `/mypage` 등 서비스 API를 이용할 수 있습니다.
 카카오 동의항목은 `profile_nickname`과 `account_email`만 활성화·요청합니다. 두 값 중 하나라도
 제공되지 않으면 로그인을 완료하지 않습니다. 이메일로 계정을 합치지 않습니다.

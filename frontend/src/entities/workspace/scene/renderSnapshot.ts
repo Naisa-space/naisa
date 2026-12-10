@@ -1,6 +1,6 @@
 import { type Box3, OrthographicCamera, PCFShadowMap, Vector3, WebGLRenderer } from 'three'
 
-import type { Workspace } from '../model/types'
+import type { Page } from '../model/types'
 import { createPlanScene } from './createPlanScene'
 
 export type SnapshotView = 'diagonal' | 'left' | 'right' | 'back' | 'front' | 'top'
@@ -50,16 +50,16 @@ function fitCamera(camera: OrthographicCamera, bounds: Box3, aspect: number) {
 /** 저장된 배치를 정해진 시점에서 그려 canvas에 옮긴다. */
 export function renderSnapshot(
   canvas: HTMLCanvasElement,
-  workspace: Pick<Workspace, 'rooms' | 'furniture'>,
+  page: Pick<Page, 'rooms' | 'furniture' | 'wallpaper'>,
   view: SnapshotView,
 ) {
   const ratio = Math.min(window.devicePixelRatio, 2)
   const width = Math.round(canvas.clientWidth * ratio)
   const height = Math.round(canvas.clientHeight * ratio)
-  if (!width || !height || !workspace.rooms.length) return
+  if (!width || !height || !page.rooms.length) return
 
   const renderer = getRenderer()
-  const plan = createPlanScene(workspace)
+  const plan = createPlanScene(page)
   const center = plan.bounds.getCenter(new Vector3())
   const direction = new Vector3(...DIRECTION[view]).normalize()
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200)

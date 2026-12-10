@@ -1,1 +1,1 @@
-export type PanelName = 'placement' | 'chat'
+export type PanelName = 'placement' | 'history' | 'chat'

@@ -1,4 +1,4 @@
-import type { Furniture, Room, Size, Workspace } from '../model/types'
+import type { Furniture, Page, Room, Size } from '../model/types'
 
 export const WALL_THICKNESS = 120
 /** 러그처럼 위에 다른 가구를 올릴 수 있는 높이 */
@@ -71,7 +71,7 @@ export function doorAreas(room: Room): Rect[] {
 export function findPlacementIssues({
   rooms,
   furniture,
-}: Pick<Workspace, 'rooms' | 'furniture'>): Map<string, PlacementIssue[]> {
+}: Pick<Page, 'rooms' | 'furniture'>): Map<string, PlacementIssue[]> {
   const issues = new Map<string, PlacementIssue[]>()
 
   for (const item of furniture) {

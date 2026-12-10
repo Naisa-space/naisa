@@ -2,7 +2,6 @@ CREATE TABLE IF NOT EXISTS app_user (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(254) NULL,
     display_name VARCHAR(60) NOT NULL,
-    signup_completed BOOLEAN NOT NULL DEFAULT FALSE,
     password_hash VARCHAR(255) NULL,
     created_at DATETIME(3) NOT NULL,
     updated_at DATETIME(3) NULL

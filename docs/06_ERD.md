@@ -17,6 +17,18 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 - 프로젝트는 `deleted_at`으로 삭제하고 저장본·편집 이력은 라이브 데이터와 분리해 보존.
 - `입력`은 DB 기본값 없이 호출자 또는 서버가 지정한다는 뜻이며, `—`는 별도 명시가 없다는 뜻이다.
 
+### 페이지 구조에 따른 변경 예정
+
+[워크스페이스와 페이지 결정](13_PHASE0_DECISIONS.md)을 반영하려면 아래가 필요하다. 아직 스키마에 적용하지 않았으며, 서버 저장 API를 만들 때 컬럼까지 확정한다. 아래 4장의 표는 원문 기준이다.
+
+| 대상 | 원문 | 필요한 변경 |
+| --- | --- | --- |
+| 페이지 | 없음 | 프로젝트에 속한 페이지 테이블(이름, 순서, 벽지) 추가 |
+| `floor_plan` | 프로젝트당 0~1개 | 페이지당 0~1개 |
+| `furniture_placement` | 프로젝트에 속함 | 페이지에 속함. 가구 원장 `furniture_item`은 프로젝트에 유지 |
+| `edit_event` | 프로젝트 순번 | 순번은 유지하고 대상 페이지를 기록 |
+| `layout_version` | 배치 저장본 | 모든 페이지를 담고, 사용자가 붙인 이름을 기록 |
+
 ## 3. 테이블 목록
 
 | 영역 | 테이블 | 현재 범위 | 주요 책임 |
@@ -55,10 +67,10 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 식별자 최종 수정 시각 |
 
 제약: `UK(provider, subject)`. 신규 MySQL 테이블의 `subject`에는 대소문자 구분을 위해
-`utf8mb4_bin` 정렬 규칙을 사용한다. 회원 테이블 SQL은 `backend/src/main/resources/schema-mysql.sql`에,
-H2 테스트 SQL은 `backend/src/test/resources/schema-h2.sql`에 둔다. 기존 JPA 생성 테이블은
-`CREATE TABLE IF NOT EXISTS`만으로 컬럼 타입·정렬 규칙·제약이 변경되지 않으므로 전환 전 확인이 필요하다.
-기존 MySQL 데이터에는 `backend/src/main/resources/db/migration/V2__signup_completion.sql`을 백업 후 한 번 적용한다.
+`utf8mb4_bin` 정렬 규칙을 사용한다. 회원 테이블의 실행 마이그레이션은
+`backend/src/main/resources/db/migration`에, H2 테스트 SQL은 `backend/src/test/resources/schema-h2.sql`에 둔다.
+기존 비어 있지 않은 MySQL DB는 Flyway 버전 1을 기준점으로 등록하고 이후 마이그레이션을 자동 적용한다.
+`V2__signup_completion.sql`은 기존 회원을 가입 완료로 이관하고 신규 회원의 기본값을 `FALSE`로 설정한다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 

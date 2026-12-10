@@ -8,8 +8,11 @@ spring:
     import: optional:classpath:application-secret.yml
   sql:
     init:
-      mode: always
-      platform: mysql
+      mode: never
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
 
 mybatis:
   configuration:

@@ -50,6 +50,22 @@ export function toRoom(input: RoomInput, previous?: Room): Room {
   }
 }
 
+/** 방이 옮겨진 만큼 안에 있던 가구도 옮기고, 없어진 방의 가구는 뺀다. */
+export function followRooms(
+  previous: readonly Room[],
+  next: readonly Room[],
+  furniture: Furniture[],
+): Furniture[] {
+  return furniture.flatMap((item) => {
+    const from = findRoomAt(item, previous)
+    if (!from) return [item]
+    const to = next.find(({ id }) => id === from.id)
+    if (!to) return []
+    if (to.x === from.x && to.z === from.z) return [item]
+    return [{ ...item, x: item.x + to.x - from.x, z: item.z + to.z - from.z }]
+  })
+}
+
 /** 방을 왼쪽부터 벽 하나 간격으로 이어 붙이고, 안에 있던 가구도 같이 옮긴다. */
 export function arrangeRooms(
   previous: readonly Room[],
@@ -62,12 +78,5 @@ export function arrangeRooms(
     x += room.width + WALL_THICKNESS
     return arranged
   })
-  const moved = furniture.flatMap((item) => {
-    const from = findRoomAt(item, previous)
-    if (!from) return [item]
-    const to = rooms.find(({ id }) => id === from.id)
-    if (!to) return []
-    return [to.x === from.x ? item : { ...item, x: item.x + to.x - from.x }]
-  })
-  return { rooms, furniture: moved }
+  return { rooms, furniture: followRooms(previous, rooms, furniture) }
 }
