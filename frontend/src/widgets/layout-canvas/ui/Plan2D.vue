@@ -209,7 +209,7 @@ defineExpose({ fit, zoom })
           :width="room.width"
           :height="room.depth"
         />
-        <template v-for="opening in room.openings" :key="opening.type">
+        <template v-for="(opening, index) in room.openings" :key="index">
           <line
             v-bind="wallLine(room, opening)"
             class="stroke-white"

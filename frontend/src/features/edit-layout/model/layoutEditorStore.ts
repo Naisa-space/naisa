@@ -14,9 +14,9 @@ import {
   type Workspace,
 } from '@/entities/workspace'
 
-import { arrangeRooms, type RoomInput, toRoom } from '../lib/rooms'
+import { arrangeRooms, followRooms, type RoomInput, toRoom } from '../lib/rooms'
 
-type Plan = Pick<Workspace, 'rooms' | 'furniture'>
+type Plan = Pick<Workspace, 'rooms' | 'furniture' | 'floorPlan'>
 export type ViewMode = '2d' | '3d'
 export type SaveState = 'empty' | 'saved' | 'saving' | 'failed'
 
@@ -101,11 +101,15 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     timer = setTimeout(() => void save(), SAVE_DELAY)
   }
 
+  const snapshot = (): Plan => ({
+    rooms: rooms.value,
+    furniture: furniture.value,
+    floorPlan: workspace.value?.floorPlan,
+  })
+
   /** 지금 상태를 실행 취소 지점으로 남긴다. 드래그는 시작할 때 한 번만 부른다. */
   function checkpoint() {
-    past.value = [...past.value, { rooms: rooms.value, furniture: furniture.value }].slice(
-      -HISTORY_LIMIT,
-    )
+    past.value = [...past.value, snapshot()].slice(-HISTORY_LIMIT)
     future.value = []
   }
 
@@ -118,7 +122,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const target = from.value.at(-1)
     if (!target) return
     from.value = from.value.slice(0, -1)
-    to.value = [...to.value, { rooms: rooms.value, furniture: furniture.value }]
+    to.value = [...to.value, snapshot()]
     apply(target)
     if (!selected.value) selectedId.value = undefined
     if (!target.rooms.some(({ id }) => id === focusedRoomId.value)) focusedRoomId.value = ''
@@ -147,6 +151,14 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   }
 
   const startWithSample = () => commit(createSamplePlan())
+
+  /** 평면도 이미지에서 그린 구조를 그 자리 그대로 반영한다. */
+  function applyFloorPlan(next: Required<Pick<Workspace, 'name' | 'rooms' | 'floorPlan'>>) {
+    checkpoint()
+    apply({ ...next, furniture: followRooms(rooms.value, next.rooms, furniture.value) })
+    if (!selected.value) selectedId.value = undefined
+    if (!next.rooms.some(({ id }) => id === focusedRoomId.value)) focusedRoomId.value = ''
+  }
 
   function addFurniture({ kind, name, width, depth, height }: CatalogItem) {
     const room =
@@ -235,6 +247,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     saveRoom,
     removeRoom,
     startWithSample,
+    applyFloorPlan,
     addFurniture,
     updateFurniture,
     dragFurniture,

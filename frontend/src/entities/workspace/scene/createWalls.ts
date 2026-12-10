@@ -18,9 +18,20 @@ const OPENING_TOP = 2050
 const WINDOW_BOTTOM = 700
 const FRAME = 55
 
-function isShared(room: Room, side: WallSide, rooms: readonly Room[]) {
+const OPPOSITE: Record<WallSide, WallSide> = {
+  north: 'south',
+  south: 'north',
+  east: 'west',
+  west: 'east',
+}
+
+/** empty면 문·창 없이 자리만 비운다. */
+type WallGap = Opening & { empty?: boolean }
+
+/** 이 벽과 맞닿은 옆방 */
+function neighborsOf(room: Room, side: WallSide, rooms: readonly Room[]) {
   const near = (distance: number) => Math.abs(distance) <= WALL_THICKNESS * 2
-  return rooms.some((other) => {
+  return rooms.filter((other) => {
     if (other.id === room.id) return false
     const sameRow = other.z < room.z + room.depth && room.z < other.z + other.depth
     const sameColumn = other.x < room.x + room.width && room.x < other.x + other.width
@@ -37,7 +48,24 @@ function isShared(room: Room, side: WallSide, rooms: readonly Room[]) {
   })
 }
 
-function createWall(room: Room, side: WallSide, shared: boolean): Group {
+/** 방 사이 벽은 양쪽 방이 하나씩 그리므로, 옆방의 문·창 자리도 비워야 막히지 않는다. */
+function neighborGaps(room: Room, side: WallSide, neighbors: readonly Room[]): WallGap[] {
+  const horizontal = side === 'north' || side === 'south'
+  const length = horizontal ? room.width : room.depth
+  return neighbors.flatMap((other) =>
+    other.openings
+      .filter(({ wall }) => wall === OPPOSITE[side])
+      .flatMap((opening): WallGap[] => {
+        const from = opening.offset + (horizontal ? other.x - room.x : other.z - room.z)
+        const offset = Math.max(0, from)
+        const width = Math.min(length, from + opening.width) - offset
+        return width > 0 ? [{ ...opening, wall: side, offset, width, empty: true }] : []
+      }),
+  )
+}
+
+function createWall(room: Room, side: WallSide, neighbors: readonly Room[]): Group {
+  const shared = neighbors.length > 0
   const wall = new Group()
   const { normal, rotation } = SIDE[side]
   const length = side === 'north' || side === 'south' ? room.width : room.depth
@@ -61,9 +89,13 @@ function createWall(room: Room, side: WallSide, shared: boolean): Group {
   const mirrored = side === 'south' || side === 'west'
   const start = ({ offset, width }: Opening) =>
     (mirrored ? length - offset - width : offset) - length / 2
-  const openings = room.openings
-    .filter((opening) => opening.wall === side)
-    .sort((a, b) => start(a) - start(b))
+  const own: WallGap[] = room.openings.filter((opening) => opening.wall === side)
+  const gaps = neighborGaps(room, side, neighbors).filter((gap) =>
+    own.every(
+      ({ offset, width }) => gap.offset >= offset + width || offset >= gap.offset + gap.width,
+    ),
+  )
+  const openings = [...own, ...gaps].sort((a, b) => start(a) - start(b))
 
   let cursor = -length / 2 - WALL_THICKNESS
   for (const opening of openings) {
@@ -75,7 +107,9 @@ function createWall(room: Room, side: WallSide, shared: boolean): Group {
     fill(cursor, left)
     add([width, bottom, WALL_THICKNESS], center, 0, MATERIAL.wall)
     add([width, height - top, WALL_THICKNESS], center, top, MATERIAL.wall)
-    if (type === 'door') {
+    if (opening.empty) {
+      // 문·창은 주인인 방의 벽이 그린다.
+    } else if (type === 'door') {
       add([width - 40, top - 20, 45], center, 0, MATERIAL.wood)
       if (!shared) add([30, 120, 80], center + width * 0.38, 950, MATERIAL.woodDark)
     } else if (top > bottom) {
@@ -105,6 +139,6 @@ function createWall(room: Room, side: WallSide, shared: boolean): Group {
 export const createWalls = (rooms: readonly Room[]): Group[] =>
   rooms.flatMap((room) =>
     (Object.keys(SIDE) as WallSide[]).map((side) =>
-      createWall(room, side, isShared(room, side, rooms)),
+      createWall(room, side, neighborsOf(room, side, rooms)),
     ),
   )

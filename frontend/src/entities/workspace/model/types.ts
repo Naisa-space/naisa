@@ -54,11 +54,20 @@ export interface Room extends Size {
   openings: Opening[]
 }
 
+/** 등록한 평면도 이미지. 왼쪽 위가 도면 좌표 (0, 0)이고 크기는 축척을 반영한 mm다. */
+export interface FloorPlan {
+  imageId: string
+  width: number
+  depth: number
+}
+
 export interface Workspace {
   id: string
   name: string
   createdAt: string
   updatedAt: string
+  /** 이미지로 등록했을 때만 있다. 이때 방은 이미지에 그린 자리를 유지한다. */
+  floorPlan?: FloorPlan
   rooms: Room[]
   furniture: Furniture[]
 }

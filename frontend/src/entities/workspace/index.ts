@@ -1,3 +1,4 @@
+export { fetchFloorPlanImage, saveFloorPlanImage } from './api/floorPlanImages'
 export { formatUpdatedAt } from './lib/formatUpdatedAt'
 export { furnitureImage } from './lib/furnitureImage'
 export {
