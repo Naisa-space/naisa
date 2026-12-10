@@ -5,9 +5,11 @@ import { useRoute } from 'vue-router'
 import { startKakaoLogin } from '@/features/kakao-login'
 
 const route = useRoute()
-const errorMessage = computed(() => route.query.error === 'oauth_failed'
-  ? '카카오 로그인을 완료하지 못했어요. 취소했거나 연결에 문제가 생겼다면 다시 시도해 주세요.'
-  : null)
+const errorMessage = computed(() => {
+  if (route.query.error === 'oauth_failed') return '카카오 로그인을 완료하지 못했어요. 취소했거나 연결에 문제가 생겼다면 다시 시도해 주세요.'
+  if (route.query.error === 'auth_unavailable') return '로그인 상태를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.'
+  return null
+})
 
 function login(): void {
   startKakaoLogin(typeof route.query.next === 'string' ? route.query.next : undefined)

@@ -1,7 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/entities/user'
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to) {
+    return to.hash ? { el: to.hash } : { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -25,4 +29,19 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return true
+
+  const status = await useAuthStore().checkAuth(true)
+  if (status === 'authenticated') return true
+
+  return {
+    name: 'login',
+    query: {
+      next: to.fullPath,
+      ...(status === 'error' ? { error: 'auth_unavailable' } : {}),
+    },
+  }
 })
