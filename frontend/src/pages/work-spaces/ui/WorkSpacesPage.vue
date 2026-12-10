@@ -64,7 +64,7 @@ function manage(project: Project, nextAction: 'edit' | 'remove'): void {
       <UiButton variant="outline" :disabled="projects.page + 1 >= projects.totalPages" @click="projects.load(projects.page + 1)">다음</UiButton>
     </nav>
     <ManageProjectModal
-      v-if="selected" :key="`${selected.id}-${action}`" v-model:open="managing"
+      v-if="selected && managing" :key="`${selected.id}-${action}`" v-model:open="managing"
       :project="selected" :action="action" @changed="projects.load(projects.page)"
     />
   </section>

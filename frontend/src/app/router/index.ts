@@ -19,7 +19,7 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      // id가 new면 아직 저장하지 않은 새 워크스페이스
+      // 서버 프로젝트 ID를 워크스페이스 식별자로 사용한다.
       path: '/work-spaces/:id',
       name: 'workspace',
       component: () => import('@/pages/workspace').then((m) => m.WorkspacePage),
