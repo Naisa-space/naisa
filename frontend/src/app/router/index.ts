@@ -1,7 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/entities/user'
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to) {
+    return to.hash ? { el: to.hash } : { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -27,10 +31,43 @@ export const router = createRouter({
       component: () => import('@/pages/login').then((m) => m.LoginPage),
     },
     {
+      path: '/auth/callback',
+      name: 'auth-callback',
+      component: () => import('@/pages/auth-callback').then((m) => m.AuthCallbackPage),
+    },
+    {
       path: '/mypage',
       name: 'mypage',
       component: () => import('@/pages/mypage').then((m) => m.MyPage),
       meta: { requiresAuth: true },
     },
+    {
+      path: '/signup/complete',
+      name: 'signup-complete',
+      component: () => import('@/pages/signup-complete').then((m) => m.SignupCompletePage),
+      meta: { requiresAuth: true },
+    },
   ],
+})
+
+router.beforeEach(async (to) => {
+  if (!to.meta.requiresAuth) return true
+
+  const status = await useAuthStore().checkAuth(true)
+  if (status === 'authenticated') {
+    const completed = useAuthStore().user?.signupCompleted
+    if (!completed && to.name !== 'signup-complete') {
+      return { name: 'signup-complete', query: { next: to.fullPath } }
+    }
+    if (completed && to.name === 'signup-complete') return { name: 'mypage' }
+    return true
+  }
+
+  return {
+    name: 'login',
+    query: {
+      next: to.fullPath,
+      ...(status === 'error' ? { error: 'auth_unavailable' } : {}),
+    },
+  }
 })

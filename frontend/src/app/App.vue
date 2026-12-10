@@ -1,5 +1,11 @@
 <script setup lang="ts">
+import { onMounted } from 'vue'
+
+import { useAuthStore } from '@/entities/user'
 import { AppHeader } from '@/widgets/app-header'
+
+const auth = useAuthStore()
+onMounted(() => { void auth.checkAuth() })
 </script>
 
 <template>

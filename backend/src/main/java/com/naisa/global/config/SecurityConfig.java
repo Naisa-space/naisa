@@ -14,6 +14,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -24,6 +25,8 @@ import com.naisa.global.security.JsonLogoutSuccessHandler;
 import com.naisa.global.security.OAuth2LoginFailureHandler;
 import com.naisa.global.security.OAuth2LoginSuccessHandler;
 import com.naisa.global.security.NaisaOAuth2UserService;
+import com.naisa.global.security.NaisaOAuth2User;
+import com.naisa.domain.user.service.UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +40,7 @@ public class SecurityConfig {
 	private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
 	private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 	private final NaisaOAuth2UserService naisaOAuth2UserService;
+	private final UserService userService;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -71,7 +75,13 @@ public class SecurityConfig {
 					"/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
 					"/oauth2/**", "/login/oauth2/**", "/api/auth/**")
 				.permitAll()
-				.requestMatchers("/api/**").authenticated()
+				.requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
+				.requestMatchers(HttpMethod.POST, "/api/users/me/signup").authenticated()
+				.requestMatchers("/api/**").access((authentication, context) -> {
+					Object principal = authentication.get().getPrincipal();
+					return new AuthorizationDecision(principal instanceof NaisaOAuth2User user
+						&& userService.isSignupCompleted(user.userId()));
+				})
 				.anyRequest().permitAll());
 		return http.build();
 	}

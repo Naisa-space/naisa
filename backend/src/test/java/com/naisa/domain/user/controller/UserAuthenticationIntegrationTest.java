@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +44,9 @@ class UserAuthenticationIntegrationTest {
 	@Autowired
 	private OAuthIdentityRepository oAuthIdentityRepository;
 
+	@Autowired
+	private ClientRegistrationRepository clientRegistrationRepository;
+
 	private AppUser user;
 
 	@BeforeEach
@@ -58,6 +62,12 @@ class UserAuthenticationIntegrationTest {
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.success").value(false))
 			.andExpect(jsonPath("$.error.code").value("COMMON_401"));
+	}
+
+	@Test
+	void requestsOnlyConfiguredKakaoConsentItems() {
+		assertThat(clientRegistrationRepository.findByRegistrationId("kakao").getScopes())
+			.containsExactlyInAnyOrder("profile_nickname", "account_email");
 	}
 
 	@Test
@@ -79,6 +89,14 @@ class UserAuthenticationIntegrationTest {
 			.andExpect(jsonPath("$.data.displayName").value("나이사 사용자"))
 			.andExpect(jsonPath("$.data.provider").value("KAKAO"));
 
+		mockMvc.perform(post("/api/users/me/signup")
+				.with(oauth2Login().oauth2User(principal))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"나이사 사용자\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.signupCompleted").value(true));
+
 		mockMvc.perform(put("/api/users/me")
 				.with(oauth2Login().oauth2User(principal))
 				.with(csrf())
@@ -90,6 +108,40 @@ class UserAuthenticationIntegrationTest {
 		mockMvc.perform(get("/api/users/me").with(oauth2Login().oauth2User(principal)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.displayName").value("새 이름"));
+	}
+
+	@Test
+	void incompleteUserCannotUseGeneralApiAndCanFinishAfterRelogin() throws Exception {
+		mockMvc.perform(put("/api/users/me").with(oauth2Login().oauth2User(principal()))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"새 이름\"}"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("USER_403"));
+		mockMvc.perform(get("/api/users/me").with(oauth2Login().oauth2User(principal())))
+			.andExpect(jsonPath("$.data.signupCompleted").value(false));
+		mockMvc.perform(post("/api/users/me/signup").with(oauth2Login().oauth2User(principal()))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\" \"}"))
+			.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/users/me/signup").with(oauth2Login().oauth2User(principal()))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"새 이름\"}"))
+			.andExpect(status().isOk());
+		mockMvc.perform(post("/api/users/me/signup").with(oauth2Login().oauth2User(principal()))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"다시 가입\"}"))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("USER_409"));
+	}
+
+	@Test
+	void principalCannotCompleteAnotherUsersSignup() throws Exception {
+		AppUser other = appUserRepository.save(new AppUser("다른 사용자", "other@example.com"));
+		mockMvc.perform(post("/api/users/me/signup").with(oauth2Login().oauth2User(principal()))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"내 이름\"}"))
+			.andExpect(status().isOk());
+		assertThat(appUserRepository.findById(other.getId()).orElseThrow().isSignupCompleted()).isFalse();
 	}
 
 	@Test

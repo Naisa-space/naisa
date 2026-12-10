@@ -17,7 +17,7 @@ import com.naisa.domain.user.domain.OAuthProvider;
 public interface OAuthIdentityRepository {
 
 	@Select("""
-		SELECT u.id, u.email, u.display_name, u.password_hash, u.created_at, u.updated_at
+		SELECT u.id, u.email, u.display_name, u.signup_completed, u.password_hash, u.created_at, u.updated_at
 		FROM oauth_identity AS oi
 		JOIN app_user AS u ON u.id = oi.user_id
 		WHERE oi.provider = #{provider} AND oi.subject = #{subject}

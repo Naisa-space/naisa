@@ -1,10 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import { UiIconNav } from '@naisa/ui'
 import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import mypageIcon from '@naisa/ui/assets/nav-mypage.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 
+import { useAuthStore } from '@/entities/user'
 import { BrandLogo } from '@/shared/ui'
+
+const auth = useAuthStore()
+const accountPath = computed(() => auth.status === 'authenticated'
+  ? auth.user?.signupCompleted ? '/mypage' : '/signup/complete' : '/login')
+const accountLabel = computed(() => auth.status === 'authenticated'
+  ? auth.user?.signupCompleted ? '내 정보' : '가입 마무리' : '로그인')
 
 const links = [
   { to: '/', label: 'home', icon: homeIcon },
@@ -27,7 +36,7 @@ const links = [
         >
           <UiIconNav :src="link.icon" :label="link.label" :active="$route.path === link.to" />
         </RouterLink>
-        <RouterLink to="/login" class="btn btn-sm btn-gray700-ghost">로그인</RouterLink>
+        <RouterLink :to="accountPath" class="btn btn-sm btn-gray700-ghost">{{ accountLabel }}</RouterLink>
       </nav>
     </div>
   </header>

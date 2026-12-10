@@ -41,6 +41,8 @@ npm.cmd run dev
 - 공통 컴포넌트 확인: `npm.cmd run storybook` (<http://localhost:6006>)
 - 단위·Storybook 테스트: `npm.cmd run test` (Chrome 필요)
 
+인트로는 `/`, 카카오 로그인은 `/login`, 로그인 완료 확인은 `/auth/callback`, 보호된 내 정보·보관함은 `/mypage`에서 확인합니다. 개발 서버는 `/api`와 `/oauth2` 요청을 로컬 백엔드 `http://localhost:8080`으로 전달합니다. 브라우저에서는 `http://localhost:5173`으로 접속하세요. 카카오 앱의 Redirect URI와 백엔드 `FRONTEND_BASE_URL`은 아래 설정과 일치해야 합니다. 배포 시에는 FE의 `VITE_BACKEND_BASE_URL`을 동일 출처 또는 사용 중인 백엔드 공개 주소에 맞춥니다.
+
 macOS/Linux 셸에서는 같은 명령의 `npm.cmd`를 `npm`으로 바꾸면 됩니다.
 
 ## 백엔드
@@ -68,6 +70,12 @@ $env:FRONTEND_BASE_URL = 'http://localhost:5173'
 `oauth_identity` 테이블을 생성하고, 테스트에서는 H2용 SQL을 사용합니다. 기존 JPA로 생성된
 MySQL 테이블은 자동 변경되지 않으므로 전환 전 백업과 컬럼·유일 제약·`subject` 정렬 규칙을
 확인하세요. 운영 환경의 스키마 변경 절차는 별도 마이그레이션 도구 선정 후 확정합니다.
+
+기존 회원 DB를 업데이트할 때는 백업 후 `backend/src/main/resources/db/migration/V2__signup_completion.sql`을
+한 번 적용하세요. 기존 회원은 가입 완료로 이관되고, 이후 카카오로 처음 로그인한 회원은 표시 이름을
+확인하는 `/signup/complete` 화면에서 가입을 마쳐야 `/mypage` 등 서비스 API를 이용할 수 있습니다.
+카카오 동의항목은 `profile_nickname`과 `account_email`만 활성화·요청합니다. 두 값 중 하나라도
+제공되지 않으면 로그인을 완료하지 않습니다. 이메일로 계정을 합치지 않습니다.
 
 카카오디벨로퍼스 앱에서 카카오 로그인을 활성화하고, REST API 키의 Redirect URI에
 `http://localhost:8080/login/oauth2/code/kakao`를 등록합니다. `KAKAO_LOGIN_KEY`는 JavaScript 키가

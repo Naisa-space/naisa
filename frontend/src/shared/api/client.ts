@@ -8,6 +8,7 @@ import { ApiClientError, type ApiFailureResponse } from './types'
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
   timeout: 10_000,
+  withCredentials: true,
 })
 
 function isApiFailureResponse(value: unknown): value is ApiFailureResponse {

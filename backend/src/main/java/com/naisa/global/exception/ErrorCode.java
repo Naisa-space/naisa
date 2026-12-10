@@ -15,6 +15,8 @@ public enum ErrorCode {
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "COMMON_400", "잘못된 요청입니다."),
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "COMMON_401", "로그인이 필요합니다."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON_403", "권한이 없습니다."),
+	SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "USER_403", "가입 정보를 입력해 주세요."),
+	SIGNUP_ALREADY_COMPLETED(HttpStatus.CONFLICT, "USER_409", "이미 가입을 완료했습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

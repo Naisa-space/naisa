@@ -41,7 +41,7 @@ public class NaisaOAuth2UserService implements OAuth2UserService<OAuth2UserReque
 		return new NaisaOAuth2User(
 			user.getId(),
 			user.getDisplayName(),
-			Collections.unmodifiableMap(new LinkedHashMap<>(kakaoUser.getAttributes())),
+			Map.of("id", profile.subject()),
 			java.util.List.of(new SimpleGrantedAuthority("ROLE_USER")));
 	}
 
@@ -56,13 +56,11 @@ public class NaisaOAuth2UserService implements OAuth2UserService<OAuth2UserReque
 			Map<String, Object> account = nestedMap(attributes.get("kakao_account"));
 			Map<String, Object> profile = nestedMap(account.get("profile"));
 			String nickname = stringValue(profile.get("nickname"));
-			if (nickname == null) {
-				nickname = stringValue(nestedMap(attributes.get("properties")).get("nickname"));
+			String email = stringValue(account.get("email"));
+			if (nickname == null || nickname.trim().length() > 60 || email == null || email.length() > 254) {
+				throw new OAuth2AuthenticationException("카카오 닉네임 또는 이메일을 제공받지 못했습니다.");
 			}
-			if (nickname == null) {
-				nickname = "나이사 사용자";
-			}
-			return new KakaoProfile(id.toString(), nickname, stringValue(account.get("email")));
+			return new KakaoProfile(id.toString(), nickname.trim(), email.trim());
 		}
 
 		private static Map<String, Object> nestedMap(Object value) {

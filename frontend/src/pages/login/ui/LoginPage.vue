@@ -1,6 +1,22 @@
 <script setup lang="ts">
-import { UiButton } from '@naisa/ui'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+import { UiAlert, UiButton } from '@naisa/ui'
 import loginCharacters from '@naisa/ui/assets/login-characters.webp'
+
+import { startKakaoLogin } from '@/features/kakao-login'
+
+const route = useRoute()
+const errorMessage = computed(() => {
+  if (route.query.error === 'oauth_failed') return '카카오 로그인을 완료하지 못했어요. 다시 시도해 주세요.'
+  if (route.query.error === 'auth_unavailable') return '로그인 상태를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.'
+  return null
+})
+
+function login(): void {
+  startKakaoLogin(typeof route.query.next === 'string' ? route.query.next : undefined)
+}
 </script>
 
 <template>
@@ -18,8 +34,8 @@ import loginCharacters from '@naisa/ui/assets/login-characters.webp'
     <div class="p-8 md:py-20 md:pr-12">
       <h1 id="login-title" class="text-black-h1">우리 같이 이사해요</h1>
       <p class="mt-2 text-gray700-sub">로그인하고 새집 배치를 이어서 준비하세요.</p>
-      <!-- 카카오 로그인 동작은 이슈 #7에서 연결한다. -->
-      <UiButton size="lg" class="mt-8 w-full" disabled>카카오 로그인 준비 중</UiButton>
+      <UiAlert v-if="errorMessage" variant="danger" class="mt-6">{{ errorMessage }}</UiAlert>
+      <UiButton size="lg" class="mt-8 w-full" @click="login">카카오로 계속하기</UiButton>
       <p class="mt-4 text-center text-sm">
         <RouterLink to="/work-spaces/new" class="text-evergreen-a">
           로그인 없이 배치해 보기
