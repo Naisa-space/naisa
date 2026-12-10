@@ -1,4 +1,4 @@
-CREATE TABLE move_project (
+CREATE TABLE IF NOT EXISTS move_project (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     owner_id BIGINT UNSIGNED NOT NULL,
     name VARCHAR(100) NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE move_project (
     INDEX idx_move_project_owner_deleted (owner_id, deleted_at)
 );
 
-CREATE TABLE project_member (
+CREATE TABLE IF NOT EXISTS project_member (
     project_id BIGINT UNSIGNED NOT NULL,
     user_id BIGINT UNSIGNED NOT NULL,
     role VARCHAR(10) NOT NULL,
