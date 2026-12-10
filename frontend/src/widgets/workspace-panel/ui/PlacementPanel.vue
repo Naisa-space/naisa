@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import { ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
+import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal } from '@naisa/ui'
+import characterMeasure from '@naisa/ui/assets/character-measure.webp'
+import { computed, ref } from 'vue'
+
+import {
+  formatNumber,
+  formatSize,
+  FURNITURE_STATUS_LABEL,
+  furnitureImage,
+  type Room,
+} from '@/entities/workspace'
+import {
+  FurnitureCatalog,
+  FurnitureForm,
+  RoomForm,
+  type RoomInput,
+  useLayoutEditorStore,
+} from '@/features/edit-layout'
+
+import PanelFrame from './PanelFrame.vue'
+
+const editor = useLayoutEditorStore()
+const roomModal = ref(false)
+const editingRoom = ref<Room>()
+const statusBadge = { OWNED: 'owned', PLANNED: 'planned', DISPOSAL: 'disposal' } as const
+
+const title = computed(() => {
+  if (!editor.rooms.length) return '평면도 등록'
+  const item = editor.selected
+  return item ? `${formatNumber(item.number)} · ${item.name}` : '가구 배치'
+})
+const selectedIssues = computed(() => editor.issues.get(editor.selectedId ?? '') ?? [])
+
+function openRoom(room?: Room) {
+  editingRoom.value = room
+  roomModal.value = true
+}
+function submitRoom(input: RoomInput) {
+  editor.saveRoom(input, editingRoom.value?.id)
+  roomModal.value = false
+}
+function removeRoom() {
+  if (editingRoom.value) editor.removeRoom(editingRoom.value.id)
+  editingRoom.value = undefined
+  roomModal.value = false
+}
+</script>
+
+<template>
+  <PanelFrame :title="title">
+    <template v-if="editor.selected" #header>
+      <UiButton size="sm" variant="ghost" @click="editor.select(undefined)">
+        <ChevronLeft class="size-4" aria-hidden="true" />목록
+      </UiButton>
+    </template>
+
+    <template v-if="!editor.rooms.length">
+      <p class="mb-4 text-gray700-psm">
+        방 안쪽 치수를 입력해 주세요. 방은 나중에 더 추가할 수 있어요.
+      </p>
+      <RoomForm @submit="submitRoom" />
+    </template>
+
+    <template v-else-if="editor.selected">
+      <div class="flex items-center gap-4 rounded-input bg-gray100 p-3">
+        <img :src="furnitureImage(editor.selected.kind)" alt="" class="size-20 object-contain" />
+        <div>
+          <UiBadge :variant="statusBadge[editor.selected.status]">
+            {{ FURNITURE_STATUS_LABEL[editor.selected.status] }}
+          </UiBadge>
+          <p class="mt-2 text-gray700-psm">{{ formatSize(editor.selected) }}</p>
+        </div>
+      </div>
+      <UiAlert
+        v-for="issue in selectedIssues"
+        :key="issue.message"
+        class="mt-3"
+        :variant="issue.type === 'door' ? 'warning' : 'danger'"
+      >
+        {{ issue.message }}. 가구를 옮기거나 돌려 보세요.
+      </UiAlert>
+      <FurnitureForm
+        :key="editor.selected.id"
+        class="mt-5"
+        :item="editor.selected"
+        @change="editor.updateFurniture(editor.selected.id, $event)"
+      />
+    </template>
+
+    <template v-else>
+      <h3 class="text-black-h4">방</h3>
+      <ul class="mt-2 flex flex-wrap gap-2">
+        <li v-for="room in editor.rooms" :key="room.id">
+          <UiButton
+            size="sm"
+            variant="secondary"
+            :aria-label="`${room.name} 수정`"
+            @click="openRoom(room)"
+          >
+            {{ room.name }}<Pencil class="size-3" aria-hidden="true" />
+          </UiButton>
+        </li>
+        <li><UiButton size="sm" variant="outline" @click="openRoom()">방 추가</UiButton></li>
+      </ul>
+
+      <h3 class="mt-6 text-black-h4">가구 추가</h3>
+      <FurnitureCatalog class="mt-2" @add="editor.addFurniture" />
+
+      <h3 class="mt-6 text-black-h4">배치한 가구 {{ editor.furniture.length }}</h3>
+      <UiEmptyState
+        v-if="!editor.furniture.length"
+        class="mt-4"
+        :image="characterMeasure"
+        :image-height="100"
+        title="아직 배치한 가구가 없어요"
+        description="위에서 가구를 고르면 방 가운데에 놓여요."
+      />
+      <ul v-else class="-mx-2 mt-2">
+        <li v-for="item in editor.furniture" :key="item.id">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-input p-2 text-left -outline-offset-2 hover:bg-green50"
+            @click="editor.select(item.id)"
+          >
+            <span class="w-5 text-xs font-bold text-evergreen tabular-nums">
+              {{ formatNumber(item.number) }}
+            </span>
+            <img :src="furnitureImage(item.kind)" alt="" class="size-12 object-contain" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-semibold">{{ item.name }}</span>
+              <span class="block text-gray500-small">{{ formatSize(item) }}</span>
+            </span>
+            <UiBadge v-if="editor.issues.has(item.id)" variant="danger">확인 필요</UiBadge>
+            <UiBadge v-else :variant="statusBadge[item.status]">
+              {{ FURNITURE_STATUS_LABEL[item.status] }}
+            </UiBadge>
+          </button>
+        </li>
+      </ul>
+    </template>
+
+    <template v-if="editor.selected" #footer>
+      <div class="flex gap-2">
+        <UiButton class="flex-1" variant="secondary" @click="editor.rotateSelected">
+          <RotateCw class="size-4" aria-hidden="true" />90° 돌리기
+        </UiButton>
+        <UiButton variant="dangerline" @click="editor.removeSelected">
+          <Trash2 class="size-4" aria-hidden="true" />빼기
+        </UiButton>
+      </div>
+    </template>
+  </PanelFrame>
+
+  <UiModal v-model:open="roomModal" :title="editingRoom ? '방 수정' : '방 추가'">
+    <p v-if="editingRoom" class="mb-4 text-gray700-psm">
+      방을 삭제하면 안에 둔 가구도 함께 빠져요.
+    </p>
+    <RoomForm
+      v-if="roomModal"
+      :key="editingRoom?.id"
+      :room="editingRoom"
+      @submit="submitRoom"
+      @remove="removeRoom"
+    />
+  </UiModal>
+</template>

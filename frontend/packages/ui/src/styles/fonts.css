@@ -1,0 +1,22 @@
+/* Spoqa Han Sans Neo — 라이선스: ../fonts/LICENSE
+   600 굵기 파일은 없어서 600은 Bold(700)로 표시된다. */
+@font-face {
+  font-family: 'Spoqa Han Sans Neo';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/SpoqaHanSansNeo-Regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Spoqa Han Sans Neo';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/SpoqaHanSansNeo-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Spoqa Han Sans Neo';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/SpoqaHanSansNeo-Bold.woff2') format('woff2');
+}

@@ -1,0 +1,12 @@
+/* 나이사 디자인 시스템. 앱과 Storybook은 이 파일 하나만 import 한다. */
+@import 'tailwindcss';
+
+@import './fonts.css';
+@import './tokens.css';
+@import './base.css';
+@import './typography.css';
+@import './button.css';
+@import './surface.css';
+
+/* 패키지 안 컴포넌트가 쓰는 클래스도 빌드에 포함한다. */
+@source '../';

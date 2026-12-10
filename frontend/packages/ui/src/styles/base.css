@@ -1,0 +1,34 @@
+@layer base {
+  html {
+    color: var(--color-black);
+    background: var(--color-gray100);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  body {
+    min-width: 320px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-evergreen);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

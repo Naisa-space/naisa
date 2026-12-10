@@ -1,0 +1,120 @@
+/*
+ * 글씨: text-(색)-(태그). 크기·줄 높이·굵기·색을 한 번에 적용한다.
+ * 색만 바꿀 때는 원색 유틸리티를 함께 쓴다.
+ */
+@utility text-black-display {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 700;
+  color: var(--color-black);
+  letter-spacing: -0.02em;
+}
+
+@utility text-black-h1 {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: var(--color-black);
+  letter-spacing: -0.01em;
+}
+
+@utility text-black-h2 {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--color-black);
+}
+
+@utility text-black-h3 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--color-black);
+}
+
+@utility text-black-h4 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-black);
+}
+
+@utility text-black-p {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--color-black);
+}
+
+@utility text-gray700-sub {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--color-gray700);
+}
+
+@utility text-black-psm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--color-black);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility text-gray700-psm {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--color-gray700);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility text-gray700-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-gray700);
+}
+
+@utility text-gray500-small {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-gray500);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility text-evergreen-num {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--color-evergreen);
+  font-variant-numeric: tabular-nums;
+}
+
+@utility text-evergreen-a {
+  color: var(--color-evergreen);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 상태 글씨: 크기는 상속하고 색만 바꾼다. */
+@utility text-red600-error {
+  color: var(--color-red600);
+}
+
+@utility text-mint700-success {
+  color: var(--color-mint700);
+}
+
+@utility text-orange700-warning {
+  color: var(--color-orange700);
+}
+
+@utility text-blue700-info {
+  color: var(--color-blue700);
+}
+
+@utility text-gray400-disabled {
+  color: var(--color-gray400);
+}

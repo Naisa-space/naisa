@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import { UiIconNav } from '@naisa/ui'
+import homeIcon from '@naisa/ui/assets/nav-home.webp'
+import mypageIcon from '@naisa/ui/assets/nav-mypage.webp'
+import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
+
+import { useAuthStore } from '@/entities/user'
+import { BrandLogo } from '@/shared/ui'
+
+const auth = useAuthStore()
+const accountPath = computed(() => auth.status === 'authenticated'
+  ? auth.user?.signupCompleted ? '/mypage' : '/signup/complete' : '/login')
+const accountLabel = computed(() => auth.status === 'authenticated'
+  ? auth.user?.signupCompleted ? '내 정보' : '가입 마무리' : '로그인')
+
+const links = [
+  { to: '/', label: 'home', icon: homeIcon },
+  { to: '/work-spaces', label: 'work-spaces', icon: workspacesIcon },
+  { to: '/mypage', label: 'mypage', icon: mypageIcon },
+]
+</script>
+
+<template>
+  <header class="relative z-20 border-b border-gray200 bg-white">
+    <div class="mx-auto flex h-header max-w-content items-center justify-between gap-2 px-4">
+      <RouterLink to="/" class="rounded-button"><BrandLogo /></RouterLink>
+      <nav class="flex items-center gap-1 sm:gap-3" aria-label="주요 메뉴">
+        <RouterLink
+          v-for="link in links"
+          :key="link.to"
+          :to="link.to"
+          :aria-label="link.label"
+          class="group rounded-card"
+        >
+          <UiIconNav :src="link.icon" :label="link.label" :active="$route.path === link.to" />
+        </RouterLink>
+        <RouterLink :to="accountPath" class="btn btn-sm btn-gray700-ghost">{{ accountLabel }}</RouterLink>
+      </nav>
+    </div>
+  </header>
+</template>
