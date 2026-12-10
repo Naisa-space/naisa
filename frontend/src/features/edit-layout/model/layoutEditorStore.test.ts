@@ -79,6 +79,31 @@ describe('배치 편집', () => {
     expect(editor.selected).toMatchObject({ x: 1700, z: 1200 })
   })
 
+  it('평면도에서 방을 옮기면 안의 가구가 따라가고 한 번에 되돌아간다', () => {
+    const editor = useLayoutEditorStore()
+    const floorPlan = { imageId: 'image', width: 12000, depth: 9000 }
+    const room = { id: 'a', name: '거실', width: 4000, depth: 3000, height: 2300, openings: [] }
+    const other = { ...room, id: 'b', name: '침실', x: 1000, z: 5000 }
+    editor.openNew()
+    editor.applyFloorPlan({ name: '새집', floorPlan, rooms: [{ ...room, x: 1000, z: 800 }, other] })
+    editor.focusedRoomId = 'b'
+    editor.addFurniture(sofa)
+    editor.focusedRoomId = 'a'
+    editor.addFurniture(sofa)
+    const { x, z } = editor.selected!
+
+    editor.applyFloorPlan({ name: '새집', floorPlan, rooms: [{ ...room, x: 1500, z: 1000 }] })
+    expect(editor.furniture).toHaveLength(1)
+    expect(editor.selected).toMatchObject({ x: x + 500, z: z + 200 })
+    editor.undo()
+    expect(editor.furniture).toHaveLength(2)
+    expect(editor.selected).toMatchObject({ x, z })
+    editor.undo()
+    editor.undo()
+    editor.undo()
+    expect(editor.workspace).toMatchObject({ rooms: [], floorPlan: undefined })
+  })
+
   it('앞 방의 크기를 바꾸면 뒤 방과 그 안의 가구가 같이 움직인다', () => {
     const editor = useLayoutEditorStore()
     editor.openNew()

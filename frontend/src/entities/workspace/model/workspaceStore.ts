@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { deleteFloorPlanImages } from '../api/floorPlanImages'
 import { deleteWorkspace, fetchWorkspaces, saveWorkspace } from '../api/workspaceRepository'
 import type { Workspace } from './types'
 
@@ -31,8 +32,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   async function remove(id: string) {
+    const target = items.value.find((item) => item.id === id)
     await deleteWorkspace(id)
     items.value = items.value.filter((item) => item.id !== id)
+    // 작업은 이미 지워졌으므로 이미지 정리에 실패해도 삭제 실패로 알리지 않는다.
+    if (target?.floorPlan) await deleteFloorPlanImages(id).catch(() => undefined)
   }
 
   return { items, sorted, recent, status, load, save, remove }

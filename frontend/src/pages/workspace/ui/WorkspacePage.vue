@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 
 import { useWorkspaceStore } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
+import { FloorPlanModal } from '@/features/register-floor-plan'
 import { LayoutCanvas } from '@/widgets/layout-canvas'
 import { WorkspaceHeader } from '@/widgets/workspace-header'
 import { ChatPanel, type PanelName, PlacementPanel, WorkspaceMenu } from '@/widgets/workspace-panel'
@@ -15,15 +16,18 @@ const library = useWorkspaceStore()
 const editor = useLayoutEditorStore()
 const panel = ref<PanelName>('placement')
 const panelOpen = ref(true)
+const registering = ref(false)
 const state = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
 
 async function open() {
   // 새 작업이 처음 저장되어 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
   if (state.value === 'ready' && editor.workspace?.id === id) return
   await editor.flush()
+  registering.value = false
   if (id === 'new') {
     editor.openNew()
     state.value = 'ready'
+    registering.value = true
     return
   }
   await library.load()
@@ -72,7 +76,7 @@ onBeforeUnmount(() => {
       class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
     >
       <WorkspaceMenu v-model="panel" class="max-lg:order-3" @click="panelOpen = true" />
-      <LayoutCanvas />
+      <LayoutCanvas @register="registering = true" />
       <!-- 작은 화면에서는 아래 시트로 바뀐다. -->
       <aside class="relative border-gray200 bg-white max-lg:order-2 max-lg:border-t lg:border-l">
         <button
@@ -89,11 +93,18 @@ onBeforeUnmount(() => {
           />
         </button>
         <div v-show="panelOpen" class="max-lg:h-[42dvh] lg:h-full lg:w-panel">
-          <PlacementPanel v-if="panel === 'placement'" />
+          <PlacementPanel v-if="panel === 'placement'" @register="registering = true" />
           <ChatPanel v-else />
         </div>
       </aside>
     </main>
+    <FloorPlanModal
+      v-if="editor.workspace"
+      :key="editor.workspace.id"
+      v-model:open="registering"
+      :workspace="editor.workspace"
+      @complete="editor.applyFloorPlan"
+    />
   </div>
 
   <main v-else class="flex h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
