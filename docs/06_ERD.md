@@ -88,6 +88,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 제약: `UK(owner_id, create_key)`, `INDEX(owner_id, deleted_at)`.
 
+3단계 구현에서는 `move_project.id`를 1:1 워크스페이스 식별자로도 사용한다. 프로젝트 생성 트랜잭션이 곧 워크스페이스 생성 경계이므로 별도 워크스페이스 행은 만들지 않는다. 삭제는 `deleted_at`만 기록하며 연관 도면·배치 데이터의 삭제 정책이 확정될 때까지 연쇄 삭제하지 않는다. 실행 마이그레이션은 `V3__project_management.sql`이다.
+
 #### `project_member` — 프로젝트 멤버 (원문 M)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
@@ -98,6 +100,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `joined_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 참여 시각 |
 
 제약: 복합 PK `(project_id, user_id)`, `INDEX(user_id, project_id)`. 소유자는 이 테이블에서 제외한다.
+
+3단계 프로젝트 관리에서 OWNER는 프로젝트 행으로만 표현하고, `EDITOR`와 `VIEWER`는 프로젝트 목록·상세 및 워크스페이스 진입 권한을 가진다. 프로젝트 메타데이터 수정·삭제는 OWNER만 가능하다.
 
 #### `project_invite` — 프로젝트 초대 (원문 M)
 

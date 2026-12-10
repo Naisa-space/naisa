@@ -52,6 +52,73 @@
 - 공유 링크의 비회원 접근, 초대 토큰, AI 대화의 인증·보존 범위가 미정이다.
 - ERD에는 `create_key`, `row_version`, `head_seq`가 있으나 HTTP 전달 위치와 충돌 응답 형식은 미정이다.
 
+## 3단계 프로젝트 관리 계약
+
+### 적용 결정
+
+- `move_project` 한 건이 이사 준비 프로젝트이자 1:1 워크스페이스다. 별도 워크스페이스 테이블을 만들지 않으며 모든 응답의 `workspaceId`는 프로젝트 `id`와 같다.
+- 소유자는 `move_project.owner_id`, 참여자는 `project_member`에 기록한다. 소유자를 멤버 테이블에 중복 저장하지 않는다.
+- OWNER만 프로젝트 이름·이사 예정일을 수정하고 프로젝트를 삭제할 수 있다. EDITOR와 VIEWER는 목록·상세 조회와 워크스페이스 진입만 가능하다.
+- 프로젝트 삭제는 `deleted_at` 소프트 삭제다. 연관 워크스페이스 데이터의 연쇄 삭제 정책이 확정되지 않아 자식 데이터를 삭제하지 않는다.
+- 생성 요청의 `createKey`는 UUID이며 `(owner_id, create_key)`로 중복 생성을 막는다. 같은 소유자가 같은 키로 재시도하면 기존 프로젝트를 반환한다. 삭제된 프로젝트의 키를 재사용하면 `409 PROJECT_409`다.
+- 목록은 최근 수정 시각, 프로젝트 ID 내림차순으로 정렬한다. `page`는 0부터, `size`는 1~100이며 기본값은 20이다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 프로젝트 생성 | `POST /api/projects` | 가입 완료 회원 | `200`, 생성 또는 같은 키의 기존 프로젝트 |
+| 소유·참여 목록 | `GET /api/projects?page=0&size=20` | 가입 완료 회원 | `200`, 페이징 목록 |
+| 프로젝트 상세 | `GET /api/projects/{projectId}` | OWNER/EDITOR/VIEWER | `200`, 프로젝트 상세 |
+| 프로젝트 수정 | `PUT /api/projects/{projectId}` | OWNER | `200`, 수정된 프로젝트 |
+| 프로젝트 삭제 | `DELETE /api/projects/{projectId}` | OWNER | `200`, `data` 없음 |
+
+모든 API는 Spring Security 세션을 사용한다. 상태 변경 요청은 `X-XSRF-TOKEN` 헤더가 필요하다. 요청 본문으로 `ownerId`, `creatorId`, `workspaceId`를 받지 않는다.
+
+### 생성·수정 요청
+
+```json
+{
+  "name": "우리 집 이사",
+  "moveDate": "2027-02-20",
+  "createKey": "0a69ef43-a2c5-46e1-bb98-6e7eb5310c64"
+}
+```
+
+`name`은 공백을 제거한 1~100자, `moveDate`는 한국 현지 날짜다. 수정은 `name`, `moveDate`만 받는다.
+
+### 프로젝트 응답
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 31,
+    "workspaceId": 31,
+    "name": "우리 집 이사",
+    "moveDate": "2027-02-20",
+    "role": "OWNER",
+    "owner": { "id": 7, "displayName": "나이사" },
+    "participantCount": 0,
+    "createdAt": "2026-12-10T09:30:00",
+    "updatedAt": "2026-12-10T09:30:00"
+  }
+}
+```
+
+목록의 `data`는 `content`, `page`, `size`, `totalElements`, `totalPages`를 포함하고 `content`의 각 항목은 위 프로젝트 응답과 같다. 한 사용자가 소유자이면서 잘못된 멤버십 행이 있더라도 목록에는 한 번만 나타난다.
+
+### 프로젝트 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 유효하지 않은 이름·날짜·UUID·페이징 값 |
+| `401` | `COMMON_401` | 비로그인·만료 세션 |
+| `403` | `USER_403` | 가입 미완료 회원 |
+| `403` | `PROJECT_403` | 비참여자 조회 또는 OWNER가 아닌 수정·삭제 |
+| `404` | `PROJECT_404` | 없거나 삭제된 프로젝트 |
+| `409` | `PROJECT_409` | 삭제된 프로젝트의 생성 키 재사용 |
+
 ## 2단계 회원·카카오 인증 계약
 
 ### 적용 결정
