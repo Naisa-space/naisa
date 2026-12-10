@@ -1,3 +1,4 @@
+import { upgradeWorkspace } from '../model/page'
 import type { Workspace } from '../model/types'
 
 /**
@@ -11,7 +12,7 @@ function read(): Workspace[] {
   if (!raw) return []
   const parsed: unknown = JSON.parse(raw)
   if (!Array.isArray(parsed)) throw new Error('저장된 작업 형식이 올바르지 않습니다.')
-  return parsed as Workspace[]
+  return (parsed as Workspace[]).map(upgradeWorkspace)
 }
 
 const write = (items: Workspace[]) => localStorage.setItem(STORAGE_KEY, JSON.stringify(items))

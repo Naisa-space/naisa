@@ -2,11 +2,11 @@
 import { UiSkeleton } from '@naisa/ui'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
-import type { Workspace } from '../model/types'
+import type { Page } from '../model/types'
 import type { SnapshotView } from '../scene/renderSnapshot'
 
 /** 편집할 수 없는 3D 미리보기. 부모가 크기를 정한다. */
-const props = defineProps<{ workspace: Workspace; view: SnapshotView; label: string }>()
+const props = defineProps<{ page: Page; view: SnapshotView; label: string }>()
 
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const state = ref<'loading' | 'ready' | 'error'>('loading')
@@ -16,7 +16,7 @@ async function draw() {
   try {
     const { renderSnapshot } = await import('../scene')
     if (!canvas.value) return
-    renderSnapshot(canvas.value, props.workspace, props.view)
+    renderSnapshot(canvas.value, props.page, props.view)
     state.value = 'ready'
   } catch {
     state.value = 'error'
@@ -28,7 +28,7 @@ onMounted(() => {
   observer.observe(canvas.value!)
 })
 onBeforeUnmount(() => observer?.disconnect())
-watch(() => [props.workspace, props.view], draw)
+watch(() => [props.page, props.view], draw)
 </script>
 
 <template>

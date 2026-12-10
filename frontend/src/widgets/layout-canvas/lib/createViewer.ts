@@ -19,7 +19,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 
-import type { Furniture, Room } from '@/entities/workspace'
+import type { Furniture, Room, Wallpaper } from '@/entities/workspace'
 import {
   createPlanScene,
   disposeObject,
@@ -32,6 +32,7 @@ import {
 export interface ViewerState {
   rooms: Room[]
   furniture: Furniture[]
+  wallpaper: Wallpaper
   selectedId?: string
   collisionIds: ReadonlySet<string>
 }
@@ -76,7 +77,12 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
   controls.minDistance = 2
   controls.maxDistance = 80
 
-  let state: ViewerState = { rooms: [], furniture: [], collisionIds: new Set() }
+  let state: ViewerState = {
+    rooms: [],
+    furniture: [],
+    wallpaper: 'ivory',
+    collisionIds: new Set(),
+  }
   let plan: PlanScene | undefined
   let overlay = new Group()
   let frame = 0
@@ -156,6 +162,7 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
     const previous = new Map(state.furniture.map((item) => [item.id, item]))
     const needsRebuild =
       next.rooms !== state.rooms ||
+      next.wallpaper !== state.wallpaper ||
       next.furniture.length !== state.furniture.length ||
       next.furniture.some((item) => !sameShape(item, previous.get(item.id)))
     state = next

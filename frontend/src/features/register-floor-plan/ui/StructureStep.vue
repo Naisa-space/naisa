@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSegmentedControl, UiTextField } from '@naisa/ui'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import { type Opening, type Room, WALL_THICKNESS, type WallSide } from '@/entities/workspace'
 
@@ -32,7 +32,7 @@ const rooms = defineModel<Room[]>('rooms', { required: true })
 const tool = ref<Tool>(rooms.value.length ? 'move' : 'room')
 const selectedId = ref(rooms.value[0]?.id)
 const notice = ref('')
-const draft = ref<Room>()
+const draft = shallowRef<Room>()
 
 const tools: { value: Tool; label: string }[] = [
   { value: 'room', label: '방' },

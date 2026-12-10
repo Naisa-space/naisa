@@ -16,6 +16,7 @@ const sync = () =>
   viewer?.update({
     rooms: editor.rooms,
     furniture: editor.furniture,
+    wallpaper: editor.page?.wallpaper ?? 'ivory',
     selectedId: editor.selectedId,
     collisionIds: new Set(
       [...editor.issues].flatMap(([id, issues]) =>
@@ -38,7 +39,7 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => viewer?.dispose())
-watch(() => [editor.workspace, editor.selectedId], sync)
+watch(() => [editor.page, editor.selectedId], sync)
 
 const itemOf = (id: string) => editor.furniture.find((item) => item.id === id)
 

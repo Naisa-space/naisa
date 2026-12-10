@@ -32,6 +32,12 @@
   --color-gray700: #4d4d4d;
   --color-black: #111111;
 
+  /* 벽지. 화면 UI에는 쓰지 않는다. */
+  --color-wall-ivory: #f3f1eb;
+  --color-wall-sand: #e3d5be;
+  --color-wall-blush: #e8d0c6;
+  --color-wall-sky: #cbdae1;
+
   /* status */
   --color-red600: #b73d31;
   --color-red700: #96301f;
@@ -61,6 +67,7 @@
   --spacing-workspace-header: 64px;
   --spacing-menu: 88px;
   --spacing-panel: 360px;
+  --spacing-pages: 224px;
   --container-content: 1200px;
   --container-modal: 580px;
   --container-modal-wide: 1080px;

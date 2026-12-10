@@ -1,20 +1,23 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import { deleteFloorPlanImages } from '../api/floorPlanImages'
+import { deleteVersions } from '../api/versionRepository'
 import { deleteWorkspace, fetchWorkspaces, saveWorkspace } from '../api/workspaceRepository'
+import { coverPage } from './page'
 import type { Workspace } from './types'
 
 /** 보관함에 저장된 워크스페이스 목록 */
 export const useWorkspaceStore = defineStore('workspace', () => {
-  const items = ref<Workspace[]>([])
+  // 저장된 값은 항상 통째로 바꾼다. 반응형으로 감싸면 IndexedDB에 복사할 수 없다.
+  const items = shallowRef<Workspace[]>([])
   const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 
   const sorted = computed(() =>
     [...items.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   )
   /** 홈에서 이어서 작업할 워크스페이스 */
-  const recent = computed(() => sorted.value.find(({ rooms }) => rooms.length > 0))
+  const recent = computed(() => sorted.value.find(coverPage))
 
   async function load() {
     status.value = 'loading'
@@ -32,11 +35,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   async function remove(id: string) {
-    const target = items.value.find((item) => item.id === id)
     await deleteWorkspace(id)
     items.value = items.value.filter((item) => item.id !== id)
-    // 작업은 이미 지워졌으므로 이미지 정리에 실패해도 삭제 실패로 알리지 않는다.
-    if (target?.floorPlan) await deleteFloorPlanImages(id).catch(() => undefined)
+    // 작업은 이미 지워졌으므로 이미지와 버전 정리에 실패해도 삭제 실패로 알리지 않는다.
+    await Promise.allSettled([deleteFloorPlanImages(id), deleteVersions(id)])
   }
 
   return { items, sorted, recent, status, load, save, remove }

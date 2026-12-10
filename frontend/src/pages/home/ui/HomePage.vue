@@ -43,7 +43,7 @@ const steps = [
         바로 알려 드려요.
       </p>
       <RouterLink to="/work-spaces/new" class="btn btn-lg btn-evergreen-primary mt-8">
-        새 평면도 등록
+        새 워크스페이스
       </RouterLink>
     </div>
     <img

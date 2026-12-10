@@ -80,7 +80,7 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
       box([w * 0.99, h * 0.16, d * 0.62], [0, h * 0.37, d * 0.18], accent, 0.06)
       const pillow: Triple = [Math.min(w * 0.42, 0.65), h * 0.13, 0.36]
       for (const side of w > 1.2 ? [-1, 1] : [0])
-        box(pillow, [side * w * 0.24, h * 0.48, -d / 2 + head + 0.25], MATERIAL.wall, 0.06)
+        box(pillow, [side * w * 0.24, h * 0.48, -d / 2 + head + 0.25], MATERIAL.linen, 0.06)
       break
     }
     case 'table':

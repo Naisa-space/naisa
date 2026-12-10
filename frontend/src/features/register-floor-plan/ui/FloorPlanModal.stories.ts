@@ -2,32 +2,25 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
 
-import type { Workspace } from '@/entities/workspace'
+import type { Page } from '@/entities/workspace'
 
 import FloorPlanModal from './FloorPlanModal.vue'
 
 const onComplete = fn()
-const workspace: Workspace = {
-  id: 'story',
-  name: '새 워크스페이스',
-  createdAt: '2026-12-10T00:00:00.000Z',
-  updatedAt: '2026-12-10T00:00:00.000Z',
-  rooms: [],
-  furniture: [],
-}
+const page: Page = { id: 'page', name: '페이지 1', wallpaper: 'ivory', rooms: [], furniture: [] }
 
 const meta = {
   title: '평면도 등록/FloorPlanModal',
   component: FloorPlanModal,
-  args: { workspace, open: true },
+  args: { workspaceId: 'story', page, open: true },
   beforeEach: () => {
     onComplete.mockClear()
   },
-  render: ({ workspace }) => ({
+  render: ({ workspaceId, page }) => ({
     components: { FloorPlanModal },
-    setup: () => ({ workspace, open: ref(true), onComplete }),
+    setup: () => ({ workspaceId, page, open: ref(true), onComplete }),
     template:
-      '<FloorPlanModal v-model:open="open" :workspace="workspace" @complete="onComplete" />',
+      '<FloorPlanModal v-model:open="open" :workspace-id="workspaceId" :page="page" @complete="onComplete" />',
   }),
 } satisfies Meta<typeof FloorPlanModal>
 
@@ -67,7 +60,6 @@ export const RequiredInput: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(canvas.getByRole('button', { name: '다음' }))
-    await expect(canvas.getByLabelText('워크스페이스 이름')).toBeInvalid()
     await expect(canvas.getByText('평면도 이미지를 골라 주세요.')).toBeVisible()
   },
 }
@@ -75,18 +67,15 @@ export const RequiredInput: Story = {
 export const BrokenImage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.type(canvas.getByLabelText('워크스페이스 이름'), '우리 새집')
     const broken = new File(['not an image'], 'plan.png', { type: 'image/png' })
     await userEvent.upload(canvas.getByLabelText('평면도 이미지'), broken)
     await expect(await canvas.findByText(/이미지를 열 수 없어요/)).toBeVisible()
-    await expect(canvas.getByLabelText('워크스페이스 이름')).toHaveValue('우리 새집')
   },
 }
 
 export const RegisterPlan: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.type(canvas.getByLabelText('워크스페이스 이름'), '우리 새집')
     await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
     await canvas.findByAltText('선택한 평면도')
     await userEvent.click(canvas.getByRole('button', { name: '다음' }))
@@ -96,7 +85,7 @@ export const RegisterPlan: Story = {
     await userEvent.type(canvas.getByLabelText('선의 실제 길이(mm)'), '6000')
     await userEvent.click(canvas.getByRole('button', { name: '다음' }))
 
-    await userEvent.click(canvas.getByRole('button', { name: '3D 워크스페이스 열기' }))
+    await userEvent.click(canvas.getByRole('button', { name: '3D 공간 만들기' }))
     await expect(canvas.getByText('방을 하나 이상 그려 주세요.')).toBeVisible()
 
     const plan = canvas.getByRole('img', { name: /방과 문/ })
@@ -105,10 +94,9 @@ export const RegisterPlan: Story = {
     await drag(plan, [300, 500], [300, 500])
     await expect(canvas.getByLabelText('문 · 아래쪽 벽 폭(mm)')).toHaveValue(900)
 
-    await userEvent.click(canvas.getByRole('button', { name: '3D 워크스페이스 열기' }))
+    await userEvent.click(canvas.getByRole('button', { name: '3D 공간 만들기' }))
     await waitFor(() => expect(onComplete).toHaveBeenCalled())
-    const { name, rooms, floorPlan } = onComplete.mock.calls[0]![0]
-    await expect(name).toBe('우리 새집')
+    const { rooms, floorPlan } = onComplete.mock.calls[0]![0]
     await expect(Math.abs(floorPlan.width - 8000)).toBeLessThan(60)
     await expect(Math.abs(rooms[0].width - 6000)).toBeLessThan(60)
     await expect(Math.abs(rooms[0].depth - 4000)).toBeLessThan(60)
@@ -118,8 +106,8 @@ export const RegisterPlan: Story = {
 
 export const EditWithoutImage: Story = {
   args: {
-    workspace: {
-      ...workspace,
+    page: {
+      ...page,
       floorPlan: { imageId: 'missing', width: 8000, depth: 6000 },
       rooms: [
         {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Armchair, ClipboardList, MessageCircle, Package, Recycle } from '@lucide/vue'
+import { Armchair, ClipboardList, History, MessageCircle, Package, Recycle } from '@lucide/vue'
 
 import type { PanelName } from '../model/types'
 
@@ -8,6 +8,7 @@ const panel = defineModel<PanelName>({ required: true })
 /** 이삿짐·견적·처분은 확장 범위라 자리만 보여 준다(docs/02_MVP_SCOPE.md). */
 const items: { panel?: PanelName; label: string; icon: typeof Armchair }[] = [
   { panel: 'placement', label: '가구 배치', icon: Armchair },
+  { panel: 'history', label: '버전 기록', icon: History },
   { label: '이삿짐 목록', icon: Package },
   { label: '견적 비교', icon: ClipboardList },
   { label: '처분 목록', icon: Recycle },

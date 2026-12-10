@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiModal, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiModal } from '@naisa/ui'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
 import {
   fetchFloorPlanImage,
   type FloorPlan,
+  type Page,
   type Room,
   saveFloorPlanImage,
-  type Workspace,
 } from '@/entities/workspace'
 
 import { IMAGE_TYPES, imageFileError, type PlanImage, readImage } from '../lib/imageFile'
@@ -17,16 +17,15 @@ import StructureStep from './StructureStep.vue'
 
 /**
  * 평면도 등록: 이미지 → 기준 길이 → 방·문·창.
- * 이미 등록한 작업에서는 마지막 단계만 다시 연다. 닫아도 입력한 내용은 남는다.
+ * 워크스페이스의 페이지 하나에 적용한다. 이미 등록한 페이지에서는 마지막 단계만 다시 연다. 닫아도 입력한 내용은 남는다.
  */
-const { workspace } = defineProps<{ workspace: Workspace }>()
+const { workspaceId, page } = defineProps<{ workspaceId: string; page: Page }>()
 const emit = defineEmits<{
-  complete: [plan: { name: string; rooms: Room[]; floorPlan: FloorPlan }]
+  complete: [plan: { rooms: Room[]; floorPlan: FloorPlan }]
 }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const step = ref<'image' | 'scale' | 'structure'>('image')
-const name = ref('')
 const image = shallowRef<PlanImage>()
 const line = ref<Line>()
 const length = ref<number | ''>('')
@@ -39,7 +38,7 @@ const status = ref<'idle' | 'busy' | 'failed'>('idle')
 const imageMissing = ref(false)
 const fileId = useId()
 
-const editing = computed(() => (workspace.rooms.length ? workspace.floorPlan : undefined))
+const editing = computed(() => (page.rooms.length ? page.floorPlan : undefined))
 const title = computed(() => {
   if (editing.value) return '평면도 수정'
   return { image: '평면도 등록', scale: '기준 길이 맞추기', structure: '방·문·창 그리기' }[
@@ -72,13 +71,13 @@ watch(
       return
     }
     step.value = 'structure'
-    rooms.value = workspace.rooms
+    rooms.value = page.rooms
     scale.value = 1
     setImage()
     imageMissing.value = false
     status.value = 'busy'
     try {
-      const blob = await fetchFloorPlanImage(workspace.id, plan.imageId)
+      const blob = await fetchFloorPlanImage(workspaceId, plan.imageId)
       if (!blob) throw new Error('평면도 이미지가 없습니다.')
       const loaded = await readImage(blob)
       setImage(loaded)
@@ -112,7 +111,7 @@ async function chooseFile(event: Event) {
 function next() {
   submitted.value = true
   if (step.value === 'image') {
-    if (!image.value || !name.value.trim()) return
+    if (!image.value) return
     step.value = 'scale'
   } else {
     if (!measured.value) return
@@ -134,7 +133,7 @@ async function complete() {
   if (!rooms.value.length || errors.value.size || status.value === 'busy') return
   const result = rooms.value.map((room) => ({ ...room, name: room.name.trim() }))
   if (editing.value) {
-    emit('complete', { name: workspace.name, rooms: result, floorPlan: editing.value })
+    emit('complete', { rooms: result, floorPlan: editing.value })
     open.value = false
     return
   }
@@ -146,12 +145,12 @@ async function complete() {
     depth: Math.round(image.value.height * scale.value),
   }
   try {
-    await saveFloorPlanImage(workspace.id, floorPlan.imageId, image.value.blob)
+    await saveFloorPlanImage(workspaceId, floorPlan.imageId, image.value.blob)
   } catch {
     status.value = 'failed'
     return
   }
-  emit('complete', { name: name.value.trim(), rooms: result, floorPlan })
+  emit('complete', { rooms: result, floorPlan })
   open.value = false
 }
 </script>
@@ -159,13 +158,6 @@ async function complete() {
 <template>
   <UiModal v-model:open="open" :title="title" :size="step === 'image' ? 'md' : 'wide'" persistent>
     <div v-if="step === 'image'" class="flex flex-col gap-4">
-      <UiTextField
-        v-model="name"
-        label="워크스페이스 이름"
-        maxlength="40"
-        placeholder="예: 우리 새집"
-        :error="submitted && !name.trim() ? '워크스페이스 이름을 입력해 주세요' : undefined"
-      />
       <div class="flex flex-col gap-1">
         <span class="text-gray700-label">평면도 이미지</span>
         <label
@@ -245,7 +237,7 @@ async function complete() {
       <UiButton v-else variant="ghost" @click="open = false">취소</UiButton>
       <UiButton v-if="step !== 'structure'" @click="next">다음</UiButton>
       <UiButton v-else :loading="status === 'busy'" @click="complete">
-        {{ editing ? '수정한 구조 적용하기' : '3D 워크스페이스 열기' }}
+        {{ editing ? '수정한 구조 적용하기' : '3D 공간 만들기' }}
       </UiButton>
     </template>
   </UiModal>
