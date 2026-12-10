@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { UiBadge } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
+import characterPlan from '@naisa/ui/assets/character-plan.webp'
+
+import { ProjectCard, useProjectStore } from '@/entities/project'
+
+const projects = useProjectStore()
+void projects.load(0)
 </script>
 
 <template>
@@ -17,8 +23,28 @@ import { UiBadge } from '@naisa/ui'
       </div>
     </header>
 
-    <div class="card-white-base mt-6 p-8" aria-live="polite">
-      <p class="text-gray700-sub">프로젝트 목록을 준비하고 있어요.</p>
+    <div v-if="projects.status === 'loading'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="프로젝트를 불러오는 중">
+      <UiSkeleton v-for="index in 3" :key="index" class="h-72" />
     </div>
+    <UiAlert v-else-if="projects.status === 'error'" variant="danger" class="mt-6">
+      프로젝트를 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.
+      <template #action><UiButton size="sm" variant="dangerline" @click="projects.load()">다시 시도</UiButton></template>
+    </UiAlert>
+    <UiEmptyState
+      v-else-if="projects.status === 'ready' && !projects.items.length"
+      class="mt-6 py-20"
+      :image="characterPlan"
+      :image-height="160"
+      title="아직 프로젝트가 없어요"
+      description="첫 프로젝트를 만들고 새집 배치를 시작해 보세요."
+    />
+    <ul v-else-if="projects.status === 'ready'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ProjectCard v-for="project in projects.items" :key="project.id" :project="project" />
+    </ul>
+    <nav v-if="projects.status === 'ready' && projects.totalPages > 1" class="mt-6 flex items-center justify-center gap-3" aria-label="프로젝트 페이지">
+      <UiButton variant="outline" :disabled="projects.page === 0" @click="projects.load(projects.page - 1)">이전</UiButton>
+      <span class="text-gray700-psm">{{ projects.page + 1 }} / {{ projects.totalPages }}</span>
+      <UiButton variant="outline" :disabled="projects.page + 1 >= projects.totalPages" @click="projects.load(projects.page + 1)">다음</UiButton>
+    </nav>
   </section>
 </template>
