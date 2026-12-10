@@ -7,7 +7,17 @@ COPY gradle ./gradle
 RUN chmod +x gradlew
 
 COPY src ./src
-RUN ./gradlew clean test bootJar --no-daemon
+RUN set -eu; \
+    attempt=1; \
+    until ./gradlew clean test bootJar --no-daemon; do \
+      if [ "$attempt" -ge 3 ]; then \
+        exit 1; \
+      fi; \
+      wait_seconds=$((attempt * 10)); \
+      echo "Gradle build failed; retrying in ${wait_seconds}s"; \
+      sleep "$wait_seconds"; \
+      attempt=$((attempt + 1)); \
+    done
 
 FROM eclipse-temurin:21-jre AS runtime
 
