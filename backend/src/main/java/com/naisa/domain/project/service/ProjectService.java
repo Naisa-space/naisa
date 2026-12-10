@@ -2,9 +2,11 @@ package com.naisa.domain.project.service;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.List;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.project.domain.MoveProject;
 import com.naisa.domain.project.repository.MoveProjectRepository;
@@ -20,6 +22,17 @@ public class ProjectService {
 
 	private final MoveProjectRepository moveProjectRepository;
 	private final ProjectCreationExecutor projectCreationExecutor;
+
+	@Transactional(readOnly = true)
+	public ProjectPage getProjects(Long userId, int page, int size) {
+		long totalElements = moveProjectRepository.countAccessibleProjects(userId);
+		long offset = (long) page * size;
+		List<ProjectDetails> projects = offset >= totalElements
+			? List.of()
+			: moveProjectRepository.findAccessibleProjects(userId, size, offset);
+		long totalPages = totalElements == 0 ? 0 : (totalElements + size - 1) / size;
+		return new ProjectPage(projects, page, size, totalElements, totalPages);
+	}
 
 	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String createKey) {
 		String normalizedCreateKey = UUID.fromString(createKey).toString();
@@ -52,5 +65,9 @@ public class ProjectService {
 	private ProjectDetails findAccessible(Long projectId, Long userId) {
 		return moveProjectRepository.findAccessibleProject(projectId, userId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	public record ProjectPage(List<ProjectDetails> content, int page, int size,
+		long totalElements, long totalPages) {
 	}
 }

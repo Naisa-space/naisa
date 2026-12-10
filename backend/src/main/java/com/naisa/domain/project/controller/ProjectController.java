@@ -2,12 +2,16 @@ package com.naisa.domain.project.controller;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectDetails;
@@ -17,6 +21,8 @@ import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -25,9 +31,18 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/projects")
 @RequiredArgsConstructor
+@Validated
 public class ProjectController {
 
 	private final ProjectService projectService;
+
+	@GetMapping
+	public ApiResponse<ProjectPageResponse> getProjects(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@RequestParam(defaultValue = "0") @Min(0) int page,
+		@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+		ProjectService.ProjectPage projects = projectService.getProjects(principal.userId(), page, size);
+		return ApiResponse.ok(ProjectPageResponse.from(projects));
+	}
 
 	@PostMapping
 	public ApiResponse<ProjectResponse> createProject(@AuthenticationPrincipal NaisaOAuth2User principal,
@@ -67,5 +82,19 @@ public class ProjectController {
 	}
 
 	public record OwnerResponse(Long id, String displayName) {
+	}
+
+	public record ProjectPageResponse(
+		List<ProjectResponse> content,
+		int page,
+		int size,
+		long totalElements,
+		long totalPages) {
+
+		static ProjectPageResponse from(ProjectService.ProjectPage projects) {
+			return new ProjectPageResponse(
+				projects.content().stream().map(ProjectResponse::from).toList(),
+				projects.page(), projects.size(), projects.totalElements(), projects.totalPages());
+		}
 	}
 }
