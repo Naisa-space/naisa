@@ -38,7 +38,7 @@ public class ProjectService {
 
 	@Transactional(readOnly = true)
 	public ProjectDetails getProject(Long projectId, Long userId) {
-		return findAccessible(projectId, userId);
+		return requireAccessible(projectId, userId);
 	}
 
 	@Transactional
@@ -92,6 +92,16 @@ public class ProjectService {
 	private ProjectDetails findAccessible(Long projectId, Long userId) {
 		return moveProjectRepository.findAccessibleProject(projectId, userId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+	}
+
+	private ProjectDetails requireAccessible(Long projectId, Long userId) {
+		return moveProjectRepository.findAccessibleProject(projectId, userId)
+			.orElseGet(() -> {
+				if (moveProjectRepository.findProject(projectId).isPresent()) {
+					throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN);
+				}
+				throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
+			});
 	}
 
 	private ProjectDetails requireOwner(Long projectId, Long userId) {
