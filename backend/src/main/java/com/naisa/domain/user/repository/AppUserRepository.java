@@ -14,12 +14,12 @@ import com.naisa.domain.user.domain.AppUser;
 @Mapper
 public interface AppUserRepository {
 
-	@Select("SELECT id, email, display_name, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
+	@Select("SELECT id, email, display_name, signup_completed, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
 	Optional<AppUser> findById(Long id);
 
 	@Insert("""
-		INSERT INTO app_user (email, display_name, password_hash, created_at, updated_at)
-		VALUES (#{email}, #{displayName}, #{passwordHash}, #{createdAt}, #{updatedAt})
+		INSERT INTO app_user (email, display_name, signup_completed, password_hash, created_at, updated_at)
+		VALUES (#{email}, #{displayName}, #{signupCompleted}, #{passwordHash}, #{createdAt}, #{updatedAt})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "id")
 	int insert(AppUser user);
@@ -34,6 +34,12 @@ public interface AppUserRepository {
 		WHERE id = #{id}
 		""")
 	int updateProfile(AppUser user);
+
+	@Update("""
+		UPDATE app_user SET display_name = #{displayName}, signup_completed = TRUE, updated_at = #{updatedAt}
+		WHERE id = #{id} AND signup_completed = FALSE
+		""")
+	int completeSignup(AppUser user);
 
 	@Select("SELECT COUNT(*) FROM app_user")
 	long count();

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import com.naisa.global.exception.ErrorCode;
 import com.naisa.global.response.ApiResponse;
+import com.naisa.domain.user.service.UserService;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +29,7 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 
 	private final ObjectMapper objectMapper;
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
+	private final UserService userService;
 
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
@@ -41,7 +43,12 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 				new InsufficientAuthenticationException("로그인이 필요합니다."));
 			return;
 		}
-		ErrorCode code = ErrorCode.FORBIDDEN;
+		ErrorCode code = authentication != null && authentication.getPrincipal() instanceof NaisaOAuth2User user
+			&& !(accessDeniedException instanceof MissingCsrfTokenException)
+			&& !(accessDeniedException instanceof InvalidCsrfTokenException)
+			&& !userService.isSignupCompleted(user.userId())
+			&& request.getRequestURI().startsWith("/api/")
+			? ErrorCode.SIGNUP_INCOMPLETE : ErrorCode.FORBIDDEN;
 		response.setStatus(code.getStatus().value());
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
 		response.setCharacterEncoding("UTF-8");

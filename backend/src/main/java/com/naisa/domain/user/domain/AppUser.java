@@ -16,6 +16,7 @@ public class AppUser {
 	private String email;
 
 	private String displayName;
+	private boolean signupCompleted;
 
 	private String passwordHash;
 	private LocalDateTime createdAt;
@@ -24,6 +25,7 @@ public class AppUser {
 	public AppUser(String displayName, String email) {
 		this.displayName = requireDisplayName(displayName);
 		this.email = normalizeEmail(email);
+		this.signupCompleted = false;
 		this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
 		this.updatedAt = createdAt;
 	}
@@ -31,6 +33,14 @@ public class AppUser {
 	public void updateProfile(String displayName) {
 		this.displayName = requireDisplayName(displayName);
 		this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+	}
+
+	public void completeSignup(String displayName) {
+		if (signupCompleted) {
+			throw new IllegalStateException("이미 가입을 완료했습니다.");
+		}
+		updateProfile(displayName);
+		this.signupCompleted = true;
 	}
 
 	private static String requireDisplayName(String displayName) {

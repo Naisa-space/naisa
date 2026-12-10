@@ -57,7 +57,8 @@
 ### 적용 결정
 
 - 제공자는 카카오 하나이며 카카오 회원번호(`id`)를 `oauth_identity(provider, subject)`로 저장한다.
-- 이메일은 선택 프로필 값일 뿐 회원 식별·병합에 사용하지 않는다.
+- 카카오 동의항목은 `profile_nickname`, `account_email`만 요청한다. 닉네임과 이메일은 최초 입력 기본값이며, 이메일로 회원을 식별·병합하지 않는다.
+- 신규 계정은 `signup_completed=false`로 생성한다. 표시 이름 확인을 마쳐야 일반 서비스 API를 사용할 수 있다. 기존 회원도 미완료 상태면 동일하게 입력 화면으로 보낸다. 전화번호·생일·성별 등은 수집하지 않는다.
 - 나이사 인증은 Spring Security 서버 세션과 `HttpOnly` `NAISA_SESSION` 쿠키를 사용한다.
 - 세션 유효 시간은 마지막 요청 기준 30분이다. 만료·무효 세션으로 보호 API를 호출하면 `401 COMMON_401`을 반환한다.
 - 상태 변경 요청은 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더를 사용한다. 개발 FE Origin은 `http://localhost:5173`이며 자격 증명 요청을 허용한다.
@@ -72,6 +73,7 @@
 | 로그아웃 | `POST /api/auth/logout` | 세션, CSRF | `200`, 세션·인증·쿠키 무효화 |
 | 내 정보 조회 | `GET /api/users/me` | 세션 | `200`, 현재 사용자 |
 | 내 정보 수정 | `PUT /api/users/me` | 세션, CSRF | `200`, 수정된 현재 사용자 |
+| 가입 완료 | `POST /api/users/me/signup` | 세션, CSRF, 미완료 회원 | `200`, 완료된 현재 사용자 |
 
 카카오 앱에는 `KAKAO_REDIRECT_URI`와 완전히 같은 Redirect URI를 등록한다. 기본 로컬 값은
 `http://localhost:8080/login/oauth2/code/kakao`다. `KAKAO_LOGIN_KEY`에는 REST API 키를 설정하고,
@@ -84,8 +86,9 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
   "success": true,
   "data": {
     "id": 1,
-    "displayName": "나이사 사용자",
-    "email": null,
+    "displayName": "카카오 닉네임",
+    "email": "user@example.com",
+    "signupCompleted": false,
     "provider": "KAKAO",
     "createdAt": "2026-12-10T09:30:00"
   }
@@ -99,6 +102,8 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
   "displayName": "새 표시 이름"
 }
 ```
+
+`POST /api/users/me/signup`은 `{ "displayName": "표시 이름" }`을 받는다. 앞뒤 공백을 제거한 1~60자만 허용한다. 이미 완료한 계정의 재요청은 `409 USER_409`이며, 누락·공백·초과는 `400 COMMON_400`이다. 내 정보 조회와 가입 완료, 로그아웃을 제외한 `/api/**`는 미완료 회원에게 `403 USER_403`을 반환한다. 가입 완료 후 FE는 원래 목적지 또는 `/mypage`로 이동한다.
 
 ### 인증 오류
 

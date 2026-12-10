@@ -36,8 +36,9 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 사용자 식별자 |
-| `email` | `VARCHAR(254)` | NULL | `NULL` | — | 카카오 선택 동의 정보. 식별·병합에 사용하지 않음 |
+| `email` | `VARCHAR(254)` | NULL | `NULL` | — | 현재는 필수 동의로 요청. 기존 NULL 레코드 호환을 위해 nullable이며 식별·병합에 사용하지 않음 |
 | `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
+| `signup_completed` | `BOOLEAN` | NOT NULL | `FALSE` | — | 추가 표시 이름 확인 완료 여부. 기존 회원은 마이그레이션에서 `TRUE`로 처리 |
 | `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 카카오 단일 로그인 단계에서는 항상 NULL |
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 가입 시각 |
 | `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 프로필 최종 수정 시각 |
@@ -57,6 +58,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 `utf8mb4_bin` 정렬 규칙을 사용한다. 회원 테이블 SQL은 `backend/src/main/resources/schema-mysql.sql`에,
 H2 테스트 SQL은 `backend/src/test/resources/schema-h2.sql`에 둔다. 기존 JPA 생성 테이블은
 `CREATE TABLE IF NOT EXISTS`만으로 컬럼 타입·정렬 규칙·제약이 변경되지 않으므로 전환 전 확인이 필요하다.
+기존 MySQL 데이터에는 `backend/src/main/resources/db/migration/V2__signup_completion.sql`을 백업 후 한 번 적용한다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 

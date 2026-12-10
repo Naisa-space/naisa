@@ -69,6 +69,12 @@ $env:FRONTEND_BASE_URL = 'http://localhost:5173'
 MySQL 테이블은 자동 변경되지 않으므로 전환 전 백업과 컬럼·유일 제약·`subject` 정렬 규칙을
 확인하세요. 운영 환경의 스키마 변경 절차는 별도 마이그레이션 도구 선정 후 확정합니다.
 
+기존 회원 DB를 업데이트할 때는 백업 후 `backend/src/main/resources/db/migration/V2__signup_completion.sql`을
+한 번 적용하세요. 기존 회원은 가입 완료로 이관되고, 이후 카카오로 처음 로그인한 회원은 표시 이름을
+확인하는 `/signup/complete` 화면에서 가입을 마쳐야 `/mypage` 등 서비스 API를 이용할 수 있습니다.
+카카오 동의항목은 `profile_nickname`과 `account_email`만 활성화·요청합니다. 두 값 중 하나라도
+제공되지 않으면 로그인을 완료하지 않습니다. 이메일로 계정을 합치지 않습니다.
+
 카카오디벨로퍼스 앱에서 카카오 로그인을 활성화하고, REST API 키의 Redirect URI에
 `http://localhost:8080/login/oauth2/code/kakao`를 등록합니다. `KAKAO_LOGIN_KEY`는 JavaScript 키가
 아닌 **REST API 키**이며, REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`도

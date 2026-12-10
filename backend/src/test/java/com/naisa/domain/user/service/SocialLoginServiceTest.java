@@ -55,6 +55,14 @@ class SocialLoginServiceTest {
 	}
 
 	@Test
+	void doesNotMergeDifferentKakaoSubjectsWithSameEmail() {
+		AppUser first = socialLoginService.findOrCreateKakaoUser("kakao-100", "첫 사용자", "same@example.com");
+		AppUser second = socialLoginService.findOrCreateKakaoUser("kakao-200", "둘째 사용자", "same@example.com");
+		assertThat(second.getId()).isNotEqualTo(first.getId());
+		assertThat(appUserRepository.count()).isEqualTo(2);
+	}
+
+	@Test
 	void rejectsDuplicateKakaoSubject() {
 		AppUser first = socialLoginService.findOrCreateKakaoUser("kakao-100", "첫 사용자", null);
 		AppUser unrelated = appUserRepository.save(new AppUser("다른 사용자", null));

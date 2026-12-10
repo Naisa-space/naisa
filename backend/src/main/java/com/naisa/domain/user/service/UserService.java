@@ -24,8 +24,29 @@ public class UserService {
 	@Transactional
 	public AppUser updateProfile(Long userId, String displayName) {
 		AppUser user = findUser(userId);
+		if (!user.isSignupCompleted()) {
+			throw new BusinessException(ErrorCode.SIGNUP_INCOMPLETE);
+		}
 		user.updateProfile(displayName);
 		appUserRepository.updateProfile(user);
+		return user;
+	}
+
+	@Transactional(readOnly = true)
+	public boolean isSignupCompleted(Long userId) {
+		return findUser(userId).isSignupCompleted();
+	}
+
+	@Transactional
+	public AppUser completeSignup(Long userId, String displayName) {
+		AppUser user = findUser(userId);
+		if (user.isSignupCompleted()) {
+			throw new BusinessException(ErrorCode.SIGNUP_ALREADY_COMPLETED);
+		}
+		user.completeSignup(displayName);
+		if (appUserRepository.completeSignup(user) != 1) {
+			throw new BusinessException(ErrorCode.SIGNUP_ALREADY_COMPLETED);
+		}
 		return user;
 	}
 
