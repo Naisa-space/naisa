@@ -50,7 +50,7 @@
 - 인증은 이메일/비밀번호, Google/Kakao OAuth2, JWT가 서로 다른 문서에 적혀 있다.
 - 도메인별 오류 코드와 상태 코드는 미정이며 위 초기 공통 응답 외피를 기반으로 확정해야 한다.
 - 공유 링크의 비회원 접근, 초대 토큰, AI 대화의 인증·보존 범위가 미정이다.
-- ERD에는 `create_key`, `row_version`, `head_seq`가 있으나 HTTP 전달 위치와 충돌 응답 형식은 미정이다.
+- ERD의 `row_version`은 HTTP 전달 위치와 충돌 응답 형식이 미정이다. 워크스페이스 배치는 아래 공동 편집 계약을 따르며 `row_version`을 쓰지 않는다.
 
 ## 3단계 프로젝트 관리 계약
 
@@ -118,6 +118,82 @@
 | `403` | `PROJECT_403` | 비참여자 조회 또는 OWNER가 아닌 수정·삭제 |
 | `404` | `PROJECT_404` | 없거나 삭제된 프로젝트 |
 | `409` | `PROJECT_409` | 삭제된 프로젝트의 생성 키 재사용 |
+
+## 워크스페이스 공동 편집 계약 (WebSocket)
+
+REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.
+
+### 연결
+
+| 항목 | 내용 |
+| --- | --- |
+| 경로 | `GET /api/workspaces/{projectId}/socket` (WebSocket 업그레이드) |
+| 인증 | `NAISA_SESSION` 쿠키. 가입을 마친 회원만 연결한다 |
+| 권한 | OWNER·EDITOR는 편집, VIEWER는 받기만 한다 |
+| Origin | `naisa.frontend-base-url`과 같아야 한다 |
+| 연결 거절 | `401` 비로그인, `403` 가입 미완료·비참여자·다른 Origin, `404` 없거나 삭제된 프로젝트 |
+
+브라우저는 연결이 거절된 이유를 알 수 없다. 화면은 `GET /api/projects/{projectId}`를 호출해 로그인이 풀렸는지, 권한이 없는지 확인한다.
+
+### 화면 → 서버
+
+| `type` | 필드 | 뜻 |
+| --- | --- | --- |
+| `edit` | `eventId`(UUID), `operations`(1~2,000개) | 편집. 모두 반영되거나 모두 거절된다 |
+| `look` | `pageId` | 지금 보고 있는 페이지 |
+| `ping` | 없음 | 20초마다 보내는 연결 확인 |
+
+### 서버 → 화면
+
+| `type` | 필드 | 뜻 |
+| --- | --- | --- |
+| `init` | `connectionId`, `seq`, `role`, `pages` | 연결 직후의 전체 상태 |
+| `edit` | `seq`, `eventId`, `operations` | 저장된 편집. 보낸 사람을 포함한 모두가 같은 순서로 받는다 |
+| `ack` | `eventId` | 이미 저장한 편집을 다시 받음 |
+| `reject` | `eventId`, `message` | 저장할 수 없는 편집. 보낸 사람만 받는다 |
+| `participants` | `participants[{connectionId, userId, displayName, pageId}]` | 접속자 전체. 바뀔 때마다 보낸다 |
+| `pong` | 없음 | `ping`의 응답 |
+
+### 편집(`operations`)
+
+```json
+{
+  "type": "edit",
+  "eventId": "0a69ef43-a2c5-46e1-bb98-6e7eb5310c64",
+  "operations": [
+    {
+      "type": "set",
+      "target": "furniture",
+      "pageId": "page-1",
+      "id": "sofa-1",
+      "value": { "x": 1200, "z": 800 }
+    }
+  ]
+}
+```
+
+| `type` | 동작 |
+| --- | --- |
+| `insert` | `value`를 `after` 항목 뒤에 넣는다. `after`가 없으면 맨 앞, `after` 항목이 지워졌으면 맨 뒤다 |
+| `set` | `value`에 있는 속성만 바꾼다. 값이 `null`이면 그 속성을 지운다 |
+| `remove` | 항목을 지운다. 마지막 남은 페이지는 지우지 않는다 |
+
+`target`은 `page`, `room`, `furniture`다. 같은 속성을 동시에 고치면 서버에 나중에 도착한 값이 남는다. 다른 사람이 이미 지운 항목의 편집은 오류 없이 버린다.
+
+양쪽 구현은 같은 예시 `backend/src/test/resources/workspace-operations.json`으로 검사한다. 규칙을 바꾸면 예시부터 고친다.
+
+### 재전송과 닫힘 코드
+
+응답을 받지 못한 편집은 다시 연결한 뒤 같은 `eventId`로 보낸다. 서버는 프로젝트마다 최근 편집 1,000개의 ID를 보관해 한 번만 반영한다.
+
+| 코드 | 조건 | 화면 처리 |
+| --- | --- | --- |
+| `1008` | 로그아웃·세션 만료 | 로그인 안내. 못 보낸 편집은 화면에 유지 |
+| `4403` | 역할 변경·권한 회수 | 권한을 확인한 뒤 새 역할로 다시 연결하거나 접근 불가 안내 |
+| `1007`, `1009` | 읽을 수 없거나 262,144자를 넘는 메시지 | 보낸 편집을 되돌리고 다시 연결 |
+| 그 외 | 네트워크 끊김, 서버 오류·재시작 | 0.5~8초 간격으로 다시 연결 |
+
+권한은 편집할 때와 `ping`을 받을 때 확인한다. 편집하지 않는 사람의 권한 변경은 최대 약 20초 뒤에 적용된다. 60초 동안 아무 메시지도 없으면 서버가 연결을 닫는다.
 
 ## 2단계 회원·카카오 인증 계약
 

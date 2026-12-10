@@ -105,7 +105,9 @@ const restore = () =>
     <template v-if="editor.preview" #footer>
       <div class="flex gap-2">
         <UiButton variant="ghost" @click="editor.showVersion(undefined)">돌아가기</UiButton>
-        <UiButton class="flex-1" :loading="busy" @click="restore">이 버전으로 복원</UiButton>
+        <UiButton v-if="!editor.isViewer" class="flex-1" :loading="busy" @click="restore"
+          >이 버전으로 복원</UiButton
+        >
       </div>
     </template>
   </PanelFrame>

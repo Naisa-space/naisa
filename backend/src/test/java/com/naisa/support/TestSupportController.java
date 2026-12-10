@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,15 +19,17 @@ import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-/** 카카오를 거치지 않고 실제 로그인 세션을 만든다. 테스트 소스에만 있어 배포되지 않는다. */
+/** 카카오 로그인과 초대 없이 공동 편집을 시험할 수 있게 한다. 테스트 소스에만 있어 배포되지 않는다. */
 @RestController
 @Profile("test")
-class TestLoginController {
+class TestSupportController {
 
 	private final UserService userService;
+	private final JdbcTemplate jdbcTemplate;
 
-	TestLoginController(UserService userService) {
+	TestSupportController(UserService userService, JdbcTemplate jdbcTemplate) {
 		this.userService = userService;
+		this.jdbcTemplate = jdbcTemplate;
 	}
 
 	@GetMapping("/test/login/{userId}")
@@ -38,5 +41,15 @@ class TestLoginController {
 		context.setAuthentication(new OAuth2AuthenticationToken(user, authorities, "kakao"));
 		request.getSession(true)
 			.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+	}
+
+	/** 역할이 NONE이면 참여자에서 뺀다. */
+	@GetMapping("/test/projects/{projectId}/members/{userId}/{role}")
+	void changeMember(@PathVariable Long projectId, @PathVariable Long userId, @PathVariable String role) {
+		jdbcTemplate.update("DELETE FROM project_member WHERE project_id = ? AND user_id = ?", projectId, userId);
+		if (!"NONE".equals(role)) {
+			jdbcTemplate.update("INSERT INTO project_member (project_id, user_id, role, joined_at) "
+				+ "VALUES (?, ?, ?, CURRENT_TIMESTAMP)", projectId, userId, role);
+		}
 	}
 }

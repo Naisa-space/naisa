@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { PanelRightClose, PanelRightOpen } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { UiAlert, UiButton } from '@naisa/ui'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
-import { useWorkspaceStore } from '@/entities/workspace'
+import {
+  fetchSharedWorkspace,
+  isSharedId,
+  type SharedWorkspace,
+  useWorkspaceStore,
+} from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 import { FloorPlanModal } from '@/features/register-floor-plan'
+import { ShareWorkspaceModal } from '@/features/share-workspace'
+import { ApiClientError } from '@/shared/api'
 import { LayoutCanvas } from '@/widgets/layout-canvas'
 import { WorkspaceHeader } from '@/widgets/workspace-header'
 import { PageList } from '@/widgets/workspace-pages'
@@ -25,7 +33,10 @@ const editor = useLayoutEditorStore()
 const panel = ref<PanelName>('placement')
 const panelOpen = ref(true)
 const registering = ref(false)
-const state = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
+const sharing = ref(false)
+const moveFailed = ref(false)
+const state = ref<'loading' | 'ready' | 'missing' | 'login' | 'error'>('loading')
+const loginLink = computed(() => ({ path: '/login', query: { next: `/work-spaces/${id}` } }))
 
 async function open() {
   // 새 작업이 처음 저장되어 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
@@ -37,16 +48,68 @@ async function open() {
     state.value = 'ready'
     return
   }
+  if (isSharedId(id)) return openShared()
   await library.load()
   const target = library.items.find((item) => item.id === id)
   if (library.status === 'error') state.value = 'error'
   else if (!target) state.value = 'missing'
   else {
-    editor.open(target)
     const pageId = route.query.page
-    if (target.pages.some((page) => page.id === pageId)) editor.openPage(String(pageId))
+    editor.open(target)
+    openPage(pageId)
     state.value = 'ready'
   }
+}
+function openPage(pageId: unknown) {
+  if (editor.pages.some((page) => page.id === pageId)) editor.openPage(String(pageId))
+}
+
+async function openShared() {
+  const requested = id
+  const pageId = route.query.page
+  state.value = 'loading'
+  try {
+    const opened = await editor.openShared(await fetchSharedWorkspace(requested))
+    if (id !== requested) return
+    if (opened) openPage(pageId)
+    state.value = opened ? 'ready' : editor.connection === 'login' ? 'login' : 'missing'
+  } catch (error) {
+    if (id !== requested) return
+    const status = error instanceof ApiClientError ? error.status : undefined
+    if (status === 401) state.value = 'login'
+    else state.value = status === 403 || status === 404 ? 'missing' : 'error'
+  }
+}
+
+/** 이 브라우저의 작업을 서버로 옮긴다. 서버에 모두 저장된 뒤에만 원래 작업을 지운다. */
+async function moveToServer(shared: SharedWorkspace) {
+  const source = editor.workspace
+  if (!source) return
+  const pageId = editor.page?.id
+  moveFailed.value = false
+  await editor.flush()
+  try {
+    await library.copyRecords(source.id, String(shared.id))
+  } catch {
+    moveFailed.value = true
+    return
+  }
+  const opened = await editor.openShared(shared, source.pages)
+  if (!opened) {
+    editor.open(source)
+    moveFailed.value = true
+    return
+  }
+  openPage(pageId)
+  const stop = watch(
+    () => editor.saveState === 'saved' || editor.rejected,
+    (done) => {
+      if (!done) return
+      stop()
+      if (!editor.rejected && editor.shared?.id === shared.id) void library.remove(source.id)
+    },
+  )
+  await router.replace({ path: `/work-spaces/${shared.id}`, query: { page: pageId } })
 }
 watch(() => id, open, { immediate: true })
 
@@ -64,7 +127,7 @@ watch(
 watch(
   () => editor.page?.id,
   (page) => {
-    if (id !== 'new' && editor.workspace?.id === id && !editor.preview)
+    if (id !== 'new' && editor.workspace?.id === id && !editor.preview && state.value === 'ready')
       void router.replace({ query: { page } })
   },
 )
@@ -81,21 +144,78 @@ function onKeydown(event: KeyboardEvent) {
   else editor.undo()
 }
 const flush = () => void editor.flush()
+/** 다른 탭에서 로그인하고 돌아오면 다시 연결한다. 이 탭에 남은 편집도 그때 보낸다. */
+function resume() {
+  if (editor.shared && editor.connection === 'login') editor.reconnect()
+}
+function warnUnsent(event: BeforeUnloadEvent) {
+  if (editor.hasUnsent) event.preventDefault()
+}
+onBeforeRouteLeave(
+  () =>
+    !editor.hasUnsent ||
+    window.confirm('아직 서버에 저장하지 못한 작업이 있어요. 나가면 사라져요. 나갈까요?'),
+)
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', flush)
+  window.addEventListener('beforeunload', warnUnsent)
+  window.addEventListener('online', editor.reconnect)
+  window.addEventListener('focus', resume)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flush)
+  window.removeEventListener('beforeunload', warnUnsent)
+  window.removeEventListener('online', editor.reconnect)
+  window.removeEventListener('focus', resume)
   flush()
+  editor.leave()
 })
 </script>
 
 <template>
   <div v-if="state === 'ready'" class="flex h-dvh flex-col overflow-hidden">
-    <WorkspaceHeader />
+    <WorkspaceHeader @share="sharing = true" />
+    <UiAlert v-if="moveFailed" variant="danger" class="rounded-none">
+      서버로 옮기지 못했어요. 작업은 이 브라우저에 그대로 있어요.
+      <template #action>
+        <UiButton size="sm" variant="dangerline" @click="moveFailed = false">닫기</UiButton>
+      </template>
+    </UiAlert>
+    <UiAlert
+      v-if="editor.shared && editor.connection === 'login'"
+      variant="danger"
+      class="rounded-none"
+    >
+      로그인이 풀렸어요. 새 탭에서 로그인하고 돌아오면 이어서 저장돼요.
+      <template #action>
+        <RouterLink :to="loginLink" target="_blank" class="btn btn-sm btn-red600-dangerline"
+          >로그인하기</RouterLink
+        >
+      </template>
+    </UiAlert>
+    <UiAlert
+      v-else-if="editor.shared && editor.connection === 'denied'"
+      variant="danger"
+      class="rounded-none"
+    >
+      이 워크스페이스에 접근할 수 없게 됐어요. 이후 작업은 저장되지 않아요.
+    </UiAlert>
+    <UiAlert
+      v-else-if="editor.shared && editor.connection === 'offline'"
+      variant="warning"
+      class="rounded-none"
+    >
+      연결이 끊겨 다시 연결하는 중이에요. 지금 고친 내용은 연결되면 저장돼요.
+    </UiAlert>
+    <UiAlert v-if="editor.rejected" variant="danger" class="rounded-none">
+      저장할 수 없는 변경이 있어 되돌렸어요.
+      <template #action>
+        <UiButton size="sm" variant="dangerline" @click="editor.rejected = false">닫기</UiButton>
+      </template>
+    </UiAlert>
     <main
       class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
     >
@@ -121,19 +241,28 @@ onBeforeUnmount(() => {
           />
         </button>
         <div v-show="panelOpen" class="max-lg:h-[42dvh] lg:h-full lg:w-panel">
-          <PlacementPanel v-if="panel === 'placement'" @register="registering = true" />
+          <!-- 보기 권한이면 입력과 버튼을 한꺼번에 막는다. -->
+          <fieldset v-if="panel === 'placement'" :disabled="editor.isViewer" class="h-full min-w-0">
+            <PlacementPanel @register="registering = true" />
+          </fieldset>
           <VersionPanel v-else-if="panel === 'history'" />
           <ChatPanel v-else />
         </div>
       </aside>
     </main>
     <FloorPlanModal
-      v-if="editor.workspace && editor.page && !editor.preview"
+      v-if="editor.workspace && editor.page && !editor.readOnly"
       :key="editor.page.id"
       v-model:open="registering"
       :workspace-id="editor.workspace.id"
       :page="editor.page"
       @complete="editor.applyFloorPlan"
+    />
+    <ShareWorkspaceModal
+      v-if="editor.workspace && !editor.shared"
+      v-model:open="sharing"
+      :workspace="editor.workspace"
+      @created="moveToServer"
     />
   </div>
 
@@ -141,12 +270,21 @@ onBeforeUnmount(() => {
     <p v-if="state === 'loading'" role="status" class="text-gray700-sub">워크스페이스를 여는 중…</p>
     <template v-else>
       <h1 class="text-black-h2">
-        {{ state === 'missing' ? '워크스페이스를 찾을 수 없어요' : '워크스페이스를 열지 못했어요' }}
+        {{
+          {
+            missing: '워크스페이스를 찾을 수 없어요',
+            login: '로그인이 필요해요',
+            error: '워크스페이스를 열지 못했어요',
+          }[state]
+        }}
       </h1>
       <p v-if="state === 'missing'" class="text-gray700-sub">
-        삭제했거나 다른 브라우저에서 만든 작업일 수 있어요.
+        삭제했거나 볼 수 있는 권한이 없는 작업일 수 있어요.
       </p>
-      <RouterLink to="/work-spaces" class="btn btn-md btn-evergreen-primary">
+      <RouterLink v-if="state === 'login'" :to="loginLink" class="btn btn-md btn-evergreen-primary">
+        로그인하기
+      </RouterLink>
+      <RouterLink v-else to="/work-spaces" class="btn btn-md btn-evergreen-primary">
         내 워크스페이스로 가기
       </RouterLink>
     </template>

@@ -64,7 +64,8 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		Double height, Double x, Double z, Integer rotation) {
 
 		private static final Set<String> KINDS = Set.of("sofa", "bed", "table", "desk", "chair", "wardrobe", "shelf",
-			"tv", "fridge", "lamp", "plant", "rug", "box");
+			"tv", "fridge", "lamp", "plant", "rug", "box", "armchair", "dining", "nightstand", "drawer", "vanity",
+			"mirror", "hanger", "curtain", "aircon", "washer", "shoerack");
 		private static final Set<String> STATUSES = Set.of("OWNED", "PLANNED", "DISPOSAL");
 		private static final Set<Integer> ROTATIONS = Set.of(0, 90, 180, 270);
 

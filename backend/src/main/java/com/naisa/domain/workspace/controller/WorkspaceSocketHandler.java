@@ -70,7 +70,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 				closeQuietly(session, ACCESS_LOST);
 				return;
 			}
-			WorkspaceConnection connection = new WorkspaceConnection(session, visitor);
+			WorkspaceConnection connection = new WorkspaceConnection(session, visitor, snapshot.role());
 			rooms.computeIfAbsent(visitor.projectId(), id -> new LinkedHashMap<>())
 				.put(connection.id(), connection);
 			connection.send(message(new Init(connection.id(), snapshot.seq(), snapshot.role(), snapshot.pages())));
@@ -163,10 +163,15 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 		sendParticipants(connection.visitor().projectId());
 	}
 
-	/** 편집하지 않고 보기만 하는 사람도 권한이 없어지면 여기서 끊는다. */
+	/** 편집하지 않는 사람도 권한이 바뀌면 여기서 끊는다. 권한이 남아 있으면 다시 연결해 새 역할을 받는다. */
 	private void ping(WorkspaceConnection connection) {
 		try {
-			documentService.requireAccess(connection.visitor().projectId(), connection.visitor().userId());
+			ProjectRole role = documentService.requireAccess(connection.visitor().projectId(),
+				connection.visitor().userId());
+			if (role != connection.role()) {
+				connection.close(ACCESS_LOST);
+				return;
+			}
 			connection.send(message(new Pong()));
 		}
 		catch (BusinessException exception) {

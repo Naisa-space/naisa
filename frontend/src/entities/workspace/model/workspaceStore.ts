@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 
-import { deleteFloorPlanImages } from '../api/floorPlanImages'
-import { deleteVersions } from '../api/versionRepository'
+import { copyFloorPlanImages, deleteFloorPlanImages } from '../api/floorPlanImages'
+import { copyVersions, deleteVersions } from '../api/versionRepository'
 import { deleteWorkspace, fetchWorkspaces, saveWorkspace } from '../api/workspaceRepository'
 import { coverPage } from './page'
 import type { Workspace } from './types'
@@ -41,5 +41,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     await Promise.allSettled([deleteFloorPlanImages(id), deleteVersions(id)])
   }
 
-  return { items, sorted, recent, status, load, save, remove }
+  /** 서버로 옮겨 ID가 바뀌어도 이 브라우저의 평면도 이미지와 버전 기록을 이어서 쓴다. */
+  async function copyRecords(from: string, to: string) {
+    await copyFloorPlanImages(from, to)
+    await copyVersions(from, to)
+  }
+
+  return { items, sorted, recent, status, load, save, remove, copyRecords }
 })

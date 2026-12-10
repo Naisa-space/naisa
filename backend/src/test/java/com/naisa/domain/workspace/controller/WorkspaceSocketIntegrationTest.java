@@ -199,6 +199,19 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void reconnectsWithNewRole() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client client = connect(member);
+		projectMemberRepository.deleteAll();
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+
+		client.send("{\"type\":\"ping\"}");
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(connect(member).init.get("role").stringValue()).isEqualTo("VIEWER");
+	}
+
+	@Test
 	void disconnectsAfterLogout() throws Exception {
 		Client client = connect(owner);
 		client.send("{\"type\":\"ping\"}");

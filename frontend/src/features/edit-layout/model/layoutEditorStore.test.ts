@@ -2,11 +2,16 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  createPage,
+  createSamplePlan,
   FURNITURE_CATALOG,
+  type SharedWorkspace,
   useVersionStore,
   useWorkspaceStore,
   type WorkspaceVersion,
 } from '@/entities/workspace'
+
+import type { ClientMessage, SocketHandlers } from '@/entities/workspace/api/workspaceSocket'
 
 import type { RoomInput } from '../lib/rooms'
 import { useLayoutEditorStore } from './layoutEditorStore'
@@ -18,6 +23,17 @@ vi.mock('@/entities/workspace/api/versionRepository', () => ({
   saveVersion: async (version: WorkspaceVersion) => void saved.push(structuredClone(version)),
   deleteVersion: async ({ id }: WorkspaceVersion) =>
     void (saved = saved.filter((item) => item.id !== id)),
+}))
+
+const socket = vi.hoisted(() => ({
+  handlers: undefined as SocketHandlers | undefined,
+  sent: [] as ClientMessage[],
+}))
+vi.mock('@/entities/workspace/api/workspaceSocket', () => ({
+  openWorkspaceSocket: (_: string, handlers: SocketHandlers) => {
+    socket.handlers = handlers
+    return { send: (message: ClientMessage) => socket.sent.push(message), close: () => undefined }
+  },
 }))
 
 const livingRoom: RoomInput = {
@@ -33,6 +49,7 @@ const sofa = FURNITURE_CATALOG[0]!
 beforeEach(() => {
   vi.useFakeTimers()
   saved = []
+  socket.sent = []
   const data = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => data.get(key) ?? null,
@@ -248,5 +265,110 @@ describe('버전 기록', () => {
     editor.setWallpaper('white')
     await vi.advanceTimersByTimeAsync(1000)
     expect(saved).toHaveLength(2)
+  })
+})
+
+describe('함께 편집', () => {
+  const project: SharedWorkspace = {
+    id: 7,
+    name: '성수동 집',
+    moveDate: '2027-01-10',
+    role: 'OWNER',
+    owner: { id: 1, displayName: '나' },
+    participantCount: 1,
+    createdAt: '2026-12-11T00:00:00',
+    updatedAt: '2026-12-11T00:00:00',
+  }
+  const home = createPage('페이지 1', createSamplePlan())
+
+  async function join(role: SharedWorkspace['role'] = 'EDITOR') {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared({ ...project, role })
+    socket.handlers!.message({ type: 'init', connectionId: 'me', seq: 0, role, pages: [home] })
+    await opened
+    return editor
+  }
+
+  it('실행 취소는 내 변경만 되돌리고 다른 사람의 변경은 남긴다', async () => {
+    const editor = await join()
+    const [first, second] = home.furniture
+    editor.select(first!.id)
+    editor.nudgeSelected(100, 0)
+    socket.handlers!.message({
+      type: 'edit',
+      seq: 1,
+      eventId: 'other',
+      operations: [
+        { type: 'set', target: 'furniture', pageId: home.id, id: second!.id, value: { x: 1 } },
+        { type: 'set', target: 'page', pageId: home.id, value: { wallpaper: 'sky' } },
+      ],
+    })
+    expect(editor.furniture[0]!.x).toBe(first!.x + 100)
+
+    editor.undo()
+    expect(editor.furniture[0]!.x).toBe(first!.x)
+    expect(editor.furniture[1]!.x).toBe(1)
+    expect(editor.page!.wallpaper).toBe('sky')
+
+    editor.redo()
+    expect(editor.furniture[0]!.x).toBe(first!.x + 100)
+  })
+
+  it('서버에 저장하고 이 브라우저의 보관함에는 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    expect(editor.saveState).toBe('saving')
+    await vi.advanceTimersByTimeAsync(1_000)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    expect(edit!.operations).toEqual([
+      { type: 'set', target: 'page', pageId: home.id, value: { wallpaper: 'sand' } },
+    ])
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    expect(editor.saveState).toBe('saved')
+    expect(useWorkspaceStore().items).toEqual([])
+  })
+
+  it('보기 권한이면 아무것도 바꿀 수 없다', async () => {
+    const editor = await join('VIEWER')
+    editor.setWallpaper('sand')
+    editor.addPage()
+    editor.addFurniture(sofa)
+    editor.removePage(home.id)
+    expect(editor.pages).toEqual([home])
+    expect(editor.canUndo).toBe(false)
+  })
+
+  it('보고 있던 페이지를 다른 사람이 지우면 남은 페이지를 보여 준다', async () => {
+    const editor = await join()
+    editor.addPage()
+    const added = editor.page!
+    await vi.advanceTimersByTimeAsync(100)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    socket.handlers!.message({
+      type: 'edit',
+      seq: 2,
+      eventId: 'other',
+      operations: [{ type: 'remove', target: 'page', pageId: added.id }],
+    })
+    expect(editor.page!.id).toBe(home.id)
+  })
+
+  it('이 브라우저의 페이지를 서버로 옮긴다', async () => {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared(project, [home])
+    const empty = createPage('페이지 1')
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [empty],
+    })
+    expect(await opened).toBe(true)
+    expect(editor.pages).toEqual([home])
+    await vi.advanceTimersByTimeAsync(100)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    expect(edit!.operations.map(({ type }) => type)).toEqual(['insert', 'remove'])
   })
 })

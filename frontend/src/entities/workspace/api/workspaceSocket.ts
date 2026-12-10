@@ -1,0 +1,88 @@
+import { env } from '@/shared/config'
+
+import type { EditOperation } from '../lib/operations'
+import type { Page } from '../model/types'
+import type { WorkspaceRole } from './sharedWorkspaceApi'
+
+/** 같은 사람이 두 탭으로 열면 연결도 둘이다. */
+export interface Participant {
+  connectionId: string
+  userId: number
+  displayName: string
+  pageId: string | null
+}
+
+export interface EditEvent {
+  eventId: string
+  operations: EditOperation[]
+}
+
+export type ClientMessage =
+  ({ type: 'edit' } & EditEvent) | { type: 'look'; pageId: string } | { type: 'ping' }
+
+export type ServerMessage =
+  | { type: 'init'; connectionId: string; seq: number; role: WorkspaceRole; pages: Page[] }
+  | ({ type: 'edit'; seq: number } & EditEvent)
+  | { type: 'ack'; eventId: string }
+  | { type: 'reject'; eventId: string; message: string }
+  | { type: 'participants'; participants: Participant[] }
+  | { type: 'pong' }
+
+export interface SocketHandlers {
+  message(message: ServerMessage): void
+  /** 연결에 실패했거나 끊겼을 때 한 번만 부른다. */
+  closed(code: number): void
+}
+
+export interface WorkspaceSocket {
+  send(message: ClientMessage): void
+  close(): void
+}
+export type OpenSocket = (workspaceId: string, handlers: SocketHandlers) => WorkspaceSocket
+
+const PING_INTERVAL = 20_000
+const PONG_TIMEOUT = 10_000
+
+export const openWorkspaceSocket: OpenSocket = (workspaceId, handlers) => {
+  const url = new URL(`${env.apiBaseUrl}/workspaces/${workspaceId}/socket`, window.location.href)
+  url.protocol = url.protocol.replace('http', 'ws')
+  const socket = new WebSocket(url)
+  let done = false
+  let deadline: ReturnType<typeof setTimeout> | undefined
+
+  const finish = (code: number) => {
+    if (done) return
+    done = true
+    clearInterval(heartbeat)
+    clearTimeout(deadline)
+    socket.close()
+    handlers.closed(code)
+  }
+  const send = (message: ClientMessage) => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+  }
+  const heartbeat = setInterval(() => {
+    if (socket.readyState !== WebSocket.OPEN) return
+    send({ type: 'ping' })
+    // 네트워크가 조용히 끊기면 close 이벤트가 늦게 오므로 응답으로 확인한다.
+    clearTimeout(deadline)
+    deadline = setTimeout(() => finish(1006), PONG_TIMEOUT)
+  }, PING_INTERVAL)
+
+  socket.onmessage = ({ data }: MessageEvent<string>) => {
+    if (done) return
+    clearTimeout(deadline)
+    handlers.message(JSON.parse(data) as ServerMessage)
+  }
+  socket.onclose = ({ code }) => finish(code)
+
+  return {
+    send,
+    close() {
+      done = true
+      clearInterval(heartbeat)
+      clearTimeout(deadline)
+      socket.close()
+    },
+  }
+}

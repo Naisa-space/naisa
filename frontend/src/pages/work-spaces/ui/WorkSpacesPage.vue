@@ -2,11 +2,14 @@
 import { Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal, UiSkeleton } from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
-import { ref } from 'vue'
+import { onMounted, ref, shallowRef } from 'vue'
 
+import { useAuthStore } from '@/entities/user'
 import {
   coverPage,
+  fetchSharedWorkspaces,
   formatUpdatedAt,
+  type SharedWorkspace,
   useWorkspaceStore,
   type Workspace,
   WorkspaceSnapshot,
@@ -14,6 +17,22 @@ import {
 
 const library = useWorkspaceStore()
 void library.load()
+
+const auth = useAuthStore()
+const shared = shallowRef<SharedWorkspace[]>([])
+const sharedFailed = ref(false)
+const ROLE_LABEL = { OWNER: '소유자', EDITOR: '편집 가능', VIEWER: '보기 전용' }
+
+async function loadShared() {
+  sharedFailed.value = false
+  if ((await auth.checkAuth()) !== 'authenticated' || !auth.user?.signupCompleted) return
+  try {
+    shared.value = await fetchSharedWorkspaces()
+  } catch {
+    sharedFailed.value = true
+  }
+}
+onMounted(loadShared)
 
 const target = ref<Workspace>()
 const confirming = ref(false)
@@ -40,7 +59,7 @@ async function remove() {
     <div class="flex flex-wrap items-center justify-between gap-4">
       <h1 class="text-black-h1">내 워크스페이스</h1>
       <RouterLink
-        v-if="library.sorted.length"
+        v-if="library.sorted.length || shared.length"
         to="/work-spaces/new"
         class="btn btn-md btn-evergreen-primary"
       >
@@ -60,7 +79,7 @@ async function remove() {
     </UiAlert>
 
     <UiEmptyState
-      v-else-if="!library.sorted.length"
+      v-else-if="!library.sorted.length && !shared.length"
       class="py-20"
       :image="characterPlan"
       :image-height="160"
@@ -72,7 +91,7 @@ async function remove() {
       </RouterLink>
     </UiEmptyState>
 
-    <ul v-else class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul v-else-if="library.sorted.length" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <li
         v-for="workspace in library.sorted"
         :key="workspace.id"
@@ -110,6 +129,31 @@ async function remove() {
         </div>
       </li>
     </ul>
+
+    <UiAlert v-if="sharedFailed" variant="danger" class="mt-6 items-center">
+      함께 작업하는 워크스페이스를 불러오지 못했어요
+      <template #action>
+        <UiButton size="sm" variant="dangerline" @click="loadShared">다시 시도</UiButton>
+      </template>
+    </UiAlert>
+    <section v-else-if="shared.length" aria-labelledby="shared-title" class="mt-10">
+      <h2 id="shared-title" class="text-black-h2">함께 작업하는 워크스페이스</h2>
+      <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <li
+          v-for="workspace in shared"
+          :key="workspace.id"
+          class="card-white-base relative p-4 transition-colors hover:border-oilgreen"
+        >
+          <h3 class="truncate text-black-h3">
+            <RouterLink :to="`/work-spaces/${workspace.id}`" class="after:absolute after:inset-0">
+              {{ workspace.name }}
+            </RouterLink>
+          </h3>
+          <p class="mt-1 text-gray500-small">이사 예정일 {{ workspace.moveDate }}</p>
+          <UiBadge variant="role" class="mt-3">{{ ROLE_LABEL[workspace.role] }}</UiBadge>
+        </li>
+      </ul>
+    </section>
 
     <UiModal v-model:open="confirming" title="워크스페이스를 삭제할까요?">
       <p class="text-gray700-sub">
