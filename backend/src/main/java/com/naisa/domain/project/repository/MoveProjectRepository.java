@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
@@ -62,7 +63,7 @@ public interface MoveProjectRepository {
 		WHERE p.deleted_at IS NULL
 		  AND (p.owner_id = #{userId} OR pm.user_id IS NOT NULL)
 		""")
-	long countAccessibleProjects(Long userId);
+	long countAccessibleProjects(@Param("userId") Long userId);
 
 	@Select("""
 		SELECT p.id,
@@ -98,7 +99,7 @@ public interface MoveProjectRepository {
 		JOIN app_user owner ON owner.id = p.owner_id
 		WHERE p.id = #{projectId} AND p.deleted_at IS NULL
 		""")
-	Optional<ProjectDetails> findProject(Long projectId);
+	Optional<ProjectDetails> findProject(@Param("projectId") Long projectId);
 
 	@Update("""
 		UPDATE move_project
@@ -115,4 +116,10 @@ public interface MoveProjectRepository {
 		WHERE id = #{projectId} AND owner_id = #{ownerId} AND deleted_at IS NULL
 		""")
 	int softDeleteOwnedProject(@Param("projectId") Long projectId, @Param("ownerId") Long ownerId);
+
+	@Select("SELECT COUNT(*) FROM move_project")
+	long count();
+
+	@Delete("DELETE FROM move_project")
+	int deleteAll();
 }
