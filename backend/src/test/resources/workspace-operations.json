@@ -1,0 +1,407 @@
+[
+  {
+    "name": "속성만 바꾸고 나머지는 그대로 둔다",
+    "pages": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [
+          {
+            "id": "r",
+            "name": "거실",
+            "width": 4000,
+            "depth": 3000,
+            "height": 2300,
+            "x": 0,
+            "z": 0,
+            "openings": [
+              {
+                "type": "door",
+                "wall": "south",
+                "offset": 100,
+                "width": 900
+              }
+            ]
+          }
+        ],
+        "furniture": [
+          {
+            "id": "s",
+            "number": 1,
+            "kind": "sofa",
+            "name": "3인용 소파",
+            "status": "OWNED",
+            "width": 2200,
+            "depth": 900,
+            "height": 840,
+            "x": 2000,
+            "z": 1500,
+            "rotation": 0
+          }
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "type": "set",
+        "target": "furniture",
+        "pageId": "a",
+        "id": "s",
+        "value": {
+          "x": 1200.5
+        }
+      },
+      {
+        "type": "set",
+        "target": "page",
+        "pageId": "a",
+        "value": {
+          "wallpaper": "sky"
+        }
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "sky",
+        "rooms": [
+          {
+            "id": "r",
+            "name": "거실",
+            "width": 4000,
+            "depth": 3000,
+            "height": 2300,
+            "x": 0,
+            "z": 0,
+            "openings": [
+              {
+                "type": "door",
+                "wall": "south",
+                "offset": 100,
+                "width": 900
+              }
+            ]
+          }
+        ],
+        "furniture": [
+          {
+            "id": "s",
+            "number": 1,
+            "kind": "sofa",
+            "name": "3인용 소파",
+            "status": "OWNED",
+            "width": 2200,
+            "depth": 900,
+            "height": 840,
+            "x": 1200.5,
+            "z": 1500,
+            "rotation": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "값이 null이면 속성을 지운다",
+    "pages": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": [],
+        "floorPlan": {
+          "imageId": "image-1",
+          "width": 9000,
+          "depth": 7000
+        }
+      }
+    ],
+    "operations": [
+      {
+        "type": "set",
+        "target": "page",
+        "pageId": "a",
+        "value": {
+          "floorPlan": null
+        }
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ]
+  },
+  {
+    "name": "지정한 항목 뒤, 맨 앞, 앞 항목이 없으면 맨 뒤에 넣는다",
+    "pages": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "b",
+        "name": "페이지 b",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ],
+    "operations": [
+      {
+        "type": "insert",
+        "target": "page",
+        "pageId": "c",
+        "after": "a",
+        "value": {
+          "id": "c",
+          "name": "페이지 c",
+          "wallpaper": "ivory",
+          "rooms": [],
+          "furniture": []
+        }
+      },
+      {
+        "type": "insert",
+        "target": "page",
+        "pageId": "d",
+        "value": {
+          "id": "d",
+          "name": "페이지 d",
+          "wallpaper": "ivory",
+          "rooms": [],
+          "furniture": []
+        }
+      },
+      {
+        "type": "insert",
+        "target": "page",
+        "pageId": "e",
+        "after": "gone",
+        "value": {
+          "id": "e",
+          "name": "페이지 e",
+          "wallpaper": "ivory",
+          "rooms": [],
+          "furniture": []
+        }
+      }
+    ],
+    "expected": [
+      {
+        "id": "d",
+        "name": "페이지 d",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "c",
+        "name": "페이지 c",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "b",
+        "name": "페이지 b",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "e",
+        "name": "페이지 e",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ]
+  },
+  {
+    "name": "이미 있는 항목은 다시 넣지 않는다",
+    "pages": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": [
+          {
+            "id": "s",
+            "number": 1,
+            "kind": "sofa",
+            "name": "3인용 소파",
+            "status": "OWNED",
+            "width": 2200,
+            "depth": 900,
+            "height": 840,
+            "x": 2000,
+            "z": 1500,
+            "rotation": 0
+          }
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "type": "insert",
+        "target": "furniture",
+        "pageId": "a",
+        "value": {
+          "id": "s",
+          "number": 1,
+          "kind": "sofa",
+          "name": "3인용 소파",
+          "status": "OWNED",
+          "width": 2200,
+          "depth": 900,
+          "height": 840,
+          "x": 1,
+          "z": 1500,
+          "rotation": 0
+        }
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": [
+          {
+            "id": "s",
+            "number": 1,
+            "kind": "sofa",
+            "name": "3인용 소파",
+            "status": "OWNED",
+            "width": 2200,
+            "depth": 900,
+            "height": 840,
+            "x": 2000,
+            "z": 1500,
+            "rotation": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "지워진 항목과 페이지의 편집은 버린다",
+    "pages": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ],
+    "operations": [
+      {
+        "type": "set",
+        "target": "furniture",
+        "pageId": "a",
+        "id": "gone",
+        "value": {
+          "x": 1
+        }
+      },
+      {
+        "type": "insert",
+        "target": "room",
+        "pageId": "gone",
+        "value": {
+          "id": "r",
+          "name": "거실",
+          "width": 4000,
+          "depth": 3000,
+          "height": 2300,
+          "x": 0,
+          "z": 0,
+          "openings": [
+            {
+              "type": "door",
+              "wall": "south",
+              "offset": 100,
+              "width": 900
+            }
+          ]
+        }
+      },
+      {
+        "type": "remove",
+        "target": "room",
+        "pageId": "a",
+        "id": "gone"
+      }
+    ],
+    "expected": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ]
+  },
+  {
+    "name": "마지막 페이지는 지우지 않는다",
+    "pages": [
+      {
+        "id": "a",
+        "name": "페이지 a",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "b",
+        "name": "페이지 b",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ],
+    "operations": [
+      {
+        "type": "remove",
+        "target": "page",
+        "pageId": "a"
+      },
+      {
+        "type": "remove",
+        "target": "page",
+        "pageId": "b"
+      }
+    ],
+    "expected": [
+      {
+        "id": "b",
+        "name": "페이지 b",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      }
+    ]
+  }
+]

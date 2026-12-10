@@ -1,0 +1,83 @@
+package com.naisa.domain.workspace.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.workspace.domain.EditOperation;
+import com.naisa.domain.workspace.domain.WorkspaceDocument;
+import com.naisa.domain.workspace.repository.EditEventRepository;
+import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository;
+import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository.StoredDocument;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+/** 워크스페이스 배치의 조회와 편집. 권한은 매번 프로젝트에서 확인해 회수되면 바로 막는다. */
+@Service
+@RequiredArgsConstructor
+public class WorkspaceDocumentService {
+
+	/** 다시 연결한 사람이 보낸 편집의 중복을 가릴 만큼만 남긴다. */
+	private static final int KEPT_EVENTS = 1_000;
+
+	private final ProjectService projectService;
+	private final WorkspaceDocumentRepository documentRepository;
+	private final EditEventRepository eventRepository;
+	private final ObjectMapper objectMapper;
+
+	public ProjectRole requireAccess(Long projectId, Long userId) {
+		return projectService.getProject(projectId, userId).role();
+	}
+
+	@Transactional
+	public Snapshot open(Long projectId, Long userId) {
+		ProjectRole role = requireAccess(projectId, userId);
+		StoredDocument document = documentRepository.find(projectId).orElseGet(() -> {
+			documentRepository.insertIfAbsent(projectId, WorkspaceDocument.create().toJson());
+			return load(projectId);
+		});
+		return new Snapshot(document.seq(), WorkspaceDocument.parse(document.pages()).pages(), role);
+	}
+
+	/** @return 반영한 순번. 이미 반영한 편집이면 {@code applied}가 false다. */
+	@Transactional
+	public EditResult edit(Long projectId, Long userId, String commandId, List<EditOperation> operations) {
+		// 먼저 잠가야 이후 조회가 앞선 편집까지 반영된 값을 읽는다.
+		StoredDocument stored = load(projectId);
+		if (requireAccess(projectId, userId) == ProjectRole.VIEWER) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "보기 권한으로는 편집할 수 없습니다.");
+		}
+		if (eventRepository.exists(projectId, commandId)) {
+			return new EditResult(stored.seq(), false);
+		}
+		WorkspaceDocument document = WorkspaceDocument.parse(stored.pages());
+		document.apply(operations);
+
+		long seq = stored.seq() + 1;
+		documentRepository.update(projectId, seq, document.toJson());
+		eventRepository.insert(projectId, seq, commandId, userId, objectMapper.writeValueAsString(operations));
+		if (seq > KEPT_EVENTS) {
+			eventRepository.deleteThrough(projectId, seq - KEPT_EVENTS);
+		}
+		return new EditResult(seq, true);
+	}
+
+	private StoredDocument load(Long projectId) {
+		return documentRepository.findForUpdate(projectId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+	}
+
+	public record Snapshot(long seq, JsonNode pages, ProjectRole role) {
+	}
+
+	public record EditResult(long seq, boolean applied) {
+	}
+}
