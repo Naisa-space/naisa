@@ -12,6 +12,7 @@ import com.naisa.global.security.JsonAccessDeniedHandler;
 import com.naisa.global.security.JsonAuthenticationEntryPoint;
 import com.naisa.global.security.OAuth2LoginFailureHandler;
 import com.naisa.global.security.OAuth2LoginSuccessHandler;
+import com.naisa.global.security.NaisaOAuth2UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,6 +24,7 @@ public class SecurityConfig {
 	private final JsonAccessDeniedHandler accessDeniedHandler;
 	private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
 	private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
+	private final NaisaOAuth2UserService naisaOAuth2UserService;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -32,6 +34,7 @@ public class SecurityConfig {
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.oauth2Login(oauth -> oauth
+				.userInfoEndpoint(userInfo -> userInfo.userService(naisaOAuth2UserService))
 				.successHandler(oAuth2LoginSuccessHandler)
 				.failureHandler(oAuth2LoginFailureHandler))
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
