@@ -14,12 +14,14 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.naisa.global.security.JsonAccessDeniedHandler;
 import com.naisa.global.security.JsonAuthenticationEntryPoint;
+import com.naisa.global.security.JsonLogoutSuccessHandler;
 import com.naisa.global.security.OAuth2LoginFailureHandler;
 import com.naisa.global.security.OAuth2LoginSuccessHandler;
 import com.naisa.global.security.NaisaOAuth2UserService;
@@ -32,6 +34,7 @@ public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
 	private final JsonAccessDeniedHandler accessDeniedHandler;
+	private final JsonLogoutSuccessHandler logoutSuccessHandler;
 	private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
 	private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 	private final NaisaOAuth2UserService naisaOAuth2UserService;
@@ -49,6 +52,12 @@ public class SecurityConfig {
 				.csrfTokenRequestHandler(csrfRequestHandler))
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
+			.logout(logout -> logout
+				.logoutRequestMatcher(new AntPathRequestMatcher("/api/auth/logout", HttpMethod.POST.name()))
+				.invalidateHttpSession(true)
+				.clearAuthentication(true)
+				.deleteCookies("NAISA_SESSION", "XSRF-TOKEN")
+				.logoutSuccessHandler(logoutSuccessHandler))
 			.oauth2Login(oauth -> oauth
 				.userInfoEndpoint(userInfo -> userInfo.userService(naisaOAuth2UserService))
 				.successHandler(oAuth2LoginSuccessHandler)
