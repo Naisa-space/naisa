@@ -11,6 +11,7 @@
   --color-warning-bg: #fbf1de;
   --color-warning-text: #765319;
   --color-error: #a33d36;
+  --color-error-bg: #fff1ef;
 
   --font-sans: 'Spoqa Han Sans Neo', system-ui, -apple-system, 'Apple SD Gothic Neo',
     'Malgun Gothic', sans-serif;
