@@ -1,3 +1,12 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useAuthStore } from '@/entities/user'
+
+const auth = useAuthStore()
+const actionPath = computed(() => auth.status === 'authenticated' ? '/mypage' : '/login')
+const actionLabel = computed(() => auth.status === 'authenticated' ? '내 공간' : '내 공간 시작하기')
+</script>
+
 <template>
   <div class="app-shell">
     <header class="app-header">
@@ -8,7 +17,7 @@
           <RouterLink to="/#journey">이사 준비 과정</RouterLink>
           <RouterLink to="/#guide">남이사 AI</RouterLink>
         </nav>
-        <RouterLink class="header-action" to="/login">내 공간 시작하기</RouterLink>
+        <RouterLink class="header-action" :to="actionPath">{{ actionLabel }}</RouterLink>
       </div>
     </header>
     <main><RouterView /></main>

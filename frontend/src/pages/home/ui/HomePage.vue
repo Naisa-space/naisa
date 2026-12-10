@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useAuthStore } from '@/entities/user'
 import roomIllustration from './room-illustration.svg'
+
+const auth = useAuthStore()
+const startPath = computed(() => auth.status === 'authenticated' ? '/mypage' : '/login')
 </script>
 
 <template>
@@ -9,7 +14,7 @@ import roomIllustration from './room-illustration.svg'
         <p class="eyebrow">A NEW PLACE, A NEW CHAPTER</p>
         <h1 id="home-title">이사할 집에,<br /><em>내 일상을 미리.</em></h1>
         <p class="lead">가구가 딱 맞을까, 무엇부터 준비할까?<br />새 집을 그려보면, 막막한 이사가 가벼워져요.</p>
-        <RouterLink class="primary-link hero-action" to="/login">새 집 미리 배치하기</RouterLink>
+        <RouterLink class="primary-link hero-action" :to="startPath">새 집 미리 배치하기</RouterLink>
         <p class="note">작은 방 하나부터, 나다운 공간의 시작</p>
       </div>
       <div class="visual">
