@@ -1,0 +1,103 @@
+package com.naisa.domain.user.controller;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.mock.web.MockHttpSession;
+
+import com.naisa.domain.user.domain.AppUser;
+import com.naisa.domain.user.repository.AppUserRepository;
+import com.naisa.domain.user.repository.OAuthIdentityRepository;
+import com.naisa.global.security.NaisaOAuth2User;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class UserAuthenticationIntegrationTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private AppUserRepository appUserRepository;
+
+	@Autowired
+	private OAuthIdentityRepository oAuthIdentityRepository;
+
+	private AppUser user;
+
+	@BeforeEach
+	void setUp() {
+		oAuthIdentityRepository.deleteAll();
+		appUserRepository.deleteAll();
+		user = appUserRepository.save(new AppUser("나이사 사용자", null));
+	}
+
+	@Test
+	void rejectsProtectedApiWithoutAuthentication() throws Exception {
+		mockMvc.perform(get("/api/users/me"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.success").value(false))
+			.andExpect(jsonPath("$.error.code").value("COMMON_401"));
+	}
+
+	@Test
+	void getsAndUpdatesOwnProfile() throws Exception {
+		NaisaOAuth2User principal = principal();
+
+		mockMvc.perform(get("/api/users/me").with(oauth2Login().oauth2User(principal)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.id").value(user.getId()))
+			.andExpect(jsonPath("$.data.displayName").value("나이사 사용자"))
+			.andExpect(jsonPath("$.data.provider").value("KAKAO"));
+
+		mockMvc.perform(put("/api/users/me")
+				.with(oauth2Login().oauth2User(principal))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"새 이름\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.displayName").value("새 이름"));
+	}
+
+	@Test
+	void invalidatesSessionOnLogout() throws Exception {
+		MvcResult authenticated = mockMvc.perform(get("/api/users/me").with(oauth2Login().oauth2User(principal())))
+			.andExpect(status().isOk())
+			.andReturn();
+		MockHttpSession session = (MockHttpSession)authenticated.getRequest().getSession(false);
+
+		mockMvc.perform(post("/api/auth/logout").session(session).with(csrf()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.success").value(true));
+
+		mockMvc.perform(get("/api/users/me").session(session))
+			.andExpect(status().isUnauthorized());
+	}
+
+	private NaisaOAuth2User principal() {
+		return new NaisaOAuth2User(
+			user.getId(),
+			user.getDisplayName(),
+			Map.of("id", "kakao-test"),
+			List.of(new SimpleGrantedAuthority("ROLE_USER")));
+	}
+}
