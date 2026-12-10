@@ -7,6 +7,7 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,6 +60,14 @@ public class ProjectController {
 			principal.userId(), request.name(), request.moveDate(), request.createKey())));
 	}
 
+	@PutMapping("/{projectId}")
+	public ApiResponse<ProjectResponse> updateProject(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId,
+		@Valid @RequestBody UpdateProjectRequest request) {
+		return ApiResponse.ok(ProjectResponse.from(projectService.updateProject(
+			projectId, principal.userId(), request.name(), request.moveDate())));
+	}
+
 	public record CreateProjectRequest(
 		@NotBlank(message = "프로젝트 이름을 입력해 주세요.")
 		@Size(max = 100, message = "프로젝트 이름은 100자 이하여야 합니다.")
@@ -69,6 +78,14 @@ public class ProjectController {
 		@Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
 			message = "프로젝트 생성 키는 UUID 형식이어야 합니다.")
 		String createKey) {
+	}
+
+	public record UpdateProjectRequest(
+		@NotBlank(message = "프로젝트 이름을 입력해 주세요.")
+		@Size(max = 100, message = "프로젝트 이름은 100자 이하여야 합니다.")
+		String name,
+		@NotNull(message = "이사 예정일을 입력해 주세요.")
+		LocalDate moveDate) {
 	}
 
 	public record ProjectResponse(

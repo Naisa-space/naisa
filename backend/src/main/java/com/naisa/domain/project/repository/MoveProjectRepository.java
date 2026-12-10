@@ -103,9 +103,11 @@ public interface MoveProjectRepository {
 	@Update("""
 		UPDATE move_project
 		SET name = #{name}, move_date = #{moveDate}, updated_at = #{updatedAt}
-		WHERE id = #{id} AND owner_id = #{ownerId} AND deleted_at IS NULL
+		WHERE id = #{projectId} AND owner_id = #{ownerId} AND deleted_at IS NULL
 		""")
-	int updateOwnedProject(MoveProject project);
+	int updateOwnedProject(@Param("projectId") Long projectId, @Param("ownerId") Long ownerId,
+		@Param("name") String name, @Param("moveDate") java.time.LocalDate moveDate,
+		@Param("updatedAt") java.time.LocalDateTime updatedAt);
 
 	@Update("""
 		UPDATE move_project

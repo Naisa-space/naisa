@@ -24,8 +24,8 @@ public class MoveProject {
 
 	public MoveProject(Long ownerId, String name, LocalDate moveDate, String createKey) {
 		this.ownerId = ownerId;
-		this.name = requireName(name);
-		this.moveDate = requireMoveDate(moveDate);
+		this.name = normalizeName(name);
+		this.moveDate = validateMoveDate(moveDate);
 		this.createKey = createKey;
 		this.headSeq = 0L;
 		this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
@@ -33,12 +33,12 @@ public class MoveProject {
 	}
 
 	public void update(String name, LocalDate moveDate) {
-		this.name = requireName(name);
-		this.moveDate = requireMoveDate(moveDate);
+		this.name = normalizeName(name);
+		this.moveDate = validateMoveDate(moveDate);
 		this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
 	}
 
-	private static String requireName(String name) {
+	public static String normalizeName(String name) {
 		if (name == null || name.isBlank()) {
 			throw new IllegalArgumentException("프로젝트 이름은 비어 있을 수 없습니다.");
 		}
@@ -49,7 +49,7 @@ public class MoveProject {
 		return normalized;
 	}
 
-	private static LocalDate requireMoveDate(LocalDate moveDate) {
+	public static LocalDate validateMoveDate(LocalDate moveDate) {
 		if (moveDate == null) {
 			throw new IllegalArgumentException("이사 예정일을 입력해 주세요.");
 		}

@@ -1,6 +1,8 @@
 package com.naisa.domain.project.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.List;
 
@@ -39,6 +41,18 @@ public class ProjectService {
 		return findAccessible(projectId, userId);
 	}
 
+	@Transactional
+	public ProjectDetails updateProject(Long projectId, Long userId, String name, LocalDate moveDate) {
+		ProjectDetails project = requireOwner(projectId, userId);
+		int count = moveProjectRepository.updateOwnedProject(projectId, userId,
+			MoveProject.normalizeName(name), MoveProject.validateMoveDate(moveDate),
+			LocalDateTime.now(ZoneOffset.UTC));
+		if (count != 1) {
+			throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
+		}
+		return findAccessible(project.id(), userId);
+	}
+
 	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String createKey) {
 		String normalizedCreateKey = UUID.fromString(createKey).toString();
 		MoveProject existing = moveProjectRepository
@@ -69,7 +83,16 @@ public class ProjectService {
 
 	private ProjectDetails findAccessible(Long projectId, Long userId) {
 		return moveProjectRepository.findAccessibleProject(projectId, userId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+	}
+
+	private ProjectDetails requireOwner(Long projectId, Long userId) {
+		ProjectDetails project = moveProjectRepository.findProject(projectId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+		if (!project.ownerId().equals(userId)) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN);
+		}
+		return project;
 	}
 
 	public record ProjectPage(List<ProjectDetails> content, int page, int size,
