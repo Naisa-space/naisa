@@ -14,6 +14,9 @@ reviews:
   path_filters:
     - '!**/package-lock.json'
     - '!**/*.webp'
+    - '!**/*.png'
+    - '!**/*.svg'
+    - '!**/*.ico'
     - '!backend/gradlew*'
   path_instructions:
     - path: 'frontend/src/**'
