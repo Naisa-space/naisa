@@ -115,3 +115,5 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
 인증은 되었지만 권한이 없으면 HTTP `403`과 `COMMON_403`을 사용한다. 입력 검증 실패는 HTTP `400`과
 `COMMON_400`을 사용한다. 로그인 실패·취소의 외부 오류 상세는 URL에 노출하지 않고 고정 코드
 `oauth_failed`만 FE에 전달한다.
+세션이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요한 보호 API를 호출해도 `401 COMMON_401`을
+반환한다. 인증된 사용자가 CSRF 토큰 없이 변경을 요청하면 `403 COMMON_403`을 반환한다.

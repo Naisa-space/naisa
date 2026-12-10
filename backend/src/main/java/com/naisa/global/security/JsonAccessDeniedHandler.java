@@ -4,7 +4,13 @@ import java.io.IOException;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.csrf.InvalidCsrfTokenException;
+import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.stereotype.Component;
 
 import com.naisa.global.exception.ErrorCode;
@@ -21,10 +27,20 @@ import tools.jackson.databind.ObjectMapper;
 public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 
 	private final ObjectMapper objectMapper;
+	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
 
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
 		AccessDeniedException accessDeniedException) throws IOException, ServletException {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if ((accessDeniedException instanceof MissingCsrfTokenException
+			|| accessDeniedException instanceof InvalidCsrfTokenException)
+			&& (authentication == null || !authentication.isAuthenticated()
+				|| authentication instanceof AnonymousAuthenticationToken)) {
+			authenticationEntryPoint.commence(request, response,
+				new InsufficientAuthenticationException("로그인이 필요합니다."));
+			return;
+		}
 		ErrorCode code = ErrorCode.FORBIDDEN;
 		response.setStatus(code.getStatus().value());
 		response.setContentType(MediaType.APPLICATION_JSON_VALUE);

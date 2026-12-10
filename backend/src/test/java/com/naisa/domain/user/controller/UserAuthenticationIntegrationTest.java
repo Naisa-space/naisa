@@ -61,6 +61,15 @@ class UserAuthenticationIntegrationTest {
 	}
 
 	@Test
+	void rejectsUnauthenticatedProfileUpdateAsUnauthorized() throws Exception {
+		mockMvc.perform(put("/api/users/me")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"새 이름\"}"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("COMMON_401"));
+	}
+
+	@Test
 	void getsAndUpdatesOwnProfile() throws Exception {
 		NaisaOAuth2User principal = principal();
 
@@ -77,6 +86,22 @@ class UserAuthenticationIntegrationTest {
 				.content("{\"displayName\":\"새 이름\"}"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.displayName").value("새 이름"));
+
+		mockMvc.perform(get("/api/users/me").with(oauth2Login().oauth2User(principal)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.displayName").value("새 이름"));
+	}
+
+	@Test
+	void rejectsProfileUpdateWithoutCsrfToken() throws Exception {
+		mockMvc.perform(put("/api/users/me")
+				.with(oauth2Login().oauth2User(principal()))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"새 이름\"}"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("COMMON_403"));
+		assertThat(appUserRepository.findById(user.getId()).orElseThrow().getDisplayName())
+			.isEqualTo("나이사 사용자");
 	}
 
 	@Test
