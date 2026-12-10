@@ -23,6 +23,7 @@ import type { Furniture, Room, Wallpaper } from '@/entities/workspace'
 import {
   createPlanScene,
   disposeObject,
+  furnitureIdOf,
   type PlanScene,
   positionFurniture,
   tokenColor,
@@ -242,7 +243,7 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
     pressed = { x: event.clientX, y: event.clientY }
     aim(event)
     const hit = raycaster.intersectObjects([...plan.furniture.values()], true)[0]
-    const id = hit?.object.parent?.userData.furnitureId as string | undefined
+    const id = furnitureIdOf(hit?.object)
     const item = state.furniture.find((entry) => entry.id === id)
     const point = floorPoint()
     if (!item || !point) return

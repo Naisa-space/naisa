@@ -20,6 +20,17 @@ export type FurnitureKind =
   | 'plant'
   | 'rug'
   | 'box'
+  | 'armchair'
+  | 'dining'
+  | 'nightstand'
+  | 'drawer'
+  | 'vanity'
+  | 'mirror'
+  | 'hanger'
+  | 'curtain'
+  | 'aircon'
+  | 'washer'
+  | 'shoerack'
 
 export interface Size {
   width: number
