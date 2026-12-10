@@ -1,5 +1,6 @@
 package com.naisa.domain.user.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -89,7 +90,8 @@ class UserAuthenticationIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.success").value(true));
 
-		mockMvc.perform(get("/api/users/me").session(session))
+		assertThat(session.isInvalid()).isTrue();
+		mockMvc.perform(get("/api/users/me"))
 			.andExpect(status().isUnauthorized());
 	}
 

@@ -1,5 +1,7 @@
 package com.naisa.global.security;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,7 +41,7 @@ public class NaisaOAuth2UserService implements OAuth2UserService<OAuth2UserReque
 		return new NaisaOAuth2User(
 			user.getId(),
 			user.getDisplayName(),
-			Map.copyOf(kakaoUser.getAttributes()),
+			Collections.unmodifiableMap(new LinkedHashMap<>(kakaoUser.getAttributes())),
 			java.util.List.of(new SimpleGrantedAuthority("ROLE_USER")));
 	}
 
@@ -67,10 +69,13 @@ public class NaisaOAuth2UserService implements OAuth2UserService<OAuth2UserReque
 			if (!(value instanceof Map<?, ?> map)) {
 				return Map.of();
 			}
-			return map.entrySet().stream()
-				.filter(entry -> entry.getKey() instanceof String)
-				.collect(java.util.stream.Collectors.toUnmodifiableMap(
-					entry -> (String)entry.getKey(), Map.Entry::getValue));
+			Map<String, Object> result = new LinkedHashMap<>();
+			map.forEach((key, nestedValue) -> {
+				if (key instanceof String textKey) {
+					result.put(textKey, nestedValue);
+				}
+			});
+			return Collections.unmodifiableMap(result);
 		}
 
 		private static String stringValue(Object value) {
