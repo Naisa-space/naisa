@@ -14,6 +14,11 @@ export const router = createRouter({
       component: () => import('@/pages/login').then((m) => m.LoginPage),
     },
     {
+      path: '/auth/callback',
+      name: 'auth-callback',
+      component: () => import('@/pages/auth-callback').then((m) => m.AuthCallbackPage),
+    },
+    {
       path: '/mypage',
       name: 'mypage',
       component: () => import('@/pages/mypage').then((m) => m.MyPage),
