@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
+import { ref } from 'vue'
 
-import { ProjectCard, useProjectStore } from '@/entities/project'
+import { ProjectCard, useProjectStore, type Project } from '@/entities/project'
 import { CreateProjectForm } from '@/features/create-project'
+import { ManageProjectModal } from '@/features/manage-project'
 
 const projects = useProjectStore()
 void projects.load(0)
+const selected = ref<Project | null>(null)
+const action = ref<'edit' | 'remove'>('edit')
+const managing = ref(false)
+
+function manage(project: Project, nextAction: 'edit' | 'remove'): void {
+  selected.value = project
+  action.value = nextAction
+  managing.value = true
+}
 </script>
 
 <template>
@@ -42,12 +53,19 @@ void projects.load(0)
       description="첫 프로젝트를 만들고 새집 배치를 시작해 보세요."
     />
     <ul v-else-if="projects.status === 'ready'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <ProjectCard v-for="project in projects.items" :key="project.id" :project="project" />
+      <ProjectCard
+        v-for="project in projects.items" :key="project.id" :project="project"
+        @edit="manage($event, 'edit')" @remove="manage($event, 'remove')"
+      />
     </ul>
     <nav v-if="projects.status === 'ready' && projects.totalPages > 1" class="mt-6 flex items-center justify-center gap-3" aria-label="프로젝트 페이지">
       <UiButton variant="outline" :disabled="projects.page === 0" @click="projects.load(projects.page - 1)">이전</UiButton>
       <span class="text-gray700-psm">{{ projects.page + 1 }} / {{ projects.totalPages }}</span>
       <UiButton variant="outline" :disabled="projects.page + 1 >= projects.totalPages" @click="projects.load(projects.page + 1)">다음</UiButton>
     </nav>
+    <ManageProjectModal
+      v-if="selected" :key="`${selected.id}-${action}`" v-model:open="managing"
+      :project="selected" :action="action" @changed="projects.load(projects.page)"
+    />
   </section>
 </template>
