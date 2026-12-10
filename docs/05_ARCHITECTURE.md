@@ -14,12 +14,15 @@
 | Frontend 구조 | Feature-Sliced Design | 실제 필요한 경로만 생성 |
 | Backend | Java 21, Spring Boot 4.2, Gradle Wrapper | 초기 기동 가능 |
 | Backend 구조 | 도메인 우선 + 도메인 내부 계층 | 업무 기능 착수 때 생성 |
-| DB | Spring Data JPA, MySQL 로컬, H2 테스트/기동 확인 | 스키마 미구현 |
+| DB | MyBatis 4.0, MySQL 로컬, H2 테스트 | 회원 테이블 SQL 초기화 적용 |
 | API 문서 | springdoc OpenAPI | 업무 API 계약은 비어 있음 |
 | 외부 연동 | OAuth2/S3/GPT 후보 | 실제 연동 미구현 |
 | CI | Node 24.15.0, JDK 21, 공통 PowerShell 검증 | PR/main 적용 |
 
-JWT, 인증 공급자, AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
+2단계 회원 관리에서는 카카오 단일 OAuth2와 Spring Security 서버 세션(HttpOnly 쿠키)을 적용한다.
+JWT는 이 단계에서 사용하지 않는다. AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
+회원 저장 계층은 팀 요청에 따라 Notion 원문의 JPA에서 MyBatis로 변경했다. 현재 `app_user`와
+`oauth_identity`만 SQL 매퍼를 사용하며, 로컬 MySQL과 H2 테스트용 초기 스키마를 분리한다.
 
 ## 3. 저장소 구조
 
@@ -160,7 +163,7 @@ AI feature
 Floorplan upload
   → floorplan service
   → file integration(S3 후보)
-  → file metadata/JPA
+  → file metadata/저장소(방식 미정)
 ```
 
 API 명세가 비어 있으므로 위 흐름은 경계 설계이며 실제 엔드포인트 계약이 아니다.
@@ -168,7 +171,7 @@ API 명세가 비어 있으므로 위 흐름은 경계 설계이며 실제 엔�
 ## 7. 결정 대기
 
 - AWS와 OCI 중 실제 배포 기준. Docker Compose는 로컬·CI 통합 검증 기준으로 적용했다.
-- 이메일 로그인/Google·Kakao OAuth2/JWT 조합.
+- 인증의 장기 토큰 전략(JWT 전환 여부). 현재는 카카오 단일 OAuth2와 서버 세션을 사용한다.
 - AI 기능 목록, 모델, 평가·안전·비용·대화 보존.
 - 실시간 협업의 MVP 유지 여부와 단일/다중 인스턴스 접속 상태 저장소.
-- MySQL 확정 여부와 마이그레이션 도구.
+- MySQL 확정 여부와 운영 스키마 마이그레이션 도구. 현재 회원 테이블은 시작 시 `CREATE TABLE IF NOT EXISTS`로 초기화한다.

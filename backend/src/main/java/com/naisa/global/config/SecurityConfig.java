@@ -1,22 +1,95 @@
 package com.naisa.global.config;
 
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.naisa.global.security.JsonAccessDeniedHandler;
+import com.naisa.global.security.JsonAuthenticationEntryPoint;
+import com.naisa.global.security.JsonLogoutSuccessHandler;
+import com.naisa.global.security.OAuth2LoginFailureHandler;
+import com.naisa.global.security.OAuth2LoginSuccessHandler;
+import com.naisa.global.security.NaisaOAuth2UserService;
+
+import lombok.RequiredArgsConstructor;
 
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
+	private final JsonAccessDeniedHandler accessDeniedHandler;
+	private final JsonLogoutSuccessHandler logoutSuccessHandler;
+	private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
+	private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
+	private final NaisaOAuth2UserService naisaOAuth2UserService;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+		CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+		csrfTokenRepository.setCookiePath("/");
+		CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
+
 		http
-			.csrf(AbstractHttpConfigurer::disable)
+			.cors(Customizer.withDefaults())
+			.csrf(csrf -> csrf
+				.csrfTokenRepository(csrfTokenRepository)
+				.csrfTokenRequestHandler(csrfRequestHandler))
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
-			// TODO: 인증 방식(JWT vs Session) 결정 후 경로별 권한 설정
-			.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+			.logout(logout -> logout
+				.logoutUrl("/api/auth/logout")
+				.invalidateHttpSession(true)
+				.clearAuthentication(true)
+				.deleteCookies("NAISA_SESSION", "XSRF-TOKEN")
+				.logoutSuccessHandler(logoutSuccessHandler))
+			.oauth2Login(oauth -> oauth
+				.userInfoEndpoint(userInfo -> userInfo.userService(naisaOAuth2UserService))
+				.successHandler(oAuth2LoginSuccessHandler)
+				.failureHandler(oAuth2LoginFailureHandler))
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+			.exceptionHandling(exception -> exception
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler))
+			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(
+					"/", "/error", "/favicon.ico",
+					"/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
+					"/oauth2/**", "/login/oauth2/**", "/api/auth/**")
+				.permitAll()
+				.requestMatchers("/api/**").authenticated()
+				.anyRequest().permitAll());
 		return http.build();
+	}
+
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource(
+		@Value("${naisa.frontend-base-url}") String frontendBaseUrl) {
+		CorsConfiguration configuration = new CorsConfiguration();
+		configuration.setAllowedOrigins(List.of(frontendBaseUrl));
+		configuration.setAllowedMethods(List.of(
+			HttpMethod.GET.name(), HttpMethod.POST.name(), HttpMethod.PUT.name(), HttpMethod.PATCH.name(),
+			HttpMethod.DELETE.name(), HttpMethod.OPTIONS.name()));
+		configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, "X-XSRF-TOKEN"));
+		configuration.setAllowCredentials(true);
+		configuration.setMaxAge(3600L);
+
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", configuration);
+		return source;
 	}
 }

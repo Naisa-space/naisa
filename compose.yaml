@@ -29,6 +29,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/naisa?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-naisa}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-naisa}
+      KAKAO_LOGIN_KEY: ${KAKAO_LOGIN_KEY:-local-not-configured}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-local-not-configured}
+      KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI:-http://localhost:8080/login/oauth2/code/kakao}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:

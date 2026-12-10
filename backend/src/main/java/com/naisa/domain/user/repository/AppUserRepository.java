@@ -1,0 +1,43 @@
+package com.naisa.domain.user.repository;
+
+import java.util.Optional;
+
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import com.naisa.domain.user.domain.AppUser;
+
+@Mapper
+public interface AppUserRepository {
+
+	@Select("SELECT id, email, display_name, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
+	Optional<AppUser> findById(Long id);
+
+	@Insert("""
+		INSERT INTO app_user (email, display_name, password_hash, created_at, updated_at)
+		VALUES (#{email}, #{displayName}, #{passwordHash}, #{createdAt}, #{updatedAt})
+		""")
+	@Options(useGeneratedKeys = true, keyProperty = "id")
+	int insert(AppUser user);
+
+	default AppUser save(AppUser user) {
+		insert(user);
+		return findById(user.getId()).orElseThrow();
+	}
+
+	@Update("""
+		UPDATE app_user SET display_name = #{displayName}, updated_at = #{updatedAt}
+		WHERE id = #{id}
+		""")
+	int updateProfile(AppUser user);
+
+	@Select("SELECT COUNT(*) FROM app_user")
+	long count();
+
+	@Delete("DELETE FROM app_user")
+	int deleteAll();
+}

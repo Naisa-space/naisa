@@ -50,6 +50,10 @@ Set-Location backend
 $env:DB_URL = 'jdbc:mysql://localhost:3306/naisa?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false'
 $env:DB_USERNAME = 'naisa'
 $env:DB_PASSWORD = 'naisa'
+$env:KAKAO_LOGIN_KEY = '카카오 REST API 키'
+$env:KAKAO_CLIENT_SECRET = '카카오 Client Secret'
+$env:KAKAO_REDIRECT_URI = 'http://localhost:8080/login/oauth2/code/kakao'
+$env:FRONTEND_BASE_URL = 'http://localhost:5173'
 .\gradlew.bat bootRun
 ```
 
@@ -57,6 +61,18 @@ $env:DB_PASSWORD = 'naisa'
 - Swagger UI: <http://localhost:8080/swagger-ui.html>
 - 전체 빌드·테스트: `.\gradlew.bat build`
 - DB 없이 기동 확인: `.\gradlew.bat bootRun --args="--spring.profiles.active=test"`
+
+회원 데이터는 MyBatis로 저장합니다. 첫 기동 시 `schema-mysql.sql`이 `app_user`와
+`oauth_identity` 테이블을 생성하고, 테스트에서는 H2용 SQL을 사용합니다. 기존 JPA로 생성된
+MySQL 테이블은 자동 변경되지 않으므로 전환 전 백업과 컬럼·유일 제약·`subject` 정렬 규칙을
+확인하세요. 운영 환경의 스키마 변경 절차는 별도 마이그레이션 도구 선정 후 확정합니다.
+
+카카오디벨로퍼스 앱에서 카카오 로그인을 활성화하고, REST API 키의 Redirect URI에
+`http://localhost:8080/login/oauth2/code/kakao`를 등록합니다. `KAKAO_LOGIN_KEY`는 JavaScript 키가
+아닌 **REST API 키**이며, REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`도
+반드시 설정해야 합니다. 로그인 시작 경로는
+`http://localhost:8080/oauth2/authorization/kakao`입니다. 로컬 기본값으로 서버는 기동할 수 있지만
+실제 키를 설정하지 않으면 카카오 로그인은 동작하지 않습니다.
 
 macOS/Linux에서는 `./gradlew`를 사용합니다.
 
