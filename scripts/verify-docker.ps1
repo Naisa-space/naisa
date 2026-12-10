@@ -34,6 +34,11 @@ try {
 
     Write-Host "Docker verification passed: frontend=$($frontend.StatusCode), backend=$($backend.StatusCode), swagger=$($swagger.StatusCode)"
 }
+catch {
+    # 컨테이너를 지우기 전에 원인을 남긴다.
+    & docker compose --project-name $projectName logs --no-color --tail 100
+    throw
+}
 finally {
     & docker compose --project-name $projectName down --volumes --remove-orphans
     Pop-Location
