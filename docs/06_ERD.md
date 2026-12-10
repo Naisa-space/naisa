@@ -55,10 +55,10 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 식별자 최종 수정 시각 |
 
 제약: `UK(provider, subject)`. 신규 MySQL 테이블의 `subject`에는 대소문자 구분을 위해
-`utf8mb4_bin` 정렬 규칙을 사용한다. 회원 테이블 SQL은 `backend/src/main/resources/schema-mysql.sql`에,
-H2 테스트 SQL은 `backend/src/test/resources/schema-h2.sql`에 둔다. 기존 JPA 생성 테이블은
-`CREATE TABLE IF NOT EXISTS`만으로 컬럼 타입·정렬 규칙·제약이 변경되지 않으므로 전환 전 확인이 필요하다.
-기존 MySQL 데이터에는 `backend/src/main/resources/db/migration/V2__signup_completion.sql`을 백업 후 한 번 적용한다.
+`utf8mb4_bin` 정렬 규칙을 사용한다. 회원 테이블의 실행 마이그레이션은
+`backend/src/main/resources/db/migration`에, H2 테스트 SQL은 `backend/src/test/resources/schema-h2.sql`에 둔다.
+기존 비어 있지 않은 MySQL DB는 Flyway 버전 1을 기준점으로 등록하고 이후 마이그레이션을 자동 적용한다.
+`V2__signup_completion.sql`은 기존 회원을 가입 완료로 이관하고 신규 회원의 기본값을 `FALSE`로 설정한다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 

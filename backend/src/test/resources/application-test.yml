@@ -5,7 +5,10 @@ spring:
     password:
   sql:
     init:
+      mode: always
       platform: h2
+  flyway:
+    enabled: false
   security:
     oauth2:
       client:
