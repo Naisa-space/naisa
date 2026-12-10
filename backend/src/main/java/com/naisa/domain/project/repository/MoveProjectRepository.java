@@ -27,7 +27,7 @@ public interface MoveProjectRepository {
 	@Select("""
 		SELECT id, owner_id, name, move_date, create_key, head_seq, created_at, deleted_at, updated_at
 		FROM move_project
-		WHERE owner_id = #{ownerId} AND create_key = #{createKey} AND deleted_at IS NULL
+		WHERE owner_id = #{ownerId} AND create_key = #{createKey}
 		""")
 	Optional<MoveProject> findByOwnerIdAndCreateKey(@Param("ownerId") Long ownerId,
 		@Param("createKey") String createKey);

@@ -17,6 +17,7 @@ public enum ErrorCode {
 	FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON_403", "권한이 없습니다."),
 	SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "USER_403", "가입 정보를 입력해 주세요."),
 	SIGNUP_ALREADY_COMPLETED(HttpStatus.CONFLICT, "USER_409", "이미 가입을 완료했습니다."),
+	PROJECT_CREATE_CONFLICT(HttpStatus.CONFLICT, "PROJECT_409", "이미 사용한 프로젝트 생성 키입니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 
