@@ -35,6 +35,13 @@ export interface PlanScene {
   dispose: () => void
 }
 
+/** 부품이 속한 가구 ID. 부품이 여러 겹으로 묶여 있어도 찾는다. */
+export function furnitureIdOf(part: Object3D | null | undefined): string | undefined {
+  for (let object = part; object; object = object.parent)
+    if (object.userData.furnitureId) return object.userData.furnitureId as string
+  return undefined
+}
+
 /** 나무 마루 느낌의 옅은 줄눈 */
 function floorTexture(): CanvasTexture {
   const canvas = document.createElement('canvas')

@@ -8,6 +8,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
+import { FURNITURE_CATALOG } from '../model/catalog'
 import type { FurnitureKind, Size } from '../model/types'
 import { MATERIAL, tokenColor } from './palette'
 
@@ -22,9 +23,13 @@ export const toWorld = (mm: number) => mm / 1000
  */
 export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: string): Group {
   const group = new Group()
-  const w = toWorld(size.width)
-  const d = toWorld(size.depth)
-  const h = toWorld(size.height)
+  // 다리·손잡이처럼 두께가 정해진 부품이 튀어나오지 않도록,
+  // 기본 크기의 절반보다 작은 쪽은 절반 크기로 만든 뒤 비율로 줄인다.
+  const base = FURNITURE_CATALOG.find((item) => item.kind === kind)
+  const w = toWorld(Math.max(size.width, (base?.width ?? 0) / 2))
+  const d = toWorld(Math.max(size.depth, (base?.depth ?? 0) / 2))
+  const h = toWorld(Math.max(size.height, (base?.height ?? 0) / 2))
+  group.scale.set(toWorld(size.width) / w, toWorld(size.height) / h, toWorld(size.depth) / d)
   const materials = new Map<string, MeshStandardMaterial>()
 
   const add = (geometry: BufferGeometry, color: string, [x, y, z]: Triple) => {
@@ -74,7 +79,8 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
         leg + h * 0.44,
         -d / 2 + back + 0.17,
       ] as Triple
-      box([0.38, Math.min(0.3, h * 0.36), 0.13], cushion, cream, 0.06).rotation.x = -0.2
+      box([Math.min(0.38, inner), Math.min(0.3, h * 0.36), 0.13], cushion, cream, 0.06).rotation.x =
+        -0.2
       break
     }
     case 'bed': {
@@ -162,11 +168,13 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
         box([w / 2 - 0.01, h * 0.38, 0.05], [(side * w) / 4, h * 0.02, d / 2 - 0.025], cream)
       }
       break
-    case 'lamp':
-      tube(w * 0.36, w * 0.4, 0.03, [0, 0, 0], woodDark)
+    case 'lamp': {
+      const radius = Math.min(w, d) / 2
+      tube(radius * 0.72, radius * 0.8, 0.03, [0, 0, 0], woodDark)
       tube(0.014, 0.014, h * 0.8, [0, 0.02, 0], woodDark)
-      tube(w * 0.32, w / 2, h * 0.2, [0, h * 0.8, 0], accent)
+      tube(radius * 0.64, radius, h * 0.2, [0, h * 0.8, 0], accent)
       break
+    }
     case 'plant': {
       const pot = h * 0.28
       const radius = Math.min(w, d) / 2
@@ -180,7 +188,7 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
         const reach = radius * (0.62 - level * 0.42)
         const leaf = add(new SphereGeometry(1, 20, 14), greens[i % 3]!, [
           Math.cos(angle) * reach,
-          pot + h * (0.17 + level * 0.43),
+          Math.min(pot + h * (0.17 + level * 0.43), h - radius * 0.36),
           Math.sin(angle) * reach,
         ])
         leaf.scale.set(radius * 0.4, h * 0.028, radius * 0.22)
@@ -273,10 +281,11 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
     }
     case 'curtain': {
       const rod = Math.min(0.016, d * 0.2)
+      const knob = Math.min(0.028, d / 2)
       const pole = add(new CylinderGeometry(rod, rod, w - 0.04, 24), woodDark, [0, h - 0.03, 0])
       pole.rotation.z = Math.PI / 2
       for (const side of [-1, 1])
-        add(new SphereGeometry(0.028, 20, 14), woodDark, [side * (w / 2 - 0.028), h - 0.03, 0])
+        add(new SphereGeometry(knob, 20, 14), woodDark, [side * (w / 2 - knob), h - 0.03, 0])
       // 양쪽으로 걷은 커튼. 주름은 겹친 원기둥으로 만든다.
       const folds = Math.max(3, Math.round((w * 0.3) / 0.09))
       const fold = (w * 0.3) / folds

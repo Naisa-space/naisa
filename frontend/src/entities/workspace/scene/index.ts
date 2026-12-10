@@ -3,6 +3,7 @@ export { createFurnitureModel, toWorld } from './createFurnitureModel'
 export {
   createPlanScene,
   disposeObject,
+  furnitureIdOf,
   type PlanScene,
   positionFurniture,
 } from './createPlanScene'
