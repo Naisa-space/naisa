@@ -12,3 +12,13 @@ spring:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        name: NAISA_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
