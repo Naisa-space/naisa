@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { PanelRightClose, PanelRightOpen } from '@lucide/vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { useWorkspaceStore } from '@/entities/workspace'
+import { useLayoutEditorStore } from '@/features/edit-layout'
+import { LayoutCanvas } from '@/widgets/layout-canvas'
+import { WorkspaceHeader } from '@/widgets/workspace-header'
+import { ChatPanel, type PanelName, PlacementPanel, WorkspaceMenu } from '@/widgets/workspace-panel'
+
+const { id } = defineProps<{ id: string }>()
+const router = useRouter()
+const library = useWorkspaceStore()
+const editor = useLayoutEditorStore()
+const panel = ref<PanelName>('placement')
+const panelOpen = ref(true)
+const state = ref<'loading' | 'ready' | 'missing' | 'error'>('loading')
+
+async function open() {
+  // 새 작업이 처음 저장되어 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
+  if (state.value === 'ready' && editor.workspace?.id === id) return
+  await editor.flush()
+  if (id === 'new') {
+    editor.openNew()
+    state.value = 'ready'
+    return
+  }
+  await library.load()
+  const target = library.items.find((item) => item.id === id)
+  if (library.status === 'error') state.value = 'error'
+  else if (!target) state.value = 'missing'
+  else {
+    editor.open(target)
+    state.value = 'ready'
+  }
+}
+watch(() => id, open, { immediate: true })
+
+watch(
+  () => editor.saveState,
+  (saveState) => {
+    if (id === 'new' && saveState === 'saved' && editor.workspace)
+      void router.replace(`/work-spaces/${editor.workspace.id}`)
+  },
+)
+
+function onKeydown(event: KeyboardEvent) {
+  const typing = event.target instanceof Element && event.target.closest('input, textarea, select')
+  if (typing || event.code !== 'KeyZ' || !(event.ctrlKey || event.metaKey)) return
+  event.preventDefault()
+  if (event.shiftKey) editor.redo()
+  else editor.undo()
+}
+const flush = () => void editor.flush()
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('pagehide', flush)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('pagehide', flush)
+  flush()
+})
+</script>
+
+<template>
+  <div v-if="state === 'ready'" class="flex h-dvh flex-col overflow-hidden">
+    <WorkspaceHeader />
+    <main
+      class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
+    >
+      <WorkspaceMenu v-model="panel" class="max-lg:order-3" @click="panelOpen = true" />
+      <LayoutCanvas />
+      <!-- 작은 화면에서는 아래 시트로 바뀐다. -->
+      <aside class="relative border-gray200 bg-white max-lg:order-2 max-lg:border-t lg:border-l">
+        <button
+          type="button"
+          :aria-expanded="panelOpen"
+          :aria-label="panelOpen ? '작업 패널 접기' : '작업 패널 펼치기'"
+          class="flex items-center justify-center text-gray700 hover:bg-gray100 max-lg:h-8 max-lg:w-full lg:absolute lg:top-1/2 lg:-left-7 lg:z-10 lg:h-14 lg:w-7 lg:-translate-y-1/2 lg:rounded-l-input lg:border lg:border-r-0 lg:border-gray200 lg:bg-white"
+          @click="panelOpen = !panelOpen"
+        >
+          <component
+            :is="panelOpen ? PanelRightClose : PanelRightOpen"
+            class="size-4 max-lg:rotate-90"
+            aria-hidden="true"
+          />
+        </button>
+        <div v-show="panelOpen" class="max-lg:h-[42dvh] lg:h-full lg:w-panel">
+          <PlacementPanel v-if="panel === 'placement'" />
+          <ChatPanel v-else />
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <main v-else class="flex h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+    <p v-if="state === 'loading'" role="status" class="text-gray700-sub">워크스페이스를 여는 중…</p>
+    <template v-else>
+      <h1 class="text-black-h2">
+        {{ state === 'missing' ? '워크스페이스를 찾을 수 없어요' : '워크스페이스를 열지 못했어요' }}
+      </h1>
+      <p v-if="state === 'missing'" class="text-gray700-sub">
+        삭제했거나 다른 브라우저에서 만든 작업일 수 있어요.
+      </p>
+      <RouterLink to="/work-spaces" class="btn btn-md btn-evergreen-primary">
+        내 워크스페이스로 가기
+      </RouterLink>
+    </template>
+  </main>
+</template>

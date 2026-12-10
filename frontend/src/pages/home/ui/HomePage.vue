@@ -1,48 +1,68 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { ClipboardCheck, Package, Sofa } from '@lucide/vue'
+import { UiBadge } from '@naisa/ui'
+import heroRoom from '@naisa/ui/assets/hero-room.webp'
+
+import { useWorkspaceStore } from '@/entities/workspace'
+import { WorkspacePreview } from '@/widgets/workspace-preview'
+
+const library = useWorkspaceStore()
+void library.load()
+
+const steps = [
+  { icon: Sofa, title: '새 집 배치', text: '방 크기를 넣고 가구를 실제 치수로 놓아 보세요.' },
+  {
+    icon: Package,
+    title: '이삿짐 정리',
+    text: '가져갈 짐과 부피를 한눈에 정리해요.',
+    soon: true,
+  },
+  {
+    icon: ClipboardCheck,
+    title: '이사 준비',
+    text: '견적 비교와 처분 일정까지 이어서 챙겨요.',
+    soon: true,
+  },
+]
+</script>
 
 <template>
-  <section class="page-card hero" aria-labelledby="home-title">
-    <p class="eyebrow">이사 전, 새집을 먼저 살아보세요</p>
-    <h1 id="home-title" class="page-title">평면도에서 시작하는 나의 이사</h1>
-    <p class="page-description">
-      새집의 평면도와 가구를 한곳에서 배치하고, 남이사 AI와 이사 준비를 이어가세요.
-    </p>
-    <div class="actions">
-      <RouterLink class="primary-link" to="/login">새 평면도 등록</RouterLink>
-      <RouterLink class="secondary-link" to="/mypage">보관함 보기</RouterLink>
+  <WorkspacePreview v-if="library.recent" :workspace="library.recent" />
+
+  <section
+    v-else
+    aria-labelledby="home-title"
+    class="grid items-center gap-8 md:grid-cols-[45fr_55fr]"
+  >
+    <div>
+      <h1 id="home-title" class="text-black-display">
+        새집에 들어가기 전,<br />먼저 배치해 보세요
+      </h1>
+      <p class="mt-4 max-w-md text-gray700-sub">
+        방 크기와 가구 치수만 있으면 2D와 3D로 미리 놓아 볼 수 있어요. 겹치거나 문을 막는 자리는
+        바로 알려 드려요.
+      </p>
+      <RouterLink to="/work-spaces/new" class="btn btn-lg btn-evergreen-primary mt-8">
+        새 평면도 등록
+      </RouterLink>
     </div>
+    <img
+      :src="heroRoom"
+      alt="상자 캐릭터 남이사가 거실에서 이삿짐을 나르는 미니어처 방"
+      width="1280"
+      height="1040"
+      class="h-auto w-full object-contain"
+    />
   </section>
+
+  <ol class="mt-12 grid gap-4 md:grid-cols-3">
+    <li v-for="step in steps" :key="step.title" class="card-white-base p-6">
+      <component :is="step.icon" class="size-6 text-evergreen" aria-hidden="true" />
+      <h2 class="mt-4 flex items-center gap-2 text-black-h3">
+        {{ step.title }}
+        <UiBadge v-if="step.soon">준비 중</UiBadge>
+      </h2>
+      <p class="mt-1 text-gray700-psm">{{ step.text }}</p>
+    </li>
+  </ol>
 </template>
-
-<style scoped>
-.hero {
-  padding-block: clamp(var(--space-8), 8vw, 5rem);
-  text-align: center;
-}
-
-.eyebrow {
-  margin: 0 0 var(--space-3);
-  color: var(--color-primary);
-  font-weight: 700;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-8);
-}
-
-.secondary-link {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  padding: 0 var(--space-4);
-  color: var(--color-primary);
-  font-weight: 500;
-  text-decoration: none;
-  background: var(--color-secondary);
-  border-radius: var(--radius-button);
-}
-</style>

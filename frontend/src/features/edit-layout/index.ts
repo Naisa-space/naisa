@@ -1,0 +1,5 @@
+export type { RoomInput } from './lib/rooms'
+export { useLayoutEditorStore, type ViewMode } from './model/layoutEditorStore'
+export { default as FurnitureCatalog } from './ui/FurnitureCatalog.vue'
+export { default as FurnitureForm } from './ui/FurnitureForm.vue'
+export { default as RoomForm } from './ui/RoomForm.vue'

@@ -1,0 +1,179 @@
+<script setup lang="ts">
+import { Maximize, Minus, Plus } from '@lucide/vue'
+import { UiAlert, UiButton, UiEmptyState, UiSegmentedControl, UiSkeleton } from '@naisa/ui'
+import characterPlan from '@naisa/ui/assets/character-plan.webp'
+import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
+
+import type { Room } from '@/entities/workspace'
+import { useLayoutEditorStore, type ViewMode } from '@/features/edit-layout'
+
+import Plan2D from './Plan2D.vue'
+
+interface PlanView {
+  fit: (room?: Room) => void
+  zoom: (factor: number) => void
+}
+
+const editor = useLayoutEditorStore()
+const failed = ref(false)
+const attempt = ref(0)
+const Plan3D = computed(() => {
+  // 다시 시도할 때마다 새로 불러온다.
+  void attempt.value
+  return defineAsyncComponent({
+    loader: () => import('./Plan3D.vue'),
+    loadingComponent: () => h(UiSkeleton, { class: 'size-full' }),
+    delay: 100,
+    onError: (_error, _retry, fail) => {
+      onFailed()
+      fail()
+    },
+  })
+})
+
+const plan2d = useTemplateRef<PlanView>('plan2d')
+const plan3d = useTemplateRef<PlanView>('plan3d')
+const views = computed(() => (editor.mode === '3d' ? plan3d.value : plan2d.value))
+const focusedRoom = computed(() => editor.rooms.find(({ id }) => id === editor.focusedRoomId))
+
+const modes: { value: ViewMode; label: string }[] = [
+  { value: '2d', label: '2D' },
+  { value: '3d', label: '3D' },
+]
+const tools = [
+  { label: '확대', icon: Plus, run: () => views.value?.zoom(1.25) },
+  { label: '축소', icon: Minus, run: () => views.value?.zoom(0.8) },
+  { label: '전체 보기', icon: Maximize, run: () => showAll() },
+]
+
+function showAll() {
+  editor.focusedRoomId = ''
+  fitAll()
+}
+function fitAll(room?: Room) {
+  plan2d.value?.fit(room)
+  plan3d.value?.fit(room)
+}
+watch(focusedRoom, (room, previous) => {
+  if (room?.id !== previous?.id) fitAll(room)
+})
+watch(
+  () => editor.rooms.map(({ width, depth }) => `${width}x${depth}`).join(),
+  () => fitAll(focusedRoom.value),
+  { flush: 'post' },
+)
+
+function onFailed() {
+  failed.value = true
+  editor.mode = '2d'
+}
+function retry() {
+  failed.value = false
+  attempt.value++
+  editor.mode = '3d'
+}
+
+const STEP = 50
+const arrows: Record<string, [number, number]> = {
+  ArrowUp: [0, -STEP],
+  ArrowDown: [0, STEP],
+  ArrowLeft: [-STEP, 0],
+  ArrowRight: [STEP, 0],
+}
+function onKeydown(event: KeyboardEvent) {
+  if (!editor.selected) return
+  const arrow = arrows[event.key]
+  if (arrow) editor.nudgeSelected(...arrow)
+  else if (event.code === 'KeyR' && !event.ctrlKey && !event.metaKey) editor.rotateSelected()
+  else if (event.key === 'Delete' || event.key === 'Backspace') editor.removeSelected()
+  else if (event.key === 'Escape') editor.select(undefined)
+  else return
+  event.preventDefault()
+}
+</script>
+
+<template>
+  <section class="relative min-h-0 min-w-0 overflow-hidden bg-gray100" aria-label="배치 캔버스">
+    <div
+      v-if="!editor.rooms.length"
+      class="flex size-full items-center justify-center overflow-auto p-6"
+    >
+      <UiEmptyState
+        :image="characterPlan"
+        title="새집의 방 크기를 알려 주세요"
+        description="작업 패널에 치수를 입력하면 바로 2D·3D 공간이 만들어져요."
+      >
+        <UiButton variant="outline" @click="editor.startWithSample"
+          >예시 평면도로 시작하기</UiButton
+        >
+      </UiEmptyState>
+    </div>
+
+    <template v-else>
+      <div
+        class="absolute inset-0 -outline-offset-2"
+        tabindex="0"
+        role="application"
+        aria-label="가구 배치. 선택한 가구를 방향키로 옮기고 R로 돌리고 Delete로 지울 수 있어요"
+        @keydown="onKeydown"
+      >
+        <Plan2D v-show="editor.mode === '2d'" ref="plan2d" />
+        <component
+          :is="Plan3D"
+          v-if="!failed"
+          v-show="editor.mode === '3d'"
+          ref="plan3d"
+          @failed="onFailed"
+        />
+      </div>
+
+      <div
+        class="pointer-events-none absolute inset-x-4 top-4 flex items-start justify-between gap-2"
+      >
+        <select
+          v-model="editor.focusedRoomId"
+          aria-label="방 선택"
+          class="pointer-events-auto input-white-base w-36 font-semibold"
+        >
+          <option value="">전체 공간</option>
+          <option v-for="room in editor.rooms" :key="room.id" :value="room.id">
+            {{ room.name }}
+          </option>
+        </select>
+        <UiSegmentedControl
+          v-model="editor.mode"
+          class="pointer-events-auto"
+          label="보기 방식"
+          :options="failed ? modes.slice(0, 1) : modes"
+        />
+      </div>
+
+      <UiAlert
+        v-if="failed"
+        variant="danger"
+        class="absolute bottom-4 left-4 max-w-sm items-center"
+      >
+        3D 화면을 열지 못해 2D로 보여 드려요
+        <template #action>
+          <UiButton size="sm" variant="dangerline" @click="retry">다시 시도</UiButton>
+        </template>
+      </UiAlert>
+
+      <div
+        class="absolute right-4 bottom-4 flex flex-col overflow-hidden rounded-input border border-gray200 bg-white"
+      >
+        <button
+          v-for="tool in tools"
+          :key="tool.label"
+          type="button"
+          :aria-label="tool.label"
+          :title="tool.label"
+          class="flex size-10 items-center justify-center text-gray700 -outline-offset-2 hover:bg-gray100"
+          @click="tool.run"
+        >
+          <component :is="tool.icon" class="size-4" aria-hidden="true" />
+        </button>
+      </div>
+    </template>
+  </section>
+</template>
