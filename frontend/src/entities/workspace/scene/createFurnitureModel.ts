@@ -169,7 +169,9 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
       }
       break
     case 'lamp': {
-      const radius = Math.min(w, d) / 2
+      // 둥근 모양은 너비에 맞춰 만들고 깊이는 비율로 맞춘다.
+      const radius = w / 2
+      group.scale.z *= d / w
       tube(radius * 0.72, radius * 0.8, 0.03, [0, 0, 0], woodDark)
       tube(0.014, 0.014, h * 0.8, [0, 0.02, 0], woodDark)
       tube(radius * 0.64, radius, h * 0.2, [0, h * 0.8, 0], accent)
@@ -177,7 +179,9 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
     }
     case 'plant': {
       const pot = h * 0.28
-      const radius = Math.min(w, d) / 2
+      const radius = w / 2
+      group.scale.z *= d / w
+      const leafLength = Math.min(radius * 0.4, h * 0.12)
       const greens = [accent, tokenColor('fairgreen'), tokenColor('evergreen')]
       tube(radius * 0.62, radius * 0.46, pot, [0, 0, 0], cream)
       tube(radius * 0.54, radius * 0.54, 0.01, [0, pot - 0.004, 0], soil)
@@ -185,13 +189,14 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
       for (let i = 0; i < 13; i++) {
         const angle = i * 2.4
         const level = i / 12
-        const reach = radius * (0.62 - level * 0.42)
+        // 낮은 화분은 잎이 짧아진 만큼 바깥으로 옮긴다.
+        const reach = radius * (0.62 - level * 0.42) + (radius * 0.4 - leafLength) * 0.85
         const leaf = add(new SphereGeometry(1, 20, 14), greens[i % 3]!, [
           Math.cos(angle) * reach,
-          Math.min(pot + h * (0.17 + level * 0.43), h - radius * 0.36),
+          pot + h * (0.17 + level * 0.43),
           Math.sin(angle) * reach,
         ])
-        leaf.scale.set(radius * 0.4, h * 0.028, radius * 0.22)
+        leaf.scale.set(leafLength, h * 0.028, radius * 0.22)
         leaf.rotation.set(0, -angle, 0.55 + level * 0.5)
       }
       break
@@ -293,7 +298,7 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
         for (let i = 0; i < folds; i++) {
           const x = side * (w / 2 - 0.06 - fold * (i + 0.5))
           const cloth = tube(fold * 0.62, fold * 0.66, h - 0.06, [x, 0.01, 0], accent)
-          cloth.scale.z = Math.min(1, (d * 0.42) / (fold * 0.66))
+          cloth.scale.z = (d * 0.377) / (fold * 0.66)
         }
       // 가운데에 비치는 속커튼
       const sheer = w * 0.4 - 0.08

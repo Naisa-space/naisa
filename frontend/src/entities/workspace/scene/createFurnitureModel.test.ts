@@ -23,6 +23,10 @@ describe.each(FURNITURE_CATALOG)('$name', (item) => {
     ['너비만 절반', [0.5, 1, 1]],
     ['깊이만 절반', [1, 0.5, 1]],
     ['높이만 절반', [1, 1, 0.5]],
+    ['너비만 두 배', [2, 1, 1]],
+    ['깊이만 두 배', [1, 2, 1]],
+    ['높이만 두 배', [1, 1, 2]],
+    ['넓고 낮을 때', [4, 4, 0.5]],
     ['너비만 아주 좁을 때', [0.02, 1, 1]],
     ['깊이만 아주 얕을 때', [1, 0.02, 1]],
     ['높이만 아주 낮을 때', [1, 1, 0.02]],
@@ -43,6 +47,9 @@ describe.each(FURNITURE_CATALOG)('$name', (item) => {
     expect(min.y).toBeGreaterThan(-tolerance)
     expect(max.y).toBeLessThan(size.height / 1000 + tolerance)
     expect(max.y).toBeGreaterThan((size.height / 1000) * 0.9)
+    // 2D에 그린 자리보다 눈에 띄게 작아도 안 된다.
+    expect(max.x - min.x).toBeGreaterThan((size.width / 1000) * 0.75)
+    expect(max.z - min.z).toBeGreaterThan((size.depth / 1000) * 0.75)
   })
 
   it('어느 부품을 눌러도 가구를 찾는다', () => {
