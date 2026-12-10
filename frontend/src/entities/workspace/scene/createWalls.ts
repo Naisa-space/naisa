@@ -64,7 +64,12 @@ function neighborGaps(room: Room, side: WallSide, neighbors: readonly Room[]): W
   )
 }
 
-function createWall(room: Room, side: WallSide, neighbors: readonly Room[]): Group {
+function createWall(
+  room: Room,
+  side: WallSide,
+  neighbors: readonly Room[],
+  wallColor: string,
+): Group {
   const shared = neighbors.length > 0
   const wall = new Group()
   const { normal, rotation } = SIDE[side]
@@ -83,7 +88,7 @@ function createWall(room: Room, side: WallSide, neighbors: readonly Room[]): Gro
     wall.add(mesh)
   }
   const fill = (from: number, to: number) =>
-    add([to - from, height, WALL_THICKNESS], (from + to) / 2, 0, MATERIAL.wall)
+    add([to - from, height, WALL_THICKNESS], (from + to) / 2, 0, wallColor)
 
   // south·west는 로컬 x축이 도면 방향과 반대다.
   const mirrored = side === 'south' || side === 'west'
@@ -105,8 +110,8 @@ function createWall(room: Room, side: WallSide, neighbors: readonly Room[]): Gro
     const top = Math.min(OPENING_TOP, height)
     const bottom = type === 'door' ? 0 : Math.min(WINDOW_BOTTOM, height)
     fill(cursor, left)
-    add([width, bottom, WALL_THICKNESS], center, 0, MATERIAL.wall)
-    add([width, height - top, WALL_THICKNESS], center, top, MATERIAL.wall)
+    add([width, bottom, WALL_THICKNESS], center, 0, wallColor)
+    add([width, height - top, WALL_THICKNESS], center, top, wallColor)
     if (opening.empty) {
       // 문·창은 주인인 방의 벽이 그린다.
     } else if (type === 'door') {
@@ -136,9 +141,9 @@ function createWall(room: Room, side: WallSide, neighbors: readonly Room[]): Gro
   return wall
 }
 
-export const createWalls = (rooms: readonly Room[]): Group[] =>
+export const createWalls = (rooms: readonly Room[], wallColor: string): Group[] =>
   rooms.flatMap((room) =>
     (Object.keys(SIDE) as WallSide[]).map((side) =>
-      createWall(room, side, neighborsOf(room, side, rooms)),
+      createWall(room, side, neighborsOf(room, side, rooms), wallColor),
     ),
   )

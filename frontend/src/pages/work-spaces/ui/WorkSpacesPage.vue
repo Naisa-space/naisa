@@ -5,6 +5,7 @@ import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { ref } from 'vue'
 
 import {
+  coverPage,
   formatUpdatedAt,
   useWorkspaceStore,
   type Workspace,
@@ -43,7 +44,7 @@ async function remove() {
         to="/work-spaces/new"
         class="btn btn-md btn-evergreen-primary"
       >
-        새 평면도 등록
+        새 워크스페이스
       </RouterLink>
     </div>
 
@@ -64,10 +65,10 @@ async function remove() {
       :image="characterPlan"
       :image-height="160"
       title="아직 저장된 작업이 없어요"
-      description="새집 평면도를 등록하면 작업한 워크스페이스가 여기에 모여요."
+      description="이사 갈 집마다 워크스페이스를 만들어 배치안을 비교해 보세요."
     >
       <RouterLink to="/work-spaces/new" class="btn btn-lg btn-evergreen-primary">
-        새 평면도 등록
+        새 워크스페이스
       </RouterLink>
     </UiEmptyState>
 
@@ -79,8 +80,8 @@ async function remove() {
       >
         <div class="h-52 bg-gray100">
           <WorkspaceSnapshot
-            v-if="workspace.rooms.length"
-            :workspace="workspace"
+            v-if="coverPage(workspace)"
+            :page="coverPage(workspace)!"
             view="diagonal"
             :label="`${workspace.name} 배치 미리보기`"
           />
@@ -92,7 +93,10 @@ async function remove() {
                 {{ workspace.name }}
               </RouterLink>
             </h2>
-            <p class="mt-1 text-gray500-small">{{ formatUpdatedAt(workspace.updatedAt) }} 수정</p>
+            <p class="mt-1 text-gray500-small">
+              페이지 {{ workspace.pages.length }}개 ·
+              {{ formatUpdatedAt(workspace.updatedAt) }} 수정
+            </p>
             <UiBadge variant="role" class="mt-3">소유자</UiBadge>
           </div>
           <button
@@ -109,7 +113,7 @@ async function remove() {
 
     <UiModal v-model:open="confirming" title="워크스페이스를 삭제할까요?">
       <p class="text-gray700-sub">
-        ‘{{ target?.name }}’의 방과 가구 배치가 모두 사라지고 되돌릴 수 없어요.
+        ‘{{ target?.name }}’의 모든 페이지와 버전 기록이 사라지고 되돌릴 수 없어요.
       </p>
       <UiAlert v-if="removeFailed" variant="danger" class="mt-4">
         삭제하지 못했어요. 잠시 후 다시 시도해 주세요.

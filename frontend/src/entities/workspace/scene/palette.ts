@@ -10,9 +10,9 @@ export const STATUS_TOKEN: Record<FurnitureStatus, string> = {
   DISPOSAL: 'tea',
 }
 
-/** 토큰에 없는 실물 재질(나무·종이·벽)의 색 */
+/** 토큰에 없는 실물 재질(나무·종이)의 색 */
 export const MATERIAL = {
-  wall: '#f3f1eb',
+  linen: '#f3f1eb',
   wood: '#c9a77c',
   woodDark: '#9d7d58',
   cream: '#f1eadb',

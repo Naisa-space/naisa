@@ -17,6 +17,7 @@ import {
   RoomForm,
   type RoomInput,
   useLayoutEditorStore,
+  WallpaperPicker,
 } from '@/features/edit-layout'
 
 import PanelFrame from './PanelFrame.vue'
@@ -93,7 +94,7 @@ function removeRoom() {
     <template v-else>
       <h3 class="text-black-h4">방</h3>
       <!-- 이미지로 등록한 방은 그린 자리를 유지해야 하므로 평면도 위에서 고친다. -->
-      <div v-if="editor.workspace?.floorPlan" class="mt-2 flex items-center gap-2">
+      <div v-if="editor.page?.floorPlan" class="mt-2 flex items-center gap-2">
         <p class="min-w-0 flex-1 truncate text-gray700-psm">
           {{ editor.rooms.map(({ name }) => name).join(', ') }}
         </p>
@@ -112,6 +113,14 @@ function removeRoom() {
         </li>
         <li><UiButton size="sm" variant="outline" @click="openRoom()">방 추가</UiButton></li>
       </ul>
+
+      <h3 class="mt-6 text-black-h4">벽지</h3>
+      <WallpaperPicker
+        v-if="editor.page"
+        class="mt-2"
+        :model-value="editor.page.wallpaper"
+        @update:model-value="editor.setWallpaper"
+      />
 
       <h3 class="mt-6 text-black-h4">가구 추가</h3>
       <FurnitureCatalog class="mt-2" @add="editor.addFurniture" />

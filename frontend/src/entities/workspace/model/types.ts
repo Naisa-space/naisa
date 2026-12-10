@@ -1,3 +1,5 @@
+import type { Wallpaper } from './wallpaper'
+
 /** 길이는 모두 mm. 평면 좌표는 x(오른쪽 +), z(아래쪽 +)이고 가구 x·z는 중심점이다. */
 export type FurnitureStatus = 'OWNED' | 'PLANNED' | 'DISPOSAL'
 /** 위에서 봤을 때 시계 방향 각도. 0이면 정면이 아래쪽(+z)을 본다. */
@@ -61,15 +63,35 @@ export interface FloorPlan {
   depth: number
 }
 
+/** 같은 집의 배치안 하나. 페이지끼리는 서로 영향을 주지 않는다. */
+export interface Page {
+  id: string
+  name: string
+  wallpaper: Wallpaper
+  /** 이미지로 등록했을 때만 있다. 이때 방은 이미지에 그린 자리를 유지한다. */
+  floorPlan?: FloorPlan
+  rooms: Room[]
+  furniture: Furniture[]
+}
+
+/** 이사 갈 집 하나. 다른 집은 다른 워크스페이스로 만든다. */
 export interface Workspace {
   id: string
   name: string
   createdAt: string
   updatedAt: string
-  /** 이미지로 등록했을 때만 있다. 이때 방은 이미지에 그린 자리를 유지한다. */
-  floorPlan?: FloorPlan
-  rooms: Room[]
-  furniture: Furniture[]
+  /** 항상 하나 이상이다. */
+  pages: Page[]
+}
+
+/** 어느 시점의 모든 페이지. 이후 작업을 바꿔도 변하지 않는다. */
+export interface WorkspaceVersion {
+  id: string
+  workspaceId: string
+  /** 자동으로 남긴 버전은 빈 문자열 */
+  name: string
+  createdAt: string
+  pages: Page[]
 }
 
 export const FURNITURE_STATUS_LABEL: Record<FurnitureStatus, string> = {
