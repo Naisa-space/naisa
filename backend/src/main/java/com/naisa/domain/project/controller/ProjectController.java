@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
@@ -42,6 +44,12 @@ public class ProjectController {
 		@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
 		ProjectService.ProjectPage projects = projectService.getProjects(principal.userId(), page, size);
 		return ApiResponse.ok(ProjectPageResponse.from(projects));
+	}
+
+	@GetMapping("/{projectId}")
+	public ApiResponse<ProjectResponse> getProject(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId) {
+		return ApiResponse.ok(ProjectResponse.from(projectService.getProject(projectId, principal.userId())));
 	}
 
 	@PostMapping

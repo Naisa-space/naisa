@@ -34,6 +34,11 @@ public class ProjectService {
 		return new ProjectPage(projects, page, size, totalElements, totalPages);
 	}
 
+	@Transactional(readOnly = true)
+	public ProjectDetails getProject(Long projectId, Long userId) {
+		return findAccessible(projectId, userId);
+	}
+
 	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String createKey) {
 		String normalizedCreateKey = UUID.fromString(createKey).toString();
 		MoveProject existing = moveProjectRepository
