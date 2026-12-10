@@ -14,7 +14,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -53,7 +52,7 @@ public class SecurityConfig {
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.logout(logout -> logout
-				.logoutRequestMatcher(new AntPathRequestMatcher("/api/auth/logout", HttpMethod.POST.name()))
+				.logoutUrl("/api/auth/logout")
 				.invalidateHttpSession(true)
 				.clearAuthentication(true)
 				.deleteCookies("NAISA_SESSION", "XSRF-TOKEN")
