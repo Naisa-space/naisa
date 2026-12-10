@@ -1,123 +1,24 @@
 <script setup lang="ts">
-import { Trash2 } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal, UiSkeleton } from '@naisa/ui'
-import characterPlan from '@naisa/ui/assets/character-plan.webp'
-import { ref } from 'vue'
-
-import {
-  formatUpdatedAt,
-  useWorkspaceStore,
-  type Workspace,
-  WorkspaceSnapshot,
-} from '@/entities/workspace'
-
-const library = useWorkspaceStore()
-void library.load()
-
-const target = ref<Workspace>()
-const confirming = ref(false)
-const removeFailed = ref(false)
-
-function askRemove(workspace: Workspace) {
-  target.value = workspace
-  removeFailed.value = false
-  confirming.value = true
-}
-async function remove() {
-  if (!target.value) return
-  try {
-    await library.remove(target.value.id)
-    confirming.value = false
-  } catch {
-    removeFailed.value = true
-  }
-}
+import { UiBadge } from '@naisa/ui'
 </script>
 
 <template>
-  <div>
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="text-black-h1">내 워크스페이스</h1>
-      <RouterLink
-        v-if="library.sorted.length"
-        to="/work-spaces/new"
-        class="btn btn-md btn-evergreen-primary"
-      >
-        새 평면도 등록
-      </RouterLink>
-    </div>
-
-    <div v-if="library.status === 'loading'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <UiSkeleton v-for="index in 3" :key="index" class="h-72" />
-    </div>
-
-    <UiAlert v-else-if="library.status === 'error'" variant="danger" class="mt-6 items-center">
-      저장된 작업을 불러오지 못했어요
-      <template #action>
-        <UiButton size="sm" variant="dangerline" @click="library.load">다시 시도</UiButton>
-      </template>
-    </UiAlert>
-
-    <UiEmptyState
-      v-else-if="!library.sorted.length"
-      class="py-20"
-      :image="characterPlan"
-      :image-height="160"
-      title="아직 저장된 작업이 없어요"
-      description="새집 평면도를 등록하면 작업한 워크스페이스가 여기에 모여요."
-    >
-      <RouterLink to="/work-spaces/new" class="btn btn-lg btn-evergreen-primary">
-        새 평면도 등록
-      </RouterLink>
-    </UiEmptyState>
-
-    <ul v-else class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <li
-        v-for="workspace in library.sorted"
-        :key="workspace.id"
-        class="card-white-base relative overflow-hidden transition-colors hover:border-oilgreen"
-      >
-        <div class="h-52 bg-gray100">
-          <WorkspaceSnapshot
-            v-if="workspace.rooms.length"
-            :workspace="workspace"
-            view="diagonal"
-            :label="`${workspace.name} 배치 미리보기`"
-          />
+  <section aria-labelledby="dashboard-title">
+    <header class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <UiBadge variant="role">프로젝트 대시보드</UiBadge>
+          <span class="text-gray500-small">나의 이사 준비</span>
         </div>
-        <div class="flex items-start gap-2 p-4">
-          <div class="min-w-0 flex-1">
-            <h2 class="truncate text-black-h3">
-              <RouterLink :to="`/work-spaces/${workspace.id}`" class="after:absolute after:inset-0">
-                {{ workspace.name }}
-              </RouterLink>
-            </h2>
-            <p class="mt-1 text-gray500-small">{{ formatUpdatedAt(workspace.updatedAt) }} 수정</p>
-            <UiBadge variant="role" class="mt-3">소유자</UiBadge>
-          </div>
-          <button
-            type="button"
-            :aria-label="`${workspace.name} 삭제`"
-            class="relative z-10 flex size-9 items-center justify-center rounded-button text-gray500 hover:bg-red50 hover:text-red600"
-            @click="askRemove(workspace)"
-          >
-            <Trash2 class="size-4" aria-hidden="true" />
-          </button>
-        </div>
-      </li>
-    </ul>
+        <h1 id="dashboard-title" class="mt-3 text-black-h1">내 프로젝트</h1>
+        <p class="mt-2 text-gray700-sub">
+          내가 소유하거나 참여한 프로젝트를 확인하고 워크스페이스로 이동하세요.
+        </p>
+      </div>
+    </header>
 
-    <UiModal v-model:open="confirming" title="워크스페이스를 삭제할까요?">
-      <p class="text-gray700-sub">
-        ‘{{ target?.name }}’의 방과 가구 배치가 모두 사라지고 되돌릴 수 없어요.
-      </p>
-      <UiAlert v-if="removeFailed" variant="danger" class="mt-4">
-        삭제하지 못했어요. 잠시 후 다시 시도해 주세요.
-      </UiAlert>
-      <template #actions>
-        <UiButton variant="ghost" @click="confirming = false">취소</UiButton>
-        <UiButton variant="danger" @click="remove">삭제하기</UiButton>
-      </template>
-    </UiModal>
-  </div>
+    <div class="card-white-base mt-6 p-8" aria-live="polite">
+      <p class="text-gray700-sub">프로젝트 목록을 준비하고 있어요.</p>
+    </div>
+  </section>
 </template>

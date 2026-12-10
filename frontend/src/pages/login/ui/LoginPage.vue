@@ -36,11 +36,6 @@ function login(): void {
       <p class="mt-2 text-gray700-sub">로그인하고 새집 배치를 이어서 준비하세요.</p>
       <UiAlert v-if="errorMessage" variant="danger" class="mt-6">{{ errorMessage }}</UiAlert>
       <UiButton size="lg" class="mt-8 w-full" @click="login">카카오로 계속하기</UiButton>
-      <p class="mt-4 text-center text-sm">
-        <RouterLink to="/work-spaces/new" class="text-evergreen-a">
-          로그인 없이 배치해 보기
-        </RouterLink>
-      </p>
     </div>
   </section>
 </template>

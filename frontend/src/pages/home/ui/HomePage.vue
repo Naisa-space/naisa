@@ -42,8 +42,8 @@ const steps = [
         방 크기와 가구 치수만 있으면 2D와 3D로 미리 놓아 볼 수 있어요. 겹치거나 문을 막는 자리는
         바로 알려 드려요.
       </p>
-      <RouterLink to="/work-spaces/new" class="btn btn-lg btn-evergreen-primary mt-8">
-        새 평면도 등록
+      <RouterLink to="/work-spaces" class="btn btn-lg btn-evergreen-primary mt-8">
+        내 프로젝트 시작하기
       </RouterLink>
     </div>
     <img

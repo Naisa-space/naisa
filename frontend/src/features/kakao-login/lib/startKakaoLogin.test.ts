@@ -28,6 +28,6 @@ describe('카카오 로그인 진입', () => {
   it('외부 복귀 경로는 저장하지 않는다', async () => {
     const { startKakaoLogin, consumeLoginReturnPath } = await import('./startKakaoLogin')
     startKakaoLogin('//example.com')
-    expect(consumeLoginReturnPath()).toBe('/mypage')
+    expect(consumeLoginReturnPath()).toBe('/work-spaces')
   })
 })

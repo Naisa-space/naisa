@@ -16,6 +16,7 @@ export const router = createRouter({
       path: '/work-spaces',
       name: 'work-spaces',
       component: () => import('@/pages/work-spaces').then((m) => m.WorkSpacesPage),
+      meta: { requiresAuth: true },
     },
     {
       // id가 new면 아직 저장하지 않은 새 워크스페이스
@@ -23,7 +24,7 @@ export const router = createRouter({
       name: 'workspace',
       component: () => import('@/pages/workspace').then((m) => m.WorkspacePage),
       props: true,
-      meta: { layout: 'workspace' },
+      meta: { layout: 'workspace', requiresAuth: true },
     },
     {
       path: '/login',
