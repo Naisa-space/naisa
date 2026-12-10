@@ -39,6 +39,8 @@ npm.cmd run dev
 - 린트: `npm.cmd run lint`
 - 변경 없는 린트 검사: `npm.cmd run lint:check`
 
+인트로는 `/`, 카카오 로그인은 `/login`, 로그인 완료 확인은 `/auth/callback`, 보호된 내 정보·보관함은 `/mypage`에서 확인합니다. 개발 서버는 `/api`와 `/oauth2` 요청을 로컬 백엔드 `http://localhost:8080`으로 전달합니다. 브라우저에서는 `http://localhost:5173`으로 접속하세요. 카카오 앱의 Redirect URI와 백엔드 `FRONTEND_BASE_URL`은 아래 설정과 일치해야 합니다. 배포 시에는 FE의 `VITE_BACKEND_BASE_URL`을 동일 출처 또는 사용 중인 백엔드 공개 주소에 맞춥니다.
+
 macOS/Linux 셸에서는 같은 명령의 `npm.cmd`를 `npm`으로 바꾸면 됩니다.
 
 ## 백엔드
