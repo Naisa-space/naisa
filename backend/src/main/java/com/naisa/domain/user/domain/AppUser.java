@@ -1,43 +1,36 @@
 package com.naisa.domain.user.domain;
 
-import com.naisa.global.entity.BaseTimeEntity;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
-@Entity
-@Table(name = "app_user")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AppUser extends BaseTimeEntity {
+public class AppUser {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "email", length = 254)
 	private String email;
 
-	@Column(name = "display_name", nullable = false, length = 60)
 	private String displayName;
 
-	@Column(name = "password_hash", length = 255)
 	private String passwordHash;
+	private LocalDateTime createdAt;
+	private LocalDateTime updatedAt;
 
 	public AppUser(String displayName, String email) {
 		this.displayName = requireDisplayName(displayName);
 		this.email = normalizeEmail(email);
+		this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
+		this.updatedAt = createdAt;
 	}
 
 	public void updateProfile(String displayName) {
 		this.displayName = requireDisplayName(displayName);
+		this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
 	}
 
 	private static String requireDisplayName(String displayName) {

@@ -6,8 +6,14 @@ spring:
   config:
     # OAuth 키처럼 파일로 관리해야 하는 로컬 비밀 값은 예시 파일을 참고한다.
     import: optional:classpath:application-secret.yml
-  jpa:
-    open-in-view: false
+  sql:
+    init:
+      mode: always
+      platform: mysql
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
 
 springdoc:
   swagger-ui:

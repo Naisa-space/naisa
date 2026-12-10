@@ -62,6 +62,11 @@ $env:FRONTEND_BASE_URL = 'http://localhost:5173'
 - 전체 빌드·테스트: `.\gradlew.bat build`
 - DB 없이 기동 확인: `.\gradlew.bat bootRun --args="--spring.profiles.active=test"`
 
+회원 데이터는 MyBatis로 저장합니다. 첫 기동 시 `schema-mysql.sql`이 `app_user`와
+`oauth_identity` 테이블을 생성하고, 테스트에서는 H2용 SQL을 사용합니다. 기존 JPA로 생성된
+MySQL 테이블은 자동 변경되지 않으므로 전환 전 백업과 컬럼·유일 제약·`subject` 정렬 규칙을
+확인하세요. 운영 환경의 스키마 변경 절차는 별도 마이그레이션 도구 선정 후 확정합니다.
+
 카카오디벨로퍼스 앱에서 카카오 로그인을 활성화하고, REST API 키의 Redirect URI에
 `http://localhost:8080/login/oauth2/code/kakao`를 등록합니다. `KAKAO_LOGIN_KEY`는 JavaScript 키가
 아닌 **REST API 키**이며, REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`도

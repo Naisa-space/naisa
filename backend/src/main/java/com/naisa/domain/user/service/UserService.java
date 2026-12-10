@@ -25,6 +25,7 @@ public class UserService {
 	public AppUser updateProfile(Long userId, String displayName) {
 		AppUser user = findUser(userId);
 		user.updateProfile(displayName);
+		appUserRepository.updateProfile(user);
 		return user;
 	}
 

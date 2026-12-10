@@ -22,12 +22,12 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 
-	// Security · OAuth2 (Google, Kakao)
+	// Security · OAuth2 (Kakao)
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
 
-	// Persistence (JPA + MySQL)
-	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	// Persistence (MyBatis + MySQL)
+	implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:4.0.0'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	developmentOnly 'com.h2database:h2'
 
@@ -39,7 +39,6 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 
 	// Test
-	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
