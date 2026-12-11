@@ -16,5 +16,9 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.89.0"
+  },
+  "devDependencies": {
+    "@storybook/vue3-vite": "^11.0.3",
+    "storybook": "^11.0.3"
   }
 }

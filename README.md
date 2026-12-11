@@ -18,32 +18,37 @@ naisa/
 ## 실행 환경
 
 - Node.js `^22.22.2` 또는 `>=24.15.0`
-- npm(프론트엔드 잠금 파일은 `package-lock.json`)
+- pnpm 10(프론트엔드 잠금 파일은 `pnpm-lock.yaml`)
+  - Node.js 24 이하: `corepack enable pnpm`을 실행하면 `package.json`의 `packageManager`에 적힌 버전을 씁니다.
+  - Node.js 25 이상은 corepack이 기본으로 들어 있지 않습니다. `npm install -g pnpm@10.34.7`로 같은 버전을 설치합니다.
 - JDK 21
 - 로컬 백엔드 실행 시 MySQL 8
 - 통합 컨테이너 실행 시 Docker Desktop 또는 Docker Engine + Compose
 
 ## 프론트엔드
 
-Windows PowerShell에서는 실행 정책의 영향을 피하도록 `npm.cmd`를 사용할 수 있습니다.
+Windows PowerShell에서는 실행 정책의 영향을 피하도록 `pnpm.cmd`를 사용할 수 있습니다.
 
 ```powershell
 Set-Location frontend
 Copy-Item .env.example .env.local -ErrorAction SilentlyContinue
-npm.cmd ci
-npm.cmd run dev
+pnpm.cmd install
+pnpm.cmd dev
 ```
 
 - 개발 서버: <http://localhost:5173>
-- 프로덕션 빌드: `npm.cmd run build`
-- 린트: `npm.cmd run lint`
-- 변경 없는 린트 검사: `npm.cmd run lint:check`
-- 공통 컴포넌트 확인: `npm.cmd run storybook` (<http://localhost:6006>)
-- 단위·Storybook 테스트: `npm.cmd run test` (Chrome 필요)
+- 프로덕션 빌드: `pnpm.cmd build`
+- 린트: `pnpm.cmd lint`
+- 변경 없는 린트 검사: `pnpm.cmd lint:check`
+- 공통 컴포넌트 확인: `pnpm.cmd storybook` (<http://localhost:6006>)
+- 단위·Storybook 테스트: `pnpm.cmd test` (Chrome 필요)
+- 패키지 추가: `pnpm.cmd add 패키지명`, 개발용은 `pnpm.cmd add -D 패키지명`. `@naisa/ui`에 넣을 때는 `pnpm.cmd add --filter @naisa/ui 패키지명`을 씁니다.
+
+`npm install`은 쓰지 않습니다. pnpm 전용인 `workspace:*` 연결을 npm이 읽지 못해 설치가 실패합니다. 예전에 npm으로 설치한 `node_modules`가 있으면 `pnpm install`이 새 구조로 바꿉니다.
 
 인트로는 `/`, 카카오 로그인은 `/login`, 로그인 완료 확인은 `/auth/callback`, 보호된 내 정보·보관함은 `/mypage`에서 확인합니다. 개발 서버는 `/api`와 `/oauth2` 요청을 로컬 백엔드 `http://localhost:8080`으로 전달합니다. 브라우저에서는 `http://localhost:5173`으로 접속하세요. 카카오 앱의 Redirect URI와 백엔드 `FRONTEND_BASE_URL`은 아래 설정과 일치해야 합니다. 배포 시에는 FE의 `VITE_BACKEND_BASE_URL`을 동일 출처 또는 사용 중인 백엔드 공개 주소에 맞춥니다.
 
-macOS/Linux 셸에서는 같은 명령의 `npm.cmd`를 `npm`으로 바꾸면 됩니다.
+macOS/Linux 셸에서는 같은 명령의 `pnpm.cmd`를 `pnpm`으로 바꾸면 됩니다.
 
 ## 백엔드
 
@@ -112,7 +117,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1
 ```
 
-- 프론트엔드: `npm ci` → lint → 타입 검사 → 프로덕션 빌드
+- 프론트엔드: `pnpm install --frozen-lockfile` → lint → 타입 검사 → 프로덕션 빌드
 - 백엔드: Gradle Wrapper `clean test build`
 - Docker: 두 이미지 내부 빌드·테스트 → MySQL 연동 기동 → Frontend/OpenAPI/Swagger UI HTTP 200 확인
 - 자세한 사용법: [scripts/README.md](scripts/README.md)

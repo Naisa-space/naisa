@@ -20,7 +20,7 @@ export default defineConfig({
     port: 5173,
     // /api 요청은 로컬 백엔드(Spring Boot)로 넘겨요 → CORS 신경 안 써도 됨
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': { target: 'http://localhost:8080', ws: true },
       '/oauth2': 'http://localhost:8080',
       '/login/oauth2': 'http://localhost:8080',
     },

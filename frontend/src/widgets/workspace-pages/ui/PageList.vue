@@ -3,7 +3,7 @@ import { Copy, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { UiButton, UiModal } from '@naisa/ui'
 import { nextTick, ref, useTemplateRef } from 'vue'
 
-import { type Page, PAGE_NAME_MAX, wallpaperOf } from '@/entities/workspace'
+import { type Page, PAGE_NAME_MAX, ParticipantAvatar, wallpaperOf } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 
 /** 한 집의 배치안 목록. 지난 버전을 볼 때는 그 버전의 페이지를 넘겨 보기만 한다. */
@@ -13,8 +13,11 @@ const input = useTemplateRef<HTMLInputElement[]>('input')
 const removing = ref<Page>()
 const confirming = ref(false)
 
+const viewersOf = (page: Page) =>
+  editor.preview ? [] : editor.others.filter(({ pageId }) => pageId === page.id)
+
 async function startRename(page: Page) {
-  if (editor.preview) return
+  if (editor.readOnly) return
   renamingId.value = page.id
   await nextTick()
   input.value?.[0]?.select()
@@ -46,7 +49,7 @@ function remove() {
         type="button"
         aria-label="페이지 추가"
         title="같은 집 구조로 페이지 추가"
-        :disabled="!!editor.preview"
+        :disabled="editor.readOnly"
         class="flex size-8 items-center justify-center rounded-button text-gray700 not-disabled:hover:bg-gray100 disabled:text-gray400"
         @click="editor.addPage"
       >
@@ -88,8 +91,17 @@ function remove() {
             />
             <span class="truncate max-xl:max-w-40">{{ page.name }}</span>
           </button>
+          <ul
+            v-if="viewersOf(page).length"
+            :aria-label="`${page.name}을 보는 사람`"
+            class="flex shrink-0 -space-x-3 pr-1"
+          >
+            <li v-for="viewer in viewersOf(page).slice(0, 3)" :key="viewer.connectionId">
+              <ParticipantAvatar :participant="viewer" small />
+            </li>
+          </ul>
           <span
-            v-if="page.id === editor.page?.id && !editor.preview"
+            v-if="page.id === editor.page?.id && !editor.readOnly"
             class="flex shrink-0 pr-1 text-gray500"
           >
             <button

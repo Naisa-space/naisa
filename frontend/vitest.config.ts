@@ -13,7 +13,13 @@ export default mergeConfig(
       projects: [
         {
           extends: true,
-          test: { name: 'unit', environment: 'node', include: ['src/**/*.test.ts'] },
+          test: {
+            name: 'unit',
+            environment: 'node',
+            include: ['src/**/*.test.ts'],
+            // 브라우저 주소가 없는 환경이라 기본값을 정해 준다.
+            env: { VITE_BACKEND_BASE_URL: 'http://localhost' },
+          },
         },
         {
           extends: true,
