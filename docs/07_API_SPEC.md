@@ -142,7 +142,7 @@
 | 이미지 받기 | `GET /api/projects/{projectId}/floor-plan-images/{imageId}` | OWNER/EDITOR/VIEWER | `200`, 이미지 파일 |
 
 - 올리기의 본문은 **이미지 파일 그대로**다(멀티파트가 아니다). `Content-Type`은 `image/png`·`image/jpeg`를 권하지만 판단에는 쓰지 않는다. CSRF 헤더(`X-XSRF-TOKEN`)가 필요하다.
-- 받기는 `Content-Type`(`image/png`·`image/jpeg`), `ETag`(SHA-256), `Cache-Control: max-age=31536000, private, immutable`을 준다. `If-None-Match`가 같으면 `304`다.
+- 받기는 `Content-Type`(`image/png`·`image/jpeg`), `ETag`(SHA-256), `Cache-Control: no-cache, private`을 준다. 브라우저는 저장해 두되 쓸 때마다 `If-None-Match`로 다시 확인하고, 같으면 `304`다. 304도 참여자 확인을 거친 뒤에만 준다(같은 브라우저에서 계정을 바꾸면 403).
 
 ### 응답
 
