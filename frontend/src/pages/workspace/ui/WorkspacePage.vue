@@ -10,6 +10,7 @@ import {
   useRouter,
 } from 'vue-router'
 
+import { useAuthStore } from '@/entities/user'
 import {
   fetchSharedWorkspace,
   isSharedId,
@@ -18,6 +19,7 @@ import {
 } from '@/entities/workspace'
 import { takeFloorPlan } from '@/features/create-project'
 import { useLayoutEditorStore } from '@/features/edit-layout'
+import { InviteModal } from '@/features/invite-members'
 import { FloorPlanModal } from '@/features/register-floor-plan'
 import { ShareWorkspaceModal } from '@/features/share-workspace'
 import { ApiClientError } from '@/shared/api'
@@ -41,6 +43,8 @@ const panel = ref<PanelName>('placement')
 const panelOpen = ref(true)
 const registering = ref(false)
 const sharing = ref(false)
+const inviting = ref(false)
+const auth = useAuthStore()
 const moveFailed = ref(false)
 /** 같은 요청으로 이미 만들어진 서버 프로젝트에 배치가 있어 옮기지 않았을 때 */
 const moveSkipped = ref(false)
@@ -228,7 +232,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="state === 'ready'" class="flex h-dvh flex-col overflow-hidden">
-    <WorkspaceHeader @share="sharing = true" />
+    <WorkspaceHeader @share="sharing = true" @invite="inviting = true" />
     <UiAlert v-if="moveSkipped" variant="danger" class="rounded-none">
       서버 프로젝트에 이미 다른 배치가 있어 옮기지 않았어요. 작업은 이 브라우저에 그대로 있어요.
       <template #action>
@@ -325,6 +329,13 @@ onBeforeUnmount(() => {
       v-model:open="sharing"
       :workspace="editor.workspace"
       @created="moveToServer"
+    />
+    <InviteModal
+      v-if="editor.shared && auth.user"
+      v-model:open="inviting"
+      :workspace="editor.shared"
+      :user-id="auth.user.id"
+      @left="router.push('/work-spaces')"
     />
   </div>
 

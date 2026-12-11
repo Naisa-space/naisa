@@ -5,18 +5,13 @@ import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 import { computed, ref } from 'vue'
 
-import { ParticipantAvatar, type WorkspaceRole } from '@/entities/workspace'
+import { ParticipantAvatar, ROLE_LABEL } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 
-const emit = defineEmits<{ share: [] }>()
+const emit = defineEmits<{ share: []; invite: [] }>()
 const editor = useLayoutEditorStore()
 const renameFailed = ref(false)
 
-const ROLE_LABEL: Record<WorkspaceRole, string> = {
-  OWNER: '소유자',
-  EDITOR: '편집 가능',
-  VIEWER: '보기 전용',
-}
 const role = computed(() => editor.shared?.role ?? 'OWNER')
 const status = computed(() => {
   if (renameFailed.value) return '이름을 바꾸지 못했어요'
@@ -111,8 +106,13 @@ async function rename(event: Event) {
       >
         함께 작업
       </UiButton>
-      <span title="준비 중이에요" class="flex gap-2 max-lg:hidden">
+      <UiButton v-if="editor.shared" size="sm" variant="outline" @click="emit('invite')">
+        초대
+      </UiButton>
+      <span v-else title="함께 작업을 눌러 서버로 옮기면 초대할 수 있어요" class="max-lg:hidden">
         <UiButton size="sm" variant="outline" disabled>초대</UiButton>
+      </span>
+      <span title="준비 중이에요" class="max-lg:hidden">
         <UiButton size="sm" variant="outline" disabled>공유</UiButton>
       </span>
       <RouterLink to="/work-spaces" aria-label="work-spaces" class="group rounded-card">

@@ -27,6 +27,14 @@ export const router = createRouter({
       meta: { layout: 'workspace', requiresAuth: true },
     },
     {
+      // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.
+      path: '/invite/:code',
+      name: 'invite',
+      component: () => import('@/pages/invite').then((m) => m.InvitePage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('@/pages/login').then((m) => m.LoginPage),
