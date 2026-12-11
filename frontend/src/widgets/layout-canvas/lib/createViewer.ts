@@ -161,13 +161,15 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
 
   function update(next: ViewerState) {
     const previous = new Map(state.furniture.map((item) => [item.id, item]))
+    // 다른 사람의 편집이 오면 바로 보이도록, 모양이 바뀐 때만 장면을 다시 만든다.
     const needsRebuild =
       next.rooms !== state.rooms ||
-      next.wallpaper !== state.wallpaper ||
       next.furniture.length !== state.furniture.length ||
       next.furniture.some((item) => !sameShape(item, previous.get(item.id)))
+    const repaint = next.wallpaper !== state.wallpaper
     state = next
     if (needsRebuild) rebuild()
+    else if (repaint) plan?.setWallpaper(state.wallpaper)
     for (const item of state.furniture) {
       const model = plan?.furniture.get(item.id)
       if (model) positionFurniture(model, item)

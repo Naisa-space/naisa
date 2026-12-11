@@ -19,7 +19,7 @@ import {
 
 import { planBounds, WALL_THICKNESS } from '../lib/geometry'
 import type { Furniture, Page } from '../model/types'
-import { wallpaperOf } from '../model/wallpaper'
+import { type Wallpaper, wallpaperOf } from '../model/wallpaper'
 import { createFurnitureModel, toWorld } from './createFurnitureModel'
 import { createWalls } from './createWalls'
 import { STATUS_TOKEN, tokenColor } from './palette'
@@ -32,6 +32,8 @@ export interface PlanScene {
   furniture: Map<string, Group>
   /** 카메라 쪽 벽을 숨긴다. direction은 중심에서 카메라를 향하는 방향 */
   hideNearWalls: (direction: Vector3) => void
+  /** 장면을 다시 만들지 않고 벽 색만 바꾼다. */
+  setWallpaper: (wallpaper: Wallpaper) => void
   dispose: () => void
 }
 
@@ -159,6 +161,14 @@ export function createPlanScene({
     furniture: models,
     hideNearWalls(direction) {
       for (const wall of walls) wall.visible = direction.dot(wall.userData.normal as Vector3) < 0.05
+    },
+    setWallpaper(next) {
+      const color = tokenColor(wallpaperOf(next).token)
+      for (const wall of walls)
+        wall.traverse((part) => {
+          if (part instanceof Mesh && part.userData.wallpaper)
+            (part.material as MeshStandardMaterial).color.set(color)
+        })
     },
     dispose() {
       disposeObject(scene)
