@@ -53,6 +53,13 @@ public class MoveProject {
 		if (moveDate == null) {
 			throw new IllegalArgumentException("이사 예정일을 입력해 주세요.");
 		}
+		if (!isSupportedMoveDate(moveDate)) {
+			throw new IllegalArgumentException("이사 예정일은 1000년부터 9999년 사이여야 합니다.");
+		}
 		return moveDate;
+	}
+
+	public static boolean isSupportedMoveDate(LocalDate moveDate) {
+		return moveDate.getYear() >= 1000 && moveDate.getYear() <= 9999;
 	}
 }

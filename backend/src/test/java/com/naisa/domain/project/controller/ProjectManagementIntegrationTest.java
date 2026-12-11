@@ -234,6 +234,83 @@ class ProjectManagementIntegrationTest {
 			.andExpect(jsonPath("$.error.code").value("COMMON_400"));
 	}
 
+	@Test
+	void rejectsDatesOutsideMysqlRangeBeforeSaving() throws Exception {
+		String createKey = UUID.randomUUID().toString();
+		for (String invalidDate : List.of("0999-12-31", "+10000-01-01")) {
+			mockMvc.perform(post("/api/projects")
+					.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+						{"name":"날짜 검사","moveDate":"%s","createKey":"%s"}
+						""".formatted(invalidDate, createKey)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("COMMON_400"));
+		}
+		assertThat(moveProjectRepository.count()).isZero();
+
+		mockMvc.perform(post("/api/projects")
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"name":"날짜 경계","moveDate":"9999-12-31","createKey":"%s"}
+					""".formatted(createKey)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.moveDate").value("9999-12-31"));
+		Long projectId = moveProjectRepository.findByOwnerIdAndCreateKey(owner.getId(), createKey)
+			.orElseThrow().getId();
+		mockMvc.perform(put("/api/projects/{id}", projectId)
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"날짜 검사\",\"moveDate\":\"+10000-01-01\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("COMMON_400"));
+		assertThat(projectService.getProject(projectId, owner.getId()).moveDate())
+			.isEqualTo(LocalDate.of(9999, 12, 31));
+	}
+
+	@Test
+	void acceptsUuidV7AsIdempotencyKey() throws Exception {
+		String createKey = "017f22e2-79b0-7cc3-98c4-dc0c0c07398f";
+		String body = """
+			{"name":"UUIDv7 프로젝트","moveDate":"2027-02-20","createKey":"%s"}
+			""".formatted(createKey);
+		for (int attempt = 0; attempt < 2; attempt++) {
+			mockMvc.perform(post("/api/projects")
+					.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+					.contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.name").value("UUIDv7 프로젝트"));
+		}
+		assertThat(moveProjectRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void validatesProjectNameAfterTrimmingOnCreateAndUpdate() throws Exception {
+		String normalizedName = "가".repeat(100);
+		String paddedName = " " + normalizedName + " ";
+		String createKey = UUID.randomUUID().toString();
+		mockMvc.perform(post("/api/projects")
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"name":"%s","moveDate":"2027-02-20","createKey":"%s"}
+					""".formatted(paddedName, createKey)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.name").value(normalizedName));
+
+		Long projectId = moveProjectRepository.findByOwnerIdAndCreateKey(owner.getId(), createKey)
+			.orElseThrow().getId();
+		mockMvc.perform(put("/api/projects/{id}", projectId)
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"name":"%s","moveDate":"2027-03-01"}
+					""".formatted(paddedName)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.name").value(normalizedName));
+	}
+
 	private Long createConcurrently(String createKey, CountDownLatch ready, CountDownLatch start) throws Exception {
 		ready.countDown();
 		start.await();

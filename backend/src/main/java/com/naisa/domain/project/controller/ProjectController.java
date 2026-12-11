@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 
+import com.naisa.domain.project.domain.MoveProject;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectDetails;
 import com.naisa.domain.project.service.ProjectService;
@@ -23,6 +24,7 @@ import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -83,9 +85,17 @@ public class ProjectController {
 		@NotNull(message = "이사 예정일을 입력해 주세요.")
 		LocalDate moveDate,
 		@NotBlank(message = "프로젝트 생성 키를 입력해 주세요.")
-		@Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+		@Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
 			message = "프로젝트 생성 키는 UUID 형식이어야 합니다.")
 		String createKey) {
+		public CreateProjectRequest {
+			name = name == null ? null : name.trim();
+		}
+
+		@AssertTrue(message = "이사 예정일은 1000년부터 9999년 사이여야 합니다.")
+		public boolean isMoveDateInDatabaseRange() {
+			return moveDate == null || MoveProject.isSupportedMoveDate(moveDate);
+		}
 	}
 
 	public record UpdateProjectRequest(
@@ -94,6 +104,14 @@ public class ProjectController {
 		String name,
 		@NotNull(message = "이사 예정일을 입력해 주세요.")
 		LocalDate moveDate) {
+		public UpdateProjectRequest {
+			name = name == null ? null : name.trim();
+		}
+
+		@AssertTrue(message = "이사 예정일은 1000년부터 9999년 사이여야 합니다.")
+		public boolean isMoveDateInDatabaseRange() {
+			return moveDate == null || MoveProject.isSupportedMoveDate(moveDate);
+		}
 	}
 
 	public record ProjectResponse(
