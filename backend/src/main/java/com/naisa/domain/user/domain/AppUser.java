@@ -7,6 +7,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import com.naisa.domain.mibt.domain.MibtOnboardingStatus;
+
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class AppUser {
@@ -17,6 +19,8 @@ public class AppUser {
 
 	private String displayName;
 	private boolean signupCompleted;
+	private MibtOnboardingStatus mibtOnboardingStatus;
+	private Long latestMibtResultId;
 
 	private String passwordHash;
 	private LocalDateTime createdAt;
@@ -26,8 +30,22 @@ public class AppUser {
 		this.displayName = requireDisplayName(displayName);
 		this.email = normalizeEmail(email);
 		this.signupCompleted = false;
+		this.mibtOnboardingStatus = MibtOnboardingStatus.PENDING;
 		this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
 		this.updatedAt = createdAt;
+	}
+
+	public void completeMibt(Long resultId) {
+		this.mibtOnboardingStatus = MibtOnboardingStatus.COMPLETED;
+		this.latestMibtResultId = resultId;
+		this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+	}
+
+	public void skipMibtOnboarding() {
+		if (mibtOnboardingStatus == MibtOnboardingStatus.PENDING) {
+			this.mibtOnboardingStatus = MibtOnboardingStatus.SKIPPED;
+			this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
+		}
 	}
 
 	public void updateProfile(String displayName) {
