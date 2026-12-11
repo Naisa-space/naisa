@@ -40,8 +40,13 @@ const history = computed(() => [
 async function rename(event: Event) {
   const input = event.target as HTMLInputElement
   renameFailed.value = false
-  await editor.rename(input.value).catch(() => (renameFailed.value = true))
-  input.value = editor.workspace?.name ?? ''
+  try {
+    await editor.rename(input.value)
+    input.value = editor.workspace?.name ?? ''
+  } catch {
+    // 다시 시도할 수 있게 입력한 이름을 남긴다.
+    renameFailed.value = true
+  }
 }
 </script>
 

@@ -9,8 +9,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -158,7 +160,11 @@ class WorkspaceSocketIntegrationTest {
 			client.edit(UUID.randomUUID(), wallpaper(client, wallpaper));
 			client.next("edit");
 		}
-		jdbcTemplate.update("UPDATE edit_event SET created_at = ? WHERE seq = 1", LocalDateTime.now().minusDays(31));
+		LocalDateTime saved = jdbcTemplate.queryForObject("SELECT created_at FROM edit_event WHERE seq = 2",
+			LocalDateTime.class);
+		assertThat(Duration.between(saved, LocalDateTime.now(ZoneOffset.UTC)).abs()).isLessThan(Duration.ofMinutes(1));
+		jdbcTemplate.update("UPDATE edit_event SET created_at = ? WHERE seq = 1",
+			LocalDateTime.now(ZoneOffset.UTC).minusDays(31));
 
 		documentService.deleteOldEvents();
 

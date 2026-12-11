@@ -103,41 +103,62 @@ export function createSyncSession(
     }
   }
 
-  /** @returns 내가 보낸 편집이었는지 */
+  /** @returns 내가 보낸 편집이었는지. 화면을 고친 뒤 pending을 알려야 한다. */
   function settle(eventId: string): boolean {
     const before = sent.length
     sent = sent.filter((event) => event.eventId !== eventId)
     if (sent.length === before) return false
     sendQueue()
-    handlers.pending(hasPending())
     return true
+  }
+
+  /**
+   * 끊긴 동안 바뀐 내용에서 답을 못 받은 내 편집이 건드린 부분을 뺀다.
+   * 그 편집이 저장됐는지는 아직 알 수 없고, 다시 보내면 결국 내 값이 남는다.
+   */
+  function othersChanges(operations: EditOperation[]): EditOperation[] {
+    const mine = sent.flatMap((event) => event.operations)
+    const key = ({ target, pageId, id }: EditOperation) => `${target}/${pageId}/${id ?? ''}`
+    const touched = new Map<string, Set<string> | 'all'>()
+    for (const operation of mine) {
+      if (operation.type !== 'set') touched.set(key(operation), 'all')
+      else if (touched.get(key(operation)) !== 'all') {
+        const keys = (touched.get(key(operation)) as Set<string> | undefined) ?? new Set()
+        Object.keys(operation.value).forEach((name) => keys.add(name))
+        touched.set(key(operation), keys)
+      }
+    }
+    return operations.flatMap((operation): EditOperation[] => {
+      const keys = touched.get(key(operation))
+      if (!keys) return [operation]
+      if (keys === 'all' || operation.type !== 'set') return []
+      const value = Object.fromEntries(
+        Object.entries(operation.value).filter(([name]) => !keys.has(name)),
+      )
+      return Object.keys(value).length ? [{ ...operation, value }] : []
+    })
   }
 
   function receive(message: ServerMessage) {
     switch (message.type) {
       case 'init': {
-        // 끊긴 동안 다른 사람이 바꾼 내용. 답을 못 받은 내 편집은 이미 저장됐을 수 있어 뺀다.
-        const missed = confirmed.length
-          ? diffPages(
-              applyOperations(
-                confirmed,
-                sent.flatMap(({ operations }) => operations),
-              ),
-              message.pages,
-            )
-          : []
+        // 끊긴 동안 다른 사람이 바꾼 내용
+        const missed = confirmed.length ? othersChanges(diffPages(confirmed, message.pages)) : []
         confirmed = message.pages
         connectionId = message.connectionId
         online = true
         failures = 0
         handlers.role(message.role)
-        if (message.role === 'VIEWER' && hasPending()) {
+        const dropped = message.role === 'VIEWER' && hasPending()
+        if (dropped) {
           sent = []
           queue = []
+        }
+        show()
+        if (dropped) {
           handlers.rejected()
           handlers.pending(false)
         }
-        show()
         handlers.remote(missed)
         // 연결을 알리면 새 편집이 바로 나갈 수 있어 이전에 보낸 편집부터 다시 보낸다.
         for (const event of sent) socket?.send({ type: 'edit', ...event })
@@ -150,18 +171,23 @@ export function createSyncSession(
         confirmed = applyOperations(confirmed, message.operations)
         const mine = settle(message.eventId)
         show()
-        if (!mine) handlers.remote(message.operations)
+        if (mine) handlers.pending(hasPending())
+        else handlers.remote(message.operations)
         break
       }
       case 'ack':
         // 다시 연결할 때 받은 상태에 이미 들어 있다.
-        settle(message.eventId)
-        show()
+        if (settle(message.eventId)) {
+          show()
+          handlers.pending(hasPending())
+        }
         break
       case 'reject':
-        settle(message.eventId)
-        show()
-        handlers.rejected()
+        if (settle(message.eventId)) {
+          show()
+          handlers.rejected()
+          handlers.pending(hasPending())
+        }
         break
       case 'participants':
         handlers.participants(message.participants, connectionId)
@@ -182,6 +208,7 @@ export function createSyncSession(
     if (code === CLOSE_LOGGED_OUT) return stop('login')
     if (CLOSE_UNREADABLE.includes(code) && sent.length) {
       sent = []
+      show()
       handlers.rejected()
       handlers.pending(hasPending())
     }

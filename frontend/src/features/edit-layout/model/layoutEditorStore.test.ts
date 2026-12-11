@@ -439,6 +439,47 @@ describe('함께 편집', () => {
     expect(editor.page!.id).toBe(home.id)
   })
 
+  it('올린 페이지가 저장됐다는 답을 받은 뒤에만 옮기기를 마친다', async () => {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared(project, [home])
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [createPage('페이지 1')],
+    })
+    await opened
+    expect(editor.migrated).toBeUndefined()
+    confirmMine(1)
+    expect(editor.migrated).toBe(project.id)
+    editor.leave()
+    expect(editor.migrated).toBeUndefined()
+  })
+
+  it('처음 연결이 안 되면 편집을 막은 채 화면을 연다', async () => {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared(project)
+    socket.handlers!.closed(1006)
+    expect(await opened).toBe(true)
+    expect(editor.connection).toBe('offline')
+    expect(editor.readOnly).toBe(true)
+  })
+
+  it('함께 편집할 때 순서만 바꾼 변경은 화면에도 반영하지 않는다', async () => {
+    const editor = await join()
+    const before = editor.furniture.map(({ id }) => id)
+    editor.restoreVersion({
+      id: 'v1',
+      workspaceId: '7',
+      name: '',
+      createdAt: '',
+      pages: [{ ...home, furniture: [...home.furniture].reverse() }],
+    } as never)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(editor.furniture.map(({ id }) => id)).toEqual(before)
+  })
+
   it('서버에 이미 배치가 있으면 이 브라우저의 페이지로 덮지 않는다', async () => {
     const editor = useLayoutEditorStore()
     const opened = editor.openShared(project, [createPage('페이지 1')])

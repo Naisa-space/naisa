@@ -74,6 +74,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const rejected = ref(false)
   /** 서버로 옮기거나 서버의 배치를 받는 동안에는 편집이 사라지지 않도록 막는다. */
   const locked = ref(false)
+  /** 이 브라우저의 페이지를 서버로 올려 저장까지 확인한 워크스페이스. 원본을 지워도 되는지 판단한다. */
+  const migrated = ref<number>()
   let session: SyncSession | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 이번에 처음 고치기 전의 상태. 지난 작업을 버전으로 남기는 데 쓴다. */
@@ -131,6 +133,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     shared.value = undefined
     others.value = []
     rejected.value = false
+    migrated.value = undefined
   }
 
   /**
@@ -145,6 +148,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     connection.value = 'connecting'
     return new Promise((resolve) => {
       let received = false
+      let uploaded = false
       const current = createSyncSession(String(id), {
         pages(next) {
           if (!workspace.value) return
@@ -163,11 +167,14 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
           if (next === 'online') {
             locked.value = false
             if (upload && workspace.value?.pages.every(isBlank)) {
-              update({ pages: upload })
-              upload = undefined
+              uploaded = update({ pages: upload }).length > 0
+              if (!uploaded) migrated.value = id
             }
+            upload = undefined
             resolve(true)
           } else if (next === 'login' || next === 'denied') resolve(false)
+          // 처음 연결이 안 되면 화면을 열어 두고 다시 연결한다. 받기 전에는 편집을 막는다.
+          else if (next === 'offline' && !upload) resolve(true)
         },
         role(role) {
           if (shared.value) shared.value = { ...shared.value, role }
@@ -177,7 +184,12 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         },
         pending(pending) {
           saveState.value = pending ? 'saving' : 'saved'
-          if (!pending) recordRegularly()
+          if (pending) return
+          recordRegularly()
+          if (uploaded) {
+            uploaded = false
+            migrated.value = id
+          }
         },
         rejected: () => (rejected.value = true),
       })
@@ -232,7 +244,15 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       opened = undefined
     }
     const operations = change.pages ? diffPages(workspace.value.pages, change.pages) : []
-    workspace.value = { ...workspace.value, ...change, updatedAt: new Date().toISOString() }
+    // 함께 편집할 때는 서버가 적용할 결과를 그대로 보여 준다. 순서만 바뀐 것은 편집으로 전달되지 않는다.
+    const pages =
+      session && change.pages ? applyOperations(workspace.value.pages, operations) : change.pages
+    workspace.value = {
+      ...workspace.value,
+      ...change,
+      ...(pages && { pages }),
+      updatedAt: new Date().toISOString(),
+    }
     if (session) session.push(operations)
     else saveLater()
     return operations
@@ -531,6 +551,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     others,
     rejected,
     locked,
+    migrated,
     hasUnsent,
     open,
     openShared,

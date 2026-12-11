@@ -50,6 +50,7 @@ const loginLink = computed(() => ({ path: '/login', query: { next: `/work-spaces
 /** 다른 작업을 열거나 화면을 떠나면 바뀐다. 늦게 온 응답이 지금 작업을 바꾸지 않게 한다. */
 let visit = 0
 let unmounted = false
+let stopMove: (() => void) | undefined
 
 async function open() {
   const current = ++visit
@@ -139,14 +140,19 @@ async function moveToServer(shared: SharedWorkspace) {
     return
   }
   openPage(pageId)
-  const stop = watch(
-    () => editor.saveState === 'saved' || editor.rejected,
-    (done) => {
-      if (!done) return
-      stop()
-      if (!editor.rejected && editor.shared?.id === shared.id) void library.remove(source.id)
-    },
-  )
+  // 올린 페이지가 서버에 저장됐다는 답을 받은 뒤에만 원본을 지운다.
+  const finish = () => !editor.rejected && void library.remove(source.id)
+  stopMove?.()
+  if (editor.migrated === shared.id) finish()
+  else
+    stopMove = watch(
+      () => editor.migrated === shared.id,
+      (done) => {
+        if (!done) return
+        stopMove?.()
+        finish()
+      },
+    )
   await router.replace({ path: `/work-spaces/${shared.id}`, query: { page: pageId } })
 }
 watch(() => id, open, { immediate: true })
@@ -213,6 +219,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   visit++
   unmounted = true
+  stopMove?.()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flush)
   window.removeEventListener('beforeunload', warnUnsent)

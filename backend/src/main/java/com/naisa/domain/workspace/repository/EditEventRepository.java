@@ -17,10 +17,10 @@ public interface EditEventRepository {
 
 	@Insert("""
 		INSERT INTO edit_event (project_id, seq, command_id, actor_id, delta, created_at)
-		VALUES (#{projectId}, #{seq}, #{commandId}, #{actorId}, #{delta}, CURRENT_TIMESTAMP(3))
+		VALUES (#{projectId}, #{seq}, #{commandId}, #{actorId}, #{delta}, #{createdAt})
 		""")
 	int insert(@Param("projectId") Long projectId, @Param("seq") long seq, @Param("commandId") String commandId,
-		@Param("actorId") Long actorId, @Param("delta") String delta);
+		@Param("actorId") Long actorId, @Param("delta") String delta, @Param("createdAt") LocalDateTime createdAt);
 
 	@Update("UPDATE edit_event SET delta = NULL WHERE project_id = #{projectId} AND seq = #{seq}")
 	int clearDelta(@Param("projectId") Long projectId, @Param("seq") long seq);

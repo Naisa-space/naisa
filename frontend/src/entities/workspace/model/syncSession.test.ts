@@ -207,6 +207,20 @@ describe('공동 편집', () => {
     expect(a.pages).toEqual(server.pages)
   })
 
+  it('답을 못 받은 내 편집은 다시 연결할 때 다른 사람의 변경으로 보지 않는다', async () => {
+    const server = createServer([createPage('페이지 1')])
+    const a = join(server)
+    await settle()
+    a.edit((page) => ({ ...page, wallpaper: 'sand' }))
+    await settle()
+    a.edit((page) => ({ ...page, wallpaper: 'sky' }))
+    // 서버에 닿기 전에 끊긴다.
+    server.dropAll()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(a.remote).toEqual([])
+    expect(server.pages[0]!.wallpaper).toBe('sky')
+  })
+
   it('서버가 받지 않은 편집은 되돌리고 알린다', async () => {
     const server = createServer([createPage('페이지 1')])
     const a = join(server)

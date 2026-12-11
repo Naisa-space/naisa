@@ -1,6 +1,7 @@
 package com.naisa.domain.workspace.service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.scheduling.annotation.Scheduled;
@@ -45,7 +46,7 @@ public class WorkspaceDocumentService {
 	public Snapshot open(Long projectId, Long userId) {
 		ProjectRole role = requireAccess(projectId, userId);
 		StoredDocument document = documentRepository.find(projectId).orElseGet(() -> {
-			documentRepository.insertIfAbsent(projectId, WorkspaceDocument.create().toJson());
+			documentRepository.insertIfAbsent(projectId, WorkspaceDocument.create().toJson(), now());
 			return load(projectId);
 		});
 		return new Snapshot(document.seq(), WorkspaceDocument.parse(document.pages()).pages(), role);
@@ -66,8 +67,9 @@ public class WorkspaceDocumentService {
 		document.apply(operations);
 
 		long seq = stored.seq() + 1;
-		documentRepository.update(projectId, seq, document.toJson());
-		eventRepository.insert(projectId, seq, commandId, userId, objectMapper.writeValueAsString(operations));
+		LocalDateTime now = now();
+		documentRepository.update(projectId, seq, document.toJson(), now);
+		eventRepository.insert(projectId, seq, commandId, userId, objectMapper.writeValueAsString(operations), now);
 		if (seq > KEPT_DELTAS) {
 			eventRepository.clearDelta(projectId, seq - KEPT_DELTAS);
 		}
@@ -76,7 +78,12 @@ public class WorkspaceDocumentService {
 
 	@Scheduled(cron = "0 0 4 * * *")
 	public void deleteOldEvents() {
-		eventRepository.deleteBefore(LocalDateTime.now().minusDays(KEPT_EVENT_DAYS));
+		eventRepository.deleteBefore(now().minusDays(KEPT_EVENT_DAYS));
+	}
+
+	/** 저장하는 시각은 모두 UTC다. */
+	private static LocalDateTime now() {
+		return LocalDateTime.now(ZoneOffset.UTC);
 	}
 
 	private StoredDocument load(Long projectId) {
