@@ -25,6 +25,8 @@ public enum ErrorCode {
 	INVITE_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "INVITE_429", "비밀번호를 여러 번 틀려 잠시 참여할 수 없습니다."),
 	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "MEMBER_404", "참여자를 찾을 수 없습니다."),
 	MEMBER_OWNER_FIXED(HttpStatus.CONFLICT, "MEMBER_409", "소유자의 역할은 바꾸거나 내보낼 수 없습니다."),
+	VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "VERSION_404", "버전을 찾을 수 없습니다. 오래된 자동 버전은 지워집니다."),
+	VERSION_LIMIT(HttpStatus.CONFLICT, "VERSION_409", "이름 붙인 버전을 더 저장할 수 없습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 
