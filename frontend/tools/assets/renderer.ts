@@ -16,7 +16,16 @@ import {
 import '@naisa/ui/styles.css'
 import { FURNITURE_CATALOG } from '@/entities/workspace'
 
-import { archiveBox, character, furniture, house, miniatureRoom, person } from './models'
+import {
+  archiveBox,
+  character,
+  door,
+  furniture,
+  house,
+  miniatureRoom,
+  person,
+  windowFrame,
+} from './models'
 
 interface Asset {
   build: () => Group
@@ -31,6 +40,15 @@ const pose = (name: Parameters<typeof character>[0]): Asset => ({
   build: () => character(name),
   width: 480,
   height: 480,
+})
+
+/** 가구와 문·창은 시점과 조명이 같다. */
+const thumbnail = (build: Asset['build']): Asset => ({
+  build,
+  width: 192,
+  height: 192,
+  view: [0.8, 0.75, 1],
+  shadow: 0.2,
 })
 
 const assets: Record<string, Asset> = {
@@ -49,11 +67,10 @@ const assets: Record<string, Asset> = {
   'character-measure': pose('measure'),
   'character-clipboard': pose('clipboard'),
   ...Object.fromEntries(
-    FURNITURE_CATALOG.map(({ kind }) => [
-      `furniture/${kind}`,
-      { build: () => furniture(kind), width: 192, height: 192, view: [0.8, 0.75, 1], shadow: 0.2 },
-    ]),
+    FURNITURE_CATALOG.map(({ kind }) => [`furniture/${kind}`, thumbnail(() => furniture(kind))]),
   ),
+  'opening/door': thumbnail(door),
+  'opening/window': thumbnail(windowFrame),
 }
 
 const SAMPLES = 128
