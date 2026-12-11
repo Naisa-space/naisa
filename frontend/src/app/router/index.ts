@@ -43,6 +43,18 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/mibt',
+      name: 'mibt-intro',
+      component: () => import('@/pages/mibt-intro').then((m) => m.MibtIntroPage),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/mibt/onboarding',
+      name: 'mibt-onboarding',
+      component: () => import('@/pages/mibt-intro').then((m) => m.MibtIntroPage),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/signup/complete',
       name: 'signup-complete',
       component: () => import('@/pages/signup-complete').then((m) => m.SignupCompletePage),
@@ -56,11 +68,21 @@ router.beforeEach(async (to) => {
 
   const status = await useAuthStore().checkAuth(true)
   if (status === 'authenticated') {
-    const completed = useAuthStore().user?.signupCompleted
+    const user = useAuthStore().user
+    const completed = user?.signupCompleted
     if (!completed && to.name !== 'signup-complete') {
       return { name: 'signup-complete', query: { next: to.fullPath } }
     }
     if (completed && to.name === 'signup-complete') return { name: 'work-spaces' }
+    const isMibtOnboardingRoute = to.name === 'mibt-onboarding'
+      || (to.name === 'mibt-test' && to.params.mode === 'quick' && to.query.onboarding === '1')
+      || to.name === 'mibt-result'
+    if (completed && user?.mibtOnboardingStatus === 'PENDING' && !isMibtOnboardingRoute) {
+      return { name: 'mibt-onboarding' }
+    }
+    if (completed && user?.mibtOnboardingStatus !== 'PENDING' && to.name === 'mibt-onboarding') {
+      return { name: 'home' }
+    }
     return true
   }
 
