@@ -33,7 +33,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 | 영역 | 테이블 | 현재 범위 | 주요 책임 |
 | --- | --- | --- | --- |
-| 계정·워크스페이스 | `app_user`, `oauth_identity`, `move_project`, `project_member`, `project_invite` | MVP | 사용자, 프로젝트, 멤버와 초대 |
+| 계정·워크스페이스 | `app_user`, `oauth_identity`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `moving_company`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
@@ -106,7 +106,37 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 3단계 프로젝트 관리에서 OWNER는 프로젝트 행으로만 표현하고, `EDITOR`와 `VIEWER`는 프로젝트 목록·상세 및 워크스페이스 진입 권한을 가진다. 프로젝트 메타데이터 수정·삭제는 OWNER만 가능하다.
 
-#### `project_invite` — 프로젝트 초대 (원문 M)
+#### `project_invite_link` — 협업자 초대 링크 (구현, 원문에 없음)
+
+원문의 이메일 초대(`project_invite`) 대신 만들었다. 메일 발송 기능이 없고 카카오 로그인이라 이메일이 없는 회원이 많아, 링크로 초대하고 원하면 4자리 비밀번호를 건다. 규칙은 [API 명세](07_API_SPEC.md#협업자-초대참여자-계약)에 있다.
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `move_project.id` | 프로젝트마다 링크 하나 |
+| `code` | `CHAR(22)` | NOT NULL | 입력 | UK | 128비트 난수의 base64url. 소유자가 다시 복사할 수 있게 그대로 저장. 대소문자 구분 |
+| `role` | `VARCHAR(10)` | NOT NULL | 입력 | — | 링크로 참여한 사람의 역할. `EDITOR`, `VIEWER` |
+| `password_hash` | `VARCHAR(100)` | NULL | `NULL` | — | 4자리 비밀번호의 BCrypt 해시. NULL이면 링크만으로 참여 |
+| `created_by` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 링크를 처음 만든 소유자 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각(UTC) | — | 생성 시각 |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 현재 시각(UTC) | — | 설정이나 코드를 바꾼 시각 |
+
+링크를 끄면 행을 지운다. `새 링크로 바꾸기`는 `code`만 바꾼다.
+
+#### `project_invite_attempt` — 초대 비밀번호 시도 (구현, 원문에 없음)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK 구성, FK → `move_project.id` | 대상 프로젝트 |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK 구성, FK → `app_user.id` | 시도한 사람 |
+| `failures` | `INT UNSIGNED` | NOT NULL | `0` | — | 15분 안의 시도 횟수. 잠글 때 0으로 되돌린다 |
+| `locked_until` | `DATETIME(3)` | NULL | `NULL` | — | 잠금이 끝나는 시각(UTC) |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 현재 시각(UTC) | — | 마지막 시도 시각. 15분이 지나면 1부터 다시 센다 |
+
+비밀번호가 맞으면 행을 지운다. 소유자가 비밀번호를 바꾸거나 링크를 끄면 그 프로젝트의 행을 모두 지운다.
+
+#### `project_invite` — 프로젝트 초대 (원문 M, 만들지 않음)
+
+이메일 초대 설계다. 위 링크 초대로 대신해 만들지 않았다.
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- | --- |
