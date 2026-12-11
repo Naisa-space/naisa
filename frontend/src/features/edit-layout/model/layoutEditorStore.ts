@@ -462,12 +462,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   /**
    * 서버는 자기가 가진 배치를 버전으로 남기므로, 보낸 편집이 저장될 때까지 기다린다.
    * 저장되지 않거나 거절되면 버전이 빠진 편집을 담지 않도록 실패로 끝낸다.
-   * 기다리는 동안 다른 작업을 열면 그 작업에 버전을 남기지 않도록 역시 실패로 끝낸다.
    */
   function whenSent(): Promise<void> {
     if (!hasUnsent.value) return Promise.resolve()
-    const target = workspace.value?.id
-    const current = session
     const before = rejections
     session?.flush()
     return new Promise((resolve, reject) => {
@@ -479,19 +476,29 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         if (unsent) return
         stop()
         clearTimeout(timeout)
-        if (workspace.value?.id !== target || session !== current) {
-          reject(new Error('기다리는 동안 다른 작업을 열었습니다.'))
-        } else if (rejections !== before) {
-          reject(new Error('서버가 편집을 저장하지 않았습니다.'))
-        } else resolve()
+        if (rejections !== before) reject(new Error('서버가 편집을 저장하지 않았습니다.'))
+        else resolve()
       })
     })
   }
 
+  /**
+   * 기다린 뒤 지금 작업에 버전을 남긴다. 기다리는 동안 다른 작업을 열었으면 그 작업에 남기지 않는다.
+   * 대기가 끝난 뒤 이어서 실행되기 전에도 작업이 바뀔 수 있어, 남기기 바로 앞에서 확인한다.
+   */
+  async function recordAfterSent(name?: string) {
+    const target = workspace.value?.id
+    const current = session
+    await whenSent()
+    if (!workspace.value || workspace.value.id !== target || session !== current) {
+      throw new Error('기다리는 동안 다른 작업을 열었습니다.')
+    }
+    await versions.record(workspace.value, name)
+  }
+
   async function saveVersion(name: string) {
     if (!workspace.value) return
-    await whenSent()
-    await versions.record(workspace.value, name)
+    await recordAfterSent(name)
     versionedAt = Date.now()
   }
   /** 지금 작업을 먼저 버전으로 남겨서, 복원한 뒤에도 돌아올 수 있다. */
@@ -499,8 +506,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (!workspace.value || isViewer.value || locked.value) return
     const { id } = workspace.value
     const before = edits
-    await whenSent()
-    await versions.record(workspace.value)
+    await recordAfterSent()
     // 기다리는 동안 다른 작업을 열었거나, 미리보기를 닫았거나, 새로 편집했으면 복원하지 않는다.
     const changed = workspace.value.id !== id || preview.value !== version || edits !== before
     if (changed || locked.value) return

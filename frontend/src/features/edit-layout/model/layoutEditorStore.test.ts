@@ -493,6 +493,21 @@ describe('함께 편집', () => {
     expect(saved).toEqual([])
   })
 
+  it('편집이 저장된 바로 뒤에 다른 작업을 열어도 그 작업에 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    // 대기가 끝난 뒤 버전 저장이 이어지기 전에 끼어든다.
+    queueMicrotask(() => editor.openNew())
+    await failed
+    expect(server.names).toEqual([])
+    expect(saved).toEqual([])
+  })
+
   it('보기 권한이면 아무것도 바꿀 수 없다', async () => {
     const editor = await join('VIEWER')
     editor.setWallpaper('sand')
