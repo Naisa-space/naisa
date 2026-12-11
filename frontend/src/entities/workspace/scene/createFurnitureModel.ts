@@ -2,11 +2,13 @@ import {
   type BufferGeometry,
   CylinderGeometry,
   Group,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { FURNITURE_CATALOG } from '../model/catalog'
 import type { FurnitureKind, Size } from '../model/types'
@@ -19,9 +21,26 @@ export const toWorld = (mm: number) => mm / 1000
 
 /**
  * 입력 치수를 그대로 지키는 가구 모델. 원점은 바닥 중심이고 정면은 +z다.
- * accent에는 가구 분류 토큰의 색을 넘긴다.
+ * accentColor에는 가구 분류 토큰의 색을 넘긴다.
  */
-export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: string): Group {
+/** 합친 부품. 재질은 모델마다 만들고 형상은 같은 종류·크기·색끼리 같이 쓴다. */
+interface Part {
+  color: string
+  geometry: BufferGeometry
+}
+/**
+ * 둥근 상자 같은 부품 형상은 만드는 데 오래 걸린다. 가구 100개도 종류와 크기가 같은 것이 많아
+ * 한 번 만든 형상을 다시 쓴다. 크기를 자주 바꾸면 쌓이므로 최근 것만 남긴다.
+ */
+const parts = new Map<string, Part[]>()
+const KEPT_SHAPES = 120
+/** 처음 만들 때 분류 색 자리에 넣는 표식. 조립할 때 실제 분류 색으로 바꾼다. */
+const ACCENT = 'accent'
+
+/** 여러 가구가 같이 쓰는 형상이면 true. 장면을 정리할 때 버리지 않는다. */
+export const isSharedGeometry = (geometry: BufferGeometry) => geometry.userData.shared === true
+
+export function createFurnitureModel(kind: FurnitureKind, size: Size, accentColor: string): Group {
   const group = new Group()
   // 다리·손잡이처럼 두께가 정해진 부품이 튀어나오지 않도록,
   // 기본 크기의 절반보다 작은 쪽은 절반 크기로 만든 뒤 비율로 줄인다.
@@ -30,10 +49,22 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
   const d = toWorld(Math.max(size.depth, (base?.depth ?? 0) / 2))
   const h = toWorld(Math.max(size.height, (base?.height ?? 0) / 2))
   group.scale.set(toWorld(size.width) / w, toWorld(size.height) / h, toWorld(size.depth) / d)
+  // 형상은 분류 색과 상관없으므로 종류와 크기로만 찾는다.
+  const key = [kind, size.width, size.depth, size.height].join(':')
+  const known = parts.get(key)
+  if (known) {
+    // 최근에 쓴 것으로 옮긴다.
+    parts.delete(key)
+    parts.set(key, known)
+    return assemble(group, known, accentColor)
+  }
+  const accent = ACCENT
   const materials = new Map<string, MeshStandardMaterial>()
 
   const add = (geometry: BufferGeometry, color: string, [x, y, z]: Triple) => {
-    const material = materials.get(color) ?? new MeshStandardMaterial({ color, roughness: 0.9 })
+    // 합칠 때 색으로 나누기만 하므로 임시 재질에는 색을 기록만 한다.
+    const material = materials.get(color) ?? new MeshStandardMaterial()
+    material.userData.color = color
     materials.set(color, material)
     const mesh = new Mesh(geometry, material)
     mesh.position.set(x, y, z)
@@ -365,6 +396,62 @@ export function createFurnitureModel(kind: FurnitureKind, size: Size, accent: st
       box([w * 0.16, 0.004, d * 0.97], [0, h - 0.002, 0], accent, 0.001)
       box([w * 0.16, h * 0.28, 0.004], [0, h * 0.7, d / 2 - 0.001], accent, 0.001)
       break
+  }
+  const merged = mergeByMaterial(group)
+  remember(key, merged)
+  return assemble(group, merged, accentColor)
+}
+
+/**
+ * 같은 재질의 부품을 한 형상으로 합친다. 부품마다 그리면 가구 100개에 그리기 호출이 수백 번이라
+ * 시점을 돌리거나 가구를 끌 때 프레임이 떨어진다. 모양과 크기는 그대로다.
+ */
+function mergeByMaterial(group: Group): Part[] {
+  const byColor = new Map<string, BufferGeometry[]>()
+  // 거울처럼 기울인 묶음 안의 부품도 있어 가구 기준 위치로 바꿔 합친다.
+  group.updateMatrixWorld(true)
+  const toGroup = group.matrixWorld.clone().invert()
+  const meshes: Mesh[] = []
+  group.traverse((part) => {
+    if (part instanceof Mesh) meshes.push(part)
+  })
+  for (const part of meshes) {
+    // 원기둥은 인덱스가 있고 둥근 상자는 없어서, 합치기 전에 한 가지로 맞춘다.
+    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone()
+    geometry.applyMatrix4(new Matrix4().multiplyMatrices(toGroup, part.matrixWorld))
+    part.geometry.dispose()
+    const material = part.material as MeshStandardMaterial
+    const color = material.userData.color as string
+    material.dispose()
+    byColor.set(color, [...(byColor.get(color) ?? []), geometry])
+  }
+  group.clear()
+  return [...byColor].map(([color, geometries]) => {
+    const geometry = mergeGeometries(geometries)
+    for (const item of geometries) item.dispose()
+    geometry.userData.shared = true
+    return { color, geometry }
+  })
+}
+
+function remember(key: string, merged: Part[]) {
+  parts.set(key, merged)
+  if (parts.size <= KEPT_SHAPES) return
+  const [oldest] = parts
+  parts.delete(oldest![0])
+  // 아직 쓰는 가구가 있을 수 있어 바로 버리지 않는다. 그 가구를 정리할 때 함께 버린다.
+  for (const { geometry } of oldest![1]) geometry.userData.shared = false
+}
+
+function assemble(group: Group, merged: Part[], accentColor: string): Group {
+  for (const { color, geometry } of merged) {
+    const material = new MeshStandardMaterial({
+      color: color === ACCENT ? accentColor : color,
+      roughness: 0.9,
+    })
+    const mesh = new Mesh(geometry, material)
+    mesh.castShadow = mesh.receiveShadow = true
+    group.add(mesh)
   }
   return group
 }
