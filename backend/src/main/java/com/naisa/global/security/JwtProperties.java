@@ -5,7 +5,8 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("naisa.auth")
-public record JwtProperties(String jwtSecret, Duration refreshTokenTtl, boolean cookieSecure) {
+public record JwtProperties(String jwtSecret, Duration refreshTokenTtl, boolean cookieSecure,
+	boolean allowEphemeralSecret) {
 
 	public static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(3);
 

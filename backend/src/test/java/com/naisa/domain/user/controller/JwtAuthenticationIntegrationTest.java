@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +17,11 @@ import org.springframework.mock.web.MockCookie;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
@@ -23,6 +29,7 @@ import com.naisa.domain.user.repository.OAuthIdentityRepository;
 import com.naisa.domain.user.repository.RefreshTokenRepository;
 import com.naisa.domain.user.service.TokenService;
 import com.naisa.global.security.AuthCookieService;
+import com.naisa.global.exception.BusinessException;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -42,6 +49,13 @@ class JwtAuthenticationIntegrationTest {
 		identities.deleteAll();
 		users.deleteAll();
 		user = users.save(new AppUser("JWT 사용자", "jwt@example.com"));
+	}
+
+	@AfterEach
+	void tearDown() {
+		refreshTokens.deleteAll();
+		identities.deleteAll();
+		users.deleteAll();
 	}
 
 	@Test
@@ -71,5 +85,52 @@ class JwtAuthenticationIntegrationTest {
 		mockMvc.perform(post("/api/auth/refresh").with(csrf())
 				.cookie(new MockCookie(AuthCookieService.REFRESH_COOKIE, rotated)))
 			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void logoutWithRotatedTokenAncestorRevokesTheWholeLoginSession() throws Exception {
+		TokenService.TokenPair first = tokenService.issue(user.getId());
+		TokenService.TokenPair rotated = tokenService.rotate(first.refreshToken());
+
+		tokenService.revoke(first.refreshToken());
+
+		mockMvc.perform(post("/api/auth/refresh").with(csrf())
+				.cookie(new MockCookie(AuthCookieService.REFRESH_COOKIE, rotated.refreshToken())))
+			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void concurrentRefreshAndLogoutCannotLeaveADescendantRefreshTokenActive() throws Exception {
+		TokenService.TokenPair first = tokenService.issue(user.getId());
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService workers = Executors.newFixedThreadPool(2);
+		try {
+			Future<TokenService.TokenPair> refresh = workers.submit(() -> {
+				start.await();
+				try {
+					return tokenService.rotate(first.refreshToken());
+				}
+				catch (BusinessException rejected) {
+					return null;
+				}
+			});
+			Future<?> logout = workers.submit(() -> {
+				start.await();
+				tokenService.revoke(first.refreshToken());
+				return null;
+			});
+			start.countDown();
+			TokenService.TokenPair descendant = refresh.get(10, TimeUnit.SECONDS);
+			logout.get(10, TimeUnit.SECONDS);
+
+			if (descendant != null) {
+				org.assertj.core.api.Assertions.assertThatThrownBy(
+					() -> tokenService.rotate(descendant.refreshToken()))
+					.isInstanceOf(BusinessException.class);
+			}
+		}
+		finally {
+			workers.shutdownNow();
+		}
 	}
 }

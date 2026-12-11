@@ -5,6 +5,7 @@ import java.security.SecureRandom;
 import java.text.ParseException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 
@@ -28,24 +29,27 @@ public class JwtTokenService {
 	private final Clock clock;
 
 	@Autowired
-	public JwtTokenService(JwtProperties properties) {
-		this(properties, Clock.systemUTC());
-	}
-
-	JwtTokenService(JwtProperties properties, Clock clock) {
+	public JwtTokenService(JwtProperties properties, Clock clock) {
 		this.properties = properties;
 		this.clock = clock;
 		String configured = properties.jwtSecret();
 		if (configured == null || configured.isBlank()) {
+			if (!properties.allowEphemeralSecret()) {
+				throw new IllegalStateException("JWT_SECRET must be configured outside local and test environments.");
+			}
 			this.secret = new byte[32];
 			new SecureRandom().nextBytes(this.secret);
 		}
 		else {
 			this.secret = configured.getBytes(StandardCharsets.UTF_8);
 			if (this.secret.length < 32) {
-				throw new IllegalArgumentException("JWT_SECRET은 UTF-8 기준 32바이트 이상이어야 합니다.");
+				throw new IllegalArgumentException("JWT_SECRET must contain at least 32 UTF-8 bytes.");
 			}
 		}
+	}
+
+	JwtTokenService(JwtProperties properties) {
+		this(properties, Clock.systemUTC());
 	}
 
 	public IssuedToken issueAccessToken(Long userId) {
@@ -65,7 +69,7 @@ public class JwtTokenService {
 	}
 
 	private IssuedToken issue(Long userId, TokenType type, java.time.Duration ttl) {
-		Instant issuedAt = clock.instant();
+		Instant issuedAt = clock.instant().truncatedTo(ChronoUnit.SECONDS);
 		Instant expiresAt = issuedAt.plus(ttl);
 		JWTClaimsSet claims = new JWTClaimsSet.Builder()
 			.issuer(ISSUER)
@@ -83,6 +87,10 @@ public class JwtTokenService {
 			throw new IllegalStateException("JWT를 발급할 수 없습니다.", exception);
 		}
 		return new IssuedToken(jwt.serialize(), expiresAt);
+	}
+
+	public long remainingSeconds(VerifiedToken token) {
+		return Math.max(0, java.time.Duration.between(clock.instant(), token.expiresAt()).toSeconds());
 	}
 
 	private VerifiedToken verify(String token, TokenType expectedType) {

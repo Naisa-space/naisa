@@ -25,6 +25,38 @@ class JwtTokenServiceTest {
 	}
 
 	@Test
+	void returnsTheExpirationPrecisionStoredInTheJwt() {
+		MutableClock clock = new MutableClock(Instant.parse("2026-12-11T00:00:00.900Z"));
+		JwtTokenService service = new JwtTokenService(properties(), clock);
+
+		JwtTokenService.IssuedToken issued = service.issueAccessToken(7L);
+
+		assertThat(issued.expiresAt()).isEqualTo(Instant.parse("2026-12-11T00:03:00Z"));
+		assertThat(service.verifyAccessToken(issued.value()).expiresAt()).isEqualTo(issued.expiresAt());
+		clock.advance(Duration.ofSeconds(120).minusMillis(900));
+		assertThat(service.remainingSeconds(service.verifyAccessToken(issued.value()))).isEqualTo(60);
+	}
+
+	@Test
+	void configuredSecretSurvivesRestartAndChangingItInvalidatesOldTokens() {
+		String token = new JwtTokenService(properties()).issueRefreshToken(1L).value();
+
+		assertThat(new JwtTokenService(properties()).verifyRefreshToken(token).userId()).isEqualTo(1L);
+		JwtProperties changed = new JwtProperties("another-test-secret-at-least-32-bytes-long", Duration.ofDays(14),
+			false, false);
+		assertThatThrownBy(() -> new JwtTokenService(changed).verifyRefreshToken(token))
+			.isInstanceOf(JwtTokenService.InvalidJwtException.class);
+	}
+
+	@Test
+	void refusesToStartWithoutASecretOutsideExplicitDevelopmentMode() {
+		JwtProperties missing = new JwtProperties("", Duration.ofDays(14), false, false);
+
+		assertThatThrownBy(() -> new JwtTokenService(missing))
+			.isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
 	void rejectsRefreshTokenAtAccessBoundary() {
 		JwtTokenService service = new JwtTokenService(properties());
 		String refresh = service.issueRefreshToken(1L).value();
@@ -33,7 +65,7 @@ class JwtTokenServiceTest {
 	}
 
 	private JwtProperties properties() {
-		return new JwtProperties("test-secret-must-be-at-least-32-bytes-long", Duration.ofDays(14), false);
+		return new JwtProperties("test-secret-must-be-at-least-32-bytes-long", Duration.ofDays(14), false, false);
 	}
 
 	private static final class MutableClock extends Clock {

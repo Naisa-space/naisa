@@ -35,14 +35,16 @@ public class AuthController {
 	@PostMapping("/exchange")
 	public ApiResponse<TokenResponse> exchange(HttpServletRequest request, HttpServletResponse response) {
 		String accessToken = cookieService.read(request, AuthCookieService.ACCESS_HANDOFF_COOKIE);
+		JwtTokenService.VerifiedToken verified;
 		try {
-			jwtTokenService.verifyAccessToken(accessToken);
+			verified = jwtTokenService.verifyAccessToken(accessToken);
 		}
 		catch (JwtTokenService.InvalidJwtException | NullPointerException exception) {
 			throw new BusinessException(ErrorCode.UNAUTHORIZED);
 		}
 		cookieService.clearAccessHandoff(response);
-		return ApiResponse.ok(new TokenResponse(accessToken, "Bearer", 180));
+		return ApiResponse.ok(new TokenResponse(accessToken, "Bearer",
+			jwtTokenService.remainingSeconds(verified)));
 	}
 
 	@PostMapping("/refresh")

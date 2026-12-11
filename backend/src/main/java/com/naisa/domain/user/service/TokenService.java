@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HexFormat;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,10 +28,14 @@ public class TokenService {
 
 	@Transactional
 	public TokenPair issue(Long userId) {
+		return issue(userId, UUID.randomUUID().toString());
+	}
+
+	private TokenPair issue(Long userId, String sessionId) {
 		JwtTokenService.IssuedToken access = jwtTokenService.issueAccessToken(userId);
 		JwtTokenService.IssuedToken refresh = jwtTokenService.issueRefreshToken(userId);
 		LocalDateTime now = now();
-		refreshTokenRepository.insert(userId, hash(refresh.value()),
+		refreshTokenRepository.insert(userId, sessionId, hash(refresh.value()),
 			LocalDateTime.ofInstant(refresh.expiresAt(), ZoneOffset.UTC), now);
 		return TokenPair.of(access, refresh);
 	}
@@ -46,17 +51,19 @@ public class TokenService {
 		}
 		String hash = hash(rawRefreshToken);
 		LocalDateTime now = now();
-		if (!refreshTokenRepository.isActive(verified.userId(), hash, now)
+		String sessionId = refreshTokenRepository.findSessionId(verified.userId(), hash);
+		if (sessionId == null || !refreshTokenRepository.isActive(verified.userId(), hash, now)
 			|| refreshTokenRepository.revokeActive(verified.userId(), hash, now) != 1) {
 			throw new BusinessException(ErrorCode.UNAUTHORIZED);
 		}
-		return issue(verified.userId());
+		return issue(verified.userId(), sessionId);
 	}
 
 	@Transactional
 	public void revoke(String rawRefreshToken) {
 		if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-			refreshTokenRepository.revokeByHash(hash(rawRefreshToken), now());
+			String sessionId = refreshTokenRepository.findSessionIdByHash(hash(rawRefreshToken));
+			if (sessionId != null) refreshTokenRepository.revokeSession(sessionId, now());
 		}
 	}
 

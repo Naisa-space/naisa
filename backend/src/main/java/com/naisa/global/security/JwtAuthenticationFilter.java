@@ -34,22 +34,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 		throws ServletException, IOException {
-		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-		if (header == null) {
+		String token = bearerToken(request);
+		if (token == null) token = webSocketToken(request);
+		if (token == null) {
 			chain.doFilter(request, response);
 			return;
 		}
-		if (!header.startsWith("Bearer ") || header.length() == 7) {
+		if (token.isBlank()) {
 			reject(request, response);
 			return;
 		}
 		try {
-			JwtTokenService.VerifiedToken verified = tokenService.verifyAccessToken(header.substring(7));
+			JwtTokenService.VerifiedToken verified = tokenService.verifyAccessToken(token);
 			NaisaOAuth2User principal = new NaisaOAuth2User(verified.userId(), null, Map.of(),
 				List.of(new SimpleGrantedAuthority("ROLE_USER")));
+			UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+				principal, null, principal.getAuthorities());
+			authentication.setDetails(verified);
 			SecurityContext context = SecurityContextHolder.createEmptyContext();
-			context.setAuthentication(new UsernamePasswordAuthenticationToken(
-				principal, null, principal.getAuthorities()));
+			context.setAuthentication(authentication);
 			SecurityContextHolder.setContext(context);
 			chain.doFilter(request, response);
 		}
@@ -57,6 +60,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			SecurityContextHolder.clearContext();
 			reject(request, response);
 		}
+	}
+
+	private String bearerToken(HttpServletRequest request) {
+		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+		if (header == null) return null;
+		if (!header.startsWith("Bearer ")) return "";
+		return header.substring(7);
+	}
+
+	private String webSocketToken(HttpServletRequest request) {
+		if (!"websocket".equalsIgnoreCase(request.getHeader(HttpHeaders.UPGRADE))) return null;
+		String protocols = request.getHeader("Sec-WebSocket-Protocol");
+		if (protocols == null) return null;
+		for (String protocol : protocols.split(",")) {
+			String value = protocol.trim();
+			if (value.startsWith("naisa.jwt.")) return value.substring("naisa.jwt.".length());
+		}
+		return null;
 	}
 
 	private void reject(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {

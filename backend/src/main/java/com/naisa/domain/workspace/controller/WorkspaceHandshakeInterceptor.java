@@ -30,7 +30,6 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 
 	private final WorkspaceDocumentService documentService;
 	private final UserService userService;
-	private final JwtTokenService tokenService;
 
 	@Override
 	public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler handler,
@@ -40,10 +39,11 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 			response.setStatusCode(HttpStatus.NOT_FOUND);
 			return false;
 		}
-		JwtTokenService.VerifiedToken token = accessToken(request);
-		if (token == null && request.getPrincipal() instanceof Authentication authentication
-			&& authentication.getPrincipal() instanceof NaisaOAuth2User sessionUser) {
-			token = new JwtTokenService.VerifiedToken(sessionUser.userId(), java.time.Instant.MAX);
+		JwtTokenService.VerifiedToken token = null;
+		if (request.getPrincipal() instanceof Authentication authentication
+			&& authentication.getPrincipal() instanceof NaisaOAuth2User user) {
+			token = authentication.getDetails() instanceof JwtTokenService.VerifiedToken jwt
+				? jwt : new JwtTokenService.VerifiedToken(user.userId(), java.time.Instant.MAX);
 		}
 		if (token == null) {
 			response.setStatusCode(HttpStatus.UNAUTHORIZED);
@@ -60,22 +60,6 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 		attributes.put(VISITOR, new Visitor(projectId, token.userId(),
 			userService.getUser(token.userId()).getDisplayName(), token.expiresAt()));
 		return true;
-	}
-
-	private JwtTokenService.VerifiedToken accessToken(ServerHttpRequest request) {
-		String protocols = request.getHeaders().getFirst("Sec-WebSocket-Protocol");
-		if (protocols == null) return null;
-		for (String protocol : protocols.split(",")) {
-			String value = protocol.trim();
-			if (!value.startsWith("naisa.jwt.")) continue;
-			try {
-				return tokenService.verifyAccessToken(value.substring("naisa.jwt.".length()));
-			}
-			catch (JwtTokenService.InvalidJwtException exception) {
-				return null;
-			}
-		}
-		return null;
 	}
 
 	@Override

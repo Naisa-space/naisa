@@ -1,6 +1,7 @@
 package com.naisa.domain.workspace.controller;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,6 +56,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 
 	private final WorkspaceDocumentService documentService;
 	private final ObjectMapper objectMapper;
+	private final Clock clock;
 
 	/** 프로젝트별 연결. 저장과 전달 순서가 같도록 프로젝트의 잠금 안에서만 바꾸고 읽는다. */
 	private final Map<Long, Map<String, WorkspaceConnection>> rooms = new ConcurrentHashMap<>();
@@ -66,6 +68,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			wrapper.getNativeSession(Session.class).setMaxIdleTimeout(IDLE_TIMEOUT_MS);
 		}
 		Visitor visitor = visitorOf(session);
+		if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+			closeQuietly(session, ACCESS_LOST);
+			return;
+		}
 		inRoom(visitor.projectId(), () -> {
 			Snapshot snapshot;
 			try {
@@ -104,6 +110,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		if (!visitorOf(session).accessExpiresAt().isAfter(clock.instant())) {
+			closeQuietly(session, ACCESS_LOST);
+			return;
+		}
 		Request request;
 		try {
 			request = objectMapper.readValue(message.getPayload(), Request.class);
@@ -193,7 +203,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	private boolean hasSameRole(WorkspaceConnection connection) {
 		Visitor visitor = connection.visitor();
 		try {
-			return visitor.accessExpiresAt().isAfter(java.time.Instant.now())
+			return visitor.accessExpiresAt().isAfter(clock.instant())
 				&& documentService.requireAccess(visitor.projectId(), visitor.userId()) == connection.role();
 		}
 		catch (BusinessException exception) {

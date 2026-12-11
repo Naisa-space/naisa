@@ -78,12 +78,14 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | --- | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 토큰 상태 ID |
 | `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX 구성 | 나이사 사용자 |
+| `session_id` | `CHAR(36)` | NOT NULL | 입력 | INDEX 구성 | 한 로그인에서 파생된 회전 토큰 계보 ID |
 | `token_hash` | `CHAR(64)` | NOT NULL | 입력 | UK | 원문 토큰이 아닌 SHA-256 해시 |
 | `expires_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX 구성 | 만료 시각(UTC) |
 | `revoked_at` | `DATETIME(3)` | NULL | `NULL` | INDEX 구성 | 갱신·로그아웃으로 폐기한 시각 |
 | `created_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 발급 시각(UTC) |
 
-갱신 트랜잭션은 사용한 행을 먼저 폐기하고 새 Refresh Token 해시를 추가한다. 원문 Refresh Token과
+갱신 트랜잭션은 사용한 행을 먼저 폐기하고 같은 `session_id`로 새 Refresh Token 해시를 추가한다.
+로그아웃은 제시된 토큰이 이미 회전된 경우에도 같은 로그인 계보 전체를 폐기한다. 원문 Refresh Token과
 JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9__jwt_refresh_token.sql`이다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)

@@ -310,6 +310,7 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | --- | --- |
 | 경로 | `GET /api/workspaces/{projectId}/socket` (WebSocket 업그레이드) |
 | 인증 | `Sec-WebSocket-Protocol: naisa, naisa.jwt.{Access Token}`. 가입을 마친 회원만 연결한다 |
+| JWT 만료 | 업그레이드 필터에서 검증하고 만료·역할 변경 시 `4403`으로 닫는다. 만료 후 메시지는 저장하지 않는다 |
 | 권한 | OWNER·EDITOR는 편집, VIEWER는 받기만 한다 |
 | Origin | `naisa.frontend-base-url`과 같아야 한다 |
 | 연결 거절 | `401` 비로그인, `403` 가입 미완료·비참여자·다른 Origin, `404` 없거나 삭제된 프로젝트 |
@@ -420,6 +421,12 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 ```json
 { "accessToken": "<redacted>", "tokenType": "Bearer", "expiresIn": 180 }
 ```
+
+`expiresIn`은 초 단위다. 새로 발급한 Access Token은 180이며, OAuth 교환이 늦어진 경우에는 JWT의
+실제 만료 시각까지 남은 초를 반환하므로 180보다 작을 수 있다. Refresh Token 회전은 같은 로그인
+세션 계보를 유지하며, 로그아웃은 해당 계보 전체를 폐기한다. 다른 기기의 로그인 계보는 폐기하지 않는다.
+회전 트랜잭션이 커밋된 뒤 응답이 유실되면 이전 Refresh Token은 재사용하지 않고 다시 로그인하는
+fail-closed 정책을 사용한다.
 
 카카오 앱에는 `KAKAO_REDIRECT_URI`와 완전히 같은 Redirect URI를 등록한다. 기본 로컬 값은
 `http://localhost:8080/login/oauth2/code/kakao`다. `KAKAO_LOGIN_KEY`에는 REST API 키를 설정하고,
