@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -22,6 +23,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+import com.naisa.domain.member.domain.MemberAccessChanged;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.workspace.domain.EditOperation;
 import com.naisa.domain.workspace.domain.InvalidEditException;
@@ -165,14 +167,26 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 		sendParticipants(connection.visitor().projectId());
 	}
 
-	/** 편집하지 않는 사람도 권한이 바뀌면 여기서 끊는다. 권한이 남아 있으면 다시 연결해 새 역할을 받는다. */
+	/**
+	 * 편집하지 않는 사람도 권한이 바뀌면 여기서 끊는다. 권한이 남아 있으면 다시 연결해 새 역할을 받는다.
+	 * 참여자 화면에서 바꾼 권한은 {@link #onAccessChanged}가 바로 반영하고, 이것은 그 밖의 경로를 위한 것이다.
+	 */
 	@Scheduled(fixedDelay = ACCESS_CHECK_MS, initialDelay = ACCESS_CHECK_MS)
 	void checkAccess() {
-		for (Long projectId : rooms.keySet()) {
-			inRoom(projectId, () -> rooms.getOrDefault(projectId, Map.of()).values().stream()
-				.filter(connection -> !hasSameRole(connection))
-				.forEach(connection -> connection.close(ACCESS_LOST)));
-		}
+		rooms.keySet().forEach(this::checkAccess);
+	}
+
+	/** 저장이 끝난 뒤에 확인해야 바뀐 권한을 읽는다. */
+	@TransactionalEventListener(fallbackExecution = true)
+	void onAccessChanged(MemberAccessChanged event) {
+		checkAccess(event.projectId());
+	}
+
+	private void checkAccess(Long projectId) {
+		inRoom(projectId, () -> rooms.getOrDefault(projectId, Map.of()).values().stream()
+			.filter(connection -> !hasSameRole(connection))
+			.toList()
+			.forEach(connection -> connection.close(ACCESS_LOST)));
 	}
 
 	private boolean hasSameRole(WorkspaceConnection connection) {

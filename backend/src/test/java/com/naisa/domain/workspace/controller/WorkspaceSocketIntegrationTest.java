@@ -37,6 +37,7 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import com.naisa.domain.member.service.MemberService;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.MoveProjectRepository;
 import com.naisa.domain.project.repository.ProjectMemberRepository;
@@ -75,6 +76,8 @@ class WorkspaceSocketIntegrationTest {
 	private EditEventRepository eventRepository;
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+	@Autowired
+	private MemberService memberService;
 
 	private final HttpClient http = HttpClient.newHttpClient();
 	private final List<Client> clients = new ArrayList<>();
@@ -254,6 +257,22 @@ class WorkspaceSocketIntegrationTest {
 
 		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
 		assertThat(connect(member).init.get("role").stringValue()).isEqualTo("VIEWER");
+	}
+
+	@Test
+	void appliesRoleChangeAndRemovalWithoutWaitingForTheCheck() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client client = connect(member);
+
+		memberService.changeRole(projectId, owner.getId(), member.getId(), ProjectRole.VIEWER);
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		Client viewer = connect(member);
+		assertThat(viewer.init.get("role").stringValue()).isEqualTo("VIEWER");
+
+		memberService.remove(projectId, owner.getId(), member.getId());
+
+		assertThat(viewer.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
 	}
 
 	@Test

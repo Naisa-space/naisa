@@ -72,3 +72,28 @@ CREATE TABLE IF NOT EXISTS edit_event (
     CONSTRAINT fk_edit_event_project FOREIGN KEY (project_id) REFERENCES move_project (id),
     CONSTRAINT fk_edit_event_actor FOREIGN KEY (actor_id) REFERENCES app_user (id)
 );
+
+CREATE TABLE IF NOT EXISTS project_invite_link (
+    project_id BIGINT NOT NULL PRIMARY KEY,
+    code CHAR(22) NOT NULL,
+    role VARCHAR(10) NOT NULL,
+    password_hash VARCHAR(100),
+    created_by BIGINT NOT NULL,
+    created_at TIMESTAMP(3) NOT NULL,
+    updated_at TIMESTAMP(3) NOT NULL,
+    CONSTRAINT uk_project_invite_link_code UNIQUE (code),
+    CONSTRAINT chk_project_invite_link_role CHECK (role IN ('EDITOR', 'VIEWER')),
+    CONSTRAINT fk_project_invite_link_project FOREIGN KEY (project_id) REFERENCES move_project (id),
+    CONSTRAINT fk_project_invite_link_creator FOREIGN KEY (created_by) REFERENCES app_user (id)
+);
+
+CREATE TABLE IF NOT EXISTS project_invite_attempt (
+    project_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    failures INT NOT NULL,
+    locked_until TIMESTAMP(3),
+    updated_at TIMESTAMP(3) NOT NULL,
+    PRIMARY KEY (project_id, user_id),
+    CONSTRAINT fk_project_invite_attempt_project FOREIGN KEY (project_id) REFERENCES move_project (id),
+    CONSTRAINT fk_project_invite_attempt_user FOREIGN KEY (user_id) REFERENCES app_user (id)
+);
