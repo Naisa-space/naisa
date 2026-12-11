@@ -18,15 +18,15 @@ public interface MoveProjectRepository {
 
 	@Insert("""
 		INSERT INTO move_project
-			(owner_id, name, move_date, create_key, head_seq, created_at, updated_at)
+			(owner_id, name, move_date, address, create_key, head_seq, created_at, updated_at)
 		VALUES
-			(#{ownerId}, #{name}, #{moveDate}, #{createKey}, #{headSeq}, #{createdAt}, #{updatedAt})
+			(#{ownerId}, #{name}, #{moveDate}, #{address}, #{createKey}, #{headSeq}, #{createdAt}, #{updatedAt})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "id")
 	int insert(MoveProject project);
 
 	@Select("""
-		SELECT id, owner_id, name, move_date, create_key, head_seq, created_at, deleted_at, updated_at
+		SELECT id, owner_id, name, move_date, address, create_key, head_seq, created_at, deleted_at, updated_at
 		FROM move_project
 		WHERE owner_id = #{ownerId} AND create_key = #{createKey}
 		""")
@@ -40,6 +40,7 @@ public interface MoveProjectRepository {
 		       owner.display_name AS owner_display_name,
 		       p.name,
 		       p.move_date,
+		       p.address,
 		       CASE WHEN p.owner_id = #{userId} THEN 'OWNER' ELSE pm.role END AS role,
 		       (SELECT COUNT(*) FROM project_member members WHERE members.project_id = p.id) AS participant_count,
 		       p.created_at,
@@ -71,6 +72,7 @@ public interface MoveProjectRepository {
 		       owner.display_name AS owner_display_name,
 		       p.name,
 		       p.move_date,
+		       p.address,
 		       CASE WHEN p.owner_id = #{userId} THEN 'OWNER' ELSE pm.role END AS role,
 		       (SELECT COUNT(*) FROM project_member members WHERE members.project_id = p.id) AS participant_count,
 		       p.created_at,
@@ -91,6 +93,7 @@ public interface MoveProjectRepository {
 		       owner.display_name AS owner_display_name,
 		       p.name,
 		       p.move_date,
+		       p.address,
 		       'OWNER' AS role,
 		       (SELECT COUNT(*) FROM project_member members WHERE members.project_id = p.id) AS participant_count,
 		       p.created_at,
@@ -103,11 +106,12 @@ public interface MoveProjectRepository {
 
 	@Update("""
 		UPDATE move_project
-		SET name = #{name}, move_date = #{moveDate}, updated_at = #{updatedAt}
+		SET name = #{name}, move_date = #{moveDate}, address = #{address}, updated_at = #{updatedAt}
 		WHERE id = #{projectId} AND owner_id = #{ownerId} AND deleted_at IS NULL
 		""")
 	int updateOwnedProject(@Param("projectId") Long projectId, @Param("ownerId") Long ownerId,
 		@Param("name") String name, @Param("moveDate") java.time.LocalDate moveDate,
+		@Param("address") String address,
 		@Param("updatedAt") java.time.LocalDateTime updatedAt);
 
 	@Update("""

@@ -60,7 +60,7 @@ public class ProjectController {
 	public ApiResponse<ProjectResponse> createProject(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody CreateProjectRequest request) {
 		return ApiResponse.ok(ProjectResponse.from(projectService.createProject(
-			principal.userId(), request.name(), request.moveDate(), request.createKey())));
+			principal.userId(), request.name(), request.moveDate(), request.address(), request.createKey())));
 	}
 
 	@PutMapping("/{projectId}")
@@ -68,7 +68,7 @@ public class ProjectController {
 		@PathVariable @Positive Long projectId,
 		@Valid @RequestBody UpdateProjectRequest request) {
 		return ApiResponse.ok(ProjectResponse.from(projectService.updateProject(
-			projectId, principal.userId(), request.name(), request.moveDate())));
+			projectId, principal.userId(), request.name(), request.moveDate(), request.address())));
 	}
 
 	@DeleteMapping("/{projectId}")
@@ -82,14 +82,16 @@ public class ProjectController {
 		@NotBlank(message = "프로젝트 이름을 입력해 주세요.")
 		@Size(max = 100, message = "프로젝트 이름은 100자 이하여야 합니다.")
 		String name,
-		@NotNull(message = "이사 예정일을 입력해 주세요.")
 		LocalDate moveDate,
+		@Size(max = 255, message = "주소는 255자 이하여야 합니다.")
+		String address,
 		@NotBlank(message = "프로젝트 생성 키를 입력해 주세요.")
 		@Pattern(regexp = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
 			message = "프로젝트 생성 키는 UUID 형식이어야 합니다.")
 		String createKey) {
 		public CreateProjectRequest {
 			name = name == null ? null : name.trim();
+			address = address == null || address.isBlank() ? null : address.trim();
 		}
 
 		@AssertTrue(message = "이사 예정일은 1000년부터 9999년 사이여야 합니다.")
@@ -102,10 +104,12 @@ public class ProjectController {
 		@NotBlank(message = "프로젝트 이름을 입력해 주세요.")
 		@Size(max = 100, message = "프로젝트 이름은 100자 이하여야 합니다.")
 		String name,
-		@NotNull(message = "이사 예정일을 입력해 주세요.")
-		LocalDate moveDate) {
+		LocalDate moveDate,
+		@Size(max = 255, message = "주소는 255자 이하여야 합니다.")
+		String address) {
 		public UpdateProjectRequest {
 			name = name == null ? null : name.trim();
+			address = address == null || address.isBlank() ? null : address.trim();
 		}
 
 		@AssertTrue(message = "이사 예정일은 1000년부터 9999년 사이여야 합니다.")
@@ -119,6 +123,7 @@ public class ProjectController {
 		Long workspaceId,
 		String name,
 		LocalDate moveDate,
+		String address,
 		ProjectRole role,
 		OwnerResponse owner,
 		long participantCount,
@@ -126,7 +131,7 @@ public class ProjectController {
 		LocalDateTime updatedAt) {
 
 		static ProjectResponse from(ProjectDetails project) {
-			return new ProjectResponse(project.id(), project.workspaceId(), project.name(), project.moveDate(),
+			return new ProjectResponse(project.id(), project.workspaceId(), project.name(), project.moveDate(), project.address(),
 				project.role(), new OwnerResponse(project.ownerId(), project.ownerDisplayName()),
 				project.participantCount(), project.createdAt(), project.updatedAt());
 		}

@@ -88,6 +88,29 @@ class ProjectManagementIntegrationTest {
 	}
 
 	@Test
+	void createsProjectWithOnlyNameAndUpdatesOptionalDetails() throws Exception {
+		String createKey = UUID.randomUUID().toString();
+		MvcResult created = mockMvc.perform(post("/api/projects")
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"  새 집  \",\"createKey\":\"" + createKey + "\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.name").value("새 집"))
+			.andExpect(jsonPath("$.data.moveDate").doesNotExist())
+			.andExpect(jsonPath("$.data.address").doesNotExist())
+			.andReturn();
+		long id = objectMapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+		mockMvc.perform(put("/api/projects/{id}", id)
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"새 집\",\"moveDate\":\"2027-02-20\",\"address\":\"  서울시  \"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.address").value("서울시"))
+			.andExpect(jsonPath("$.data.moveDate").value("2027-02-20"));
+	}
+
+	@Test
 	void createsProjectForAuthenticatedOwnerAndReturnsWorkspaceIdentifier() throws Exception {
 		String createKey = UUID.randomUUID().toString();
 		MvcResult result = mockMvc.perform(post("/api/projects")
