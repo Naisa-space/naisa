@@ -5,8 +5,11 @@ export type WorkspaceRole = 'OWNER' | 'EDITOR' | 'VIEWER'
 /** 서버에 저장해 함께 편집하는 워크스페이스. 프로젝트 하나에 하나이고 ID도 같다. */
 export interface SharedWorkspace {
   id: number
+  /** 프로젝트 ID와 같다. */
+  workspaceId: number
   name: string
-  moveDate: string
+  moveDate: string | null
+  address: string | null
   role: WorkspaceRole
   owner: { id: number; displayName: string }
   participantCount: number
@@ -19,18 +22,6 @@ export const isSharedId = (id: string) => /^\d+$/.test(id)
 
 const csrf = async () => ({ headers: { 'X-XSRF-TOKEN': await getCsrfToken() } })
 
-export async function fetchSharedWorkspaces(): Promise<SharedWorkspace[]> {
-  const found: SharedWorkspace[] = []
-  for (let page = 0, totalPages = 1; page < totalPages; page++) {
-    const { data } = await apiClient.get<
-      ApiSuccessResponse<{ content: SharedWorkspace[]; totalPages: number }>
-    >('/projects', { params: { page, size: 100 } })
-    found.push(...data.data.content)
-    totalPages = data.data.totalPages
-  }
-  return found
-}
-
 export async function fetchSharedWorkspace(id: string): Promise<SharedWorkspace> {
   const { data } = await apiClient.get<ApiSuccessResponse<SharedWorkspace>>(`/projects/${id}`)
   return data.data
@@ -39,7 +30,7 @@ export async function fetchSharedWorkspace(id: string): Promise<SharedWorkspace>
 /** 같은 createKey로 다시 요청하면 처음 만든 워크스페이스를 돌려준다. */
 export async function createSharedWorkspace(input: {
   name: string
-  moveDate: string
+  moveDate: string | null
   createKey: string
 }): Promise<SharedWorkspace> {
   const { data } = await apiClient.post<ApiSuccessResponse<SharedWorkspace>>(
@@ -50,13 +41,15 @@ export async function createSharedWorkspace(input: {
   return data.data
 }
 
+/** 수정 API는 보내지 않은 이사일과 주소를 지우므로, 최신 값을 받아 그대로 보낸다. */
 export async function renameSharedWorkspace(
-  { id, moveDate }: SharedWorkspace,
+  { id }: SharedWorkspace,
   name: string,
 ): Promise<SharedWorkspace> {
+  const { moveDate, address } = await fetchSharedWorkspace(String(id))
   const { data } = await apiClient.put<ApiSuccessResponse<SharedWorkspace>>(
     `/projects/${id}`,
-    { name, moveDate },
+    { name, moveDate, address },
     await csrf(),
   )
   return data.data

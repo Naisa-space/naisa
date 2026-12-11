@@ -23,7 +23,7 @@ try {
   for (const name of names.filter((item) => item.includes(filter))) {
     const url = await page.evaluate((item) => window.renderAsset(item), name)
     const file = resolve(
-      name.startsWith('furniture/') ? workspaceAssets : commonAssets,
+      name.includes('/') ? workspaceAssets : commonAssets,
       `${name}.webp`,
     )
     await mkdir(dirname(file), { recursive: true })

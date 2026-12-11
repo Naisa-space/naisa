@@ -2,7 +2,6 @@ export { fetchFloorPlanImage, saveFloorPlanImage } from './api/floorPlanImages'
 export {
   createSharedWorkspace,
   fetchSharedWorkspace,
-  fetchSharedWorkspaces,
   isSharedId,
   renameSharedWorkspace,
   type SharedWorkspace,
@@ -10,7 +9,7 @@ export {
 } from './api/sharedWorkspaceApi'
 export type { Participant } from './api/workspaceSocket'
 export { formatUpdatedAt } from './lib/formatUpdatedAt'
-export { furnitureImage } from './lib/furnitureImage'
+export { furnitureImage, openingImage } from './lib/furnitureImage'
 export {
   doorAreas,
   findPlacementIssues,

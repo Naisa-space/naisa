@@ -2,7 +2,7 @@
 import { UiButton, UiTextField } from '@naisa/ui'
 import { computed, reactive, ref, useId } from 'vue'
 
-import type { Room, WallSide } from '@/entities/workspace'
+import { openingImage, type Room, type WallSide } from '@/entities/workspace'
 
 import type { RoomInput } from '../lib/rooms'
 
@@ -74,7 +74,8 @@ function submit() {
     </div>
     <div class="grid grid-cols-2 gap-2">
       <div v-for="type in ['door', 'window'] as const" :key="type" class="flex flex-col gap-1">
-        <label :for="`${id}-${type}`" class="text-gray700-label">
+        <label :for="`${id}-${type}`" class="flex items-center gap-1 text-gray700-label">
+          <img :src="openingImage(type)" alt="" class="size-8 object-contain" />
           {{ type === 'door' ? '문 위치' : '창 위치' }}
         </label>
         <select

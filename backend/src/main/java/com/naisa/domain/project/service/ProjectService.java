@@ -42,10 +42,10 @@ public class ProjectService {
 	}
 
 	@Transactional
-	public ProjectDetails updateProject(Long projectId, Long userId, String name, LocalDate moveDate) {
+	public ProjectDetails updateProject(Long projectId, Long userId, String name, LocalDate moveDate, String address) {
 		ProjectDetails project = requireOwner(projectId, userId);
 		int count = moveProjectRepository.updateOwnedProject(projectId, userId,
-			MoveProject.normalizeName(name), MoveProject.validateMoveDate(moveDate),
+			MoveProject.normalizeName(name), MoveProject.validateMoveDate(moveDate), MoveProject.normalizeAddress(address),
 			LocalDateTime.now(ZoneOffset.UTC));
 		if (count != 1) {
 			throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
@@ -61,7 +61,7 @@ public class ProjectService {
 		}
 	}
 
-	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String createKey) {
+	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String address, String createKey) {
 		String normalizedCreateKey = UUID.fromString(createKey).toString();
 		MoveProject existing = moveProjectRepository
 			.findByOwnerIdAndCreateKey(userId, normalizedCreateKey)
@@ -70,7 +70,7 @@ public class ProjectService {
 			return resolveReplay(existing, userId);
 		}
 
-		MoveProject project = new MoveProject(userId, name, moveDate, normalizedCreateKey);
+		MoveProject project = new MoveProject(userId, name, moveDate, address, normalizedCreateKey);
 		try {
 			projectCreationExecutor.insert(project);
 		} catch (DuplicateKeyException exception) {
@@ -80,6 +80,10 @@ public class ProjectService {
 			return resolveReplay(concurrentProject, userId);
 		}
 		return findAccessible(project.getId(), userId);
+	}
+
+	public ProjectDetails createProject(Long userId, String name, LocalDate moveDate, String createKey) {
+		return createProject(userId, name, moveDate, null, createKey);
 	}
 
 	private ProjectDetails resolveReplay(MoveProject project, Long userId) {

@@ -271,8 +271,10 @@ describe('버전 기록', () => {
 describe('함께 편집', () => {
   const project: SharedWorkspace = {
     id: 7,
+    workspaceId: 7,
     name: '성수동 집',
     moveDate: '2027-01-10',
+    address: null,
     role: 'OWNER',
     owner: { id: 1, displayName: '나' },
     participantCount: 1,
@@ -435,6 +437,22 @@ describe('함께 편집', () => {
       operations: [{ type: 'remove', target: 'page', pageId: added.id }],
     })
     expect(editor.page!.id).toBe(home.id)
+  })
+
+  it('서버에 이미 배치가 있으면 이 브라우저의 페이지로 덮지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared(project, [createPage('페이지 1')])
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 3,
+      role: 'OWNER',
+      pages: [home],
+    })
+    expect(await opened).toBe(true)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(editor.pages).toEqual([home])
+    expect(socket.sent.filter((message) => message.type === 'edit')).toEqual([])
   })
 
   it('이 브라우저의 페이지를 서버로 옮긴다', async () => {

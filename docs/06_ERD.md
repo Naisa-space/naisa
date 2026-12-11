@@ -79,7 +79,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 프로젝트 ID |
 | `owner_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, UK 구성 | 소유자 |
 | `name` | `VARCHAR(100)` | NOT NULL | 입력 | — | 프로젝트 이름 |
-| `move_date` | `DATE` | NOT NULL | 입력 | — | 한국 현지 이사일 |
+| `move_date` | `DATE` | NULL | `NULL` | — | 한국 현지 이사일, 선택 입력 |
+| `address` | `VARCHAR(255)` | NULL | `NULL` | — | 이사할 주소, 선택 입력 |
 | `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
 | `head_seq` | `BIGINT UNSIGNED` | NOT NULL | `0` | — | 최신 편집 이벤트 순번 |
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
@@ -87,6 +88,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 최종 수정 시각 |
 
 제약: `UK(owner_id, create_key)`, `INDEX(owner_id, deleted_at)`.
+
+`V4__optional_project_details.sql`은 기존 프로젝트의 이사일은 유지하면서 이후 이사일을 선택 입력으로 바꾸고 주소 컬럼을 추가한다.
 
 3단계 구현에서는 `move_project.id`를 1:1 워크스페이스 식별자로도 사용한다. 프로젝트 생성 트랜잭션이 곧 워크스페이스 생성 경계이므로 별도 워크스페이스 행은 만들지 않는다. 삭제는 `deleted_at`만 기록하며 연관 도면·배치 데이터의 삭제 정책이 확정될 때까지 연쇄 삭제하지 않는다. 실행 마이그레이션은 `V3__project_management.sql`이다.
 

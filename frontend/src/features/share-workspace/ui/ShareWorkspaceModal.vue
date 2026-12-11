@@ -12,7 +12,6 @@ const open = defineModel<boolean>('open', { required: true })
 
 const auth = useAuthStore()
 const moveDate = ref('')
-const submitted = ref(false)
 const status = ref<'idle' | 'busy' | 'failed'>('idle')
 const loginLink = computed(() => ({
   path: '/login',
@@ -27,7 +26,6 @@ watch(
   (opened) => {
     visit++
     if (!opened) return
-    submitted.value = false
     status.value = 'idle'
     void auth.checkAuth(true)
   },
@@ -35,8 +33,7 @@ watch(
 )
 
 async function submit() {
-  submitted.value = true
-  if (!moveDate.value || status.value === 'busy') return
+  if (status.value === 'busy') return
   status.value = 'busy'
   const current = visit
   const { id } = workspace
@@ -44,7 +41,7 @@ async function submit() {
   try {
     const shared = await createSharedWorkspace({
       name: workspace.name,
-      moveDate: moveDate.value,
+      moveDate: moveDate.value || null,
       // 중간에 실패해 다시 눌러도 워크스페이스가 하나만 생긴다.
       createKey: id,
     })
@@ -76,12 +73,7 @@ async function submit() {
       로그인하면 이어서 할 수 있어요.
     </UiAlert>
     <form v-else id="share-workspace" class="mt-4" novalidate @submit.prevent="submit">
-      <UiTextField
-        v-model="moveDate"
-        type="date"
-        label="이사 예정일"
-        :error="submitted && !moveDate ? '이사 예정일을 골라 주세요' : undefined"
-      />
+      <UiTextField v-model="moveDate" type="date" label="이사 예정일 (선택)" />
       <UiAlert v-if="status === 'failed'" variant="danger" class="mt-4">
         서버로 옮기지 못했어요. 작업은 이 브라우저에 그대로 있어요.
       </UiAlert>

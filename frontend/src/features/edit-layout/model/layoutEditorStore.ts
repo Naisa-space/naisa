@@ -135,7 +135,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
 
   /**
    * 함께 편집하는 워크스페이스를 연다. 서버의 배치를 받거나 열 수 없다고 확인되면 끝난다.
-   * @param upload 서버로 옮길 이 브라우저의 페이지
+   * @param upload 서버로 옮길 이 브라우저의 페이지. 서버에 아직 배치가 없을 때만 올린다.
    */
   function openShared(target: SharedWorkspace, upload?: Page[]): Promise<boolean> {
     const { id, name, createdAt, updatedAt } = target
@@ -162,7 +162,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
           connection.value = next
           if (next === 'online') {
             locked.value = false
-            if (upload) {
+            if (upload && workspace.value?.pages.every(isBlank)) {
               update({ pages: upload })
               upload = undefined
             }
@@ -184,6 +184,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       session = current
     })
   }
+
+  const isBlank = (item: Page) => !item.rooms.length && !item.furniture.length && !item.floorPlan
 
   /** 첫 방을 만들기 전까지는 저장하지 않아 빈 작업이 보관함에 쌓이지 않는다. */
   function openNew() {

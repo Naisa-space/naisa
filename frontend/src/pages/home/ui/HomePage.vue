@@ -3,11 +3,6 @@ import { ClipboardCheck, Package, Sofa } from '@lucide/vue'
 import { UiBadge } from '@naisa/ui'
 import heroRoom from '@naisa/ui/assets/hero-room.webp'
 
-import { useWorkspaceStore } from '@/entities/workspace'
-import { WorkspacePreview } from '@/widgets/workspace-preview'
-
-const library = useWorkspaceStore()
-void library.load()
 
 const steps = [
   { icon: Sofa, title: '새 집 배치', text: '방 크기를 넣고 가구를 실제 치수로 놓아 보세요.' },
@@ -27,10 +22,7 @@ const steps = [
 </script>
 
 <template>
-  <WorkspacePreview v-if="library.recent" :workspace="library.recent" />
-
   <section
-    v-else
     aria-labelledby="home-title"
     class="grid items-center gap-8 md:grid-cols-[45fr_55fr]"
   >
@@ -42,8 +34,8 @@ const steps = [
         방 크기와 가구 치수만 있으면 2D와 3D로 미리 놓아 볼 수 있어요. 겹치거나 문을 막는 자리는
         바로 알려 드려요.
       </p>
-      <RouterLink to="/work-spaces/new" class="btn btn-lg btn-evergreen-primary mt-8">
-        새 워크스페이스
+      <RouterLink to="/work-spaces" class="btn btn-lg btn-evergreen-primary mt-8">
+        내 프로젝트 시작하기
       </RouterLink>
     </div>
     <img

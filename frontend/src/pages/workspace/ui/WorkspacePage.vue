@@ -16,6 +16,7 @@ import {
   type SharedWorkspace,
   useWorkspaceStore,
 } from '@/entities/workspace'
+import { takeFloorPlan } from '@/features/create-project'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 import { FloorPlanModal } from '@/features/register-floor-plan'
 import { ShareWorkspaceModal } from '@/features/share-workspace'
@@ -41,7 +42,9 @@ const panelOpen = ref(true)
 const registering = ref(false)
 const sharing = ref(false)
 const moveFailed = ref(false)
-const state = ref<'loading' | 'ready' | 'missing' | 'login' | 'error'>('loading')
+/** 프로젝트를 만들 때 고른 평면도. 처음 열 때 등록 창에 넣는다. */
+const initialFloorPlan = ref<File>()
+const state = ref<'loading' | 'ready' | 'missing' | 'forbidden' | 'error'>('loading')
 const loginLink = computed(() => ({ path: '/login', query: { next: `/work-spaces/${id}` } }))
 
 /** 다른 작업을 열거나 화면을 떠나면 바뀐다. 늦게 온 응답이 지금 작업을 바꾸지 않게 한다. */
@@ -50,17 +53,13 @@ let unmounted = false
 
 async function open() {
   const current = ++visit
-  // 새 작업이 처음 저장되어 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
+  // 서버로 옮겨 주소만 바뀐 경우 편집 상태를 그대로 쓴다.
   if (state.value === 'ready' && editor.workspace?.id === id) return
   await editor.flush()
   if (current !== visit) return
   registering.value = false
-  if (id === 'new') {
-    editor.openNew()
-    state.value = 'ready'
-    return
-  }
   if (isSharedId(id)) return openShared()
+  // 공동 편집 전에 이 브라우저에만 저장한 작업. 열어서 서버로 옮길 수 있다.
   await library.load()
   if (current !== visit) return
   const target = library.items.find((item) => item.id === id)
@@ -77,6 +76,8 @@ function openPage(pageId: unknown) {
   if (editor.pages.some((page) => page.id === pageId)) editor.openPage(String(pageId))
 }
 
+const toLogin = () => router.replace({ name: 'login', query: { next: `/work-spaces/${id}` } })
+
 async function openShared() {
   const current = visit
   const pageId = route.query.page
@@ -84,15 +85,30 @@ async function openShared() {
   try {
     const shared = await fetchSharedWorkspace(id)
     if (current !== visit) return
-    const opened = await editor.openShared(shared)
+    if (String(shared.workspaceId) !== id) {
+      state.value = 'missing'
+      return
+    }
+    // 공동 편집 전에는 프로젝트의 배치를 이 브라우저에 저장했다. 서버가 비어 있으면 그 배치를 올린다.
+    await library.load()
     if (current !== visit) return
-    if (opened) openPage(pageId)
-    state.value = opened ? 'ready' : editor.connection === 'login' ? 'login' : 'missing'
+    const local = library.items.find((item) => item.id === id)
+    const opened = await editor.openShared(shared, local?.pages)
+    if (current !== visit) return
+    if (!opened) {
+      if (editor.connection === 'login') await toLogin()
+      else state.value = 'forbidden'
+      return
+    }
+    openPage(pageId)
+    state.value = 'ready'
+    initialFloorPlan.value = takeFloorPlan(id)
+    if (initialFloorPlan.value && !editor.readOnly) registering.value = true
   } catch (error) {
     if (current !== visit) return
     const status = error instanceof ApiClientError ? error.status : undefined
-    if (status === 401) state.value = 'login'
-    else state.value = status === 403 || status === 404 ? 'missing' : 'error'
+    if (status === 401) await toLogin()
+    else state.value = status === 403 ? 'forbidden' : status === 404 ? 'missing' : 'error'
   }
 }
 
@@ -135,21 +151,11 @@ async function moveToServer(shared: SharedWorkspace) {
 }
 watch(() => id, open, { immediate: true })
 
-watch(
-  () => editor.saveState,
-  (saveState) => {
-    if (id === 'new' && saveState === 'saved' && editor.workspace)
-      void router.replace({
-        path: `/work-spaces/${editor.workspace.id}`,
-        query: { page: editor.page?.id },
-      })
-  },
-)
 /** 새로고침하거나 주소를 열어도 같은 페이지가 나오게 한다. */
 watch(
   () => editor.page?.id,
   (page) => {
-    if (id !== 'new' && editor.workspace?.id === id && !editor.preview && state.value === 'ready')
+    if (editor.workspace?.id === id && !editor.preview && state.value === 'ready')
       void router.replace({ query: { page } })
   },
 )
@@ -302,6 +308,7 @@ onBeforeUnmount(() => {
       v-model:open="registering"
       :workspace-id="editor.workspace.id"
       :page="editor.page"
+      :initial-file="initialFloorPlan"
       @complete="editor.applyFloorPlan"
     />
     <ShareWorkspaceModal
@@ -319,18 +326,15 @@ onBeforeUnmount(() => {
         {{
           {
             missing: '워크스페이스를 찾을 수 없어요',
-            login: '로그인이 필요해요',
+            forbidden: '접근 권한이 없어요',
             error: '워크스페이스를 열지 못했어요',
           }[state]
         }}
       </h1>
       <p v-if="state === 'missing'" class="text-gray700-sub">
-        삭제했거나 볼 수 있는 권한이 없는 작업일 수 있어요.
+        삭제했거나 접근할 수 없는 프로젝트일 수 있어요.
       </p>
-      <RouterLink v-if="state === 'login'" :to="loginLink" class="btn btn-md btn-evergreen-primary">
-        로그인하기
-      </RouterLink>
-      <RouterLink v-else to="/work-spaces" class="btn btn-md btn-evergreen-primary">
+      <RouterLink to="/work-spaces" class="btn btn-md btn-evergreen-primary">
         내 워크스페이스로 가기
       </RouterLink>
     </template>

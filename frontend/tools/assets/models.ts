@@ -237,6 +237,38 @@ export function furniture(kind: FurnitureKind): Group {
   return createFurnitureModel(kind, item, tokenColor('darkivy'))
 }
 
+/** 벽에 낸 창. 방 구조이므로 배치하는 가구와 따로 둔다. */
+export function windowFrame(): Group {
+  const group = new Group()
+  group.add(
+    box([1.7, 1.3, 0.1], COLOR.wood, [0, 0.72, 0], 0.03),
+    box([1.84, 0.07, 0.26], COLOR.wood, [0, 0.035, 0.06], 0.025),
+  )
+  for (const side of [-1, 1])
+    group.add(
+      box([0.75, 1.14, 0.06], COLOR.cream, [side * 0.39, 0.72, 0.04], 0.02),
+      box([0.63, 1.02, 0.04], tokenColor('wall-sky'), [side * 0.39, 0.72, 0.06], 0.01),
+      box([0.63, 0.035, 0.03], COLOR.cream, [side * 0.39, 0.72, 0.075], 0.01),
+    )
+  group.add(box([0.03, 0.14, 0.03], tokenColor('evergreen'), [0.06, 0.72, 0.085], 0.01))
+  return group
+}
+
+export function door(): Group {
+  const group = new Group()
+  const evergreen = tokenColor('evergreen')
+  group.add(
+    box([0.08, 2.1, 0.16], COLOR.wood, [-0.46, 1.05, 0], 0.02),
+    box([0.08, 2.1, 0.16], COLOR.wood, [0.46, 1.05, 0], 0.02),
+    box([1, 0.08, 0.16], COLOR.wood, [0, 2.1, 0], 0.02),
+    box([0.84, 2.05, 0.06], evergreen, [0, 1.03, 0], 0.015),
+    box([0.58, 0.8, 0.03], tokenColor('darkivy'), [0, 1.5, 0.025], 0.012),
+    box([0.58, 0.72, 0.03], tokenColor('darkivy'), [0, 0.55, 0.025], 0.012),
+    ball([0.04, 0.04, 0.04], COLOR.yellow, [0.35, 1, 0.07]),
+  )
+  return group
+}
+
 /** 인트로 대표 이미지: 앞이 열린 미니어처 거실 */
 export function miniatureRoom(): Group {
   const group = new Group()

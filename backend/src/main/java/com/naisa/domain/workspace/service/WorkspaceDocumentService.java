@@ -68,7 +68,9 @@ public class WorkspaceDocumentService {
 		long seq = stored.seq() + 1;
 		documentRepository.update(projectId, seq, document.toJson());
 		eventRepository.insert(projectId, seq, commandId, userId, objectMapper.writeValueAsString(operations));
-		eventRepository.clearDelta(projectId, seq - KEPT_DELTAS);
+		if (seq > KEPT_DELTAS) {
+			eventRepository.clearDelta(projectId, seq - KEPT_DELTAS);
+		}
 		return new EditResult(seq, true);
 	}
 

@@ -85,7 +85,7 @@ class WorkspaceSocketIntegrationTest {
 		cleanDatabase();
 		owner = user("소유자");
 		member = user("참여자");
-		projectId = projectService.createProject(owner.getId(), "성수동 집", LocalDate.now(),
+		projectId = projectService.createProject(owner.getId(), "성수동 집", LocalDate.now(), null,
 			UUID.randomUUID().toString()).id();
 	}
 

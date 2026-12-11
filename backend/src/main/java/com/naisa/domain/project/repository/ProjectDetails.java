@@ -11,6 +11,7 @@ public record ProjectDetails(
 	String ownerDisplayName,
 	String name,
 	LocalDate moveDate,
+	String address,
 	ProjectRole role,
 	long participantCount,
 	LocalDateTime createdAt,

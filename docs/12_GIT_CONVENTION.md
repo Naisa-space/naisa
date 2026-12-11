@@ -50,6 +50,12 @@ scope는 `fe`, `be`, 또는 공통이면 생략한다. 제목은 50자 안팎, �
 - 비밀값이 diff에 보이면 머지하지 않는다.
 - API 변경 PR은 해당 API를 쓰는 화면 담당자가 리뷰한다.
 
+### CodeRabbit 자동 리뷰
+
+- 설정은 저장소 맨 위의 `.coderabbit.yaml`에 있다. Draft와 `main`이 아닌 브랜치를 대상으로 하는 PR도 리뷰한다.
+- 다시 리뷰받으려면 PR 댓글에 `@coderabbitai review`, 전체를 처음부터 받으려면 `@coderabbitai full review`를 적는다.
+- AI 리뷰는 참고용이며 팀원 1명의 승인을 대신하지 않는다. 고치지 않은 지적에는 이유를 남긴다.
+
 FE PR은 화면 변경 캡처/GIF와 새 패키지 이유를 남긴다. BE PR은 변경 API의 메서드+URL, Swagger/Postman 응답, 스키마 변경 여부와 ERD 갱신을 남긴다.
 
 ## 5. 기능별 담당 범위

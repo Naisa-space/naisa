@@ -49,15 +49,14 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 // 1. 두 브라우저: 한 사람이 누른 때부터 다른 사람 화면의 DOM이 바뀔 때까지
 const editor = await login(1)
 const viewer = await login(2)
-await editor.goto(`${url}/work-spaces/new`)
-await button(editor, '예시 평면도로 시작하기').click()
-await button(editor, '함께 작업').click()
-await editor.getByLabel('이사 예정일').fill('2027-01-10')
-await button(editor, '서버로 옮기기').click()
-// 옮기기 전의 UUID도 숫자로 시작할 수 있다.
+await editor.goto(`${url}/work-spaces`)
+await button(editor, '새 워크스페이스').first().click()
+await editor.getByLabel('워크스페이스 이름').fill('측정용 집')
+await button(editor, '만들고 이동하기').click()
 const SHARED_URL = /work-spaces\/(\d+)(?:\?|$)/
 await editor.waitForURL(SHARED_URL)
 const id = editor.url().match(SHARED_URL)[1]
+await button(editor, '예시 평면도로 시작하기').click()
 await editor.request.get(`${backend}/test/projects/${id}/members/2/EDITOR`)
 
 const frames = []
