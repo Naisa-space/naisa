@@ -65,6 +65,7 @@ class JwtAuthenticationIntegrationTest {
 				.cookie(new MockCookie(AuthCookieService.REFRESH_COOKIE, first.refreshToken())))
 			.andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/auth/logout").with(csrf())
+				.header(HttpHeaders.AUTHORIZATION, "Bearer expired-or-invalid")
 				.cookie(new MockCookie(AuthCookieService.REFRESH_COOKIE, rotated)))
 			.andExpect(status().isOk());
 		mockMvc.perform(post("/api/auth/refresh").with(csrf())
