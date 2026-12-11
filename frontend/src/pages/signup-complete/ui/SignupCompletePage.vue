@@ -27,7 +27,7 @@ async function submit(): Promise<void> {
     auth.setUser(await completeSignup(name))
     const next = typeof route.query.next === 'string' ? route.query.next : ''
     await router.replace(next.startsWith('/') && !next.startsWith('//') && next !== '/signup/complete'
-      ? next : '/mypage')
+      ? next : '/work-spaces')
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
       auth.clearAuth()
@@ -37,7 +37,7 @@ async function submit(): Promise<void> {
     if (error instanceof ApiClientError && error.status === 409) {
       const status = await auth.checkAuth(true)
       if (status === 'authenticated' && auth.user?.signupCompleted) {
-        await router.replace('/mypage')
+        await router.replace('/work-spaces')
         return
       }
     }

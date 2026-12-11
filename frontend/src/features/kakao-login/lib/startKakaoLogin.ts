@@ -12,5 +12,5 @@ export function startKakaoLogin(returnPath?: string): void {
 export function consumeLoginReturnPath(): string {
   const path = sessionStorage.getItem(RETURN_PATH_KEY)
   sessionStorage.removeItem(RETURN_PATH_KEY)
-  return path?.startsWith('/') && !path.startsWith('//') ? path : '/mypage'
+  return path?.startsWith('/') && !path.startsWith('//') ? path : '/work-spaces'
 }

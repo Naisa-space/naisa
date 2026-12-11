@@ -16,14 +16,15 @@ export const router = createRouter({
       path: '/work-spaces',
       name: 'work-spaces',
       component: () => import('@/pages/work-spaces').then((m) => m.WorkSpacesPage),
+      meta: { requiresAuth: true },
     },
     {
-      // id가 new면 아직 저장하지 않은 새 워크스페이스
+      // 서버 프로젝트 ID를 워크스페이스 식별자로 사용한다.
       path: '/work-spaces/:id',
       name: 'workspace',
       component: () => import('@/pages/workspace').then((m) => m.WorkspacePage),
       props: true,
-      meta: { layout: 'workspace' },
+      meta: { layout: 'workspace', requiresAuth: true },
     },
     {
       path: '/login',
@@ -59,7 +60,7 @@ router.beforeEach(async (to) => {
     if (!completed && to.name !== 'signup-complete') {
       return { name: 'signup-complete', query: { next: to.fullPath } }
     }
-    if (completed && to.name === 'signup-complete') return { name: 'mypage' }
+    if (completed && to.name === 'signup-complete') return { name: 'work-spaces' }
     return true
   }
 
