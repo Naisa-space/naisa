@@ -1,24 +1,48 @@
 import { runInStore, workspaceRange } from './database'
+import { downloadFloorPlanImage, uploadFloorPlanImage } from './floorPlanImageApi'
+import { isSharedId } from './sharedWorkspaceApi'
 
-/** 평면도 원본 이미지. 파일 업로드 API 계약이 정해지기 전까지 이 브라우저에 둔다. */
+/**
+ * 평면도 원본 이미지. 이 브라우저(IndexedDB)에 두고, 함께 편집하는 워크스페이스는 서버에도 올린다.
+ * 이 브라우저에 없으면 서버에서 받아 이 브라우저에 다시 둔다.
+ */
 const STORE = 'floor-plan-images'
 
-export const saveFloorPlanImage = (workspaceId: string, imageId: string, image: Blob) =>
+const saveLocal = (workspaceId: string, imageId: string, image: Blob) =>
   runInStore(STORE, 'readwrite', (store) => store.put(image, [workspaceId, imageId]))
 
-export const fetchFloorPlanImage = (workspaceId: string, imageId: string) =>
+const fetchLocal = (workspaceId: string, imageId: string) =>
   runInStore<Blob | undefined>(STORE, 'readonly', (store) => store.get([workspaceId, imageId]))
 
+/** 함께 편집하면 서버에 올려야 성공이다. 이 브라우저에 두는 것은 다음에 빨리 열기 위한 것이라 실패해도 된다. */
+export async function saveFloorPlanImage(workspaceId: string, imageId: string, image: Blob) {
+  if (!isSharedId(workspaceId)) return saveLocal(workspaceId, imageId, image)
+  await uploadFloorPlanImage(workspaceId, imageId, image)
+  await saveLocal(workspaceId, imageId, image).catch(() => undefined)
+}
+
+export async function fetchFloorPlanImage(
+  workspaceId: string,
+  imageId: string,
+): Promise<Blob | undefined> {
+  const local = await fetchLocal(workspaceId, imageId).catch(() => undefined)
+  if (local || !isSharedId(workspaceId)) return local
+  const image = await downloadFloorPlanImage(workspaceId, imageId)
+  if (image) await saveLocal(workspaceId, imageId, image).catch(() => undefined)
+  return image
+}
+
+/** 서버로 옮길 때도 쓴다. 옮겨 갈 곳이 서버 워크스페이스면 이미지를 서버에 올린다. */
 export async function copyFloorPlanImages(from: string, to: string) {
   const keys = await runInStore(STORE, 'readonly', (store) =>
     store.getAllKeys(workspaceRange(from)),
   )
   for (const [, imageId] of keys as [string, string][]) {
-    const image = await fetchFloorPlanImage(from, imageId)
+    const image = await fetchLocal(from, imageId)
     if (image) await saveFloorPlanImage(to, imageId, image)
   }
 }
 
-/** 워크스페이스에 등록했던 이미지를 모두 지운다. */
+/** 이 브라우저에 둔 이미지를 모두 지운다. 서버의 이미지는 지우지 않는다. */
 export const deleteFloorPlanImages = (workspaceId: string) =>
   runInStore(STORE, 'readwrite', (store) => store.delete(workspaceRange(workspaceId)))
