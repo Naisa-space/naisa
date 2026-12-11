@@ -363,6 +363,7 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	private void cleanDatabase() {
+		jdbcTemplate.update("DELETE FROM layout_version");
 		eventRepository.deleteAll();
 		documentRepository.deleteAll();
 		projectMemberRepository.deleteAll();

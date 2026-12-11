@@ -112,7 +112,7 @@ frontend/src/
 
 - `@naisa/ui`는 모든 레이어에서 쓸 수 있는 외부 패키지로 취급하며 `src`를 참조하지 않는다.
 - 2D·3D·프리뷰·썸네일은 같은 mm 단위 워크스페이스 데이터를 읽는다.
-- 워크스페이스 API 계약이 없어 현재는 `entities/workspace/api/workspaceRepository`가 브라우저 `localStorage`에, 평면도 이미지와 버전 기록은 `floorPlanImages`와 `versionRepository`가 IndexedDB에 저장한다. 계약이 정해지면 세 파일의 구현을 서버 호출로 바꾼다.
+- 이 브라우저에만 있는 워크스페이스는 `entities/workspace/api/workspaceRepository`가 `localStorage`에, 평면도 이미지와 버전 기록은 `floorPlanImages`와 `versionRepository`가 IndexedDB에 저장한다. 서버로 옮긴 워크스페이스는 배치를 `workspaceSocket`, 버전 기록을 `versionApi`로 서버에 저장한다. 평면도 이미지는 아직 서버에 올리지 않는다.
 
 아직 쓰지 않는 경로는 생성하지 않았다. 기능 착수 시 후보는 다음과 같다.
 
