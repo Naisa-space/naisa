@@ -18,7 +18,9 @@ naisa/
 ## 실행 환경
 
 - Node.js `^22.22.2` 또는 `>=24.15.0`
-- pnpm 10(프론트엔드 잠금 파일은 `pnpm-lock.yaml`). Node.js에 들어 있는 corepack으로 `corepack enable pnpm`을 실행하면 `package.json`에 적힌 버전을 씁니다.
+- pnpm 10(프론트엔드 잠금 파일은 `pnpm-lock.yaml`)
+  - Node.js 24 이하: `corepack enable pnpm`을 실행하면 `package.json`의 `packageManager`에 적힌 버전을 씁니다.
+  - Node.js 25 이상은 corepack이 기본으로 들어 있지 않습니다. `npm install -g pnpm@10.34.7`로 같은 버전을 설치합니다.
 - JDK 21
 - 로컬 백엔드 실행 시 MySQL 8
 - 통합 컨테이너 실행 시 Docker Desktop 또는 Docker Engine + Compose
@@ -40,7 +42,7 @@ pnpm.cmd dev
 - 변경 없는 린트 검사: `pnpm.cmd lint:check`
 - 공통 컴포넌트 확인: `pnpm.cmd storybook` (<http://localhost:6006>)
 - 단위·Storybook 테스트: `pnpm.cmd test` (Chrome 필요)
-- 패키지 추가: `pnpm.cmd add 패키지명`, 개발용은 `pnpm.cmd add -D 패키지명`
+- 패키지 추가: `pnpm.cmd add 패키지명`, 개발용은 `pnpm.cmd add -D 패키지명`. `@naisa/ui`에 넣을 때는 `pnpm.cmd add --filter @naisa/ui 패키지명`을 씁니다.
 
 `npm install`은 쓰지 않습니다. pnpm 전용인 `workspace:*` 연결을 npm이 읽지 못해 설치가 실패합니다. 예전에 npm으로 설치한 `node_modules`가 있으면 `pnpm install`이 새 구조로 바꿉니다.
 

@@ -42,5 +42,10 @@ for (let run = 0; run < Number(runs); run += 1) {
   times.push(Number(seconds.toFixed(1)))
   console.log(`${run + 1}회: ${seconds.toFixed(1)}초`)
 }
-const median = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)]
+const sorted = [...times].sort((a, b) => a - b)
+const middle = Math.floor(sorted.length / 2)
+const median =
+  sorted.length % 2 === 1
+    ? sorted[middle]
+    : Number(((sorted[middle - 1] + sorted[middle]) / 2).toFixed(1))
 console.log(JSON.stringify({ times, median, ...measure(path.join(dir, 'node_modules')) }))
