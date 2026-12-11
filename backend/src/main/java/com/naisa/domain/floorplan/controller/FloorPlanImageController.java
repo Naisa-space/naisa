@@ -2,7 +2,6 @@ package com.naisa.domain.floorplan.controller;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.Duration;
 import java.util.HexFormat;
 
 import org.springframework.http.CacheControl;
@@ -39,8 +38,11 @@ import lombok.RequiredArgsConstructor;
 @Validated
 public class FloorPlanImageController {
 
-	/** 이미지 ID마다 내용이 바뀌지 않으므로 오래 둔다. 참여자만 받으므로 공용 캐시에는 두지 않는다. */
-	private static final CacheControl CACHE = CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable();
+	/**
+	 * 브라우저에 두되 쓸 때마다 서버에 확인한다. 오래 두면 같은 브라우저에서 계정을 바꿔도 참여자 확인 없이 재사용된다.
+	 * 내용이 같으면 ETag로 304만 돌려주므로 다시 받지는 않는다. 참여자만 받으므로 공용 캐시에는 두지 않는다.
+	 */
+	private static final CacheControl CACHE = CacheControl.noCache().cachePrivate();
 
 	private final FloorPlanImageService imageService;
 

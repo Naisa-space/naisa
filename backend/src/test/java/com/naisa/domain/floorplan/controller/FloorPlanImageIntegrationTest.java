@@ -108,10 +108,13 @@ class FloorPlanImageIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(content().contentType(MediaType.IMAGE_PNG))
 			.andExpect(content().bytes(png))
-			.andExpect(header().string(HttpHeaders.CACHE_CONTROL, "max-age=31536000, private, immutable"))
+			.andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-cache, private"))
 			.andReturn().getResponse().getHeader(HttpHeaders.ETAG);
 		mockMvc.perform(get(url(id)).with(login(owner)).header(HttpHeaders.IF_NONE_MATCH, etag))
 			.andExpect(status().isNotModified());
+		// 같은 브라우저에서 계정을 바꿔 캐시를 다시 확인해도, 참여자가 아니면 304가 아니라 403이다.
+		mockMvc.perform(get(url(id)).with(login(outsider)).header(HttpHeaders.IF_NONE_MATCH, etag))
+			.andExpect(status().isForbidden());
 
 		// 형식은 Content-Type이 아니라 내용으로 판단한다.
 		byte[] jpeg = image(20, 10, "jpg");
