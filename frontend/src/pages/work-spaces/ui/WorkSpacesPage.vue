@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
+import { Trash2 } from '@lucide/vue'
+import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal, UiSkeleton } from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { ProjectCard, useProjectStore, type Project } from '@/entities/project'
+import {
+  coverPage,
+  formatUpdatedAt,
+  isSharedId,
+  useWorkspaceStore,
+  type Workspace,
+  WorkspaceSnapshot,
+} from '@/entities/workspace'
 import { CreateProjectForm } from '@/features/create-project'
 import { ManageProjectModal } from '@/features/manage-project'
 
@@ -18,6 +27,29 @@ function manage(project: Project, nextAction: 'edit' | 'remove'): void {
   selected.value = project
   action.value = nextAction
   managing.value = true
+}
+
+/** 공동 편집 전에 이 브라우저에만 저장한 작업. 열어서 서버 프로젝트로 옮길 수 있다. */
+const library = useWorkspaceStore()
+void library.load()
+const localWorkspaces = computed(() => library.sorted.filter(({ id }) => !isSharedId(id)))
+const target = ref<Workspace>()
+const confirming = ref(false)
+const removeFailed = ref(false)
+
+function askRemove(workspace: Workspace) {
+  target.value = workspace
+  removeFailed.value = false
+  confirming.value = true
+}
+async function removeLocal() {
+  if (!target.value) return
+  try {
+    await library.remove(target.value.id)
+    confirming.value = false
+  } catch {
+    removeFailed.value = true
+  }
 }
 </script>
 
@@ -67,6 +99,71 @@ function manage(project: Project, nextAction: 'edit' | 'remove'): void {
       <span class="text-gray700-psm">{{ projects.page + 1 }} / {{ projects.totalPages }}</span>
       <UiButton variant="outline" :disabled="projects.page + 1 >= projects.totalPages" @click="projects.load(projects.page + 1)">다음</UiButton>
     </nav>
+    <section v-if="localWorkspaces.length || library.status === 'error'" aria-labelledby="local-title" class="mt-10">
+      <h2 id="local-title" class="text-black-h2">이 브라우저에만 저장된 작업</h2>
+      <p class="mt-2 text-gray700-sub">
+        열어서 <strong>함께 작업</strong>을 누르면 서버 프로젝트로 옮겨 다른 기기와 사람과 이어서 할
+        수 있어요.
+      </p>
+      <UiAlert v-if="library.status === 'error'" variant="danger" class="mt-4">
+        이 브라우저에 저장된 작업을 불러오지 못했어요.
+        <template #action>
+          <UiButton size="sm" variant="dangerline" @click="library.load()">다시 시도</UiButton>
+        </template>
+      </UiAlert>
+      <ul v-if="localWorkspaces.length" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <li
+          v-for="workspace in localWorkspaces"
+          :key="workspace.id"
+          class="card-white-base relative overflow-hidden transition-colors hover:border-oilgreen"
+        >
+          <div class="h-52 bg-gray100">
+            <WorkspaceSnapshot
+              v-if="coverPage(workspace)"
+              :page="coverPage(workspace)!"
+              view="diagonal"
+              :label="`${workspace.name} 배치 미리보기`"
+            />
+          </div>
+          <div class="flex items-start gap-2 p-4">
+            <div class="min-w-0 flex-1">
+              <h3 class="truncate text-black-h3">
+                <RouterLink
+                  :to="`/work-spaces/${workspace.id}`"
+                  class="after:absolute after:inset-0"
+                >
+                  {{ workspace.name }}
+                </RouterLink>
+              </h3>
+              <p class="mt-1 text-gray500-small">
+                페이지 {{ workspace.pages.length }}개 ·
+                {{ formatUpdatedAt(workspace.updatedAt) }} 수정
+              </p>
+            </div>
+            <button
+              type="button"
+              :aria-label="`${workspace.name} 삭제`"
+              class="relative z-10 flex size-9 items-center justify-center rounded-button text-gray500 hover:bg-red50 hover:text-red600"
+              @click="askRemove(workspace)"
+            >
+              <Trash2 class="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
+    <UiModal v-model:open="confirming" title="이 브라우저의 작업을 삭제할까요?">
+      <p class="text-gray700-sub">
+        ‘{{ target?.name }}’의 모든 페이지와 버전 기록이 사라지고 되돌릴 수 없어요.
+      </p>
+      <UiAlert v-if="removeFailed" variant="danger" class="mt-4">
+        삭제하지 못했어요. 잠시 후 다시 시도해 주세요.
+      </UiAlert>
+      <template #actions>
+        <UiButton variant="ghost" @click="confirming = false">취소</UiButton>
+        <UiButton variant="danger" @click="removeLocal">삭제하기</UiButton>
+      </template>
+    </UiModal>
     <ManageProjectModal
       v-if="selected && managing" :key="`${selected.id}-${action}`" v-model:open="managing"
       :project="selected" :action="action" @changed="projects.load(projects.page)"

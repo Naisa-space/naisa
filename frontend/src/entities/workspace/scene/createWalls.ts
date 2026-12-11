@@ -83,6 +83,8 @@ function createWall(
       new MeshStandardMaterial({ color, roughness: 0.95 }),
     )
     mesh.position.set(toWorld(x), toWorld(bottom + size[1] / 2), 0)
+    // 벽지를 바꿀 때 장면을 다시 만들지 않고 이 면의 색만 바꾼다.
+    if (color === wallColor) mesh.userData.wallpaper = true
     // 숨긴 벽의 그림자가 방 안을 어둡게 만들지 않도록 벽은 그림자를 받기만 한다.
     mesh.receiveShadow = true
     wall.add(mesh)

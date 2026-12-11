@@ -9,6 +9,16 @@ export const saveFloorPlanImage = (workspaceId: string, imageId: string, image: 
 export const fetchFloorPlanImage = (workspaceId: string, imageId: string) =>
   runInStore<Blob | undefined>(STORE, 'readonly', (store) => store.get([workspaceId, imageId]))
 
+export async function copyFloorPlanImages(from: string, to: string) {
+  const keys = await runInStore(STORE, 'readonly', (store) =>
+    store.getAllKeys(workspaceRange(from)),
+  )
+  for (const [, imageId] of keys as [string, string][]) {
+    const image = await fetchFloorPlanImage(from, imageId)
+    if (image) await saveFloorPlanImage(to, imageId, image)
+  }
+}
+
 /** 워크스페이스에 등록했던 이미지를 모두 지운다. */
 export const deleteFloorPlanImages = (workspaceId: string) =>
   runInStore(STORE, 'readwrite', (store) => store.delete(workspaceRange(workspaceId)))

@@ -22,12 +22,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # frontend/package.json의 packageManager에 적힌 pnpm 버전을 설치한다.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24.15.0
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
 
       - name: Verify frontend
         shell: pwsh

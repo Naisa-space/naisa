@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Frontend | Vue 3, TypeScript, Vite, Vue Router, Pinia, Axios, Three.js | 초기 기동 가능 |
 | Frontend 구조 | Feature-Sliced Design | 실제 필요한 경로만 생성 |
-| 디자인 시스템 | Tailwind CSS 4, npm workspace `@naisa/ui`, Storybook | 토큰·클래스·공통 컴포넌트 적용 |
+| 디자인 시스템 | Tailwind CSS 4, pnpm workspace `@naisa/ui`, Storybook | 토큰·클래스·공통 컴포넌트 적용 |
 | Backend | Java 21, Spring Boot 4.2, Gradle Wrapper | 초기 기동 가능 |
 | Backend 구조 | 도메인 우선 + 도메인 내부 계층 | 업무 기능 착수 때 생성 |
 | DB | MyBatis 4.0, MySQL 로컬, H2 테스트 | 회원 테이블 SQL 초기화 적용 |
@@ -168,6 +168,13 @@ Vue page/widget
   → domain/repository
   → MySQL
 
+공동 편집
+  화면의 편집 → 내 화면에 바로 반영 → WebSocket
+  → workspace handler(프로젝트별 한 줄로 처리)
+  → workspace service(권한 확인, 순번 부여, 저장)
+  → MySQL
+  → 같은 워크스페이스를 연 모두에게 같은 순서로 전달
+
 AI feature
   → AI domain service
   → layout public query service
@@ -180,12 +187,14 @@ Floorplan upload
   → file metadata/저장소(방식 미정)
 ```
 
-API 명세가 비어 있으므로 위 흐름은 경계 설계이며 실제 엔드포인트 계약이 아니다.
+AI와 파일 업로드 흐름은 경계 설계이며 실제 엔드포인트 계약이 아니다. 공동 편집과 프로젝트·회원 계약은 [API 명세](07_API_SPEC.md)에 있다.
+
+공동 편집의 접속자 목록과 전달 순서는 backend 메모리에 있다. 그래서 **backend는 한 대로 실행한다.** 두 대로 나누면 다른 서버에 연결한 사람의 편집이 다시 연결할 때까지 보이지 않는다.
 
 ## 7. 결정 대기
 
 - AWS와 OCI 중 실제 배포 기준. Docker Compose는 로컬·CI 통합 검증 기준으로 적용했다.
 - 인증의 장기 토큰 전략(JWT 전환 여부). 현재는 카카오 단일 OAuth2와 서버 세션을 사용한다.
 - AI 기능 목록, 모델, 평가·안전·비용·대화 보존.
-- 실시간 협업의 MVP 유지 여부와 단일/다중 인스턴스 접속 상태 저장소.
+- backend를 여러 대로 늘릴 때 서버 사이에 편집과 접속자를 전달할 방법.
 - MySQL 확정 여부와 운영 스키마 마이그레이션 도구. 현재 회원 테이블은 시작 시 `CREATE TABLE IF NOT EXISTS`로 초기화한다.

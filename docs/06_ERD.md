@@ -19,23 +19,23 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 ### 페이지 구조에 따른 변경 예정
 
-[워크스페이스와 페이지 결정](13_PHASE0_DECISIONS.md)을 반영하려면 아래가 필요하다. 아직 스키마에 적용하지 않았으며, 서버 저장 API를 만들 때 컬럼까지 확정한다. 아래 4장의 표는 원문 기준이다.
+[워크스페이스와 페이지 결정](13_PHASE0_DECISIONS.md)을 반영하려면 아래가 필요하다. 현재 배치는 `workspace_document`에 모든 페이지를 담아 저장하고, 나머지는 해당 기능을 서버에 저장할 때 확정한다. 아래 4장의 표는 원문 기준이며 다르게 구현한 테이블에는 따로 표시했다.
 
 | 대상 | 원문 | 필요한 변경 |
 | --- | --- | --- |
-| 페이지 | 없음 | 프로젝트에 속한 페이지 테이블(이름, 순서, 벽지) 추가 |
+| 페이지 | 없음 | `workspace_document.pages`에 저장(적용) |
 | `floor_plan` | 프로젝트당 0~1개 | 페이지당 0~1개 |
 | `furniture_placement` | 프로젝트에 속함 | 페이지에 속함. 가구 원장 `furniture_item`은 프로젝트에 유지 |
-| `edit_event` | 프로젝트 순번 | 순번은 유지하고 대상 페이지를 기록 |
+| `edit_event` | 프로젝트 순번 | 순번은 유지하고 대상 페이지는 `delta`에 기록(적용) |
 | `layout_version` | 배치 저장본 | 모든 페이지를 담고, 사용자가 붙인 이름을 기록 |
 
 ## 3. 테이블 목록
 
 | 영역 | 테이블 | 현재 범위 | 주요 책임 |
 | --- | --- | --- | --- |
-| 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite` | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
+| 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
-| 편집·공유 | `manual_cargo`, `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
+| 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `moving_company`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
@@ -87,7 +87,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `scoring_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 서버 채점 버전 |
 | `completed_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX 구성 | UTC 완료 시각 |
 
-제약: `INDEX(user_id, completed_at DESC, id DESC)`. 결과 추가와 `app_user.latest_mibt_result_id`, 온보딩 상태 변경은 한 트랜잭션이다. 실행 마이그레이션은 `V5__mibt_preferences.sql`이다.
+제약: `INDEX(user_id, completed_at DESC, id DESC)`. 결과 추가와 `app_user.latest_mibt_result_id`, 온보딩 상태 변경은 한 트랜잭션이다. 실행 마이그레이션은 `V7__mibt_preferences.sql`이다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 
@@ -123,7 +123,37 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 3단계 프로젝트 관리에서 OWNER는 프로젝트 행으로만 표현하고, `EDITOR`와 `VIEWER`는 프로젝트 목록·상세 및 워크스페이스 진입 권한을 가진다. 프로젝트 메타데이터 수정·삭제는 OWNER만 가능하다.
 
-#### `project_invite` — 프로젝트 초대 (원문 M)
+#### `project_invite_link` — 협업자 초대 링크 (구현, 원문에 없음)
+
+원문의 이메일 초대(`project_invite`) 대신 만들었다. 메일 발송 기능이 없고 카카오 로그인이라 이메일이 없는 회원이 많아, 링크로 초대하고 원하면 4자리 비밀번호를 건다. 규칙은 [API 명세](07_API_SPEC.md#협업자-초대참여자-계약)에 있다.
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `move_project.id` | 프로젝트마다 링크 하나 |
+| `code` | `CHAR(22)` | NOT NULL | 입력 | UK | 128비트 난수의 base64url. 소유자가 다시 복사할 수 있게 그대로 저장. 대소문자 구분 |
+| `role` | `VARCHAR(10)` | NOT NULL | 입력 | — | 링크로 참여한 사람의 역할. `EDITOR`, `VIEWER` |
+| `password_hash` | `VARCHAR(100)` | NULL | `NULL` | — | 4자리 비밀번호의 BCrypt 해시. NULL이면 링크만으로 참여 |
+| `created_by` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 링크를 처음 만든 소유자 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각(UTC) | — | 생성 시각 |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 현재 시각(UTC) | — | 설정이나 코드를 바꾼 시각 |
+
+링크를 끄면 행을 지운다. `새 링크로 바꾸기`는 `code`만 바꾼다.
+
+#### `project_invite_attempt` — 초대 비밀번호 시도 (구현, 원문에 없음)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK 구성, FK → `move_project.id` | 대상 프로젝트 |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK 구성, FK → `app_user.id` | 시도한 사람 |
+| `failures` | `INT UNSIGNED` | NOT NULL | `0` | — | 15분 안의 시도 횟수. 잠글 때 0으로 되돌린다 |
+| `locked_until` | `DATETIME(3)` | NULL | `NULL` | — | 잠금이 끝나는 시각(UTC) |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 현재 시각(UTC) | — | 마지막 시도 시각. 15분이 지나면 1부터 다시 센다 |
+
+비밀번호가 맞으면 행을 지운다. 소유자가 비밀번호를 바꾸거나 링크를 끄면 그 프로젝트의 행을 모두 지운다.
+
+#### `project_invite` — 프로젝트 초대 (원문 M, 만들지 않음)
+
+이메일 초대 설계다. 위 링크 초대로 대신해 만들지 않았다.
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- | --- |
@@ -238,6 +268,33 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
 
 제약: `UK(project_id, create_key)`, `INDEX(project_id, room_key)`. 세 치수가 모두 있어야 부피를 계산한다.
+
+#### `workspace_document` — 워크스페이스의 현재 배치 (구현, 원문에 없음)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | PK, FK → `move_project.id` | 대상 프로젝트 |
+| `seq` | `BIGINT UNSIGNED` | NOT NULL | 입력 | — | 마지막으로 반영한 편집 순번 |
+| `pages` | `MEDIUMTEXT` | NOT NULL | 입력 | — | 모든 페이지의 JSON |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 마지막 편집 시각 |
+
+처음 연결할 때 빈 페이지 하나로 만든다. 편집할 때 이 행을 잠가 순서를 정한다. 원문의 `move_project.head_seq` 대신 `seq`를 쓴다.
+
+#### `edit_event` — 편집 이벤트 (구현)
+
+다시 보낸 편집을 한 번만 반영하기 위한 기록이다. 행은 30일 동안 남기고 매일 새벽 4시에 지운다. `delta`는 프로젝트마다 최근 1,000개만 남긴다. 실행 취소는 화면이 반대 편집을 보내는 방식이라 서버에 `UNDO` 같은 종류를 따로 두지 않는다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | `AUTO_INCREMENT` |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `move_project.id`, UK 구성 | 대상 프로젝트 |
+| `seq` | `BIGINT UNSIGNED` | NOT NULL | UK 구성 | 프로젝트 내 순번 |
+| `command_id` | `CHAR(36)` | NOT NULL | UK 구성 | 화면이 만든 편집 ID(`eventId`) |
+| `actor_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 편집한 사용자 |
+| `delta` | `MEDIUMTEXT` | NULL | — | [공동 편집 계약](07_API_SPEC.md)의 `operations` JSON. 오래된 편집은 비운다 |
+| `created_at` | `DATETIME(3)` | NOT NULL | INDEX | 저장 시각 |
+
+제약: `UK(project_id, seq)`, `UK(project_id, command_id)`.
 
 #### `edit_event` — 편집 이벤트 (원문 M)
 
@@ -416,7 +473,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
 - `floor_plan.structure`: `schemaVersion`, walls, rooms(방향 있는 닫힌 wall 경계), openings. 좌표는 화면 왼쪽 위 원점, +X 오른쪽, +Z 아래, 3D +Y 높이, 단위 mm. 문 기본 개방각 90°.
 - `layout_version.scene`: plan/calibration/rooms/walls/openings/items/placements/manualCargo/assets의 고정본. 공개 응답에서 이메일·주소·원본 object key 제외.
-- `edit_event.delta`: `schemaVersion, changes[{type,id,before,after,baseVersion,resultVersion}]`.
+- `edit_event.delta`(원문): `schemaVersion, changes[{type,id,before,after,baseVersion,resultVersion}]`.
 - `quote_request.brief`: 이사일, 출발/도착 조건, cargoRows, knownVolumeM3, unknownRowCount의 발송 당시 고정본.
 
 ## 6. 관계와 도메인 경계
@@ -426,6 +483,5 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 ## 7. 확인 필요
 
 - AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
-- `edit_event.command`와 제약 설명의 `command_id` 명칭 불일치.
 - 2단계 회원 관리에서는 카카오 단일 OAuth2와 서버 세션을 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
 - 운영 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.

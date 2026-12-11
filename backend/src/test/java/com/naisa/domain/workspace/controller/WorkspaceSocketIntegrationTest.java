@@ -1,0 +1,424 @@
+package com.naisa.domain.workspace.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import com.naisa.domain.member.service.MemberService;
+import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.repository.MoveProjectRepository;
+import com.naisa.domain.project.repository.ProjectMemberRepository;
+import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.user.domain.AppUser;
+import com.naisa.domain.user.repository.AppUserRepository;
+import com.naisa.domain.workspace.repository.EditEventRepository;
+import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository;
+import com.naisa.domain.workspace.service.WorkspaceDocumentService;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+class WorkspaceSocketIntegrationTest {
+
+	private static final String ORIGIN = "http://localhost:5173";
+
+	@LocalServerPort
+	private int port;
+	@Autowired
+	private ObjectMapper objectMapper;
+	@Autowired
+	private WorkspaceSocketHandler handler;
+	@Autowired
+	private WorkspaceDocumentService documentService;
+	@Autowired
+	private ProjectService projectService;
+	@Autowired
+	private AppUserRepository appUserRepository;
+	@Autowired
+	private MoveProjectRepository moveProjectRepository;
+	@Autowired
+	private ProjectMemberRepository projectMemberRepository;
+	@Autowired
+	private WorkspaceDocumentRepository documentRepository;
+	@Autowired
+	private EditEventRepository eventRepository;
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+	@Autowired
+	private MemberService memberService;
+
+	private final HttpClient http = HttpClient.newHttpClient();
+	private final List<Client> clients = new ArrayList<>();
+	private AppUser owner;
+	private AppUser member;
+	private Long projectId;
+
+	@BeforeEach
+	void setUp() {
+		cleanDatabase();
+		owner = user("소유자");
+		member = user("참여자");
+		projectId = projectService.createProject(owner.getId(), "성수동 집", LocalDate.now(), null,
+			UUID.randomUUID().toString()).id();
+	}
+
+	@AfterEach
+	void tearDown() {
+		clients.forEach(client -> client.socket.abort());
+		cleanDatabase();
+	}
+
+	@Test
+	void deliversEditsInOneOrderAndKeepsThem() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client first = connect(owner);
+		Client second = connect(member);
+
+		first.edit(UUID.randomUUID(), wallpaper(first, "sky"));
+		second.edit(UUID.randomUUID(), name(second, "하늘색 안"));
+
+		for (Client client : List.of(first, second)) {
+			JsonNode one = client.next("edit");
+			JsonNode two = client.next("edit");
+			assertThat(one.get("seq").longValue()).isEqualTo(1);
+			assertThat(two.get("seq").longValue()).isEqualTo(2);
+		}
+		JsonNode page = connect(owner).init.get("pages").get(0);
+		assertThat(page.get("wallpaper").stringValue()).isEqualTo("sky");
+		assertThat(page.get("name").stringValue()).isEqualTo("하늘색 안");
+	}
+
+	@Test
+	void appliesResentEditOnlyOnce() throws Exception {
+		Client client = connect(owner);
+		UUID eventId = UUID.randomUUID();
+		client.edit(eventId, wallpaper(client, "sky"));
+		client.next("edit");
+		client.edit(UUID.randomUUID(), wallpaper(client, "sand"));
+		client.next("edit");
+
+		Client reconnected = connect(owner);
+		reconnected.edit(eventId, wallpaper(reconnected, "sky"));
+
+		assertThat(reconnected.next("ack").get("eventId").stringValue()).isEqualTo(eventId.toString());
+		assertThat(eventRepository.count(projectId)).isEqualTo(2);
+		assertThat(connect(owner).init.get("pages").get(0).get("wallpaper").stringValue()).isEqualTo("sand");
+	}
+
+	@Test
+	void appliesResentEditOnlyOnceEvenAfterManyEdits() throws Exception {
+		Client client = connect(owner);
+		UUID eventId = UUID.randomUUID();
+		client.edit(eventId, wallpaper(client, "sky"));
+		client.next("edit");
+		for (int count = 0; count < 1_001; count++) {
+			client.edit(UUID.randomUUID(), wallpaper(client, "sand"));
+			client.next("edit");
+		}
+
+		client.edit(eventId, wallpaper(client, "sky"));
+
+		client.next("ack");
+		assertThat(connect(owner).init.get("pages").get(0).get("wallpaper").stringValue()).isEqualTo("sand");
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM edit_event WHERE delta IS NOT NULL", Long.class))
+			.isEqualTo(1_000);
+	}
+
+	@Test
+	void deletesOnlyOldEvents() throws Exception {
+		Client client = connect(owner);
+		for (String wallpaper : List.of("sky", "sand")) {
+			client.edit(UUID.randomUUID(), wallpaper(client, wallpaper));
+			client.next("edit");
+		}
+		LocalDateTime saved = jdbcTemplate.queryForObject("SELECT created_at FROM edit_event WHERE seq = 2",
+			LocalDateTime.class);
+		assertThat(Duration.between(saved, LocalDateTime.now(ZoneOffset.UTC)).abs()).isLessThan(Duration.ofMinutes(1));
+		jdbcTemplate.update("UPDATE edit_event SET created_at = ? WHERE seq = 1",
+			LocalDateTime.now(ZoneOffset.UTC).minusDays(31));
+
+		documentService.deleteOldEvents();
+
+		assertThat(eventRepository.count(projectId)).isEqualTo(1);
+	}
+
+	@Test
+	void rejectsInvalidEditWithoutChangingAnything() throws Exception {
+		Client client = connect(owner);
+
+		client.edit(UUID.randomUUID(), wallpaper(client, "neon"));
+
+		client.next("reject");
+		JsonNode init = connect(owner).init;
+		assertThat(init.get("seq").longValue()).isZero();
+		assertThat(init.get("pages").get(0).get("wallpaper").stringValue()).isEqualTo("ivory");
+	}
+
+	@Test
+	void acceptsLargePage() throws Exception {
+		Client client = connect(owner);
+		String item = "{\"id\":\"item-%d\",\"number\":1,\"kind\":\"box\",\"name\":\"상자\",\"status\":\"OWNED\","
+			+ "\"width\":300,\"depth\":300,\"height\":300,\"x\":1234.5678,\"z\":1234.5678,\"rotation\":0}";
+		String furniture = IntStream.range(0, 500).mapToObj(item::formatted).collect(Collectors.joining(","));
+
+		client.edit(UUID.randomUUID(), ("{\"type\":\"insert\",\"target\":\"page\",\"pageId\":\"large\",\"value\":"
+			+ "{\"id\":\"large\",\"name\":\"큰 집\",\"wallpaper\":\"ivory\",\"rooms\":[],\"furniture\":[%s]}}")
+			.formatted(furniture));
+
+		client.next("edit");
+		assertThat(connect(owner).init.get("pages").get(0).get("furniture")).hasSize(500);
+	}
+
+	@Test
+	void showsWhoIsLookingAtWhichPage() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client first = connect(owner);
+		assertThat(first.next("participants").get("participants")).hasSize(1);
+
+		Client second = connect(member);
+		assertThat(second.init.get("role").stringValue()).isEqualTo("VIEWER");
+		assertThat(first.next("participants").get("participants")).hasSize(2);
+
+		second.send("{\"type\":\"look\",\"pageId\":\"page-a\"}");
+		JsonNode looking = first.next("participants").get("participants").get(1);
+		assertThat(looking.get("displayName").stringValue()).isEqualTo("참여자");
+		assertThat(looking.get("pageId").stringValue()).isEqualTo("page-a");
+
+		second.socket.sendClose(WebSocket.NORMAL_CLOSURE, "");
+		assertThat(first.next("participants").get("participants")).hasSize(1);
+	}
+
+	@Test
+	void viewerCannotEdit() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client viewer = connect(member);
+
+		viewer.edit(UUID.randomUUID(), wallpaper(viewer, "sky"));
+
+		assertThat(viewer.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(eventRepository.count(projectId)).isZero();
+	}
+
+	@Test
+	void disconnectsWhenAccessIsRevoked() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client editor = connect(member);
+		Client idle = connect(member);
+		projectMemberRepository.deleteAll();
+
+		editor.edit(UUID.randomUUID(), wallpaper(editor, "sky"));
+		handler.checkAccess();
+
+		assertThat(editor.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(idle.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(eventRepository.count(projectId)).isZero();
+	}
+
+	@Test
+	void reconnectsWithNewRole() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client client = connect(member);
+		projectMemberRepository.deleteAll();
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+
+		handler.checkAccess();
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(connect(member).init.get("role").stringValue()).isEqualTo("VIEWER");
+	}
+
+	@Test
+	void appliesRoleChangeAndRemovalWithoutWaitingForTheCheck() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client client = connect(member);
+
+		memberService.changeRole(projectId, owner.getId(), member.getId(), ProjectRole.VIEWER);
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		Client viewer = connect(member);
+		assertThat(viewer.init.get("role").stringValue()).isEqualTo("VIEWER");
+
+		memberService.remove(projectId, owner.getId(), member.getId());
+
+		assertThat(viewer.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+	}
+
+	@Test
+	void disconnectsAfterLogout() throws Exception {
+		Client client = connect(owner);
+		client.send("{\"type\":\"ping\"}");
+		client.next("pong");
+
+		logout(client.cookie);
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+	}
+
+	@Test
+	void refusesStrangersAndOtherSites() throws Exception {
+		String ownerCookie = login(owner);
+
+		assertHandshakeStatus(login(member), ORIGIN, projectId, 403);
+		assertHandshakeStatus("", ORIGIN, projectId, 401);
+		assertHandshakeStatus(ownerCookie, "https://evil.example", projectId, 403);
+		assertHandshakeStatus(ownerCookie, ORIGIN, projectId + 1_000, 404);
+	}
+
+	private void assertHandshakeStatus(String cookie, String origin, Long id, int status) {
+		assertThatThrownBy(() -> open(cookie, origin, id, new Client(cookie)).join())
+			.isInstanceOf(CompletionException.class)
+			.cause()
+			.isInstanceOfSatisfying(WebSocketHandshakeException.class,
+				exception -> assertThat(exception.getResponse().statusCode()).isEqualTo(status));
+	}
+
+	private Client connect(AppUser user) throws Exception {
+		String cookie = login(user);
+		Client client = new Client(cookie);
+		client.socket = open(cookie, ORIGIN, projectId, client).join();
+		clients.add(client);
+		client.init = client.next("init");
+		return client;
+	}
+
+	private CompletableFuture<WebSocket> open(String cookie, String origin, Long id, WebSocket.Listener listener) {
+		return http.newWebSocketBuilder()
+			.header("Cookie", cookie)
+			.header("Origin", origin)
+			.buildAsync(URI.create("ws://localhost:%d/api/workspaces/%d/socket".formatted(port, id)), listener);
+	}
+
+	private String login(AppUser user) throws Exception {
+		HttpResponse<Void> response = http.send(
+			HttpRequest.newBuilder(uri("/test/login/" + user.getId())).build(), HttpResponse.BodyHandlers.discarding());
+		return response.headers().allValues("Set-Cookie").stream()
+			.filter(cookie -> cookie.startsWith("NAISA_SESSION="))
+			.findFirst().orElseThrow().split(";")[0];
+	}
+
+	private void logout(String cookie) throws Exception {
+		String csrf = UUID.randomUUID().toString();
+		HttpResponse<Void> response = http.send(HttpRequest.newBuilder(uri("/api/auth/logout"))
+			.header("Cookie", cookie + "; XSRF-TOKEN=" + csrf)
+			.header("X-XSRF-TOKEN", csrf)
+			.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
+		assertThat(response.statusCode()).isEqualTo(200);
+	}
+
+	private URI uri(String path) {
+		return URI.create("http://localhost:" + port + path);
+	}
+
+	private static String wallpaper(Client client, String wallpaper) {
+		return setPage(client, "wallpaper", wallpaper);
+	}
+
+	private static String name(Client client, String name) {
+		return setPage(client, "name", name);
+	}
+
+	private static String setPage(Client client, String key, String value) {
+		String pageId = client.init.get("pages").get(0).get("id").stringValue();
+		return "{\"type\":\"set\",\"target\":\"page\",\"pageId\":\"%s\",\"value\":{\"%s\":\"%s\"}}"
+			.formatted(pageId, key, value);
+	}
+
+	private AppUser user(String displayName) {
+		AppUser user = appUserRepository.save(new AppUser(displayName, displayName + "@example.com"));
+		user.completeSignup(displayName);
+		appUserRepository.completeSignup(user);
+		return user;
+	}
+
+	private void cleanDatabase() {
+		eventRepository.deleteAll();
+		documentRepository.deleteAll();
+		projectMemberRepository.deleteAll();
+		moveProjectRepository.deleteAll();
+		jdbcTemplate.update("DELETE FROM oauth_identity");
+		jdbcTemplate.update("DELETE FROM app_user");
+	}
+
+	private class Client implements WebSocket.Listener {
+
+		private final String cookie;
+		private final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+		private final CompletableFuture<Integer> closed = new CompletableFuture<>();
+		private final StringBuilder partial = new StringBuilder();
+		private WebSocket socket;
+		private JsonNode init;
+
+		Client(String cookie) {
+			this.cookie = cookie;
+		}
+
+		void send(String message) {
+			socket.sendText(message, true).join();
+		}
+
+		void edit(UUID eventId, String operation) {
+			send("{\"type\":\"edit\",\"eventId\":\"%s\",\"operations\":[%s]}".formatted(eventId, operation));
+		}
+
+		/** 다른 종류의 메시지는 건너뛴다. */
+		JsonNode next(String type) throws Exception {
+			while (true) {
+				String message = messages.poll(5, TimeUnit.SECONDS);
+				assertThat(message).as("%s 메시지", type).isNotNull();
+				JsonNode json = objectMapper.readTree(message);
+				if (json.get("type").stringValue().equals(type)) {
+					return json;
+				}
+			}
+		}
+
+		@Override
+		public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+			partial.append(data);
+			if (last) {
+				messages.add(partial.toString());
+				partial.setLength(0);
+			}
+			webSocket.request(1);
+			return null;
+		}
+
+		@Override
+		public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+			closed.complete(statusCode);
+			return null;
+		}
+	}
+}

@@ -15,6 +15,11 @@ export async function fetchVersions(workspaceId: string): Promise<WorkspaceVersi
 export const saveVersion = (version: WorkspaceVersion) =>
   runInStore(STORE, 'readwrite', (store) => store.put(version, [version.workspaceId, version.id]))
 
+export async function copyVersions(from: string, to: string) {
+  for (const version of await fetchVersions(from))
+    await saveVersion({ ...version, workspaceId: to })
+}
+
 export const deleteVersion = ({ workspaceId, id }: WorkspaceVersion) =>
   runInStore(STORE, 'readwrite', (store) => store.delete([workspaceId, id]))
 

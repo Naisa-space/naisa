@@ -24,6 +24,9 @@ springdoc:
 
 server:
   servlet:
+    context-parameters:
+      # 페이지를 통째로 추가하는 편집까지 담을 WebSocket 메시지 크기(글자 수)
+      "[org.apache.tomcat.websocket.textBufferSize]": 262144
     session:
       timeout: 30m
       cookie:

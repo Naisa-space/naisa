@@ -12,7 +12,7 @@ reviews:
     # main이 아닌 브랜치 위에 쌓은 PR도 리뷰한다.
     base_branches: ['.*']
   path_filters:
-    - '!**/package-lock.json'
+    - '!**/pnpm-lock.yaml'
     - '!**/*.webp'
     - '!**/*.png'
     - '!**/*.svg'
