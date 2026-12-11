@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import { ApiClientError } from '@/shared/api'
+import { ApiClientError, clearAccessToken, ensureAccessToken, exchangeLoginToken } from '@/shared/api'
 
 import { getCurrentUser, type CurrentUser } from '../api/userApi'
 
@@ -17,7 +17,8 @@ export const useAuthStore = defineStore('auth', () => {
     if (!force && status.value !== 'unknown' && status.value !== 'error') return Promise.resolve(status.value)
 
     status.value = 'checking'
-    pendingCheck = getCurrentUser()
+    pendingCheck = ensureAccessToken()
+      .then(() => getCurrentUser())
       .then((currentUser) => {
         user.value = currentUser
         status.value = 'authenticated'
@@ -32,15 +33,36 @@ export const useAuthStore = defineStore('auth', () => {
     return pendingCheck
   }
 
+  function completeLogin(): Promise<AuthStatus> {
+    if (pendingCheck) return pendingCheck
+    status.value = 'checking'
+    pendingCheck = exchangeLoginToken()
+      .catch(() => ensureAccessToken(true))
+      .then(() => getCurrentUser())
+      .then((currentUser) => {
+        user.value = currentUser
+        status.value = 'authenticated'
+        return status.value
+      })
+      .catch((error: unknown) => {
+        user.value = null
+        status.value = error instanceof ApiClientError && error.status !== 401 ? 'error' : 'anonymous'
+        return status.value
+      })
+      .finally(() => { pendingCheck = null })
+    return pendingCheck
+  }
+
   function setUser(currentUser: CurrentUser): void {
     user.value = currentUser
     status.value = 'authenticated'
   }
 
   function clearAuth(): void {
+    clearAccessToken()
     user.value = null
     status.value = 'anonymous'
   }
 
-  return { status, user, checkAuth, setUser, clearAuth }
+  return { status, user, checkAuth, completeLogin, setUser, clearAuth }
 })
