@@ -37,6 +37,9 @@ const steps = [
       <RouterLink to="/work-spaces" class="btn btn-lg btn-evergreen-primary mt-8">
         내 프로젝트 시작하기
       </RouterLink>
+      <RouterLink to="/mibt" class="btn btn-lg btn-green50-secondary mt-3 sm:ml-3 sm:mt-8">
+        MIBT 검사
+      </RouterLink>
     </div>
     <img
       :src="heroRoom"
