@@ -2,11 +2,16 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  createPage,
+  createSamplePlan,
   FURNITURE_CATALOG,
+  type SharedWorkspace,
   useVersionStore,
   useWorkspaceStore,
   type WorkspaceVersion,
 } from '@/entities/workspace'
+
+import type { ClientMessage, SocketHandlers } from '@/entities/workspace/api/workspaceSocket'
 
 import type { RoomInput } from '../lib/rooms'
 import { useLayoutEditorStore } from './layoutEditorStore'
@@ -18,6 +23,17 @@ vi.mock('@/entities/workspace/api/versionRepository', () => ({
   saveVersion: async (version: WorkspaceVersion) => void saved.push(structuredClone(version)),
   deleteVersion: async ({ id }: WorkspaceVersion) =>
     void (saved = saved.filter((item) => item.id !== id)),
+}))
+
+const socket = vi.hoisted(() => ({
+  handlers: undefined as SocketHandlers | undefined,
+  sent: [] as ClientMessage[],
+}))
+vi.mock('@/entities/workspace/api/workspaceSocket', () => ({
+  openWorkspaceSocket: (_: string, handlers: SocketHandlers) => {
+    socket.handlers = handlers
+    return { send: (message: ClientMessage) => socket.sent.push(message), close: () => undefined }
+  },
 }))
 
 const livingRoom: RoomInput = {
@@ -33,6 +49,7 @@ const sofa = FURNITURE_CATALOG[0]!
 beforeEach(() => {
   vi.useFakeTimers()
   saved = []
+  socket.sent = []
   const data = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => data.get(key) ?? null,
@@ -222,6 +239,7 @@ describe('버전 기록', () => {
     editor.showVersion(undefined)
     expect(editor.page).toMatchObject({ wallpaper: 'blush', furniture: [{ kind: 'sofa' }] })
 
+    editor.showVersion(versions.items[0])
     await editor.restoreVersion(versions.items[0]!)
     expect(editor.preview).toBeUndefined()
     expect(editor.page).toMatchObject({ wallpaper: 'ivory', furniture: [] })
@@ -229,6 +247,22 @@ describe('버전 기록', () => {
     expect(versions.items[0]).toMatchObject({ name: '', pages: [{ wallpaper: 'blush' }] })
     editor.undo()
     expect(editor.page?.wallpaper).toBe('blush')
+  })
+
+  it('복원을 기다리는 동안 미리보기를 닫고 새로 편집하면 복원하지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    const versions = useVersionStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    await editor.saveVersion('처음')
+    editor.setWallpaper('blush')
+
+    editor.showVersion(versions.items[0])
+    const restoring = editor.restoreVersion(versions.items[0]!)
+    editor.showVersion(undefined)
+    editor.setWallpaper('sky')
+    await restoring
+    expect(editor.page?.wallpaper).toBe('sky')
   })
 
   it('저장된 작업을 다시 열어 고치면 고치기 전 상태를 한 번만 남긴다', async () => {
@@ -248,5 +282,278 @@ describe('버전 기록', () => {
     editor.setWallpaper('white')
     await vi.advanceTimersByTimeAsync(1000)
     expect(saved).toHaveLength(2)
+  })
+})
+
+describe('함께 편집', () => {
+  const project: SharedWorkspace = {
+    id: 7,
+    workspaceId: 7,
+    name: '성수동 집',
+    moveDate: '2027-01-10',
+    address: null,
+    role: 'OWNER',
+    owner: { id: 1, displayName: '나' },
+    participantCount: 1,
+    createdAt: '2026-12-11T00:00:00',
+    updatedAt: '2026-12-11T00:00:00',
+  }
+  const home = createPage('페이지 1', createSamplePlan())
+
+  async function join(role: SharedWorkspace['role'] = 'EDITOR') {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared({ ...project, role })
+    socket.handlers!.message({ type: 'init', connectionId: 'me', seq: 0, role, pages: [home] })
+    await opened
+    return editor
+  }
+
+  it('실행 취소는 내 변경만 되돌리고 다른 사람의 변경은 남긴다', async () => {
+    const editor = await join()
+    const [first, second] = home.furniture
+    editor.select(first!.id)
+    editor.nudgeSelected(100, 0)
+    socket.handlers!.message({
+      type: 'edit',
+      seq: 1,
+      eventId: 'other',
+      operations: [
+        { type: 'set', target: 'furniture', pageId: home.id, id: second!.id, value: { x: 1 } },
+        { type: 'set', target: 'page', pageId: home.id, value: { wallpaper: 'sky' } },
+      ],
+    })
+    expect(editor.furniture[0]!.x).toBe(first!.x + 100)
+
+    editor.undo()
+    expect(editor.furniture[0]!.x).toBe(first!.x)
+    expect(editor.furniture[1]!.x).toBe(1)
+    expect(editor.page!.wallpaper).toBe('sky')
+
+    editor.redo()
+    expect(editor.furniture[0]!.x).toBe(first!.x + 100)
+  })
+
+  const otherSets = (seq: number, value: Record<string, unknown>) =>
+    socket.handlers!.message({
+      type: 'edit',
+      seq,
+      eventId: `other-${seq}`,
+      operations: [{ type: 'set', target: 'page', pageId: home.id, value }],
+    })
+  const confirmMine = (seq: number) => {
+    const edit = socket.sent.filter((message) => message.type === 'edit').at(-1)!
+    socket.handlers!.message({ ...edit, seq })
+  }
+
+  it('내가 바꾼 속성을 다른 사람이 다시 바꾸면 실행 취소로 덮지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    confirmMine(1)
+    otherSets(2, { wallpaper: 'sky' })
+    expect(editor.canUndo).toBe(false)
+    editor.undo()
+    expect(editor.page!.wallpaper).toBe('sky')
+
+    editor.setWallpaper('blush')
+    editor.undo()
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('되돌린 속성을 다른 사람이 바꾸면 다시 실행으로 덮지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    confirmMine(1)
+    editor.undo()
+    await vi.advanceTimersByTimeAsync(100)
+    confirmMine(2)
+    otherSets(3, { wallpaper: 'sky' })
+    expect(editor.canRedo).toBe(false)
+    editor.redo()
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('저장을 기다리는 동안 다른 사람이 먼저 바꾼 값은 실행 취소하면 나온다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    otherSets(1, { wallpaper: 'sky' })
+    expect(editor.page!.wallpaper).toBe('sand')
+    confirmMine(2)
+    editor.undo()
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('연결돼 있어도 저장했다는 답을 받기 전에는 떠날 때 알린다', async () => {
+    const editor = await join()
+    expect(editor.hasUnsent).toBe(false)
+    editor.setWallpaper('sand')
+    expect(editor.connection).toBe('online')
+    expect(editor.hasUnsent).toBe(true)
+    confirmMine(1)
+    expect(editor.hasUnsent).toBe(false)
+  })
+
+  it('서버로 옮기는 동안에는 편집을 막는다', async () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.startWithSample()
+    const before = editor.pages
+    editor.locked = true
+    editor.setWallpaper('sky')
+    expect(editor.pages).toBe(before)
+
+    const opened = editor.openShared(project, before)
+    editor.addPage()
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [createPage('페이지 1')],
+    })
+    await opened
+    expect(editor.pages).toEqual(before)
+    editor.setWallpaper('sky')
+    expect(editor.page!.wallpaper).toBe('sky')
+  })
+
+  it('서버에 저장하고 이 브라우저의 보관함에는 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    expect(editor.saveState).toBe('saving')
+    await vi.advanceTimersByTimeAsync(1_000)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    expect(edit!.operations).toEqual([
+      { type: 'set', target: 'page', pageId: home.id, value: { wallpaper: 'sand' } },
+    ])
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    expect(editor.saveState).toBe('saved')
+    expect(useWorkspaceStore().items).toEqual([])
+  })
+
+  it('보기 권한이면 아무것도 바꿀 수 없다', async () => {
+    const editor = await join('VIEWER')
+    editor.setWallpaper('sand')
+    editor.addPage()
+    editor.addFurniture(sofa)
+    editor.removePage(home.id)
+    expect(editor.pages).toEqual([home])
+    expect(editor.canUndo).toBe(false)
+  })
+
+  it('보고 있던 페이지를 다른 사람이 지우면 남은 페이지를 보여 준다', async () => {
+    const editor = await join()
+    editor.addPage()
+    const added = editor.page!
+    await vi.advanceTimersByTimeAsync(100)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    socket.handlers!.message({
+      type: 'edit',
+      seq: 2,
+      eventId: 'other',
+      operations: [{ type: 'remove', target: 'page', pageId: added.id }],
+    })
+    expect(editor.page!.id).toBe(home.id)
+  })
+
+  it('올린 페이지가 저장됐다는 답을 받은 뒤에만 옮기기를 마친다', async () => {
+    const editor = useLayoutEditorStore()
+    const uploaded = vi.fn()
+    const opened = editor.openShared(project, [home], uploaded)
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [createPage('페이지 1')],
+    })
+    await opened
+    expect(uploaded).not.toHaveBeenCalled()
+    confirmMine(1)
+    expect(uploaded).toHaveBeenCalledOnce()
+  })
+
+  it('올린 페이지가 거절되면 경고를 닫고 다른 편집이 저장돼도 옮기기를 마치지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    const uploaded = vi.fn()
+    const opened = editor.openShared(project, [home], uploaded)
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [createPage('페이지 1')],
+    })
+    await opened
+    const [upload] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ type: 'reject', eventId: upload!.eventId, message: '' })
+    editor.rejected = false
+    editor.setWallpaper('sky')
+    await vi.advanceTimersByTimeAsync(100)
+    confirmMine(1)
+    expect(editor.saveState).toBe('saved')
+    expect(uploaded).not.toHaveBeenCalled()
+  })
+
+  it('처음 연결이 안 되면 편집을 막은 채 화면을 연다', async () => {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared(project)
+    socket.handlers!.closed(1006)
+    expect(await opened).toBe(true)
+    expect(editor.connection).toBe('offline')
+    expect(editor.readOnly).toBe(true)
+  })
+
+  it('함께 편집할 때 순서만 바꾼 변경은 화면에도 반영하지 않는다', async () => {
+    const editor = await join()
+    const before = editor.furniture.map(({ id }) => id)
+    const version = {
+      id: 'v1',
+      workspaceId: '7',
+      name: '',
+      createdAt: '',
+      pages: [{ ...home, furniture: [...home.furniture].reverse() }],
+    } as never
+    editor.showVersion(version)
+    void editor.restoreVersion(version)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(editor.furniture.map(({ id }) => id)).toEqual(before)
+  })
+
+  it('서버에 이미 배치가 있으면 이 브라우저의 페이지로 덮지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    const uploaded = vi.fn()
+    const opened = editor.openShared(project, [createPage('페이지 1')], uploaded)
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 3,
+      role: 'OWNER',
+      pages: [home],
+    })
+    expect(await opened).toBe(true)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(editor.pages).toEqual([home])
+    expect(socket.sent.filter((message) => message.type === 'edit')).toEqual([])
+    expect(editor.uploadSkipped).toBe(project.id)
+    expect(uploaded).not.toHaveBeenCalled()
+  })
+
+  it('이 브라우저의 페이지를 서버로 옮긴다', async () => {
+    const editor = useLayoutEditorStore()
+    const opened = editor.openShared(project, [home])
+    const empty = createPage('페이지 1')
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [empty],
+    })
+    expect(await opened).toBe(true)
+    expect(editor.pages).toEqual([home])
+    await vi.advanceTimersByTimeAsync(100)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    expect(edit!.operations.map(({ type }) => type)).toEqual(['insert', 'remove'])
   })
 })

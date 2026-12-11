@@ -104,7 +104,7 @@ function onKeydown(event: KeyboardEvent) {
         title="이 집의 평면도를 등록해 주세요"
         description="평면도 이미지가 없으면 작업 패널에 방 치수를 입력해도 돼요."
       >
-        <div v-if="!editor.preview" class="flex flex-wrap justify-center gap-2">
+        <div v-if="!editor.readOnly" class="flex flex-wrap justify-center gap-2">
           <UiButton @click="emit('register')">평면도 이미지 등록</UiButton>
           <UiButton variant="outline" @click="editor.startWithSample">
             예시 평면도로 시작하기
