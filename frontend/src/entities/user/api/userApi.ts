@@ -7,6 +7,12 @@ export interface CurrentUser {
   signupCompleted: boolean
   provider: 'KAKAO'
   createdAt: string
+  mibtOnboardingStatus: 'PENDING' | 'COMPLETED' | 'SKIPPED'
+  latestMibtResult: {
+    id: number
+    type: string
+    completedAt: string
+  } | null
 }
 
 export async function getCurrentUser(): Promise<CurrentUser> {
