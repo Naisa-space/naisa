@@ -36,6 +36,7 @@ public class WorkspaceDocumentService {
 	private final ProjectService projectService;
 	private final WorkspaceDocumentRepository documentRepository;
 	private final EditEventRepository eventRepository;
+	private final VersionService versionService;
 	private final ObjectMapper objectMapper;
 
 	public ProjectRole requireAccess(Long projectId, Long userId) {
@@ -63,6 +64,7 @@ public class WorkspaceDocumentService {
 		if (eventRepository.exists(projectId, commandId)) {
 			return new EditResult(stored.seq(), false);
 		}
+		versionService.recordBeforeEdit(projectId, userId, stored);
 		WorkspaceDocument document = WorkspaceDocument.parse(stored.pages());
 		document.apply(operations);
 

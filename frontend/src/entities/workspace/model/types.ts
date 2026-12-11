@@ -96,14 +96,26 @@ export interface Workspace {
 }
 
 /** 어느 시점의 모든 페이지. 이후 작업을 바꿔도 변하지 않는다. */
+/**
+ * 버전 기록의 한 항목. 함께 편집하는 워크스페이스는 서버에, 나머지는 이 브라우저에 둔다.
+ * 서버 버전은 목록에 페이지가 없고 열 때 받는다.
+ */
 export interface WorkspaceVersion {
   id: string
   workspaceId: string
   /** 자동으로 남긴 버전은 빈 문자열 */
   name: string
   createdAt: string
-  pages: Page[]
+  pageCount: number
+  pages?: Page[]
+  /** 저장한 사람. 서버 버전만 있다. */
+  savedBy?: string
+  /** 서버로 옮긴 워크스페이스에서, 옮기기 전 이 브라우저에만 남은 버전 */
+  local?: boolean
 }
+
+/** 페이지까지 받은 버전. 미리 보고 복원할 수 있다. */
+export type LoadedVersion = WorkspaceVersion & { pages: Page[] }
 
 export const FURNITURE_STATUS_LABEL: Record<FurnitureStatus, string> = {
   OWNED: '기존 가구',

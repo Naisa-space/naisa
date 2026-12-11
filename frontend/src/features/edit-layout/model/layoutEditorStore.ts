@@ -15,6 +15,7 @@ import {
   findRoomAt,
   type Furniture,
   keepInRoom,
+  type LoadedVersion,
   nextPageName,
   type Page,
   PAGE_NAME_MAX,
@@ -45,8 +46,10 @@ export type SaveState = 'empty' | 'saved' | 'saving' | 'failed'
 
 const SAVE_DELAY = 400
 const HISTORY_LIMIT = 50
-/** 계속 작업하는 동안 자동 버전을 남기는 간격 */
+/** 계속 작업하는 동안 자동 버전을 남기는 간격. 함께 편집하면 서버가 같은 간격으로 남긴다. */
 const VERSION_INTERVAL = 30 * 60 * 1000
+/** 버전을 남기기 전에 보낸 편집이 서버에 저장되기를 기다리는 시간 */
+const SENT_TIMEOUT = 5000
 
 /**
  * 열려 있는 워크스페이스의 편집 상태. 패널이나 2D·3D를 바꿔도 유지된다.
@@ -59,7 +62,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
 
   const workspace = shallowRef<Workspace>()
   const pageId = ref('')
-  const preview = shallowRef<WorkspaceVersion>()
+  const preview = shallowRef<LoadedVersion>()
+  /** 페이지를 받아 오는 중인 서버 버전 */
+  const opening = ref<string>()
   const selectedId = ref<string>()
   const focusedRoomId = ref('')
   const mode = ref<ViewMode>('3d')
@@ -78,11 +83,15 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const uploadSkipped = ref<number>()
   /** 내가 편집할 때마다 늘어난다. 기다리는 동안 새로 편집했는지 확인한다. */
   let edits = 0
+  /** 서버가 내 편집을 버릴 때마다 늘어난다. 기다리던 편집이 모두 저장됐는지 확인한다. */
+  let rejections = 0
   let session: SyncSession | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 이번에 처음 고치기 전의 상태. 지난 작업을 버전으로 남기는 데 쓴다. */
   let opened: Workspace | undefined
   let versionedAt = 0
+  /** 버전을 여는 동안 다른 버전을 고르거나 작업을 바꾸면 늦게 온 응답을 버린다. */
+  let showing = 0
 
   const pages = computed(() => (preview.value ?? workspace.value)?.pages ?? [])
   const page = computed(() => pages.value.find(({ id }) => id === pageId.value) ?? pages.value[0])
@@ -111,6 +120,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     locked.value = false
     workspace.value = next
     preview.value = undefined
+    opening.value = undefined
+    showing++
     pageId.value = next.pages[0]?.id ?? ''
     opened = undefined
     versionedAt = Date.now()
@@ -199,6 +210,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
           }
         },
         rejected() {
+          rejections++
           rejected.value = true
           // 올린 페이지가 거절됐을 수 있다. 경고를 닫은 뒤 다른 편집이 저장돼도 옮기기를 마치지 않는다.
           uploaded = false
@@ -228,7 +240,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   /** 자동 버전은 보조 기록이라 실패해도 편집과 저장을 막지 않는다. */
   const recordQuietly = (target: Workspace) => void versions.record(target).catch(() => undefined)
 
+  /** 함께 편집하면 서버가 편집 전 상태를 자동 버전으로 남긴다. */
   function recordRegularly() {
+    if (shared.value) return
     if (!workspace.value || Date.now() - versionedAt < VERSION_INTERVAL) return
     versionedAt = Date.now()
     recordQuietly(workspace.value)
@@ -251,7 +265,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   function update(change: Partial<Workspace>): EditOperation[] {
     if (!workspace.value || readOnly.value) return []
     if (opened) {
-      recordQuietly(opened)
+      if (!shared.value) recordQuietly(opened)
       opened = undefined
     }
     edits++
@@ -425,22 +439,74 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (wallpaper !== page.value?.wallpaper) commit({ wallpaper })
   }
 
-  /** 지난 버전을 읽기 전용으로 연다. 비우면 지금 작업으로 돌아온다. */
-  function showVersion(version?: WorkspaceVersion) {
-    preview.value = version
+  /**
+   * 지난 버전을 읽기 전용으로 연다. 비우면 지금 작업으로 돌아온다.
+   * 서버 버전은 페이지를 받아 온 뒤에 열고, 받지 못하면 지금 화면을 그대로 둔다.
+   */
+  async function showVersion(version?: WorkspaceVersion) {
+    const current = ++showing
+    opening.value = undefined
+    if (version && !version.pages) {
+      opening.value = version.id
+      try {
+        const loaded = await versions.open(version)
+        if (current !== showing) return
+        preview.value = loaded
+      } finally {
+        if (current === showing) opening.value = undefined
+      }
+    } else preview.value = version as LoadedVersion | undefined
     dropMissing()
   }
+
+  /**
+   * 서버는 자기가 가진 배치를 버전으로 남기므로, 보낸 편집이 저장될 때까지 기다린다.
+   * 저장되지 않거나 거절되면 버전이 빠진 편집을 담지 않도록 실패로 끝낸다.
+   */
+  function whenSent(): Promise<void> {
+    if (!hasUnsent.value) return Promise.resolve()
+    const before = rejections
+    session?.flush()
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        stop()
+        reject(new Error('편집이 아직 서버에 저장되지 않았습니다.'))
+      }, SENT_TIMEOUT)
+      const stop = watch(hasUnsent, (unsent) => {
+        if (unsent) return
+        stop()
+        clearTimeout(timeout)
+        if (rejections !== before) reject(new Error('서버가 편집을 저장하지 않았습니다.'))
+        else resolve()
+      })
+    })
+  }
+
+  /**
+   * 기다린 뒤 지금 작업에 버전을 남긴다. 기다리는 동안 다른 작업을 열었으면 그 작업에 남기지 않는다.
+   * 대기가 끝난 뒤 이어서 실행되기 전에도 작업이 바뀔 수 있어, 남기기 바로 앞에서 확인한다.
+   */
+  async function recordAfterSent(name?: string) {
+    const target = workspace.value?.id
+    const current = session
+    await whenSent()
+    if (!workspace.value || workspace.value.id !== target || session !== current) {
+      throw new Error('기다리는 동안 다른 작업을 열었습니다.')
+    }
+    await versions.record(workspace.value, name)
+  }
+
   async function saveVersion(name: string) {
     if (!workspace.value) return
-    await versions.record(workspace.value, name)
+    await recordAfterSent(name)
     versionedAt = Date.now()
   }
   /** 지금 작업을 먼저 버전으로 남겨서, 복원한 뒤에도 돌아올 수 있다. */
-  async function restoreVersion(version: WorkspaceVersion) {
+  async function restoreVersion(version: LoadedVersion) {
     if (!workspace.value || isViewer.value || locked.value) return
     const { id } = workspace.value
     const before = edits
-    await versions.record(workspace.value)
+    await recordAfterSent()
     // 기다리는 동안 다른 작업을 열었거나, 미리보기를 닫았거나, 새로 편집했으면 복원하지 않는다.
     const changed = workspace.value.id !== id || preview.value !== version || edits !== before
     if (changed || locked.value) return
@@ -549,6 +615,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     pages,
     page,
     preview,
+    opening,
     rooms,
     furniture,
     selectedId,
