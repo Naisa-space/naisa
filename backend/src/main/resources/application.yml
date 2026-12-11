@@ -14,6 +14,11 @@ spring:
     baseline-on-migrate: true
     baseline-version: 1
 
+naisa:
+  storage:
+    # 업로드한 파일을 두는 서버 디렉터리. 컨테이너에서는 볼륨을 연결한다.
+    local-dir: ${FILE_STORAGE_DIR:data/files}
+
 mybatis:
   configuration:
     map-underscore-to-camel-case: true

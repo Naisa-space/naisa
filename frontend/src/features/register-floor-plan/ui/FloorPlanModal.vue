@@ -9,6 +9,7 @@ import {
   type Room,
   saveFloorPlanImage,
 } from '@/entities/workspace'
+import { ApiClientError } from '@/shared/api'
 
 import { IMAGE_TYPES, imageFileError, type PlanImage, readImage } from '../lib/imageFile'
 import { findStructureErrors, type Line, mmPerPixel, rescaleRooms } from '../lib/structure'
@@ -19,7 +20,11 @@ import StructureStep from './StructureStep.vue'
  * 평면도 등록: 이미지 → 기준 길이 → 방·문·창.
  * 워크스페이스의 페이지 하나에 적용한다. 이미 등록한 페이지에서는 마지막 단계만 다시 연다. 닫아도 입력한 내용은 남는다.
  */
-const { workspaceId, page, initialFile } = defineProps<{ workspaceId: string; page: Page; initialFile?: File }>()
+const { workspaceId, page, initialFile } = defineProps<{
+  workspaceId: string
+  page: Page
+  initialFile?: File
+}>()
 const emit = defineEmits<{
   complete: [plan: { rooms: Room[]; floorPlan: FloorPlan }]
 }>()
@@ -36,6 +41,8 @@ const fileError = ref('')
 const submitted = ref(false)
 const status = ref<'idle' | 'busy' | 'failed'>('idle')
 const imageMissing = ref(false)
+/** 서버가 이미지를 받지 않은 이유. 없으면 일반 안내를 보여 준다. */
+const failure = ref('')
 const fileId = useId()
 
 const editing = computed(() => (page.rooms.length ? page.floorPlan : undefined))
@@ -155,9 +162,13 @@ async function complete() {
     width: Math.round(image.value.width * scale.value),
     depth: Math.round(image.value.height * scale.value),
   }
+  failure.value = ''
   try {
     await saveFloorPlanImage(workspaceId, floorPlan.imageId, image.value.blob)
-  } catch {
+  } catch (error) {
+    // 형식·크기처럼 다시 시도해도 안 되는 이유는 서버의 안내를 그대로 보여 준다.
+    if (error instanceof ApiClientError && error.code.startsWith('FLOOR_PLAN_'))
+      failure.value = error.message
     status.value = 'failed'
     return
   }
@@ -222,7 +233,7 @@ async function complete() {
 
     <template v-else>
       <UiAlert v-if="imageMissing" variant="warning" class="mb-4">
-        이 브라우저에서 평면도 이미지를 찾지 못했어요. 방과 문, 창은 그대로 고칠 수 있어요.
+        평면도 이미지를 찾지 못했어요. 방과 문, 창은 그대로 고칠 수 있어요.
       </UiAlert>
       <StructureStep
         v-model:rooms="rooms"
@@ -239,7 +250,10 @@ async function complete() {
         ‘확인 필요’가 표시된 방을 먼저 고쳐 주세요.
       </UiAlert>
       <UiAlert v-if="status === 'failed'" variant="danger" class="mt-4">
-        평면도 이미지를 저장하지 못했어요. 그린 내용은 그대로 있으니 다시 시도해 주세요.
+        {{
+          failure ||
+          '평면도 이미지를 저장하지 못했어요. 그린 내용은 그대로 있으니 다시 시도해 주세요.'
+        }}
       </UiAlert>
     </template>
 

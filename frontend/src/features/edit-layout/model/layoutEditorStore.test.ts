@@ -25,6 +25,17 @@ vi.mock('@/entities/workspace/api/versionRepository', () => ({
     void (saved = saved.filter((item) => item.id !== id)),
 }))
 
+/** 서버에 남긴 버전. 서버는 받은 페이지가 아니라 자기 배치를 남기므로 이름만 기록한다. */
+const server = vi.hoisted(() => ({ names: [] as string[] }))
+vi.mock('@/entities/workspace/api/versionApi', () => ({
+  fetchServerVersions: async () => [],
+  fetchServerVersion: async () => undefined,
+  saveServerVersion: async (workspaceId: string, name = '') => {
+    server.names.push(name)
+    return { id: String(server.names.length), workspaceId, name, createdAt: '', pageCount: 1 }
+  },
+}))
+
 const socket = vi.hoisted(() => ({
   handlers: undefined as SocketHandlers | undefined,
   sent: [] as ClientMessage[],
@@ -49,6 +60,7 @@ const sofa = FURNITURE_CATALOG[0]!
 beforeEach(() => {
   vi.useFakeTimers()
   saved = []
+  server.names = []
   socket.sent = []
   const data = new Map<string, string>()
   vi.stubGlobal('localStorage', {
@@ -240,7 +252,7 @@ describe('버전 기록', () => {
     expect(editor.page).toMatchObject({ wallpaper: 'blush', furniture: [{ kind: 'sofa' }] })
 
     editor.showVersion(versions.items[0])
-    await editor.restoreVersion(versions.items[0]!)
+    await editor.restoreVersion(editor.preview!)
     expect(editor.preview).toBeUndefined()
     expect(editor.page).toMatchObject({ wallpaper: 'ivory', furniture: [] })
     expect(versions.items).toHaveLength(2)
@@ -258,7 +270,7 @@ describe('버전 기록', () => {
     editor.setWallpaper('blush')
 
     editor.showVersion(versions.items[0])
-    const restoring = editor.restoreVersion(versions.items[0]!)
+    const restoring = editor.restoreVersion(editor.preview!)
     editor.showVersion(undefined)
     editor.setWallpaper('sky')
     await restoring
@@ -430,6 +442,72 @@ describe('함께 편집', () => {
     expect(useWorkspaceStore().items).toEqual([])
   })
 
+  it('버전은 보낸 편집이 서버에 저장된 뒤 서버에 남기고, 이 브라우저에는 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(server.names).toEqual([])
+
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    await saving
+    // 편집 전 상태는 서버가 자동 버전으로 남기므로 화면은 따로 남기지 않는다.
+    expect(server.names).toEqual(['모래색 안'])
+    expect(saved).toEqual([])
+    expect(useVersionStore().items[0]).toMatchObject({ name: '모래색 안' })
+  })
+
+  it('보낸 편집이 저장되지 않으면 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(6_000)
+    await failed
+    expect(server.names).toEqual([])
+  })
+
+  it('기다리던 편집을 서버가 거절하면 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ type: 'reject', eventId: edit!.eventId, message: '' })
+    await failed
+    expect(editor.saveState).toBe('saved')
+    expect(server.names).toEqual([])
+  })
+
+  it('기다리는 동안 다른 작업을 열면 그 작업에 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+
+    editor.openNew()
+    await failed
+    expect(server.names).toEqual([])
+    expect(saved).toEqual([])
+  })
+
+  it('편집이 저장된 바로 뒤에 다른 작업을 열어도 그 작업에 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ ...edit!, seq: 1 })
+    // 대기가 끝난 뒤 버전 저장이 이어지기 전에 끼어든다.
+    queueMicrotask(() => editor.openNew())
+    await failed
+    expect(server.names).toEqual([])
+    expect(saved).toEqual([])
+  })
+
   it('보기 권한이면 아무것도 바꿀 수 없다', async () => {
     const editor = await join('VIEWER')
     editor.setWallpaper('sand')
@@ -518,6 +596,8 @@ describe('함께 편집', () => {
     void editor.restoreVersion(version)
     await vi.advanceTimersByTimeAsync(100)
     expect(editor.furniture.map(({ id }) => id)).toEqual(before)
+    // 복원하기 전 작업은 서버에 자동 버전으로 남긴다.
+    expect(server.names).toEqual([''])
   })
 
   it('서버에 이미 배치가 있으면 이 브라우저의 페이지로 덮지 않는다', async () => {
