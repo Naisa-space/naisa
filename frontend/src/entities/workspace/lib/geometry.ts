@@ -73,25 +73,29 @@ export function findPlacementIssues({
   furniture,
 }: Pick<Page, 'rooms' | 'furniture'>): Map<string, PlacementIssue[]> {
   const issues = new Map<string, PlacementIssue[]>()
+  // 끄는 동안 매번 모든 가구 쌍을 본다. 가구 100개면 쌍마다 영역을 다시 구하는 비용이 커서 한 번씩만 구한다.
+  const roomRects = rooms.map(roomRect)
+  const doors = rooms.map((room) => ({ room, areas: doorAreas(room) }))
+  const rects = new Map(furniture.map((item) => [item.id, footprint(item)]))
 
   for (const item of furniture) {
-    const rect = footprint(item)
+    const rect = rects.get(item.id)!
     const found: PlacementIssue[] = []
 
-    if (!rooms.some((room) => contains(roomRect(room), rect))) {
+    if (!roomRects.some((outer) => contains(outer, rect))) {
       found.push({ type: 'collision', message: '벽과 겹치거나 방 밖에 있어요' })
     }
     if (item.height > FLAT_HEIGHT) {
       for (const other of furniture) {
         if (other.id === item.id || other.height <= FLAT_HEIGHT) continue
-        if (overlaps(rect, footprint(other))) {
+        if (overlaps(rect, rects.get(other.id)!)) {
           found.push({
             type: 'collision',
             message: `${formatNumber(other.number)} ${other.name} 자리와 겹쳐요`,
           })
         }
       }
-      const blocked = rooms.find((room) => doorAreas(room).some((area) => overlaps(area, rect)))
+      const blocked = doors.find(({ areas }) => areas.some((area) => overlaps(area, rect)))?.room
       if (blocked) found.push({ type: 'door', message: `${blocked.name} 문이 열리는 자리예요` })
     }
     if (found.length) issues.set(item.id, found)
