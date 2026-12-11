@@ -22,7 +22,6 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import type { Furniture, Room, Wallpaper } from '@/entities/workspace'
 import {
   createPlanScene,
-  disposeObject,
   furnitureIdOf,
   type PlanScene,
   positionFurniture,
@@ -49,6 +48,8 @@ interface ViewerEvents {
   dragStart: () => void
   drag: (id: string, x: number, z: number) => void
   labels: (labels: ViewerLabel[]) => void
+  /** 사용자가 시점을 돌리거나 당기는 동안 true */
+  moving: (moving: boolean) => void
 }
 
 const INITIAL_DIRECTION = new Vector3(0.75, 0.95, 1.15).normalize()
@@ -68,6 +69,8 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
+  // 해는 움직이지 않으므로 시점만 돌릴 때는 그림자가 그대로다. 배치나 숨긴 벽이 바뀔 때만 다시 그린다.
+  renderer.shadowMap.autoUpdate = false
   const element = renderer.domElement
   element.style.cssText = 'display:block;width:100%;height:100%;touch-action:none'
   container.append(element)
@@ -88,12 +91,25 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
   let overlay = new Group()
   let frame = 0
   let fitted = false
+  // 끌 때마다 표시를 새로 만들어도 재질은 그대로 쓴다. 재질을 버리면 셰이더를 다시 컴파일한다.
+  const collisionMaterial = new MeshBasicMaterial({
+    color: tokenColor('red600'),
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  })
+  const selectionMaterial = new LineMaterial({ color: tokenColor('evergreen'), linewidth: 3 })
 
   const render = () => {
     frame = 0
-    if (!plan || !element.width) return
-    plan.hideNearWalls(camera.position.clone().sub(controls.target).normalize())
+    // 2D로 보는 동안에는 숨어 있으므로 그리지 않는다. 다시 보이면 크기가 바뀌어 바로 그린다.
+    if (!plan || !element.width || !container.clientWidth) return
+    if (plan.hideNearWalls(camera.position.clone().sub(controls.target).normalize())) {
+      renderer.shadowMap.needsUpdate = true
+    }
     renderer.render(plan.scene, camera)
+    retired?.dispose()
+    retired = undefined
     const { clientWidth, clientHeight } = container
     events.labels(
       state.furniture.map((item) => {
@@ -111,12 +127,16 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
     frame ||= requestAnimationFrame(render)
   }
   controls.addEventListener('change', invalidate)
+  controls.addEventListener('start', () => events.moving(true))
+  controls.addEventListener('end', () => events.moving(false))
 
   /** 선택은 외곽선, 충돌은 반투명 면으로 그려 동시에 구분되게 한다. */
   function drawOverlay() {
     if (!plan) return
     plan.scene.remove(overlay)
-    disposeObject(overlay)
+    overlay.traverse((part) => {
+      if (part instanceof Mesh) part.geometry.dispose()
+    })
     overlay = new Group()
     for (const item of state.furniture) {
       const isSelected = item.id === state.selectedId
@@ -125,20 +145,14 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
       const size = [item.width, item.height, item.depth].map((mm) => toWorld(mm) + 0.03)
       const box = new BoxGeometry(...(size as [number, number, number]))
       const holder = new Group()
-      if (isCollided) {
-        const material = new MeshBasicMaterial({
-          color: tokenColor('red600'),
-          transparent: true,
-          opacity: 0.32,
-          depthWrite: false,
-        })
-        holder.add(new Mesh(box, material))
-      }
+      if (isCollided) holder.add(new Mesh(box, collisionMaterial))
       if (isSelected) {
-        const edges = new LineSegmentsGeometry().fromEdgesGeometry(new EdgesGeometry(box))
-        const material = new LineMaterial({ color: tokenColor('evergreen'), linewidth: 3 })
-        holder.add(new LineSegments2(edges, material))
+        const outline = new EdgesGeometry(box)
+        const edges = new LineSegmentsGeometry().fromEdgesGeometry(outline)
+        outline.dispose()
+        holder.add(new LineSegments2(edges, selectionMaterial))
       }
+      if (!isCollided) box.dispose()
       positionFurniture(holder, item)
       holder.position.y = toWorld(item.height) / 2 + 0.005
       overlay.add(holder)
@@ -146,10 +160,28 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
     plan.scene.add(overlay)
   }
 
+  /**
+   * 옛 장면은 새 장면을 한 번 그린 뒤에 버린다. 먼저 버리면 재질이 모두 사라져 셰이더를 다시 컴파일한다.
+   * 그리기 전에 또 바뀌면 그사이 만든 장면은 그린 적이 없으므로 바로 버린다.
+   */
+  let retired: PlanScene | undefined
+  function retire(old: PlanScene | undefined) {
+    if (!old) return
+    // 선택·충돌 표시는 다음 장면에서도 같은 재질을 쓰므로 함께 버리지 않는다.
+    old.scene.remove(overlay)
+    if (retired) old.dispose()
+    else retired = old
+  }
+
   function rebuild() {
-    plan?.dispose()
+    retire(plan)
     plan = undefined
-    if (!state.rooms.length) return
+    if (!state.rooms.length) {
+      // 그릴 장면이 없으면 옛 장면을 기다릴 필요가 없다.
+      retired?.dispose()
+      retired = undefined
+      return
+    }
     plan = createPlanScene(state)
     const size = plan.bounds.getSize(new Vector3())
     const span = Math.ceil(Math.max(size.x, size.z) * 5)
@@ -167,6 +199,8 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
       next.furniture.length !== state.furniture.length ||
       next.furniture.some((item) => !sameShape(item, previous.get(item.id)))
     const repaint = next.wallpaper !== state.wallpaper
+    // 선택만 바뀌면 가구 목록은 그대로다. 가구가 움직였을 때만 그림자를 다시 그린다.
+    if (needsRebuild || next.furniture !== state.furniture) renderer.shadowMap.needsUpdate = true
     state = next
     if (needsRebuild) rebuild()
     else if (repaint) plan?.setWallpaper(state.wallpaper)
@@ -304,7 +338,13 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
       cancelAnimationFrame(frame)
       observer.disconnect()
       controls.dispose()
+      retired?.dispose()
       plan?.dispose()
+      overlay.traverse((part) => {
+        if (part instanceof Mesh) part.geometry.dispose()
+      })
+      collisionMaterial.dispose()
+      selectionMaterial.dispose()
       renderer.dispose()
       element.remove()
     },
