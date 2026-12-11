@@ -3,14 +3,28 @@ package com.naisa.domain.mibt.controller;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.mibt.domain.MibtMode;
 import com.naisa.domain.mibt.domain.MibtQuestion;
+import com.naisa.domain.mibt.domain.MibtResult;
 import com.naisa.domain.mibt.service.MibtQuestionService;
+import com.naisa.domain.mibt.service.MibtResultService;
+import com.naisa.domain.mibt.service.MibtScoringService;
 import com.naisa.global.response.ApiResponse;
+import com.naisa.global.security.NaisaOAuth2User;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,10 +33,59 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MibtController {
 	private final MibtQuestionService questionService;
+	private final MibtResultService resultService;
 
 	@GetMapping("/questions")
 	public ApiResponse<QuestionSetResponse> getQuestions(@RequestParam MibtMode mode) {
 		return ApiResponse.ok(QuestionSetResponse.from(questionService.getActiveQuestions(mode)));
+	}
+
+	@PostMapping("/results")
+	public ApiResponse<ResultResponse> submit(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@Valid @RequestBody SubmitRequest request) {
+		MibtResultService.Submission submission = resultService.submit(principal.userId(), request.mode(),
+			request.questionVersion(), request.answers().stream()
+				.map(answer -> new MibtScoringService.Answer(answer.questionId(), answer.optionId())).toList());
+		return ApiResponse.ok(ResultResponse.from(submission.result()));
+	}
+
+	@GetMapping("/results/latest")
+	public ApiResponse<ResultResponse> getLatest(@AuthenticationPrincipal NaisaOAuth2User principal) {
+		return ApiResponse.ok(ResultResponse.from(resultService.getLatest(principal.userId())));
+	}
+
+	@GetMapping("/results/{resultId}")
+	public ApiResponse<ResultResponse> getResult(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable Long resultId) {
+		return ApiResponse.ok(ResultResponse.from(resultService.getOwned(principal.userId(), resultId)));
+	}
+
+	@GetMapping("/results")
+	public ApiResponse<List<ResultResponse>> getHistory(@AuthenticationPrincipal NaisaOAuth2User principal) {
+		return ApiResponse.ok(resultService.getHistory(principal.userId()).stream()
+			.map(ResultResponse::from).toList());
+	}
+
+	@PostMapping("/onboarding/skip")
+	public ApiResponse<Void> skipOnboarding(@AuthenticationPrincipal NaisaOAuth2User principal) {
+		resultService.skipOnboarding(principal.userId());
+		return ApiResponse.ok();
+	}
+
+	public record SubmitRequest(@NotNull MibtMode mode,
+		@NotBlank String questionVersion, @NotEmpty List<@Valid AnswerRequest> answers) {
+	}
+
+	public record AnswerRequest(@NotBlank String questionId, @NotBlank String optionId) {
+	}
+
+	public record ResultResponse(Long id, MibtMode mode, String resultType, List<String> tiedTypes,
+		String questionVersion, String scoringVersion, java.time.LocalDateTime completedAt) {
+		static ResultResponse from(MibtResult result) {
+			return new ResultResponse(result.getId(), result.getMode(), result.getResultType(),
+				List.of(result.getTiedTypes().split(",")), result.getQuestionVersion(),
+				result.getScoringVersion(), result.getCompletedAt());
+		}
 	}
 
 	public record QuestionSetResponse(MibtMode mode, String version, int totalCount,
