@@ -18,6 +18,10 @@ naisa:
   storage:
     # 업로드한 파일을 두는 서버 디렉터리. 컨테이너에서는 볼륨을 연결한다.
     local-dir: ${FILE_STORAGE_DIR:data/files}
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:14d}
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
 
 mybatis:
   configuration:
@@ -39,9 +43,3 @@ server:
         http-only: true
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}
-
-naisa:
-  auth:
-    jwt-secret: ${JWT_SECRET:}
-    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:14d}
-    cookie-secure: ${AUTH_COOKIE_SECURE:false}
