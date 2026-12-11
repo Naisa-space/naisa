@@ -33,20 +33,24 @@ public class UserController {
 	@GetMapping
 	public ApiResponse<UserResponse> getMe(@AuthenticationPrincipal NaisaOAuth2User principal) {
 		AppUser user = userService.getUser(principal.userId());
-		MibtResult latest = user.getLatestMibtResultId() == null ? null : mibtResultService.getLatest(principal.userId());
-		return ApiResponse.ok(UserResponse.from(user, latest));
+		return ApiResponse.ok(toResponse(user));
 	}
 
 	@PutMapping
 	public ApiResponse<UserResponse> updateMe(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody UpdateUserRequest request) {
-		return ApiResponse.ok(UserResponse.from(userService.updateProfile(principal.userId(), request.displayName()), null));
+		return ApiResponse.ok(toResponse(userService.updateProfile(principal.userId(), request.displayName())));
 	}
 
 	@PostMapping("/signup")
 	public ApiResponse<UserResponse> completeSignup(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody UpdateUserRequest request) {
-		return ApiResponse.ok(UserResponse.from(userService.completeSignup(principal.userId(), request.displayName()), null));
+		return ApiResponse.ok(toResponse(userService.completeSignup(principal.userId(), request.displayName())));
+	}
+
+	private UserResponse toResponse(AppUser user) {
+		MibtResult latest = user.getLatestMibtResultId() == null ? null : mibtResultService.getLatest(user.getId());
+		return UserResponse.from(user, latest);
 	}
 
 	public record UpdateUserRequest(

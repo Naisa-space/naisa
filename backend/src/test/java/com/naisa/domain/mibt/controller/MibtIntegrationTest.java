@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
 
 import com.naisa.domain.mibt.domain.MibtCatalog;
 import com.naisa.domain.mibt.domain.MibtMode;
@@ -93,6 +96,18 @@ class MibtIntegrationTest {
 		assertThatThrownBy(() -> resultService.getOwned(other.getId(), resultId))
 			.isInstanceOf(BusinessException.class)
 			.hasMessageContaining("권한");
+	}
+
+	@Test
+	void profileUpdateKeepsLatestMibtSummary() throws Exception {
+		Long resultId = resultService.submit(user.getId(), MibtMode.QUICK, "quick-v1", answers(0))
+			.result().getId();
+		mockMvc.perform(put("/api/users/me").with(oauth2Login().oauth2User(principal(user))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"바뀐 이름\"}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.latestMibtResult.id").value(resultId))
+			.andExpect(jsonPath("$.data.latestMibtResult.type").isNotEmpty());
 	}
 
 	private AppUser completedUser(String name) {
