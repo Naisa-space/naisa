@@ -9,9 +9,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +43,7 @@ import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.workspace.domain.EditOperation;
+import com.naisa.domain.workspace.domain.LayoutVersion;
 import com.naisa.domain.workspace.service.VersionService;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 import com.naisa.global.security.NaisaOAuth2User;
@@ -218,6 +225,32 @@ class VersionIntegrationTest {
 		JsonNode saved = data(save(owner, fresh, "{\"name\":\"빈 안\"}").andExpect(status().isOk()));
 		assertThat(saved.get("throughSeq").asLong()).isZero();
 		assertThat(saved.get("pageCount").asInt()).isEqualTo(1);
+	}
+
+	/** 동시에 저장해도 번호가 겹쳐 고유 키 오류로 실패하지 않는다. H2는 READ COMMITTED라 MySQL 스냅샷 문제는 재현하지 않는다. */
+	@Test
+	void numbersConcurrentSavesWithoutGaps() throws Exception {
+		int threads = 8;
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService pool = Executors.newFixedThreadPool(threads);
+		try {
+			List<Future<LayoutVersion>> results = new ArrayList<>();
+			for (int index = 0; index < threads; index++) {
+				String name = "동시 안 " + index;
+				results.add(pool.submit(() -> {
+					start.await();
+					return versionService.save(projectId, owner.getId(), name);
+				}));
+			}
+			start.countDown();
+			List<Integer> numbers = new ArrayList<>();
+			for (Future<LayoutVersion> result : results) {
+				numbers.add(result.get(30, TimeUnit.SECONDS).versionNo());
+			}
+			assertThat(numbers).containsExactlyInAnyOrder(1, 2, 3, 4, 5, 6, 7, 8);
+		} finally {
+			pool.shutdownNow();
+		}
 	}
 
 	private void renamePage(String name) {

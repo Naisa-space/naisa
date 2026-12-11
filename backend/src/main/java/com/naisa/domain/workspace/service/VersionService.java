@@ -6,6 +6,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
@@ -60,8 +61,11 @@ public class VersionService {
 	/**
 	 * 지금 배치를 버전으로 남긴다. 편집자와 소유자만 쓴다.
 	 * 이름이 없으면 자동 버전이고, 마지막 버전 뒤로 바뀐 것이 없으면 새로 만들지 않고 마지막 버전을 돌려준다.
+	 * 권한을 먼저 확인한 뒤에 문서를 잠근다. MySQL 기본(REPEATABLE READ)이면 잠금을 기다린 뒤에도
+	 * 첫 조회 때의 스냅샷으로 마지막 번호를 읽어, 동시에 저장한 두 요청이 같은 번호를 넣는다.
+	 * 그래서 커밋된 최신 값을 읽도록 READ COMMITTED로 연다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public LayoutVersion save(Long projectId, Long userId, String name) {
 		ProjectRole role = projectService.getProject(projectId, userId).role();
 		if (role == ProjectRole.VIEWER) {
