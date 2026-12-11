@@ -195,10 +195,14 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
           recordRegularly()
           if (uploaded) {
             uploaded = false
-            if (!rejected.value) onUploaded?.()
+            onUploaded?.()
           }
         },
-        rejected: () => (rejected.value = true),
+        rejected() {
+          rejected.value = true
+          // 올린 페이지가 거절됐을 수 있다. 경고를 닫은 뒤 다른 편집이 저장돼도 옮기기를 마치지 않는다.
+          uploaded = false
+        },
       })
       session = current
     })

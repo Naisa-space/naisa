@@ -148,6 +148,30 @@ export function createSyncSession(
     })
   }
 
+  /** 서버 상태가 내 편집의 값과 다른 속성. 내 편집 뒤에 다른 사람이 바꾼 것이다. */
+  function laterChanges(operations: readonly EditOperation[]): EditOperation[] {
+    return operations.flatMap((operation): EditOperation[] => {
+      if (operation.type !== 'set') return []
+      const page = confirmed.find(({ id }) => id === operation.pageId)
+      const item = (
+        operation.target === 'page'
+          ? page
+          : page?.[operation.target === 'room' ? 'rooms' : 'furniture'].find(
+              ({ id }) => id === operation.id,
+            )
+      ) as Record<string, unknown> | undefined
+      if (!item) return []
+      const value = Object.fromEntries(
+        Object.keys(operation.value)
+          .filter(
+            (key) => JSON.stringify(item[key] ?? null) !== JSON.stringify(operation.value[key]),
+          )
+          .map((key) => [key, item[key] ?? null]),
+      )
+      return Object.keys(value).length ? [{ ...operation, value }] : []
+    })
+  }
+
   function receive(message: ServerMessage) {
     switch (message.type) {
       case 'init': {
@@ -189,13 +213,17 @@ export function createSyncSession(
         else handlers.remote(message.operations)
         break
       }
-      case 'ack':
-        // 다시 연결할 때 받은 상태에 이미 들어 있다.
-        if (settle(message.eventId)) {
-          show()
-          handlers.pending(hasPending())
-        }
+      case 'ack': {
+        // 다시 보낸 편집이 이미 저장돼 있었다. 다시 연결할 때 받은 상태에 들어 있다.
+        const event = sent.find(({ eventId }) => eventId === message.eventId)
+        if (!event || !settle(message.eventId)) break
+        show()
+        // 다시 연결할 때는 이 편집이 건드린 속성을 다른 사람의 변경에서 뺐다.
+        // 저장된 뒤에 다른 사람이 바꾼 값이 남아 있으면 이제 알린다.
+        handlers.remote(laterChanges(event.operations))
+        handlers.pending(hasPending())
         break
+      }
       case 'reject':
         if (sent.some(({ eventId }) => eventId === message.eventId)) {
           // 기다리던 편집이 거절된 편집에 기댈 수 있어(복원 중 페이지 넣기와 지우기 등) 함께 버린다.

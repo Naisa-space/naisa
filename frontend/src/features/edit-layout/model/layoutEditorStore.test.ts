@@ -473,6 +473,28 @@ describe('함께 편집', () => {
     expect(uploaded).toHaveBeenCalledOnce()
   })
 
+  it('올린 페이지가 거절되면 경고를 닫고 다른 편집이 저장돼도 옮기기를 마치지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    const uploaded = vi.fn()
+    const opened = editor.openShared(project, [home], uploaded)
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role: 'OWNER',
+      pages: [createPage('페이지 1')],
+    })
+    await opened
+    const [upload] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ type: 'reject', eventId: upload!.eventId, message: '' })
+    editor.rejected = false
+    editor.setWallpaper('sky')
+    await vi.advanceTimersByTimeAsync(100)
+    confirmMine(1)
+    expect(editor.saveState).toBe('saved')
+    expect(uploaded).not.toHaveBeenCalled()
+  })
+
   it('처음 연결이 안 되면 편집을 막은 채 화면을 연다', async () => {
     const editor = useLayoutEditorStore()
     const opened = editor.openShared(project)

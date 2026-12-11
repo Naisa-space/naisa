@@ -221,6 +221,33 @@ describe('공동 편집', () => {
     expect(server.pages[0]!.wallpaper).toBe('sky')
   })
 
+  it('다시 보낸 편집이 이미 저장돼 있었으면 그 뒤 다른 사람이 바꾼 값을 알린다', async () => {
+    const server = createServer([createPage('페이지 1')])
+    const a = join(server)
+    await settle()
+    a.edit((page) => ({ ...page, wallpaper: 'sand' }))
+    await settle()
+    // 서버에 저장됐지만 답만 잃는다.
+    server.mute = true
+    a.edit((page) => ({ ...page, wallpaper: 'sky' }))
+    await vi.advanceTimersByTimeAsync(200)
+    server.mute = false
+    const b = join(server)
+    await vi.advanceTimersByTimeAsync(100)
+    server.mute = true
+    b.edit((page) => ({ ...page, wallpaper: 'blush' }))
+    await vi.advanceTimersByTimeAsync(200)
+    server.mute = false
+    a.remote.length = 0
+    server.dropAll()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(server.pages[0]!.wallpaper).toBe('blush')
+    expect(a.pages).toEqual(server.pages)
+    expect(a.remote).toEqual([
+      { type: 'set', target: 'page', pageId: server.pages[0]!.id, value: { wallpaper: 'blush' } },
+    ])
+  })
+
   it('서버가 받지 않은 편집은 되돌리고 알린다', async () => {
     const server = createServer([createPage('페이지 1')])
     const a = join(server)
