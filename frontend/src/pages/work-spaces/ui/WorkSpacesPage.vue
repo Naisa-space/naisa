@@ -99,13 +99,19 @@ async function removeLocal() {
       <span class="text-gray700-psm">{{ projects.page + 1 }} / {{ projects.totalPages }}</span>
       <UiButton variant="outline" :disabled="projects.page + 1 >= projects.totalPages" @click="projects.load(projects.page + 1)">다음</UiButton>
     </nav>
-    <section v-if="localWorkspaces.length" aria-labelledby="local-title" class="mt-10">
+    <section v-if="localWorkspaces.length || library.status === 'error'" aria-labelledby="local-title" class="mt-10">
       <h2 id="local-title" class="text-black-h2">이 브라우저에만 저장된 작업</h2>
       <p class="mt-2 text-gray700-sub">
         열어서 <strong>함께 작업</strong>을 누르면 서버 프로젝트로 옮겨 다른 기기와 사람과 이어서 할
         수 있어요.
       </p>
-      <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <UiAlert v-if="library.status === 'error'" variant="danger" class="mt-4">
+        이 브라우저에 저장된 작업을 불러오지 못했어요.
+        <template #action>
+          <UiButton size="sm" variant="dangerline" @click="library.load()">다시 시도</UiButton>
+        </template>
+      </UiAlert>
+      <ul v-if="localWorkspaces.length" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <li
           v-for="workspace in localWorkspaces"
           :key="workspace.id"

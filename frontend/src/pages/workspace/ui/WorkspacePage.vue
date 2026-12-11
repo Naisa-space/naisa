@@ -42,6 +42,8 @@ const panelOpen = ref(true)
 const registering = ref(false)
 const sharing = ref(false)
 const moveFailed = ref(false)
+/** 같은 요청으로 이미 만들어진 서버 프로젝트에 배치가 있어 옮기지 않았을 때 */
+const moveSkipped = ref(false)
 /** 프로젝트를 만들 때 고른 평면도. 처음 열 때 등록 창에 넣는다. */
 const initialFloorPlan = ref<File>()
 const state = ref<'loading' | 'ready' | 'missing' | 'forbidden' | 'error'>('loading')
@@ -50,7 +52,6 @@ const loginLink = computed(() => ({ path: '/login', query: { next: `/work-spaces
 /** 다른 작업을 열거나 화면을 떠나면 바뀐다. 늦게 온 응답이 지금 작업을 바꾸지 않게 한다. */
 let visit = 0
 let unmounted = false
-let stopMove: (() => void) | undefined
 
 async function open() {
   const current = ++visit
@@ -120,6 +121,7 @@ async function moveToServer(shared: SharedWorkspace) {
   const pageId = editor.page?.id
   const left = () => unmounted || editor.workspace?.id !== source.id
   moveFailed.value = false
+  moveSkipped.value = false
   // 옮기는 동안 고친 내용이 빠지지 않도록 다 옮길 때까지 편집을 막는다.
   editor.locked = true
   try {
@@ -132,27 +134,22 @@ async function moveToServer(shared: SharedWorkspace) {
     return
   }
   if (left()) return
-  const opened = await editor.openShared(shared, source.pages)
+  // 올린 페이지가 서버에 저장됐다는 답을 받은 뒤에만 원본을 지운다. 그 전에 떠나면 원본을 남긴다.
+  const opened = await editor.openShared(shared, source.pages, () => void library.remove(source.id))
   if (editor.shared?.id !== shared.id) return
   if (!opened) {
     editor.open(source)
     moveFailed.value = true
     return
   }
+  // 서버의 배치를 덮지 않는다. 이 브라우저의 작업으로 돌아가 원본을 그대로 둔다.
+  if (editor.uploadSkipped === shared.id) {
+    editor.open(source)
+    openPage(pageId)
+    moveSkipped.value = true
+    return
+  }
   openPage(pageId)
-  // 올린 페이지가 서버에 저장됐다는 답을 받은 뒤에만 원본을 지운다.
-  const finish = () => !editor.rejected && void library.remove(source.id)
-  stopMove?.()
-  if (editor.migrated === shared.id) finish()
-  else
-    stopMove = watch(
-      () => editor.migrated === shared.id,
-      (done) => {
-        if (!done) return
-        stopMove?.()
-        finish()
-      },
-    )
   await router.replace({ path: `/work-spaces/${shared.id}`, query: { page: pageId } })
 }
 watch(() => id, open, { immediate: true })
@@ -219,7 +216,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   visit++
   unmounted = true
-  stopMove?.()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('pagehide', flush)
   window.removeEventListener('beforeunload', warnUnsent)
@@ -233,6 +229,12 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="state === 'ready'" class="flex h-dvh flex-col overflow-hidden">
     <WorkspaceHeader @share="sharing = true" />
+    <UiAlert v-if="moveSkipped" variant="danger" class="rounded-none">
+      서버 프로젝트에 이미 다른 배치가 있어 옮기지 않았어요. 작업은 이 브라우저에 그대로 있어요.
+      <template #action>
+        <UiButton size="sm" variant="dangerline" @click="moveSkipped = false">닫기</UiButton>
+      </template>
+    </UiAlert>
     <UiAlert v-if="moveFailed" variant="danger" class="rounded-none">
       서버로 옮기지 못했어요. 작업은 이 브라우저에 그대로 있어요.
       <template #action>

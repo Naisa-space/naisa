@@ -140,7 +140,7 @@
     ]
   },
   {
-    "name": "지정한 항목 뒤, 맨 앞, 앞 항목이 없으면 맨 뒤에 넣는다",
+    "name": "지정한 항목 뒤, 맨 앞, 앞 항목이 없거나 빈 문자열이면 맨 뒤에 넣는다",
     "pages": [
       {
         "id": "a",
@@ -195,6 +195,19 @@
           "rooms": [],
           "furniture": []
         }
+      },
+      {
+        "type": "insert",
+        "target": "page",
+        "pageId": "f",
+        "after": "",
+        "value": {
+          "id": "f",
+          "name": "페이지 f",
+          "wallpaper": "ivory",
+          "rooms": [],
+          "furniture": []
+        }
       }
     ],
     "expected": [
@@ -229,6 +242,13 @@
       {
         "id": "e",
         "name": "페이지 e",
+        "wallpaper": "ivory",
+        "rooms": [],
+        "furniture": []
+      },
+      {
+        "id": "f",
+        "name": "페이지 f",
         "wallpaper": "ivory",
         "rooms": [],
         "furniture": []

@@ -232,6 +232,37 @@ describe('공동 편집', () => {
     expect(a.pending).toBe(false)
   })
 
+  it('거절된 편집 뒤에 기다리던 편집은 그 편집에 기댈 수 있어 보내지 않는다', async () => {
+    const server = createServer([createPage('페이지 1')])
+    const a = join(server)
+    await settle()
+    a.edit((page) => ({ ...page, name: '잘못된 값' }))
+    a.edit((page) => ({ ...page, wallpaper: 'sky' }))
+    await settle()
+    expect(server.pages[0]!.wallpaper).toBe('ivory')
+    expect(a.pages).toEqual(server.pages)
+    expect(a.rejected).toBe(1)
+    expect(a.pending).toBe(false)
+  })
+
+  it('서버가 편집 ID를 잊을 만큼 오래 답을 못 받은 편집은 다시 보내지 않고 되돌린다', async () => {
+    const server = createServer([createPage('페이지 1')])
+    const a = join(server)
+    await settle()
+    a.edit((page) => ({ ...page, name: '오래된 편집' }))
+    server.up = false
+    server.dropAll()
+    await settle()
+    vi.setSystemTime(Date.now() + 8 * 24 * 60 * 60 * 1000)
+    server.up = true
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(a.states.at(-1)).toBe('online')
+    expect(server.pages[0]!.name).toBe('페이지 1')
+    expect(a.pages).toEqual(server.pages)
+    expect(a.rejected).toBe(1)
+    expect(a.pending).toBe(false)
+  })
+
   it('권한이 없어지면 다시 연결하지 않는다', async () => {
     const server = createServer([createPage('페이지 1')])
     const a = join(server)

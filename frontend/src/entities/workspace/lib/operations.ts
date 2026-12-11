@@ -30,8 +30,10 @@ function applyToList<T extends Item>(
   if (operation.type === 'insert') {
     const value = operation.value as unknown as T
     if (items.some((item) => item.id === value.id)) return items
-    const after = items.findIndex((item) => item.id === operation.after)
-    const index = operation.after && after < 0 ? items.length : after + 1
+    // 앵커가 없으면 맨 앞, 찾을 수 없으면(빈 문자열 포함) 맨 뒤에 넣는다. 서버와 같은 규칙이다.
+    const after =
+      operation.after == null ? -1 : items.findIndex((item) => item.id === operation.after)
+    const index = operation.after != null && after < 0 ? items.length : after + 1
     return [...items.slice(0, index), value, ...items.slice(index)]
   }
   if (!items.some((item) => item.id === id)) return items
@@ -74,11 +76,16 @@ function changedValues(before: object, after: object, skip: readonly string[]) {
   )
 }
 
+/**
+ * 편집이 길어 여러 번에 나눠 보내도 중간 상태가 서버 제한(페이지 수·크기)을 넘지 않게 지우기를 먼저 한다.
+ * @param keepOne 페이지처럼 0개가 될 수 없는 목록. 모두 바꿀 때는 하나를 넣은 뒤에 마지막을 지운다.
+ */
 function diffList<T extends Item>(
   before: readonly T[],
   after: readonly T[],
   target: (item: T) => Target,
   skip: readonly string[],
+  keepOne = false,
 ): EditOperation[] {
   if (before === after) return []
   const previous = new Map(before.map((item) => [item.id, item]))
@@ -93,9 +100,19 @@ function diffList<T extends Item>(
     const value = changedValues(from, item, skip)
     return Object.keys(value).length ? [{ type: 'set', ...target(item), value }] : []
   })
-  // 모두 바꿔도 페이지가 0개가 되는 순간이 없도록 지우기는 마지막에 한다.
-  const removed = before.filter(({ id }) => !kept.has(id))
-  return [...changes, ...removed.map((item) => ({ type: 'remove' as const, ...target(item) }))]
+  const removes = before
+    .filter(({ id }) => !kept.has(id))
+    .map((item): EditOperation => ({ type: 'remove', ...target(item) }))
+  const replacesAll = before.length > 0 && removes.length === before.length
+  if (!keepOne || !replacesAll) return [...removes, ...changes]
+  const first = changes.findIndex(({ type }) => type === 'insert')
+  if (first < 0) return [...changes, ...removes]
+  return [
+    ...removes.slice(0, -1),
+    ...changes.slice(0, first + 1),
+    removes.at(-1)!,
+    ...changes.slice(first + 1),
+  ]
 }
 
 /** before를 after로 바꾸는 편집. 이미 있던 항목끼리의 순서 변경은 다루지 않는다. */
@@ -113,11 +130,13 @@ export function diffPages(before: readonly Page[], after: readonly Page[]): Edit
       ),
     )
   })
-  const pages = diffList(before, after, ({ id }) => ({ target: 'page', pageId: id }), [
-    'id',
-    'rooms',
-    'furniture',
-  ])
+  const pages = diffList(
+    before,
+    after,
+    ({ id }) => ({ target: 'page', pageId: id }),
+    ['id', 'rooms', 'furniture'],
+    true,
+  )
   return [...items, ...pages]
 }
 

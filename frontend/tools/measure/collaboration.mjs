@@ -2,11 +2,15 @@
 // 사용법: node tools/measure/collaboration.mjs <화면 주소> <backend 주소> [반복 횟수]
 // backend는 사용자 1, 2가 있는 시험용 서버여야 한다. 실행 방법은 docs/measurements/26-workspace-collaboration.md에 있다.
 import { chromium } from 'playwright'
+// Node.js 내장 WebSocket은 버전에 따라 쿠키·Origin 헤더를 보내지 않아 ws를 쓴다.
+import WebSocket from 'ws'
 
 const [url, backend, rounds = '50'] = process.argv.slice(2)
 const CONNECTIONS = [2, 10, 30]
 const EDIT_INTERVAL = 200
 const EDITS_PER_CONNECTION = 50
+/** 이 시간 안에 화면에 반영되지 않으면 측정을 멈춘다. 권한이 바뀌었거나 연결이 끊긴 경우다. */
+const SHOW_TIMEOUT = 10_000
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const bytes = (value) =>
@@ -58,6 +62,8 @@ await editor.waitForURL(SHARED_URL)
 const id = editor.url().match(SHARED_URL)[1]
 await button(editor, '예시 평면도로 시작하기').click()
 await editor.request.get(`${backend}/test/projects/${id}/members/2/EDITOR`)
+// 예시 배치가 저장된 뒤에 열어야 받는 전체 상태에 가구가 들어 있다.
+await editor.getByText('서버에 저장됨').waitFor()
 
 const frames = []
 viewer.on('websocket', (socket) =>
@@ -66,34 +72,43 @@ viewer.on('websocket', (socket) =>
 await viewer.goto(`${url}/work-spaces/${id}`)
 const swatch = '[aria-current=page] [title^="벽지"]'
 await viewer.locator(swatch).waitFor()
-await editor.getByText('서버에 저장됨').waitFor()
 
 const steps = { clickToSend: [], sendToReceive: [], receiveToShow: [], total: [] }
-for (let index = 0; index < Number(rounds); index += 1) {
-  const name = index % 2 ? '샌드' : '스카이'
-  const shown = viewer.evaluate(
-    ([selector, title]) =>
-      new Promise((resolve) => {
-        const check = () => {
-          if (document.querySelector(selector)?.getAttribute('title') !== title) return
-          observer.disconnect()
-          resolve(performance.timeOrigin + performance.now())
-        }
-        const observer = new MutationObserver(check)
-        observer.observe(document.body, { subtree: true, childList: true, attributes: true })
-      }),
-    [swatch, `벽지 ${name}`],
-  )
-  await viewer.evaluate(() => undefined)
-  await button(editor, name).click()
-  const shownAt = await shown
-  const { clicked, sent } = await editor.evaluate(() => window.marks)
-  const { received } = await viewer.evaluate(() => window.marks)
-  steps.clickToSend.push(sent - clicked)
-  steps.sendToReceive.push(received - sent)
-  steps.receiveToShow.push(shownAt - received)
-  steps.total.push(shownAt - clicked)
-  await sleep(200)
+try {
+  for (let index = 0; index < Number(rounds); index += 1) {
+    const name = index % 2 ? '샌드' : '스카이'
+    const shown = viewer.evaluate(
+      ([selector, title, timeout]) =>
+        new Promise((resolve, reject) => {
+          const stop = setTimeout(() => {
+            observer.disconnect()
+            reject(new Error(`${timeout}ms 안에 화면에 반영되지 않음`))
+          }, timeout)
+          const check = () => {
+            if (document.querySelector(selector)?.getAttribute('title') !== title) return
+            clearTimeout(stop)
+            observer.disconnect()
+            resolve(performance.timeOrigin + performance.now())
+          }
+          const observer = new MutationObserver(check)
+          observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+        }),
+      [swatch, `벽지 ${name}`, SHOW_TIMEOUT],
+    )
+    await viewer.evaluate(() => undefined)
+    await button(editor, name).click()
+    const shownAt = await shown
+    const { clicked, sent } = await editor.evaluate(() => window.marks)
+    const { received } = await viewer.evaluate(() => window.marks)
+    steps.clickToSend.push(sent - clicked)
+    steps.sendToReceive.push(received - sent)
+    steps.receiveToShow.push(shownAt - received)
+    steps.total.push(shownAt - clicked)
+    await sleep(200)
+  }
+} catch (error) {
+  await browser.close()
+  throw error
 }
 const init = frames.find(({ type }) => type === 'init')
 const edits = frames.filter(({ type }) => type === 'edit')
@@ -115,7 +130,11 @@ const socketUrl = `${url.replace(/^http/, 'ws')}/api/workspaces/${id}/socket`
 /** 받은 편집을 순서대로 반영해 가구의 위치를 들고 있는 연결 */
 function connect(onEdit) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(socketUrl, { headers: { cookie, origin: url } })
+    // 처음 기록(Node.js 내장 WebSocket)처럼 압축하지 않는다. 30개 연결의 압축을 한 프로세스가 맡으면 측정 쪽이 느려진다.
+    const socket = new WebSocket(socketUrl, {
+      headers: { cookie, origin: url },
+      perMessageDeflate: false,
+    })
     const client = { socket, received: 0, positions: new Map(), closed: false }
     socket.onerror = () => reject(new Error('연결 실패'))
     socket.onclose = ({ code }) => {

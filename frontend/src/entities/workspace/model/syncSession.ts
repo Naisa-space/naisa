@@ -40,6 +40,11 @@ const RETRY_DELAYS = [500, 1_000, 2_000, 4_000, 8_000]
 const CLOSE_LOGGED_OUT = 1008
 const CLOSE_ACCESS_LOST = 4403
 const CLOSE_UNREADABLE = [1007, 1009]
+/**
+ * 서버는 편집 ID를 30일 동안 기억해 같은 편집을 두 번 반영하지 않는다.
+ * 그보다 넉넉히 짧은 기간이 지나도록 답을 못 받은 편집은 다시 보내지 않고 되돌린다.
+ */
+const RESEND_LIMIT = 7 * 24 * 60 * 60 * 1000
 
 /** 오류로 봐서 다시 연결해도 되는지 확인한다. */
 async function checkAccess(workspaceId: string): Promise<'retry' | 'login' | 'denied'> {
@@ -71,6 +76,8 @@ export function createSyncSession(
   let queue: EditOperation[] = []
   /** 보냈지만 확인받지 못한 편집. 다시 연결하면 같은 ID로 다시 보내 한 번만 반영된다. */
   let sent: EditEvent[] = []
+  /** 편집마다 처음 보낸 시각. 컴퓨터가 잠든 시간도 세도록 Date.now()를 쓴다. */
+  const sentAt = new Map<string, number>()
   let lastSentAt = -SEND_INTERVAL
   let failures = 0
   let sendTimer: ReturnType<typeof setTimeout> | undefined
@@ -98,6 +105,7 @@ export function createSyncSession(
       const event = { eventId: crypto.randomUUID(), operations: queue.slice(0, count) }
       queue = queue.slice(count)
       sent.push(event)
+      sentAt.set(event.eventId, Date.now())
       lastSentAt = performance.now()
       socket?.send({ type: 'edit', ...event })
     }
@@ -108,6 +116,7 @@ export function createSyncSession(
     const before = sent.length
     sent = sent.filter((event) => event.eventId !== eventId)
     if (sent.length === before) return false
+    sentAt.delete(eventId)
     sendQueue()
     return true
   }
@@ -142,6 +151,16 @@ export function createSyncSession(
   function receive(message: ServerMessage) {
     switch (message.type) {
       case 'init': {
+        // 보기 전용이 됐거나 너무 오래 답을 못 받은 편집은 다시 보내지 않는다.
+        const expired = sent.some(
+          ({ eventId }) => Date.now() - (sentAt.get(eventId) ?? Date.now()) > RESEND_LIMIT,
+        )
+        const dropped = hasPending() && (message.role === 'VIEWER' || expired)
+        if (dropped) {
+          sent = []
+          queue = []
+          sentAt.clear()
+        }
         // 끊긴 동안 다른 사람이 바꾼 내용
         const missed = confirmed.length ? othersChanges(diffPages(confirmed, message.pages)) : []
         confirmed = message.pages
@@ -149,11 +168,6 @@ export function createSyncSession(
         online = true
         failures = 0
         handlers.role(message.role)
-        const dropped = message.role === 'VIEWER' && hasPending()
-        if (dropped) {
-          sent = []
-          queue = []
-        }
         show()
         if (dropped) {
           handlers.rejected()
@@ -183,7 +197,10 @@ export function createSyncSession(
         }
         break
       case 'reject':
-        if (settle(message.eventId)) {
+        if (sent.some(({ eventId }) => eventId === message.eventId)) {
+          // 기다리던 편집이 거절된 편집에 기댈 수 있어(복원 중 페이지 넣기와 지우기 등) 함께 버린다.
+          queue = []
+          settle(message.eventId)
           show()
           handlers.rejected()
           handlers.pending(hasPending())
@@ -208,6 +225,7 @@ export function createSyncSession(
     if (code === CLOSE_LOGGED_OUT) return stop('login')
     if (CLOSE_UNREADABLE.includes(code) && sent.length) {
       sent = []
+      sentAt.clear()
       show()
       handlers.rejected()
       handlers.pending(hasPending())

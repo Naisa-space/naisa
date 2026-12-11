@@ -239,6 +239,7 @@ describe('버전 기록', () => {
     editor.showVersion(undefined)
     expect(editor.page).toMatchObject({ wallpaper: 'blush', furniture: [{ kind: 'sofa' }] })
 
+    editor.showVersion(versions.items[0])
     await editor.restoreVersion(versions.items[0]!)
     expect(editor.preview).toBeUndefined()
     expect(editor.page).toMatchObject({ wallpaper: 'ivory', furniture: [] })
@@ -246,6 +247,22 @@ describe('버전 기록', () => {
     expect(versions.items[0]).toMatchObject({ name: '', pages: [{ wallpaper: 'blush' }] })
     editor.undo()
     expect(editor.page?.wallpaper).toBe('blush')
+  })
+
+  it('복원을 기다리는 동안 미리보기를 닫고 새로 편집하면 복원하지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    const versions = useVersionStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    await editor.saveVersion('처음')
+    editor.setWallpaper('blush')
+
+    editor.showVersion(versions.items[0])
+    const restoring = editor.restoreVersion(versions.items[0]!)
+    editor.showVersion(undefined)
+    editor.setWallpaper('sky')
+    await restoring
+    expect(editor.page?.wallpaper).toBe('sky')
   })
 
   it('저장된 작업을 다시 열어 고치면 고치기 전 상태를 한 번만 남긴다', async () => {
@@ -441,7 +458,8 @@ describe('함께 편집', () => {
 
   it('올린 페이지가 저장됐다는 답을 받은 뒤에만 옮기기를 마친다', async () => {
     const editor = useLayoutEditorStore()
-    const opened = editor.openShared(project, [home])
+    const uploaded = vi.fn()
+    const opened = editor.openShared(project, [home], uploaded)
     socket.handlers!.message({
       type: 'init',
       connectionId: 'me',
@@ -450,11 +468,9 @@ describe('함께 편집', () => {
       pages: [createPage('페이지 1')],
     })
     await opened
-    expect(editor.migrated).toBeUndefined()
+    expect(uploaded).not.toHaveBeenCalled()
     confirmMine(1)
-    expect(editor.migrated).toBe(project.id)
-    editor.leave()
-    expect(editor.migrated).toBeUndefined()
+    expect(uploaded).toHaveBeenCalledOnce()
   })
 
   it('처음 연결이 안 되면 편집을 막은 채 화면을 연다', async () => {
@@ -469,20 +485,23 @@ describe('함께 편집', () => {
   it('함께 편집할 때 순서만 바꾼 변경은 화면에도 반영하지 않는다', async () => {
     const editor = await join()
     const before = editor.furniture.map(({ id }) => id)
-    editor.restoreVersion({
+    const version = {
       id: 'v1',
       workspaceId: '7',
       name: '',
       createdAt: '',
       pages: [{ ...home, furniture: [...home.furniture].reverse() }],
-    } as never)
+    } as never
+    editor.showVersion(version)
+    void editor.restoreVersion(version)
     await vi.advanceTimersByTimeAsync(100)
     expect(editor.furniture.map(({ id }) => id)).toEqual(before)
   })
 
   it('서버에 이미 배치가 있으면 이 브라우저의 페이지로 덮지 않는다', async () => {
     const editor = useLayoutEditorStore()
-    const opened = editor.openShared(project, [createPage('페이지 1')])
+    const uploaded = vi.fn()
+    const opened = editor.openShared(project, [createPage('페이지 1')], uploaded)
     socket.handlers!.message({
       type: 'init',
       connectionId: 'me',
@@ -494,6 +513,8 @@ describe('함께 편집', () => {
     await vi.advanceTimersByTimeAsync(100)
     expect(editor.pages).toEqual([home])
     expect(socket.sent.filter((message) => message.type === 'edit')).toEqual([])
+    expect(editor.uploadSkipped).toBe(project.id)
+    expect(uploaded).not.toHaveBeenCalled()
   })
 
   it('이 브라우저의 페이지를 서버로 옮긴다', async () => {

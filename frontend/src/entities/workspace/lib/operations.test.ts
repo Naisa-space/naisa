@@ -37,6 +37,30 @@ describe('편집 만들기', () => {
     expect(applyOperations(before, diffPages(before, after))).toEqual(after)
   })
 
+  it('편집을 하나씩 나눠 적용해도 페이지가 0개가 되거나 50개를 넘지 않는다', () => {
+    const before = Array.from({ length: 50 }, (_, i) => createPage(`${i}`))
+    const cases = [
+      [createPage('새 1'), createPage('새 2')],
+      Array.from({ length: 50 }, (_, i) => createPage(`새 ${i}`)),
+      [before[3]!, createPage('새')],
+    ]
+    for (const after of cases) {
+      let current = before
+      for (const operation of diffPages(before, after)) {
+        current = applyOperations(current, [operation])
+        expect(current.length).toBeGreaterThan(0)
+        expect(current.length).toBeLessThanOrEqual(50)
+      }
+      expect(current).toEqual(after)
+    }
+  })
+
+  it('가구를 모두 바꿀 때는 먼저 지워 한 페이지가 커지지 않게 한다', () => {
+    const after = { ...home, furniture: createPage('새', createSamplePlan()).furniture }
+    const types = diffPages([home], [after]).map(({ type }) => type)
+    expect(types.lastIndexOf('remove')).toBeLessThan(types.indexOf('insert'))
+  })
+
   it('추가·변경·삭제를 어떻게 섞어도 되돌리면 처음과 같다', () => {
     let seed = 7
     const random = (max: number) => (seed = (seed * 48271) % 2147483647) % max
