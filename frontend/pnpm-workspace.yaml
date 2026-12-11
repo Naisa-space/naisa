@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# pnpm 10은 허용한 패키지의 설치 스크립트만 실행한다. npm에서 실행되던 것만 허용한다.
+onlyBuiltDependencies:
+  - esbuild

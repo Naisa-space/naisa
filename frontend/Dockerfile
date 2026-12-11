@@ -2,18 +2,22 @@ FROM node:24.15.0-alpine AS build
 
 WORKDIR /app
 
-COPY package.json package-lock.json ./
+# package.json의 packageManager에 적힌 pnpm 버전을 corepack으로 쓴다.
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable pnpm
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/ui/package.json ./packages/ui/
-RUN npm ci
+RUN pnpm install --frozen-lockfile
 
 COPY . .
 
 ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
-RUN npm run lint:check \
-    && npm run type-check \
-    && npm run build-only
+RUN pnpm run lint:check \
+    && pnpm run type-check \
+    && pnpm run build-only
 
 FROM nginx:1.29-alpine AS runtime
 

@@ -51,7 +51,7 @@
 - 반복되는 모양은 준비된 클래스로 쓴다. 예: `btn btn-md btn-evergreen-primary`, `text-black-h1`, `card-white-base`, `input-white-base`.
 - 동작이나 상태가 있는 요소는 `UiButton`, `UiModal`, `UiTextField` 같은 컴포넌트를 쓴다.
 - 공통 컴포넌트를 추가·변경하면 같은 폴더의 `*.stories.ts`에 상태와 동작을 함께 적는다. 스토리는 테스트로 실행되며 접근성 위반도 실패로 처리한다.
-- 장식용 3D 이미지는 `frontend/tools/assets`의 모델을 고치고 `npm run assets`로 다시 만든다.
+- 장식용 3D 이미지는 `frontend/tools/assets`의 모델을 고치고 `pnpm assets`로 다시 만든다.
 
 ## 5. Backend: 도메인 기반 계층형
 
@@ -90,14 +90,14 @@ API 명세 원문은 현재 비어 있으므로 실제 API를 만들기 전에 [
 저장소 루트에서 실행한다. 로컬과 CI 모두 같은 스크립트를 사용한다.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1  # npm ci, lint, typecheck, test, build, Storybook build
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-frontend.ps1  # pnpm install --frozen-lockfile, lint, typecheck, test, build, Storybook build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-backend.ps1   # Gradle Wrapper clean test build
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1           # 두 영역 전체
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1    # Docker 이미지·MySQL 연동·HTTP 검증
 ```
 
-- 기준 런타임: Node.js 24.15.0, npm lockfile, JDK 21.
-- Windows는 `npm.cmd`와 `gradlew.bat`, Linux/macOS는 `npm`과 `./gradlew`를 스크립트가 선택한다.
+- 기준 런타임: Node.js 24.15.0, pnpm 10.34.7(`pnpm-lock.yaml`), JDK 21.
+- 스크립트는 PATH에서 pnpm 실행 파일을 찾고, Windows는 `gradlew.bat`, Linux/macOS는 `./gradlew`를 고른다.
 - Docker 검증은 Frontend 이미지 안에서 lint/typecheck/build, Backend 이미지 안에서 test/bootJar를 실행하고 MySQL 연동 기동까지 확인한다.
 - 사용법은 [scripts/README.md](../scripts/README.md), CI 정의는 `.github/workflows/ci.yml`에 있다.
 

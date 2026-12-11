@@ -1,4 +1,4 @@
-// 장식용 3D 이미지를 다시 만든다: npm run assets -- [이름 일부]
+// 장식용 3D 이미지를 다시 만든다: pnpm assets [이름 일부]
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
