@@ -429,6 +429,7 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
     "mode": "QUICK",
     "resultType": "M01",
     "tiedTypes": ["M01"],
+    "nearbyTypes": ["M08"],
     "questionVersion": "quick-v1",
     "scoringVersion": "score-v1",
     "completedAt": "2026-12-11T02:30:00",
@@ -448,6 +449,7 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
 
 | HTTP | 코드 | 조건 |
 | --- | --- | --- |
+| `400` | `COMMON_400` | JSON 변환 실패, 알 수 없는 `mode`, 빈 `answers`, `answers` 내부 `null`, DTO 필드 형식 오류 |
 | `400` | `MIBT_400` | 문항 누락·중복, 잘못된 선택지, 모드·버전 불일치 |
 | `401` | `COMMON_401` | 비로그인·만료 세션 |
 | `403` | `USER_403` | 가입 미완료 회원 |

@@ -75,22 +75,27 @@ public class MibtController {
 	}
 
 	public record SubmitRequest(@NotNull MibtMode mode,
-		@NotBlank String questionVersion, @NotEmpty List<@Valid AnswerRequest> answers) {
+		@NotBlank String questionVersion, @NotEmpty List<@NotNull @Valid AnswerRequest> answers) {
 	}
 
 	public record AnswerRequest(@NotBlank String questionId, @NotBlank String optionId) {
 	}
 
 	public record ResultResponse(Long id, MibtMode mode, String resultType, List<String> tiedTypes,
+		List<String> nearbyTypes,
 		String questionVersion, String scoringVersion, java.time.LocalDateTime completedAt,
 		RecommendationResponse recommendation) {
 		static ResultResponse from(MibtResult result, MibtCatalog catalog) {
 			var type = catalog.type(result.getResultType());
 			return new ResultResponse(result.getId(), result.getMode(), result.getResultType(),
-				List.of(result.getTiedTypes().split(",")), result.getQuestionVersion(),
+				csvValues(result.getTiedTypes()), csvValues(result.getNearbyTypes()), result.getQuestionVersion(),
 				result.getScoringVersion(), result.getCompletedAt(),
 				new RecommendationResponse(type.name(), type.description(), type.style(), type.keywords(),
 					type.colors(), "/mibt/" + type.image()));
+		}
+
+		private static List<String> csvValues(String values) {
+			return values == null || values.isBlank() ? List.of() : List.of(values.split(","));
 		}
 	}
 

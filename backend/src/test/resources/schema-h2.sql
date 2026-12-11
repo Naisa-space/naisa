@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS mibt_result (
     mode VARCHAR(10) NOT NULL,
     result_type VARCHAR(3) NOT NULL,
     tied_types VARCHAR(47) NOT NULL,
+	nearby_types VARCHAR(47) NOT NULL DEFAULT '',
     question_version VARCHAR(30) NOT NULL,
     scoring_version VARCHAR(30) NOT NULL,
     completed_at TIMESTAMP(3) NOT NULL,

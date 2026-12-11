@@ -49,7 +49,7 @@ public class UserController {
 	}
 
 	private UserResponse toResponse(AppUser user) {
-		MibtResult latest = user.getLatestMibtResultId() == null ? null : mibtResultService.getLatest(user.getId());
+		MibtResult latest = mibtResultService.findLatest(user.getId(), user.getLatestMibtResultId()).orElse(null);
 		return UserResponse.from(user, latest);
 	}
 

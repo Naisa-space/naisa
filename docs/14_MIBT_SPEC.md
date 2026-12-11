@@ -63,11 +63,12 @@ MIBT(My Interior Behavior Test)는 사용자의 인테리어 선호를 일관된
 | `mode` | `QUICK` 또는 `DETAILED` |
 | `result_type` | 대표 유형 ID |
 | `tied_types` | 최고점 공동 유형 |
+| `nearby_types` | 최고점과 10%p 이내인 유사 유형. 제출·최근·상세·이력 응답의 `nearbyTypes`로 동일하게 제공 |
 | `question_version` | 제출한 문항 버전 |
 | `scoring_version` | 적용한 채점 버전 |
 | `completed_at` | 정상 제출 완료 시각 |
 
-`app_user`는 `mibt_onboarding_status`와 `latest_mibt_result_id`를 가진다. 정상 제출은 결과 이력 추가, 최근 결과 갱신, 온보딩 `COMPLETED` 전환을 같은 트랜잭션에서 처리한다. 재검사 시 과거 이력은 유지하고 최근 결과 참조만 새 결과로 바꾼다. 건너뛰기는 `PENDING`만 `SKIPPED`로 전환하고 결과를 만들지 않는다. 자세한 컬럼과 관계는 [ERD](06_ERD.md)를 따른다.
+`app_user`는 `mibt_onboarding_status`와 `latest_mibt_result_id`를 가진다. 정상 제출은 사용자 행 잠금, 결과 이력 추가, 최근 결과 갱신, 온보딩 `COMPLETED` 전환을 같은 트랜잭션에서 처리한다. 재검사 시 과거 이력은 유지하고 최근 결과 참조만 새 결과로 바꾼다. 건너뛰기는 DB 현재 상태가 `PENDING`일 때만 원자적으로 `SKIPPED`로 전환하며 `latest_mibt_result_id`를 변경하지 않는다. 자세한 컬럼과 관계는 [ERD](06_ERD.md)를 따른다.
 
 ## 6. API 계약
 

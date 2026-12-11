@@ -14,16 +14,18 @@ public class MibtResult {
 	private MibtMode mode;
 	private String resultType;
 	private String tiedTypes;
+	private String nearbyTypes;
 	private String questionVersion;
 	private String scoringVersion;
 	private LocalDateTime completedAt;
 
-	public MibtResult(Long userId, MibtMode mode, String resultType, String tiedTypes,
+	public MibtResult(Long userId, MibtMode mode, String resultType, String tiedTypes, String nearbyTypes,
 		String questionVersion, String scoringVersion, LocalDateTime completedAt) {
 		this.userId = userId;
 		this.mode = mode;
 		this.resultType = resultType;
 		this.tiedTypes = tiedTypes;
+		this.nearbyTypes = nearbyTypes;
 		this.questionVersion = questionVersion;
 		this.scoringVersion = scoringVersion;
 		this.completedAt = completedAt;

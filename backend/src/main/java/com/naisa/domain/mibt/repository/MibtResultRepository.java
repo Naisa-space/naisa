@@ -16,28 +16,28 @@ import com.naisa.domain.mibt.domain.MibtResult;
 public interface MibtResultRepository {
 	@Insert("""
 		INSERT INTO mibt_result
-			(user_id, mode, result_type, tied_types, question_version, scoring_version, completed_at)
+			(user_id, mode, result_type, tied_types, nearby_types, question_version, scoring_version, completed_at)
 		VALUES
-			(#{userId}, #{mode}, #{resultType}, #{tiedTypes}, #{questionVersion}, #{scoringVersion}, #{completedAt})
+			(#{userId}, #{mode}, #{resultType}, #{tiedTypes}, #{nearbyTypes}, #{questionVersion}, #{scoringVersion}, #{completedAt})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "id")
 	int insert(MibtResult result);
 
 	@Select("""
-		SELECT id, user_id, mode, result_type, tied_types, question_version, scoring_version, completed_at
+		SELECT id, user_id, mode, result_type, tied_types, nearby_types, question_version, scoring_version, completed_at
 		FROM mibt_result WHERE id = #{id}
 		""")
 	Optional<MibtResult> findById(Long id);
 
 	@Select("""
-		SELECT id, user_id, mode, result_type, tied_types, question_version, scoring_version, completed_at
+		SELECT id, user_id, mode, result_type, tied_types, nearby_types, question_version, scoring_version, completed_at
 		FROM mibt_result WHERE user_id = #{userId}
 		ORDER BY completed_at DESC, id DESC
 		""")
 	List<MibtResult> findAllByUserId(Long userId);
 
 	@Select("""
-		SELECT id, user_id, mode, result_type, tied_types, question_version, scoring_version, completed_at
+		SELECT id, user_id, mode, result_type, tied_types, nearby_types, question_version, scoring_version, completed_at
 		FROM mibt_result WHERE id = #{resultId} AND user_id = #{userId}
 		""")
 	Optional<MibtResult> findOwned(@Param("resultId") Long resultId, @Param("userId") Long userId);
