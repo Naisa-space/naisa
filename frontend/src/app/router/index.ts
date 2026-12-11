@@ -76,11 +76,10 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  if (!to.meta.requiresAuth) return true
-
-  const status = await useAuthStore().checkAuth(true)
+  const auth = useAuthStore()
+  const status = await auth.checkAuth(Boolean(to.meta.requiresAuth))
   if (status === 'authenticated') {
-    const user = useAuthStore().user
+    const user = auth.user
     const completed = user?.signupCompleted
     if (!completed && to.name !== 'signup-complete') {
       return { name: 'signup-complete', query: { next: to.fullPath } }
@@ -97,6 +96,8 @@ router.beforeEach(async (to) => {
     }
     return true
   }
+
+  if (!to.meta.requiresAuth) return true
 
   return {
     name: 'login',
