@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### 로컬 파일 저장소(naisa.storage.local-dir) ###
+/data/

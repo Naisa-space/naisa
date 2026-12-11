@@ -25,6 +25,7 @@
 | [MIBT_QUESTIONS.md](MIBT_QUESTIONS.md) | MIBT 간단·심층 문항 및 선택지 계약 |
 | [MIBT_SCORING.md](MIBT_SCORING.md) | MIBT 점수·동점·검증·저장 규칙 |
 | [measurements/](measurements/README.md) | 보완 전후를 도구로 잰 수치와 측정 방법 |
+| [troubleshooting/](troubleshooting/README.md) | 기능별로 부딪힌 문제의 증상·원인·해결·확인 |
 | [ENGINEERING_GUIDE.md](ENGINEERING_GUIDE.md) | 공통 개발 규칙·검증·완료 조건의 단일 기준 |
 
 ## Notion 원문 반영표
@@ -55,7 +56,7 @@
 | Github 규칙 | [링크](https://quaint-talk-6c5.notion.site/4232205acd888053bff0f49dce110c41) | `12_GIT_CONVENTION.md`, PR 템플릿 | 확인 |
 | 역할 분담 | [링크](https://quaint-talk-6c5.notion.site/42c2205acd8880f1aab9eb26d7a5cf64) | `11_TEAM_OWNERSHIP.md` | Notion은 빈 페이지; 별도 팀 합의 R&R 반영 |
 | 그라운드 룰 | [링크](https://quaint-talk-6c5.notion.site/4182205acd88806c86efe9ad789005ce) | `11_TEAM_OWNERSHIP.md`, `12_GIT_CONVENTION.md` | 안내 문구만 |
-| 트러블슈팅 | [링크](https://quaint-talk-6c5.notion.site/4182205acd888012aa22f5874932afe3) | 이 문서 | 안내 문구만; `troubleshooting.md` 미생성 |
+| 트러블슈팅 | [링크](https://quaint-talk-6c5.notion.site/4182205acd888012aa22f5874932afe3) | `troubleshooting/` | 안내 문구만; 저장소에 기능별 기록을 둔다 |
 | 아이디어 보드 | [링크](https://quaint-talk-6c5.notion.site/4182205acd8880db8730f5e3683d0d70) | 이 문서 | 빈 페이지 |
 | 아이디어 공유 | [링크](https://quaint-talk-6c5.notion.site/4102205acd88804eb536f3a508d3a083) | 이 문서 | 빈 페이지 |
 | 회의록 | [링크](https://quaint-talk-6c5.notion.site/4182205acd888054b59ed05207da0790) | 이 문서 | 빈 페이지 |

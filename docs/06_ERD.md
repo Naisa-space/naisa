@@ -24,10 +24,10 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 대상 | 원문 | 필요한 변경 |
 | --- | --- | --- |
 | 페이지 | 없음 | `workspace_document.pages`에 저장(적용) |
-| `floor_plan` | 프로젝트당 0~1개 | 페이지당 0~1개 |
+| `floor_plan` | 프로젝트당 0~1개 | 페이지당 0~1개. 구조는 페이지에 두고 이미지만 `floor_plan_image`로 저장(적용) |
 | `furniture_placement` | 프로젝트에 속함 | 페이지에 속함. 가구 원장 `furniture_item`은 프로젝트에 유지 |
 | `edit_event` | 프로젝트 순번 | 순번은 유지하고 대상 페이지는 `delta`에 기록(적용) |
-| `layout_version` | 배치 저장본 | 모든 페이지를 담고, 사용자가 붙인 이름을 기록 |
+| `layout_version` | 배치 저장본 | 모든 페이지를 담고, 사용자가 붙인 이름을 기록(적용) |
 
 ## 3. 테이블 목록
 
@@ -173,6 +173,38 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 ### 4.2 도면과 가구 배치
 
+#### `file_asset` — 업로드한 파일 (구현)
+
+파일 내용은 저장소에 있고 여기에는 위치와 검증 정보만 둔다. 지금은 평면도 이미지만 쓴다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | `AUTO_INCREMENT` |
+| `storage_type` | `VARCHAR(10)` | NOT NULL | UK 구성 | 지금은 `LOCAL`(서버 디스크)만 쓴다 |
+| `object_key` | `VARCHAR(500)` | NOT NULL | UK 구성 | 저장소 안 위치. 서버가 `floor-plans/{프로젝트 ID}/{UUID}.{png|jpg}`로 만든다 |
+| `mime_type` | `VARCHAR(100)` | NOT NULL | — | 파일 내용으로 판단한 형식 |
+| `size_bytes` | `BIGINT UNSIGNED` | NOT NULL | — | 바이트 수 |
+| `file_hash` | `BINARY(32)` | NOT NULL | — | SHA-256. 같은 ID로 다시 올린 내용 비교와 `ETag`에 쓴다 |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC) |
+
+제약: `UK(storage_type, object_key)`. 원문과 같다.
+
+#### `floor_plan_image` — 평면도 이미지 (구현, 원문 `floor_plan` 대신)
+
+원문 `floor_plan`은 프로젝트당 평면도 하나와 구조 JSON을 둔다. 지금은 페이지마다 평면도가 있고 크기·구조는 공동 편집 배치(`workspace_document.pages`)에 저장하므로, 페이지가 가리키는 이미지 ID와 파일만 잇는다. 버전 기록이 예전 이미지를 가리킬 수 있어 지우지 않는다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | PK 구성, FK → `move_project.id` | 대상 프로젝트 |
+| `image_id` | `CHAR(36)` | NOT NULL | PK 구성 | 페이지의 `floorPlan.imageId`(화면이 만든 UUID, 소문자) |
+| `file_asset_id` | `BIGINT UNSIGNED` | NOT NULL | UK, FK → `file_asset.id` | 이미지 파일 |
+| `width` | `INT UNSIGNED` | NOT NULL | — | 이미지 가로(px) |
+| `height` | `INT UNSIGNED` | NOT NULL | — | 이미지 세로(px) |
+| `uploaded_by` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 올린 사람 |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC) |
+
+제약: `PK(project_id, image_id)`, `UK(file_asset_id)`.
+
 #### `file_asset` — 파일 메타데이터 (원문 M)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
@@ -315,6 +347,31 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | INDEX 구성 | 생성 시각 |
 
 제약: `UK(project_id, seq)`, 원문 설명의 `UK(project_id, command_id)`. `command`와 `command_id` 명칭은 확정이 필요하며 역참조는 동일 프로젝트여야 한다.
+
+#### `layout_version` — 버전 기록 (구현)
+
+워크스페이스의 그 시점 모든 페이지를 고정한 버전이다. 화면이 보낸 값이 아니라 서버의 `workspace_document`를 복사한다. 만든 뒤에는 바꾸지 않는다. 자동 버전은 프로젝트마다 최근 30개만 남기고, 이름 붙인 버전은 지우지 않되 100개까지만 만든다. 규칙은 [버전 기록 계약](07_API_SPEC.md)에 있다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK, 복합 UK 구성 | `AUTO_INCREMENT` |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `move_project.id`, UK 구성 | 대상 프로젝트 |
+| `version_no` | `INT UNSIGNED` | NOT NULL | UK 구성 | 프로젝트 내 번호. 1부터 늘고 지운 번호를 다시 쓰지 않는다 |
+| `name` | `VARCHAR(40)` | NULL | — | 사용자가 붙인 이름. `NULL`이면 자동 버전 |
+| `through_seq` | `BIGINT UNSIGNED` | NOT NULL | — | 반영된 마지막 편집 순번(`workspace_document.seq`) |
+| `saved_by` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 저장한 사람. 자동 버전은 버전을 남기게 한 편집·요청을 보낸 사람 |
+| `page_count` | `INT UNSIGNED` | NOT NULL | — | 페이지 수. 목록에서 `pages`를 읽지 않으려고 둔다 |
+| `pages` | `MEDIUMTEXT` | NOT NULL | — | `workspace_document.pages`와 같은 JSON |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC) |
+
+제약: `UK(project_id, version_no)`, `UK(project_id, id)`.
+
+원문과 다른 점:
+
+- 원문의 `UK(project_id, through_seq)`는 두지 않았다. 같은 순번에서 자동 버전과 이름 붙인 버전을 함께 남길 수 있다.
+- 원문의 `scene JSON`은 `pages MEDIUMTEXT`다. 페이지 구조가 원문 장면(`scene`)과 다르고, `workspace_document`와 같은 형식으로 그대로 복사한다.
+- 이름(`name`)과 페이지 수(`page_count`)를 더했다.
+- `share_link`의 복합 FK가 가리킬 수 있도록 `UK(project_id, id)`를 두었다. 공유 링크가 생기면 공유한 자동 버전은 30개 정리에서 빼야 한다.
 
 #### `layout_version` — 배치 저장본 (원문 M)
 

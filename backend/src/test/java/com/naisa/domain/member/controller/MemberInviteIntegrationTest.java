@@ -365,6 +365,7 @@ class MemberInviteIntegrationTest {
 	private void cleanDatabase() {
 		jdbcTemplate.update("DELETE FROM project_invite_attempt");
 		jdbcTemplate.update("DELETE FROM project_invite_link");
+		jdbcTemplate.update("DELETE FROM layout_version");
 		jdbcTemplate.update("DELETE FROM edit_event");
 		jdbcTemplate.update("DELETE FROM workspace_document");
 		jdbcTemplate.update("DELETE FROM project_member");

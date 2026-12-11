@@ -97,5 +97,21 @@ async function signOut(): Promise<void> {
       <UiAlert v-if="errorMessage" variant="danger" class="mt-4">{{ errorMessage }}</UiAlert>
       <UiButton variant="ghost" class="mt-6" :loading="loggingOut" :disabled="saving" @click="signOut">로그아웃</UiButton>
     </section>
+
+    <section aria-labelledby="mibt-summary-title" class="card-white-base p-8">
+      <h2 id="mibt-summary-title" class="text-black-h2">MIBT 인테리어 취향</h2>
+      <template v-if="auth.user?.latestMibtResult">
+        <p class="text-gray700-sub mt-3">최근 유형: <strong>{{ auth.user.latestMibtResult.type }}</strong></p>
+        <p class="text-gray500-small mt-1">완료: {{ new Date(auth.user.latestMibtResult.completedAt).toLocaleString('ko-KR') }}</p>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <RouterLink :to="`/mibt/results/${auth.user.latestMibtResult.id}`" class="btn btn-md btn-evergreen-primary">최근 결과 보기</RouterLink>
+          <RouterLink to="/mibt" class="btn btn-md btn-green50-secondary">다시 검사하기</RouterLink>
+        </div>
+      </template>
+      <template v-else>
+        <p class="text-gray700-sub mt-3">아직 완료한 검사가 없어요.</p>
+        <RouterLink to="/mibt" class="btn btn-md btn-evergreen-primary mt-5">MIBT 검사 시작</RouterLink>
+      </template>
+    </section>
   </div>
 </template>

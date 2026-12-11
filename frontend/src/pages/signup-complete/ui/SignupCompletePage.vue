@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import { UiAlert, UiButton, UiTextField } from '@naisa/ui'
 
@@ -8,7 +8,6 @@ import { useAuthStore } from '@/entities/user'
 import { completeSignup } from '@/features/complete-signup'
 import { ApiClientError } from '@/shared/api'
 
-const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const displayName = ref(auth.user?.displayName ?? '')
@@ -25,9 +24,7 @@ async function submit(): Promise<void> {
   saving.value = true
   try {
     auth.setUser(await completeSignup(name))
-    const next = typeof route.query.next === 'string' ? route.query.next : ''
-    await router.replace(next.startsWith('/') && !next.startsWith('//') && next !== '/signup/complete'
-      ? next : '/work-spaces')
+    await router.replace({ name: 'mibt-onboarding' })
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
       auth.clearAuth()
