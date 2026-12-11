@@ -12,7 +12,7 @@
 
 | ID | 시나리오 | 기대 결과 |
 | --- | --- | --- |
-| FE-001 | `npm ci` | lockfile 기준 설치가 성공한다. |
+| FE-001 | `pnpm install --frozen-lockfile` | lockfile 기준 설치가 성공한다. |
 | FE-002 | lint·typecheck·build | 모두 오류 없이 완료된다. |
 | FE-003 | 개발 서버 기동 후 `/` 요청 | HTTP 200과 기본 화면을 반환한다. |
 

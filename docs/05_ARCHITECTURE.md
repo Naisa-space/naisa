@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Frontend | Vue 3, TypeScript, Vite, Vue Router, Pinia, Axios, Three.js | 초기 기동 가능 |
 | Frontend 구조 | Feature-Sliced Design | 실제 필요한 경로만 생성 |
-| 디자인 시스템 | Tailwind CSS 4, npm workspace `@naisa/ui`, Storybook | 토큰·클래스·공통 컴포넌트 적용 |
+| 디자인 시스템 | Tailwind CSS 4, pnpm workspace `@naisa/ui`, Storybook | 토큰·클래스·공통 컴포넌트 적용 |
 | Backend | Java 21, Spring Boot 4.2, Gradle Wrapper | 초기 기동 가능 |
 | Backend 구조 | 도메인 우선 + 도메인 내부 계층 | 업무 기능 착수 때 생성 |
 | DB | MyBatis 4.0, MySQL 로컬, H2 테스트 | 회원 테이블 SQL 초기화 적용 |
