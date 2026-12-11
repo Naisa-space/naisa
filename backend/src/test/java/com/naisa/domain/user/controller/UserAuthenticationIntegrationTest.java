@@ -28,6 +28,7 @@ import org.springframework.mock.web.MockHttpSession;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.user.repository.OAuthIdentityRepository;
+import com.naisa.domain.user.repository.RefreshTokenRepository;
 import com.naisa.global.security.NaisaOAuth2User;
 
 @SpringBootTest
@@ -45,12 +46,16 @@ class UserAuthenticationIntegrationTest {
 	private OAuthIdentityRepository oAuthIdentityRepository;
 
 	@Autowired
+	private RefreshTokenRepository refreshTokenRepository;
+
+	@Autowired
 	private ClientRegistrationRepository clientRegistrationRepository;
 
 	private AppUser user;
 
 	@BeforeEach
 	void setUp() {
+		refreshTokenRepository.deleteAll();
 		oAuthIdentityRepository.deleteAll();
 		appUserRepository.deleteAll();
 		user = appUserRepository.save(new AppUser("나이사 사용자", null));

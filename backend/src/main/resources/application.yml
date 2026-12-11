@@ -34,3 +34,9 @@ server:
         http-only: true
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}
+
+naisa:
+  auth:
+    jwt-secret: ${JWT_SECRET:}
+    refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:14d}
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}

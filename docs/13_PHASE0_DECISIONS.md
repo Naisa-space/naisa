@@ -78,7 +78,7 @@ User ── Project ── WorkspaceMembership
 
 ## 5. 확인 대기
 
-- 인증의 장기 토큰 전략. 2단계에서는 카카오 OAuth2와 Spring Security 서버 세션을 적용함
+- 인증은 카카오 OAuth2 뒤 3분 Access Token과 회전형 HttpOnly Refresh Token을 사용한다. Refresh 유효 시간은 배포 설정값으로 관리한다.
 - MIBT 채점과 결과 유형
 - AI 대화 저장 여부와 보존 기간
 - S3 파일 보존/삭제, 개인 정보와 업로드 제한
