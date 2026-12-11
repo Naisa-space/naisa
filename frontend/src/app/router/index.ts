@@ -55,6 +55,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/mibt/test/:mode(quick|detailed)',
+      name: 'mibt-test',
+      component: () => import('@/pages/mibt-test').then((m) => m.MibtTestPage),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/signup/complete',
       name: 'signup-complete',
       component: () => import('@/pages/signup-complete').then((m) => m.SignupCompletePage),
