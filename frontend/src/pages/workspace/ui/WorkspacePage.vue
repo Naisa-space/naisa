@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { fetchProject } from '@/entities/project'
 import { createPage, useWorkspaceStore, type Workspace } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
+import { takeFloorPlan } from '@/features/create-project'
 import { ApiClientError } from '@/shared/api'
 import { FloorPlanModal } from '@/features/register-floor-plan'
 import { LayoutCanvas } from '@/widgets/layout-canvas'
@@ -27,6 +28,7 @@ const editor = useLayoutEditorStore()
 const panel = ref<PanelName>('placement')
 const panelOpen = ref(true)
 const registering = ref(false)
+const initialFloorPlan = ref<File>()
 const state = ref<'loading' | 'ready' | 'readonly' | 'missing' | 'forbidden' | 'error'>('loading')
 
 async function open() {
@@ -67,6 +69,8 @@ async function open() {
     const pageId = route.query.page
     if (workspace.pages.some((page) => page.id === pageId)) editor.openPage(String(pageId))
     state.value = 'ready'
+    initialFloorPlan.value = takeFloorPlan(id)
+    if (initialFloorPlan.value) registering.value = true
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
       await router.replace({ name: 'login', query: { next: `/work-spaces/${id}` } })
@@ -155,6 +159,7 @@ onBeforeUnmount(() => {
       v-model:open="registering"
       :workspace-id="editor.workspace.id"
       :page="editor.page"
+      :initial-file="initialFloorPlan"
       @complete="editor.applyFloorPlan"
     />
   </div>

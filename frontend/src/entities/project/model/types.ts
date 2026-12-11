@@ -4,7 +4,8 @@ export interface Project {
   id: number
   workspaceId: number
   name: string
-  moveDate: string
+  moveDate: string | null
+  address: string | null
   role: ProjectRole
   owner: { id: number; displayName: string }
   participantCount: number

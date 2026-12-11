@@ -4,7 +4,8 @@ import type { Project } from '@/entities/project'
 
 export interface CreateProjectInput {
   name: string
-  moveDate: string
+  moveDate?: string | null
+  address?: string | null
   createKey: string
 }
 

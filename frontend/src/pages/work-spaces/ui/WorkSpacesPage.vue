@@ -12,6 +12,7 @@ void projects.load(0)
 const selected = ref<Project | null>(null)
 const action = ref<'edit' | 'remove'>('edit')
 const managing = ref(false)
+const creating = ref(false)
 
 function manage(project: Project, nextAction: 'edit' | 'remove'): void {
   selected.value = project
@@ -33,9 +34,10 @@ function manage(project: Project, nextAction: 'edit' | 'remove'): void {
           내가 소유하거나 참여한 프로젝트를 확인하고 워크스페이스로 이동하세요.
         </p>
       </div>
+      <UiButton @click="creating = true">새 워크스페이스</UiButton>
     </header>
 
-    <CreateProjectForm class="mt-6" @created="projects.load(0)" />
+    <CreateProjectForm v-model:open="creating" @created="projects.load(0)" />
 
     <div v-if="projects.status === 'loading'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="프로젝트를 불러오는 중">
       <UiSkeleton v-for="index in 3" :key="index" class="h-72" />
@@ -51,7 +53,9 @@ function manage(project: Project, nextAction: 'edit' | 'remove'): void {
       :image-height="160"
       title="아직 프로젝트가 없어요"
       description="첫 프로젝트를 만들고 새집 배치를 시작해 보세요."
-    />
+    >
+      <UiButton @click="creating = true">새 워크스페이스</UiButton>
+    </UiEmptyState>
     <ul v-else-if="projects.status === 'ready'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <ProjectCard
         v-for="project in projects.items" :key="project.id" :project="project"

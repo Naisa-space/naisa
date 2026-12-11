@@ -11,6 +11,7 @@ const project = {
   workspaceId: 31,
   name: '우리 집 이사',
   moveDate: '2027-02-20',
+  address: null,
   role: 'OWNER' as const,
   owner: { id: 7, displayName: '나이사' },
   participantCount: 0,

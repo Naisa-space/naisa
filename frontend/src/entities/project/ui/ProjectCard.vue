@@ -18,10 +18,11 @@ defineEmits<{ edit: [project: Project]; remove: [project: Project] }>()
       <span class="text-gray500-small">#{{ project.id }}</span>
     </div>
     <div class="flex flex-1 flex-col gap-3 p-5">
-      <p class="flex items-center gap-2 text-gray700-psm">
+      <p v-if="project.moveDate" class="flex items-center gap-2 text-gray700-psm">
         <CalendarDays class="size-4" aria-hidden="true" />
         이사 예정일 {{ project.moveDate }}
       </p>
+      <p v-if="project.address" class="text-gray700-psm">{{ project.address }}</p>
       <p class="flex items-center gap-2 text-gray700-psm">
         <UsersRound class="size-4" aria-hidden="true" />
         {{ project.owner.displayName }} · 참여자 {{ project.participantCount }}명

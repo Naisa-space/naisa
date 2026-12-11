@@ -19,7 +19,7 @@ import StructureStep from './StructureStep.vue'
  * 평면도 등록: 이미지 → 기준 길이 → 방·문·창.
  * 워크스페이스의 페이지 하나에 적용한다. 이미 등록한 페이지에서는 마지막 단계만 다시 연다. 닫아도 입력한 내용은 남는다.
  */
-const { workspaceId, page } = defineProps<{ workspaceId: string; page: Page }>()
+const { workspaceId, page, initialFile } = defineProps<{ workspaceId: string; page: Page; initialFile?: File }>()
 const emit = defineEmits<{
   complete: [plan: { rooms: Room[]; floorPlan: FloorPlan }]
 }>()
@@ -68,6 +68,17 @@ watch(
     if (!value) return
     if (!plan) {
       if (!image.value) step.value = 'image'
+      if (initialFile && !image.value) {
+        fileError.value = imageFileError(initialFile) ?? ''
+        if (!fileError.value) {
+          try {
+            setImage(await readImage(initialFile))
+            fileName.value = initialFile.name
+          } catch {
+            fileError.value = '이미지를 열 수 없어요. 다른 파일을 선택해 주세요.'
+          }
+        }
+      }
       return
     }
     step.value = 'structure'
