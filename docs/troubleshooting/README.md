@@ -14,3 +14,4 @@
 | --- | --- |
 | #35 협업자 초대 링크 | [35-workspace-invite.md](35-workspace-invite.md) |
 | #37 버전 기록 서버 저장 | [37-version-history.md](37-version-history.md) |
+| #39 평면도 이미지 서버 저장 | [39-floor-plan-upload.md](39-floor-plan-upload.md) |
