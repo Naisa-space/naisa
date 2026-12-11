@@ -1,5 +1,6 @@
 import { env } from '@/shared/config'
 import { ensureAccessToken } from '@/shared/api'
+import { ApiClientError } from '@/shared/api'
 
 import type { EditOperation } from '../lib/operations'
 import type { Page } from '../model/types'
@@ -84,7 +85,9 @@ export const openWorkspaceSocket: OpenSocket = (workspaceId, handlers) => {
       }
       socket.onclose = ({ code }) => finish(code)
     })
-    .catch(() => finish(1008))
+    .catch((error: unknown) => {
+      finish(error instanceof ApiClientError && error.status === 401 ? 1008 : 1006)
+    })
 
   return {
     send,

@@ -37,7 +37,10 @@ export const useAuthStore = defineStore('auth', () => {
     if (pendingCheck) return pendingCheck
     status.value = 'checking'
     pendingCheck = exchangeLoginToken()
-      .catch(() => ensureAccessToken(true))
+      .catch((error: unknown) => {
+        if (error instanceof ApiClientError && error.status === 401) return ensureAccessToken(true)
+        throw error
+      })
       .then(() => getCurrentUser())
       .then((currentUser) => {
         user.value = currentUser
@@ -46,7 +49,7 @@ export const useAuthStore = defineStore('auth', () => {
       })
       .catch((error: unknown) => {
         user.value = null
-        status.value = error instanceof ApiClientError && error.status !== 401 ? 'error' : 'anonymous'
+        status.value = error instanceof ApiClientError && error.status === 401 ? 'anonymous' : 'error'
         return status.value
       })
       .finally(() => { pendingCheck = null })
