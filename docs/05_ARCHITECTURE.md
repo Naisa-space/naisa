@@ -122,7 +122,7 @@ features/send-ai-message/
 shared/lib/
 ```
 
-MIBT는 상세 계약이 확정된 뒤 feature/entity 이름을 정한다.
+MIBT는 [통합 명세](14_MIBT_SPEC.md)의 계약에 따라 `features/mibt`, `domain.mibt` 경계를 사용한다.
 
 ## 5. Backend 도메인 기반 계층형
 
