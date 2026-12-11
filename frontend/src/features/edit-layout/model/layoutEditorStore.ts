@@ -83,6 +83,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const uploadSkipped = ref<number>()
   /** 내가 편집할 때마다 늘어난다. 기다리는 동안 새로 편집했는지 확인한다. */
   let edits = 0
+  /** 서버가 내 편집을 버릴 때마다 늘어난다. 기다리던 편집이 모두 저장됐는지 확인한다. */
+  let rejections = 0
   let session: SyncSession | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 이번에 처음 고치기 전의 상태. 지난 작업을 버전으로 남기는 데 쓴다. */
@@ -208,6 +210,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
           }
         },
         rejected() {
+          rejections++
           rejected.value = true
           // 올린 페이지가 거절됐을 수 있다. 경고를 닫은 뒤 다른 편집이 저장돼도 옮기기를 마치지 않는다.
           uploaded = false
@@ -458,10 +461,14 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
 
   /**
    * 서버는 자기가 가진 배치를 버전으로 남기므로, 보낸 편집이 저장될 때까지 기다린다.
-   * 저장되지 않으면 버전이 빠진 편집을 담지 않도록 실패로 끝낸다.
+   * 저장되지 않거나 거절되면 버전이 빠진 편집을 담지 않도록 실패로 끝낸다.
+   * 기다리는 동안 다른 작업을 열면 그 작업에 버전을 남기지 않도록 역시 실패로 끝낸다.
    */
   function whenSent(): Promise<void> {
     if (!hasUnsent.value) return Promise.resolve()
+    const target = workspace.value?.id
+    const current = session
+    const before = rejections
     session?.flush()
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
@@ -472,7 +479,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         if (unsent) return
         stop()
         clearTimeout(timeout)
-        resolve()
+        if (workspace.value?.id !== target || session !== current) {
+          reject(new Error('기다리는 동안 다른 작업을 열었습니다.'))
+        } else if (rejections !== before) {
+          reject(new Error('서버가 편집을 저장하지 않았습니다.'))
+        } else resolve()
       })
     })
   }

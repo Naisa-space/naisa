@@ -468,6 +468,31 @@ describe('함께 편집', () => {
     expect(server.names).toEqual([])
   })
 
+  it('기다리던 편집을 서버가 거절하면 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    socket.handlers!.message({ type: 'reject', eventId: edit!.eventId, message: '' })
+    await failed
+    expect(editor.saveState).toBe('saved')
+    expect(server.names).toEqual([])
+  })
+
+  it('기다리는 동안 다른 작업을 열면 그 작업에 버전을 남기지 않는다', async () => {
+    const editor = await join()
+    editor.setWallpaper('sand')
+    const saving = editor.saveVersion('모래색 안')
+    const failed = expect(saving).rejects.toThrow()
+
+    editor.openNew()
+    await failed
+    expect(server.names).toEqual([])
+    expect(saved).toEqual([])
+  })
+
   it('보기 권한이면 아무것도 바꿀 수 없다', async () => {
     const editor = await join('VIEWER')
     editor.setWallpaper('sand')
