@@ -20,6 +20,11 @@ public enum ErrorCode {
 	PROJECT_CREATE_CONFLICT(HttpStatus.CONFLICT, "PROJECT_409", "이미 사용한 프로젝트 생성 키입니다."),
 	PROJECT_FORBIDDEN(HttpStatus.FORBIDDEN, "PROJECT_403", "프로젝트에 접근할 권한이 없습니다."),
 	PROJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "PROJECT_404", "프로젝트를 찾을 수 없습니다."),
+	INVITE_NOT_FOUND(HttpStatus.NOT_FOUND, "INVITE_404", "초대 링크를 찾을 수 없습니다. 링크가 바뀌었거나 꺼졌을 수 있습니다."),
+	INVITE_PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "INVITE_403", "초대 비밀번호가 맞지 않습니다."),
+	INVITE_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "INVITE_429", "비밀번호를 여러 번 틀려 잠시 참여할 수 없습니다."),
+	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "MEMBER_404", "참여자를 찾을 수 없습니다."),
+	MEMBER_OWNER_FIXED(HttpStatus.CONFLICT, "MEMBER_409", "소유자의 역할은 바꾸거나 내보낼 수 없습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

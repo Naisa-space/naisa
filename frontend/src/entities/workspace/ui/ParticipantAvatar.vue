@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { Participant } from '../api/workspaceSocket'
 
-const { participant, small } = defineProps<{ participant: Participant; small?: boolean }>()
+const { participant, small } = defineProps<{
+  participant: Pick<Participant, 'userId' | 'displayName'>
+  small?: boolean
+}>()
 
 /** 같은 사람은 어디서나 같은 색으로 보인다. */
 const COLORS = ['bg-evergreen', 'bg-blue700', 'bg-orange700', 'bg-red700', 'bg-pesto']

@@ -7,6 +7,23 @@ export {
   type SharedWorkspace,
   type WorkspaceRole,
 } from './api/sharedWorkspaceApi'
+export {
+  changeMemberRole,
+  deleteInviteLink,
+  fetchInvite,
+  fetchInviteLink,
+  fetchMembers,
+  type InviteLink,
+  type InvitePreview,
+  inviteUrl,
+  joinInvite,
+  type JoinResult,
+  type MemberRole,
+  removeMember,
+  renewInviteCode,
+  saveInviteLink,
+  type WorkspaceMember,
+} from './api/memberApi'
 export type { Participant } from './api/workspaceSocket'
 export { formatUpdatedAt } from './lib/formatUpdatedAt'
 export { furnitureImage, openingImage } from './lib/furnitureImage'
@@ -27,6 +44,7 @@ export {
 export { appendOperations, applyOperations, diffPages, type EditOperation } from './lib/operations'
 export { type CatalogItem, FURNITURE_CATALOG } from './model/catalog'
 export { coverPage, createPage, nextPageName, PAGE_NAME_MAX } from './model/page'
+export { ROLE_LABEL } from './model/roles'
 export { createSamplePlan } from './model/sample'
 export { type ConnectionState, createSyncSession, type SyncSession } from './model/syncSession'
 export * from './model/types'
