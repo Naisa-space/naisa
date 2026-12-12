@@ -6,6 +6,7 @@ import {
   clearAccessToken,
   ensureAccessToken,
   getAccessToken,
+  getAuthGeneration,
 } from './authSession'
 
 function accessToken(subject = '1'): string {
@@ -44,5 +45,24 @@ describe('authSession', () => {
       code: 'NETWORK_TIMEOUT',
       status: undefined,
     })
+  })
+
+  it('changes the session generation when the authenticated subject changes', async () => {
+    vi.spyOn(authClient, 'get').mockResolvedValue({ data: { data: { token: 'csrf' } } })
+    vi.spyOn(authClient, 'post')
+      .mockResolvedValueOnce({
+        data: { data: { accessToken: accessToken('1'), tokenType: 'Bearer', expiresIn: 180 } },
+      })
+      .mockResolvedValueOnce({
+        data: { data: { accessToken: accessToken('2'), tokenType: 'Bearer', expiresIn: 180 } },
+      })
+    const initialGeneration = getAuthGeneration()
+
+    await ensureAccessToken(true)
+    const firstUserGeneration = getAuthGeneration()
+    await ensureAccessToken(true)
+
+    expect(firstUserGeneration).toBe(initialGeneration + 1)
+    expect(getAuthGeneration()).toBe(firstUserGeneration + 1)
   })
 })

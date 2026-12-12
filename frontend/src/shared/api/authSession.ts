@@ -44,6 +44,10 @@ export function getAccessTokenSubject(): string | null {
   return accessSubject
 }
 
+export function getAuthGeneration(): number {
+  return generation
+}
+
 function tokenSubject(token: string): string | null {
   try {
     const encoded = token.split('.')[1]
@@ -58,9 +62,11 @@ function tokenSubject(token: string): string | null {
 }
 
 function remember(response: TokenResponse): string {
+  const nextSubject = tokenSubject(response.accessToken)
+  if (nextSubject !== accessSubject) generation += 1
   accessToken = response.accessToken
   expiresAt = Date.now() + response.expiresIn * 1_000
-  accessSubject = tokenSubject(response.accessToken)
+  accessSubject = nextSubject
   return accessToken
 }
 

@@ -7,5 +7,6 @@ export {
   exchangeLoginToken,
   getAccessToken,
   getAccessTokenSubject,
+  getAuthGeneration,
 } from './authSession'
 export type { ApiErrorBody, ApiFailureResponse, ApiResponse, ApiSuccessResponse } from './types'
