@@ -33,7 +33,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 | 영역 | 테이블 | 현재 범위 | 주요 책임 |
 | --- | --- | --- | --- |
-| 계정·워크스페이스 | `app_user`, `oauth_identity`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 프로젝트, 멤버와 초대 |
+| 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `moving_company`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
@@ -51,6 +51,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `email` | `VARCHAR(254)` | NULL | `NULL` | — | 현재는 필수 동의로 요청. 기존 NULL 레코드 호환을 위해 nullable이며 식별·병합에 사용하지 않음 |
 | `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
 | `signup_completed` | `BOOLEAN` | NOT NULL | `FALSE` | — | 추가 표시 이름 확인 완료 여부. 기존 회원은 마이그레이션에서 `TRUE`로 처리 |
+| `mibt_onboarding_status` | `VARCHAR(16)` | NOT NULL | `PENDING` | — | 신규 회원 MIBT 온보딩 상태: `PENDING`, `COMPLETED`, `SKIPPED`. 기존 회원은 마이그레이션에서 `SKIPPED` |
+| `latest_mibt_result_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `mibt_result.id` | 가장 최근에 정상 완료한 검사 결과. 건너뛰기·중간 이탈 시 유지 |
 | `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 카카오 단일 로그인 단계에서는 항상 NULL |
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 가입 시각 |
 | `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 프로필 최종 수정 시각 |
@@ -87,6 +89,21 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 갱신 트랜잭션은 사용한 행을 먼저 폐기하고 같은 `session_id`로 새 Refresh Token 해시를 추가한다.
 로그아웃은 제시된 토큰이 이미 회전된 경우에도 같은 로그인 계보 전체를 폐기한다. 원문 Refresh Token과
 JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9__jwt_refresh_token.sql`이다.
+#### `mibt_result` — MIBT 검사 이력 (팀 MVP 추가)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 검사 결과 ID |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX 구성 | 검사 사용자 |
+| `mode` | `VARCHAR(10)` | NOT NULL | 입력 | — | `QUICK`, `DETAILED` |
+| `result_type` | `VARCHAR(3)` | NOT NULL | 입력 | — | 대표 유형 `M01`~`M12` |
+| `tied_types` | `VARCHAR(47)` | NOT NULL | 입력 | — | 공동 최고점 유형의 쉼표 구분 ID 목록 |
+| `nearby_types` | `VARCHAR(47)` | NOT NULL | `''` | — | 최고점과 10%p 이내인 유사 유형의 쉼표 구분 ID 목록. V10에서 추가 |
+| `question_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 제출한 문항 버전 |
+| `scoring_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 서버 채점 버전 |
+| `completed_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX 구성 | UTC 완료 시각 |
+
+제약: `INDEX(user_id, completed_at DESC, id DESC)`. 결과 추가와 `app_user.latest_mibt_result_id`, 온보딩 상태 변경은 한 트랜잭션이다. 사용자 행을 잠근 뒤 제출을 직렬화하며, 건너뛰기는 DB 상태가 `PENDING`일 때만 조건부 갱신하고 최근 결과 참조는 변경하지 않는다. 실행 마이그레이션은 `V9__mibt_preferences.sql`, 유사 유형 필드는 `V10__mibt_nearby_types.sql`이다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 

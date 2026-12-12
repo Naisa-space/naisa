@@ -443,7 +443,9 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
     "email": "user@example.com",
     "signupCompleted": false,
     "provider": "KAKAO",
-    "createdAt": "2026-12-10T09:30:00"
+    "createdAt": "2026-12-10T09:30:00",
+    "mibtOnboardingStatus": "PENDING",
+    "latestMibtResult": null
   }
 }
 ```
@@ -475,3 +477,101 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
 `oauth_failed`만 FE에 전달한다.
 Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요한 보호 API를 호출해도 `401 COMMON_401`을
 반환한다. 인증된 사용자가 CSRF 토큰 없이 변경을 요청하면 `403 COMMON_403`을 반환한다.
+
+## 7단계 MIBT 인테리어 선호도 검사 계약
+
+### 적용 결정
+
+- 인증과 가입을 완료한 본인만 문항·결과에 접근한다. 상태 변경 API는 CSRF 토큰이 필요하다.
+- 간단 검사는 `QUICK`/`quick-v1` 10문항, 심층 검사는 `DETAILED`/`detailed-v1` 30문항이다.
+- 채점표는 서버 자원이며 문항 조회 응답에 포함하지 않는다. 유형과 점수는 서버가 계산한다.
+- 결과 저장, 회원 최근 결과 연결, 온보딩 완료 전환은 한 트랜잭션이다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 인증 | 성공 |
+| --- | --- | --- | --- |
+| 활성 문항 조회 | `GET /api/mibt/questions?mode=QUICK` | 가입 완료 세션 | `200`, 버전과 문항 세트 |
+| 응답 제출 | `POST /api/mibt/results` | 가입 완료 세션, CSRF | `200`, 저장된 결과와 추천 |
+| 결과 이력 | `GET /api/mibt/results` | 가입 완료 세션 | `200`, 최신순 본인 이력 |
+| 최근 결과 | `GET /api/mibt/results/latest` | 가입 완료 세션 | `200`, 최근 결과 |
+| 결과 상세 | `GET /api/mibt/results/{resultId}` | 가입 완료 세션, 본인 | `200`, 결과 상세 |
+| 온보딩 건너뛰기 | `POST /api/mibt/onboarding/skip` | 가입 완료 세션, CSRF | `200`, 결과 생성 없음 |
+
+### 문항 조회 응답
+
+```json
+{
+  "success": true,
+  "data": {
+    "mode": "DETAILED",
+    "version": "detailed-v1",
+    "totalCount": 30,
+    "questions": [{
+      "id": "D01",
+      "text": "살고 싶은 거실은?",
+      "displayMode": "IMAGE",
+      "displayOrder": 1,
+      "options": [{
+        "id": "D01_A",
+        "label": "햇살과 포근함 / 묵직한 로프트 / 컬러와 예술",
+        "displayOrder": 1,
+        "imageUrl": "/mibt/images/D01_A.webp",
+        "imageAlt": "햇살과 포근함 / 묵직한 로프트 / 컬러와 예술"
+      }]
+    }]
+  }
+}
+```
+
+### 제출 요청과 결과 응답
+
+```json
+{
+  "mode": "QUICK",
+  "questionVersion": "quick-v1",
+  "answers": [
+    { "questionId": "Q01", "optionId": "Q01_D" },
+    { "questionId": "Q02", "optionId": "Q02_D" }
+  ]
+}
+```
+
+실제 제출은 활성 세트의 모든 문항을 정확히 한 번 포함해야 한다. 응답의 `data`는 다음 형식이며 이력·최근·상세 API도 같은 결과 형식을 쓴다.
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 41,
+    "mode": "QUICK",
+    "resultType": "M01",
+    "tiedTypes": ["M01"],
+    "nearbyTypes": ["M08"],
+    "questionVersion": "quick-v1",
+    "scoringVersion": "score-v1",
+    "completedAt": "2026-12-11T02:30:00",
+    "recommendation": {
+      "name": "여백 수집가",
+      "description": "정돈된 동선과 비워 둔 공간에서 편안함을 느끼는 유형",
+      "style": "미니멀",
+      "keywords": ["숨은 수납", "직선 가구", "여백"],
+      "colors": ["#F5F3EF", "#E0DDD6", "#A6A7A4", "#343434"],
+      "imageUrl": "/mibt/images/M01.webp"
+    }
+  }
+}
+```
+
+### MIBT 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | JSON 변환 실패, 알 수 없는 `mode`, 빈 `answers`, `answers` 내부 `null`, DTO 필드 형식 오류 |
+| `400` | `MIBT_400` | 문항 누락·중복, 잘못된 선택지, 모드·버전 불일치 |
+| `401` | `COMMON_401` | 비로그인·만료 세션 |
+| `403` | `USER_403` | 가입 미완료 회원 |
+| `403` | `MIBT_403` | 다른 사용자의 결과 상세 접근 |
+| `404` | `MIBT_404` | 결과가 없거나 존재하지 않는 ID |
+
+온보딩 건너뛰기는 `mibtOnboardingStatus=SKIPPED`만 저장하고 결과를 만들지 않는다. 완료 또는 건너뛴 사용자는 재로그인 시 강제 온보딩 대상이 아니다. 홈에서는 상태와 관계없이 재검사할 수 있다.

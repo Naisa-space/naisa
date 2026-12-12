@@ -1,5 +1,8 @@
 package com.naisa.domain.user.service;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,28 @@ public class UserService {
 	@Transactional(readOnly = true)
 	public boolean isSignupCompleted(Long userId) {
 		return findUser(userId).isSignupCompleted();
+	}
+
+	@Transactional
+	public AppUser lockForMibtUpdate(Long userId) {
+		return appUserRepository.findByIdForUpdate(userId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	@Transactional
+	public void completeMibt(AppUser user, Long resultId) {
+		user.completeMibt(resultId);
+		if (appUserRepository.updateMibtState(user) != 1) {
+			throw new BusinessException(ErrorCode.NOT_FOUND);
+		}
+	}
+
+	@Transactional
+	public void skipMibtOnboarding(Long userId) {
+		int updated = appUserRepository.skipMibtOnboardingIfPending(userId, LocalDateTime.now(ZoneOffset.UTC));
+		if (updated == 0) {
+			findUser(userId);
+		}
 	}
 
 	@Transactional
