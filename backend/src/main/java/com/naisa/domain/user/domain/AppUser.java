@@ -41,13 +41,6 @@ public class AppUser {
 		this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
 	}
 
-	public void skipMibtOnboarding() {
-		if (mibtOnboardingStatus == MibtOnboardingStatus.PENDING) {
-			this.mibtOnboardingStatus = MibtOnboardingStatus.SKIPPED;
-			this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);
-		}
-	}
-
 	public void updateProfile(String displayName) {
 		this.displayName = requireDisplayName(displayName);
 		this.updatedAt = LocalDateTime.now(ZoneOffset.UTC);

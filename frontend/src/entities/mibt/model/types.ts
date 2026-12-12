@@ -37,6 +37,7 @@ export interface MibtResult {
   mode: MibtMode
   resultType: string
   tiedTypes: string[]
+  nearbyTypes: string[]
   questionVersion: string
   scoringVersion: string
   completedAt: string

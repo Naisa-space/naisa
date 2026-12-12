@@ -83,12 +83,12 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `mode` | `VARCHAR(10)` | NOT NULL | 입력 | — | `QUICK`, `DETAILED` |
 | `result_type` | `VARCHAR(3)` | NOT NULL | 입력 | — | 대표 유형 `M01`~`M12` |
 | `tied_types` | `VARCHAR(47)` | NOT NULL | 입력 | — | 공동 최고점 유형의 쉼표 구분 ID 목록 |
-| `nearby_types` | `VARCHAR(47)` | NOT NULL | `''` | — | 최고점과 10%p 이내인 유사 유형의 쉼표 구분 ID 목록. V8에서 추가 |
+| `nearby_types` | `VARCHAR(47)` | NOT NULL | `''` | — | 최고점과 10%p 이내인 유사 유형의 쉼표 구분 ID 목록. V10에서 추가 |
 | `question_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 제출한 문항 버전 |
 | `scoring_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 서버 채점 버전 |
 | `completed_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX 구성 | UTC 완료 시각 |
 
-제약: `INDEX(user_id, completed_at DESC, id DESC)`. 결과 추가와 `app_user.latest_mibt_result_id`, 온보딩 상태 변경은 한 트랜잭션이다. 사용자 행을 잠근 뒤 제출을 직렬화하며, 건너뛰기는 DB 상태가 `PENDING`일 때만 조건부 갱신하고 최근 결과 참조는 변경하지 않는다. 실행 마이그레이션은 `V7__mibt_preferences.sql`, 유사 유형 필드는 `V8__mibt_nearby_types.sql`이다.
+제약: `INDEX(user_id, completed_at DESC, id DESC)`. 결과 추가와 `app_user.latest_mibt_result_id`, 온보딩 상태 변경은 한 트랜잭션이다. 사용자 행을 잠근 뒤 제출을 직렬화하며, 건너뛰기는 DB 상태가 `PENDING`일 때만 조건부 갱신하고 최근 결과 참조는 변경하지 않는다. 실행 마이그레이션은 `V9__mibt_preferences.sql`, 유사 유형 필드는 `V10__mibt_nearby_types.sql`이다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 

@@ -87,6 +87,24 @@ class MibtIntegrationTest {
 	}
 
 	@Test
+	void persistsNearbyTypesForSubmissionLatestDetailAndHistoryResponses() {
+		var submission = resultService.submit(user.getId(), MibtMode.QUICK, "quick-v1", answers(0));
+		List<String> expected = submission.classification().nearbyTypes();
+
+		assertThat(expected).isNotEmpty();
+		assertThat(MibtController.ResultResponse.from(submission.result(), catalog).nearbyTypes())
+			.isEqualTo(expected);
+		assertThat(MibtController.ResultResponse.from(resultService.getLatest(user.getId()), catalog).nearbyTypes())
+			.isEqualTo(expected);
+		assertThat(MibtController.ResultResponse.from(
+			resultService.getOwned(user.getId(), submission.result().getId()), catalog).nearbyTypes())
+			.isEqualTo(expected);
+		assertThat(MibtController.ResultResponse.from(
+			resultService.getHistory(user.getId()).getFirst(), catalog).nearbyTypes())
+			.isEqualTo(expected);
+	}
+
+	@Test
 	void concurrentSubmissionsKeepLatestEqualToFirstHistoryResult() throws Exception {
 		CountDownLatch start = new CountDownLatch(1);
 		try (var executor = Executors.newFixedThreadPool(2)) {

@@ -14,7 +14,7 @@ CREATE TABLE mibt_result (
 
 CREATE INDEX idx_mibt_result_user_completed ON mibt_result (user_id, completed_at DESC, id DESC);
 
--- 이 마이그레이션 이전 회원은 온보딩 대상이 아니므로 SKIPPED로 이관한다.
+-- 마이그레이션 이전 회원은 신규 온보딩 대상이 아니므로 SKIPPED로 초기화한다.
 ALTER TABLE app_user
     ADD COLUMN mibt_onboarding_status VARCHAR(16) NOT NULL DEFAULT 'SKIPPED' AFTER signup_completed,
     ADD COLUMN latest_mibt_result_id BIGINT UNSIGNED NULL AFTER mibt_onboarding_status,
