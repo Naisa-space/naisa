@@ -76,6 +76,19 @@ class MibtIntegrationTest {
 	}
 
 	@Test
+	void invalidOrMissingQuestionModeReturnsCommonBadRequest() throws Exception {
+		mockMvc.perform(get("/api/mibt/questions").param("mode", "UNKNOWN")
+				.with(oauth2Login().oauth2User(principal(user))))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("COMMON_400"));
+
+		mockMvc.perform(get("/api/mibt/questions")
+				.with(oauth2Login().oauth2User(principal(user))))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("COMMON_400"));
+	}
+
+	@Test
 	void preservesHistoryAndUpdatesLatestOnRetest() {
 		var first = resultService.submit(user.getId(), MibtMode.QUICK, "quick-v1", answers(0));
 		var second = resultService.submit(user.getId(), MibtMode.QUICK, "quick-v1", answers(1));
