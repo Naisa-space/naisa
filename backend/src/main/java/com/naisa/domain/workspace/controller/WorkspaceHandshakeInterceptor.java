@@ -15,6 +15,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import com.naisa.domain.user.service.UserService;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 import com.naisa.global.exception.BusinessException;
+import com.naisa.global.security.JwtTokenService;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import lombok.RequiredArgsConstructor;
@@ -38,21 +39,26 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 			response.setStatusCode(HttpStatus.NOT_FOUND);
 			return false;
 		}
-		if (!(request.getPrincipal() instanceof Authentication authentication)
-			|| !(authentication.getPrincipal() instanceof NaisaOAuth2User user)) {
+		JwtTokenService.VerifiedToken token = null;
+		if (request.getPrincipal() instanceof Authentication authentication
+			&& authentication.getPrincipal() instanceof NaisaOAuth2User user) {
+			token = authentication.getDetails() instanceof JwtTokenService.VerifiedToken jwt
+				? jwt : new JwtTokenService.VerifiedToken(user.userId(), java.time.Instant.MAX);
+		}
+		if (token == null) {
 			response.setStatusCode(HttpStatus.UNAUTHORIZED);
 			return false;
 		}
 		Long projectId = Long.valueOf(path.group(1));
 		try {
-			documentService.requireAccess(projectId, user.userId());
+			documentService.requireAccess(projectId, token.userId());
 		}
 		catch (BusinessException exception) {
 			response.setStatusCode(exception.getErrorCode().getStatus());
 			return false;
 		}
-		attributes.put(VISITOR, new Visitor(projectId, user.userId(),
-			userService.getUser(user.userId()).getDisplayName()));
+		attributes.put(VISITOR, new Visitor(projectId, token.userId(),
+			userService.getUser(token.userId()).getDisplayName(), token.expiresAt()));
 		return true;
 	}
 

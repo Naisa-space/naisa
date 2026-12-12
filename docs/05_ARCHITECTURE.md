@@ -20,8 +20,10 @@
 | 외부 연동 | OAuth2/S3/GPT 후보 | 실제 연동 미구현 |
 | CI | Node 24.15.0, JDK 21, 공통 PowerShell 검증 | PR/main 적용 |
 
-2단계 회원 관리에서는 카카오 단일 OAuth2와 Spring Security 서버 세션(HttpOnly 쿠키)을 적용한다.
-JWT는 이 단계에서 사용하지 않는다. AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
+카카오 OAuth2 로그인 뒤 나이사 JWT를 발급한다. Access Token은 FE 메모리에만 두고 정확히 3분간
+사용하며, Refresh Token은 HttpOnly·SameSite=Lax 쿠키와 서버의 해시 저장소로 관리한다. 갱신할 때
+Refresh Token을 회전하고 이전 토큰을 즉시 폐기한다. OAuth2 인가 요청 중에만 Spring Security 세션을
+사용하고 로그인 성공 직후 세션을 폐기한다. AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
 회원 저장 계층은 팀 요청에 따라 Notion 원문의 JPA에서 MyBatis로 변경했다. 현재 `app_user`와
 `oauth_identity`만 SQL 매퍼를 사용하며, 로컬 MySQL과 H2 테스트용 초기 스키마를 분리한다.
 
@@ -194,7 +196,7 @@ AI와 파일 업로드 흐름은 경계 설계이며 실제 엔드포인트 계�
 ## 7. 결정 대기
 
 - AWS와 OCI 중 실제 배포 기준. Docker Compose는 로컬·CI 통합 검증 기준으로 적용했다.
-- 인증의 장기 토큰 전략(JWT 전환 여부). 현재는 카카오 단일 OAuth2와 서버 세션을 사용한다.
+- Refresh Token 유효 시간과 다중 기기 세션 종료 정책은 운영 정책으로 추가 확정한다.
 - AI 기능 목록, 모델, 평가·안전·비용·대화 보존.
 - backend를 여러 대로 늘릴 때 서버 사이에 편집과 접속자를 전달할 방법.
 - MySQL 확정 여부와 운영 스키마 마이그레이션 도구. 현재 회원 테이블은 시작 시 `CREATE TABLE IF NOT EXISTS`로 초기화한다.

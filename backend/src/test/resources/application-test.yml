@@ -29,5 +29,7 @@ spring:
 
 naisa:
   frontend-base-url: http://localhost:5173
+  auth:
+    allow-ephemeral-secret: true
   storage:
     local-dir: build/test-files

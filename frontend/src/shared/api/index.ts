@@ -1,4 +1,11 @@
 export { apiClient } from './client'
 export { getCsrfToken } from './csrf'
 export { ApiClientError } from './types'
+export {
+  clearAccessToken,
+  ensureAccessToken,
+  exchangeLoginToken,
+  getAccessToken,
+  getAccessTokenSubject,
+} from './authSession'
 export type { ApiErrorBody, ApiFailureResponse, ApiResponse, ApiSuccessResponse } from './types'

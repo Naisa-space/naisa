@@ -28,6 +28,7 @@ dependencies {
 	// Security · OAuth2 (Kakao)
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
+	implementation 'com.nimbusds:nimbus-jose-jwt'
 
 	// Persistence (MyBatis + MySQL)
 	implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:4.0.0'

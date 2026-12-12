@@ -1,4 +1,6 @@
 import { env } from '@/shared/config'
+import { ensureAccessToken } from '@/shared/api'
+import { ApiClientError } from '@/shared/api'
 
 import type { EditOperation } from '../lib/operations'
 import type { Page } from '../model/types'
@@ -44,10 +46,9 @@ const PING_INTERVAL = 20_000
 const PONG_TIMEOUT = 10_000
 
 export const openWorkspaceSocket: OpenSocket = (workspaceId, handlers) => {
-  const url = new URL(`${env.apiBaseUrl}/workspaces/${workspaceId}/socket`, window.location.href)
-  url.protocol = url.protocol.replace('http', 'ws')
-  const socket = new WebSocket(url)
   let done = false
+  let socket: WebSocket | undefined
+  const pending: ClientMessage[] = []
   let deadline: ReturnType<typeof setTimeout> | undefined
 
   const finish = (code: number) => {
@@ -55,26 +56,38 @@ export const openWorkspaceSocket: OpenSocket = (workspaceId, handlers) => {
     done = true
     clearInterval(heartbeat)
     clearTimeout(deadline)
-    socket.close()
+    socket?.close()
     handlers.closed(code)
   }
   const send = (message: ClientMessage) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+    else if (!done) pending.push(message)
   }
   const heartbeat = setInterval(() => {
-    if (socket.readyState !== WebSocket.OPEN) return
+    if (socket?.readyState !== WebSocket.OPEN) return
     send({ type: 'ping' })
     // 네트워크가 조용히 끊기면 close 이벤트가 늦게 오므로 응답으로 확인한다.
     clearTimeout(deadline)
     deadline = setTimeout(() => finish(1006), PONG_TIMEOUT)
   }, PING_INTERVAL)
 
-  socket.onmessage = ({ data }: MessageEvent<string>) => {
-    if (done) return
-    clearTimeout(deadline)
-    handlers.message(JSON.parse(data) as ServerMessage)
-  }
-  socket.onclose = ({ code }) => finish(code)
+  void ensureAccessToken()
+    .then((token) => {
+      if (done) return
+      const url = new URL(`${env.apiBaseUrl}/workspaces/${workspaceId}/socket`, window.location.href)
+      url.protocol = url.protocol.replace('http', 'ws')
+      socket = new WebSocket(url, ['naisa', `naisa.jwt.${token}`])
+      socket.onopen = () => pending.splice(0).forEach(send)
+      socket.onmessage = ({ data }: MessageEvent<string>) => {
+        if (done) return
+        clearTimeout(deadline)
+        handlers.message(JSON.parse(data) as ServerMessage)
+      }
+      socket.onclose = ({ code }) => finish(code)
+    })
+    .catch((error: unknown) => {
+      finish(error instanceof ApiClientError && error.status === 401 ? 1008 : 1006)
+    })
 
   return {
     send,
@@ -82,7 +95,7 @@ export const openWorkspaceSocket: OpenSocket = (workspaceId, handlers) => {
       done = true
       clearInterval(heartbeat)
       clearTimeout(deadline)
-      socket.close()
+      socket?.close()
     },
   }
 }

@@ -10,8 +10,11 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,10 +32,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.context.annotation.Import;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -44,12 +52,15 @@ import com.naisa.domain.project.repository.ProjectMemberRepository;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
+import com.naisa.domain.user.repository.RefreshTokenRepository;
+import com.naisa.domain.user.service.TokenService;
 import com.naisa.domain.workspace.repository.EditEventRepository;
 import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@Import(WorkspaceSocketIntegrationTest.MutableClockConfig.class)
 class WorkspaceSocketIntegrationTest {
 
 	private static final String ORIGIN = "http://localhost:5173";
@@ -78,6 +89,13 @@ class WorkspaceSocketIntegrationTest {
 	private JdbcTemplate jdbcTemplate;
 	@Autowired
 	private MemberService memberService;
+	@Autowired
+	private TokenService tokenService;
+	@Autowired
+	private RefreshTokenRepository refreshTokenRepository;
+	@Autowired
+	@Qualifier("testSecurityClock")
+	private MutableClock clock;
 
 	private final HttpClient http = HttpClient.newHttpClient();
 	private final List<Client> clients = new ArrayList<>();
@@ -87,6 +105,7 @@ class WorkspaceSocketIntegrationTest {
 
 	@BeforeEach
 	void setUp() {
+		clock.reset();
 		cleanDatabase();
 		owner = user("소유자");
 		member = user("참여자");
@@ -287,6 +306,23 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void authenticatesTheWebSocketUpgradeWithASubprotocolJwt() throws Exception {
+		Client client = connectWithJwt(owner, false);
+
+		assertThat(client.init.get("role").stringValue()).isEqualTo("OWNER");
+	}
+
+	@Test
+	void disconnectsBearerWebSocketWhenItsAccessTokenExpires() throws Exception {
+		Client client = connectWithJwt(owner, true);
+
+		clock.advance(Duration.ofMinutes(3));
+		handler.checkAccess();
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+	}
+
+	@Test
 	void refusesStrangersAndOtherSites() throws Exception {
 		String ownerCookie = login(owner);
 
@@ -308,6 +344,19 @@ class WorkspaceSocketIntegrationTest {
 		String cookie = login(user);
 		Client client = new Client(cookie);
 		client.socket = open(cookie, ORIGIN, projectId, client).join();
+		clients.add(client);
+		client.init = client.next("init");
+		return client;
+	}
+
+	private Client connectWithJwt(AppUser user, boolean bearerHeader) throws Exception {
+		String token = tokenService.issue(user.getId()).accessToken();
+		Client client = new Client("");
+		WebSocket.Builder builder = http.newWebSocketBuilder().header("Origin", ORIGIN);
+		if (bearerHeader) builder.header("Authorization", "Bearer " + token).subprotocols("naisa");
+		else builder.subprotocols("naisa", "naisa.jwt." + token);
+		client.socket = builder.buildAsync(
+			URI.create("ws://localhost:%d/api/workspaces/%d/socket".formatted(port, projectId)), client).join();
 		clients.add(client);
 		client.init = client.next("init");
 		return client;
@@ -368,8 +417,27 @@ class WorkspaceSocketIntegrationTest {
 		documentRepository.deleteAll();
 		projectMemberRepository.deleteAll();
 		moveProjectRepository.deleteAll();
+		refreshTokenRepository.deleteAll();
 		jdbcTemplate.update("DELETE FROM oauth_identity");
 		jdbcTemplate.update("DELETE FROM app_user");
+	}
+
+	@TestConfiguration
+	static class MutableClockConfig {
+		@Bean("testSecurityClock")
+		@Primary
+		MutableClock testSecurityClock() {
+			return new MutableClock();
+		}
+	}
+
+	static final class MutableClock extends Clock {
+		private Instant instant = Instant.parse("2026-12-11T00:00:00Z");
+		void reset() { instant = Instant.parse("2026-12-11T00:00:00Z"); }
+		void advance(Duration duration) { instant = instant.plus(duration); }
+		@Override public ZoneId getZone() { return ZoneId.of("UTC"); }
+		@Override public Clock withZone(ZoneId zone) { return this; }
+		@Override public Instant instant() { return instant; }
 	}
 
 	private class Client implements WebSocket.Listener {

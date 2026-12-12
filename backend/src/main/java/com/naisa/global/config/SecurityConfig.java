@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -14,6 +15,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -21,7 +23,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.naisa.global.security.JsonAccessDeniedHandler;
 import com.naisa.global.security.JsonAuthenticationEntryPoint;
-import com.naisa.global.security.JsonLogoutSuccessHandler;
+import com.naisa.global.security.JwtAuthenticationFilter;
+import com.naisa.global.security.JwtProperties;
 import com.naisa.global.security.OAuth2LoginFailureHandler;
 import com.naisa.global.security.OAuth2LoginSuccessHandler;
 import com.naisa.global.security.NaisaOAuth2UserService;
@@ -32,11 +35,12 @@ import lombok.RequiredArgsConstructor;
 
 @Configuration
 @RequiredArgsConstructor
+@EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
 
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
 	private final JsonAccessDeniedHandler accessDeniedHandler;
-	private final JsonLogoutSuccessHandler logoutSuccessHandler;
+	private final JwtAuthenticationFilter jwtAuthenticationFilter;
 	private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
 	private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 	private final NaisaOAuth2UserService naisaOAuth2UserService;
@@ -55,12 +59,7 @@ public class SecurityConfig {
 				.csrfTokenRequestHandler(csrfRequestHandler))
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
-			.logout(logout -> logout
-				.logoutUrl("/api/auth/logout")
-				.invalidateHttpSession(true)
-				.clearAuthentication(true)
-				.deleteCookies("NAISA_SESSION", "XSRF-TOKEN")
-				.logoutSuccessHandler(logoutSuccessHandler))
+			.logout(AbstractHttpConfigurer::disable)
 			.oauth2Login(oauth -> oauth
 				.userInfoEndpoint(userInfo -> userInfo.userService(naisaOAuth2UserService))
 				.successHandler(oAuth2LoginSuccessHandler)
@@ -83,7 +82,8 @@ public class SecurityConfig {
 					return new AuthorizationDecision(principal instanceof NaisaOAuth2User user
 						&& userService.isSignupCompleted(user.userId()));
 				})
-				.anyRequest().permitAll());
+			.anyRequest().permitAll())
+			.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 		return http.build();
 	}
 
@@ -95,7 +95,8 @@ public class SecurityConfig {
 		configuration.setAllowedMethods(List.of(
 			HttpMethod.GET.name(), HttpMethod.POST.name(), HttpMethod.PUT.name(), HttpMethod.PATCH.name(),
 			HttpMethod.DELETE.name(), HttpMethod.OPTIONS.name()));
-		configuration.setAllowedHeaders(List.of(HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, "X-XSRF-TOKEN"));
+		configuration.setAllowedHeaders(List.of(
+			HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT, HttpHeaders.AUTHORIZATION, "X-XSRF-TOKEN"));
 		configuration.setAllowCredentials(true);
 		configuration.setMaxAge(3600L);
 

@@ -74,6 +74,21 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 기존 비어 있지 않은 MySQL DB는 Flyway 버전 1을 기준점으로 등록하고 이후 마이그레이션을 자동 적용한다.
 `V2__signup_completion.sql`은 기존 회원을 가입 완료로 이관하고 신규 회원의 기본값을 `FALSE`로 설정한다.
 
+#### `auth_refresh_token` — Refresh Token 상태
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 토큰 상태 ID |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX 구성 | 나이사 사용자 |
+| `session_id` | `CHAR(36)` | NOT NULL | 입력 | INDEX 구성 | 한 로그인에서 파생된 회전 토큰 계보 ID |
+| `token_hash` | `CHAR(64)` | NOT NULL | 입력 | UK | 원문 토큰이 아닌 SHA-256 해시 |
+| `expires_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX 구성 | 만료 시각(UTC) |
+| `revoked_at` | `DATETIME(3)` | NULL | `NULL` | INDEX 구성 | 갱신·로그아웃으로 폐기한 시각 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 발급 시각(UTC) |
+
+갱신 트랜잭션은 사용한 행을 먼저 폐기하고 같은 `session_id`로 새 Refresh Token 해시를 추가한다.
+로그아웃은 제시된 토큰이 이미 회전된 경우에도 같은 로그인 계보 전체를 폐기한다. 원문 Refresh Token과
+JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9__jwt_refresh_token.sql`이다.
 #### `mibt_result` — MIBT 검사 이력 (팀 MVP 추가)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
@@ -541,5 +556,5 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 ## 7. 확인 필요
 
 - AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
-- 2단계 회원 관리에서는 카카오 단일 OAuth2와 서버 세션을 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
+- 회원 인증은 카카오 OAuth2 뒤 나이사 JWT를 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
 - 운영 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.
