@@ -41,9 +41,9 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 		}
 		JwtTokenService.VerifiedToken token = null;
 		if (request.getPrincipal() instanceof Authentication authentication
-			&& authentication.getPrincipal() instanceof NaisaOAuth2User user) {
+			&& authentication.getPrincipal() instanceof NaisaOAuth2User) {
 			token = authentication.getDetails() instanceof JwtTokenService.VerifiedToken jwt
-				? jwt : new JwtTokenService.VerifiedToken(user.userId(), java.time.Instant.MAX);
+				? jwt : null;
 		}
 		if (token == null) {
 			response.setStatusCode(HttpStatus.UNAUTHORIZED);

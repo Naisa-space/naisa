@@ -328,6 +328,7 @@ class WorkspaceSocketIntegrationTest {
 
 		assertHandshakeStatus(login(member), ORIGIN, projectId, 403);
 		assertHandshakeStatus("", ORIGIN, projectId, 401);
+		assertHandshakeStatus(loginWithoutJwtDetails(owner), ORIGIN, projectId, 401);
 		assertHandshakeStatus(ownerCookie, "https://evil.example", projectId, 403);
 		assertHandshakeStatus(ownerCookie, ORIGIN, projectId + 1_000, 404);
 	}
@@ -370,8 +371,16 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	private String login(AppUser user) throws Exception {
+		return login(user, "/test/login/");
+	}
+
+	private String loginWithoutJwtDetails(AppUser user) throws Exception {
+		return login(user, "/test/login-session-only/");
+	}
+
+	private String login(AppUser user, String path) throws Exception {
 		HttpResponse<Void> response = http.send(
-			HttpRequest.newBuilder(uri("/test/login/" + user.getId())).build(), HttpResponse.BodyHandlers.discarding());
+			HttpRequest.newBuilder(uri(path + user.getId())).build(), HttpResponse.BodyHandlers.discarding());
 		return response.headers().allValues("Set-Cookie").stream()
 			.filter(cookie -> cookie.startsWith("NAISA_SESSION="))
 			.findFirst().orElseThrow().split(";")[0];

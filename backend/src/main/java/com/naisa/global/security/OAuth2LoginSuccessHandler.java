@@ -32,14 +32,18 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 	@Override
 	public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
 		Authentication authentication) throws IOException, ServletException {
-		NaisaOAuth2User user = (NaisaOAuth2User) authentication.getPrincipal();
-		TokenPair pair = tokenService.issue(user.userId());
-		java.time.Duration refreshMaxAge = java.time.Duration.between(
-			java.time.Instant.now(), pair.refreshExpiresAt());
-		cookieService.writeRefresh(response, pair.refreshToken(), refreshMaxAge);
-		cookieService.writeAccessHandoff(response, pair.accessToken());
-		if (request.getSession(false) != null) request.getSession(false).invalidate();
-		SecurityContextHolder.clearContext();
-		response.sendRedirect(frontendBaseUrl + "/auth/callback?status=success");
+		try {
+			NaisaOAuth2User user = (NaisaOAuth2User) authentication.getPrincipal();
+			TokenPair pair = tokenService.issue(user.userId());
+			java.time.Duration refreshMaxAge = java.time.Duration.between(
+				java.time.Instant.now(), pair.refreshExpiresAt());
+			cookieService.writeRefresh(response, pair.refreshToken(), refreshMaxAge);
+			cookieService.writeAccessHandoff(response, pair.accessToken());
+			response.sendRedirect(frontendBaseUrl + "/auth/callback?status=success");
+		}
+		finally {
+			if (request.getSession(false) != null) request.getSession(false).invalidate();
+			SecurityContextHolder.clearContext();
+		}
 	}
 }
