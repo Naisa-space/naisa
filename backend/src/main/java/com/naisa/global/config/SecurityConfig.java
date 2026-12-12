@@ -70,6 +70,7 @@ public class SecurityConfig {
 				.authenticationEntryPoint(authenticationEntryPoint)
 				.accessDeniedHandler(accessDeniedHandler))
 			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(HttpMethod.GET, "/mibt/images/**").permitAll()
 				.requestMatchers(
 					"/", "/error", "/favicon.ico",
 					"/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",

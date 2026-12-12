@@ -20,6 +20,10 @@
 | [11_TEAM_OWNERSHIP.md](11_TEAM_OWNERSHIP.md) | 2인 도메인 기반 풀스택 R&R과 단계별 개발 계획 |
 | [12_GIT_CONVENTION.md](12_GIT_CONVENTION.md) | 브랜치·커밋·PR 규칙 |
 | [13_PHASE0_DECISIONS.md](13_PHASE0_DECISIONS.md) | 도메인 책임·관계와 확인 대기 결정 |
+| [14_MIBT_SPEC.md](14_MIBT_SPEC.md) | MIBT 사용자 흐름·데이터·채점·저장·API·화면 통합 명세 |
+| [MIBT_TYPES.md](MIBT_TYPES.md) | MIBT 12개 유형과 추천 스타일·색상 |
+| [MIBT_QUESTIONS.md](MIBT_QUESTIONS.md) | MIBT 간단·심층 문항 및 선택지 계약 |
+| [MIBT_SCORING.md](MIBT_SCORING.md) | MIBT 점수·동점·검증·저장 규칙 |
 | [measurements/](measurements/README.md) | 보완 전후를 도구로 잰 수치와 측정 방법 |
 | [troubleshooting/](troubleshooting/README.md) | 기능별로 부딪힌 문제의 증상·원인·해결·확인 |
 | [ENGINEERING_GUIDE.md](ENGINEERING_GUIDE.md) | 공통 개발 규칙·검증·완료 조건의 단일 기준 |
@@ -62,7 +66,7 @@
 ## 범위 차이와 충돌
 
 - 팀 결정은 AI 챗봇/기타 AI를 MVP, 이삿짐·부피·처분·견적을 확장으로 둔다. Notion 요구사항/기능명세/ERD의 M/S/C와 다르며 저장소 문서는 팀 결정을 현재 범위로 표시한다.
-- MIBT는 명칭과 맞춤 데이터 확보 목적만 확인했다. 상세는 확인 대기다.
+- MIBT의 명칭과 맞춤 데이터 확보 목적은 Notion에서 확인했다. 상세 문항·유형·채점은 첨부 자료 `NAISA_MIBT.zip`과 저장소 결정을 기준으로 `v1`을 정의했으며 사용자 검증 항목은 [MIBT 통합 명세](14_MIBT_SPEC.md)에 분리했다.
 - 인증, 업로드 형식, 클라우드(AWS/OCI)는 원문 문서끼리 충돌한다.
 - API 원문은 비어 있어 구현 계약을 추정하지 않았다. 역할 분담은 Notion 원문 대신 별도로 제공된 팀 합의 R&R을 적용했다.
 
