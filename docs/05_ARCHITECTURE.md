@@ -178,8 +178,9 @@ Vue page/widget
 AI feature
   → AI domain service
   → layout public query service
-  → GPT integration
-  → 근거·오류 상태를 포함한 응답
+  → Responses API integration
+  → 읽기 전용 Tool loop
+  → SSE 답변·완료·오류
 
 Floorplan upload
   → floorplan service
@@ -187,7 +188,11 @@ Floorplan upload
   → file metadata/저장소(방식 미정)
 ```
 
-AI와 파일 업로드 흐름은 경계 설계이며 실제 엔드포인트 계약이 아니다. 공동 편집과 프로젝트·회원 계약은 [API 명세](07_API_SPEC.md)에 있다.
+남이사 AI는 `chat` 도메인이 대화와 메시지, 호출량, 모델 호출 조율을 맡는다. 프로젝트·워크스페이스·MIBT
+도메인은 인증 사용자와 프로젝트 범위가 확정된 읽기 전용 조회만 제공한다. 모델이 보낸 사용자 ID나 프로젝트 ID는
+사용하지 않는다. 호출 흐름은 `질문 → 프로젝트 접근 확인 → 대화 소유권 확인 → 이전 메시지 조회 → 등록 Tool만
+실행 → SSE 전송 → 완료 메시지 저장`이며, 중단·오류 답변은 완료 메시지로 저장하지 않는다. Tool은 데이터를
+바꾸지 않고 가구 배치 추천도 상담 문장만 반환한다. 실제 엔드포인트와 이벤트 계약은 [API 명세](07_API_SPEC.md)에 있다.
 
 공동 편집의 접속자 목록과 전달 순서는 backend 메모리에 있다. 그래서 **backend는 한 대로 실행한다.** 두 대로 나누면 다른 서버에 연결한 사람의 편집이 다시 연결할 때까지 보이지 않는다.
 

@@ -528,6 +528,35 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 ## 5. JSON 계약
 
+### 4.6 남이사 AI 챗봇
+
+#### `ai_conversation`
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 대화 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, INDEX | 워크스페이스 범위 |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX | 대화 소유자 |
+| `title` | `VARCHAR(80)` | NOT NULL | 입력 | — | 첫 질문 기반 제목 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 생성 시각(UTC) |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX | 마지막 완료 메시지 시각(UTC) |
+
+#### `ai_message`
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 메시지 ID |
+| `conversation_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `ai_conversation.id`, INDEX | 대화 |
+| `role` | `VARCHAR(12)` | NOT NULL | 입력 | — | `USER`, `ASSISTANT` |
+| `status` | `VARCHAR(12)` | NOT NULL | 입력 | — | `COMPLETED`, `FAILED` |
+| `content` | `TEXT` | NOT NULL | 입력 | — | 메시지 본문. 운영 로그에는 기록하지 않음 |
+| `input_tokens` | `INT UNSIGNED` | NULL | `NULL` | — | 공급자 입력 토큰 |
+| `output_tokens` | `INT UNSIGNED` | NULL | `NULL` | — | 공급자 출력 토큰 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX | 생성 시각(UTC) |
+
+실행 마이그레이션은 JWT 예약 버전 V11 다음의 `V12__ai_chat.sql`이다. 대화는 프로젝트 멤버라고 해서 공유하지
+않으며 소유자만 목록·메시지를 조회한다. 실패한 사용자 질문은 재시도를 위해 남기되 불완전한 AI 본문은 저장하지 않는다.
+
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
 - `floor_plan.structure`: `schemaVersion`, walls, rooms(방향 있는 닫힌 wall 경계), openings. 좌표는 화면 왼쪽 위 원점, +X 오른쪽, +Z 아래, 3D +Y 높이, 단위 mm. 문 기본 개방각 90°.
 - `layout_version.scene`: plan/calibration/rooms/walls/openings/items/placements/manualCargo/assets의 고정본. 공개 응답에서 이메일·주소·원본 object key 제외.
@@ -540,6 +569,6 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 ## 7. 확인 필요
 
-- AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
+- AI 대화의 운영 보존 기간과 사용자 삭제 시 정리 정책은 확정이 필요하다.
 - 2단계 회원 관리에서는 카카오 단일 OAuth2와 서버 세션을 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
 - 운영 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.

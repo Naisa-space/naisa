@@ -558,3 +558,50 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
 | `404` | `MIBT_404` | 결과가 없거나 존재하지 않는 ID |
 
 온보딩 건너뛰기는 `mibtOnboardingStatus=SKIPPED`만 저장하고 결과를 만들지 않는다. 완료 또는 건너뛴 사용자는 재로그인 시 강제 온보딩 대상이 아니다. 홈에서는 상태와 관계없이 재검사할 수 있다.
+
+## 남이사 AI 챗봇
+
+모든 경로의 `{projectId}`는 워크스페이스 ID와 같다. 가입 완료 인증 사용자만 호출하며 대화는 프로젝트 멤버십과
+대화 소유권을 모두 확인한다. 상태 변경 요청은 기존 CSRF/JWT 정책을 따른다.
+
+| 기능 | 메서드·경로 | 응답 |
+| --- | --- | --- |
+| 대화 생성 | `POST /api/projects/{projectId}/ai/conversations` | `201`, 대화 |
+| 내 대화 목록 | `GET /api/projects/{projectId}/ai/conversations?page=0&size=20` | `200`, 최신순 페이지 |
+| 이전 메시지 | `GET /api/projects/{projectId}/ai/conversations/{conversationId}/messages?page=0&size=50` | `200`, 오래된 순 페이지 |
+| 질문·스트림 | `POST /api/projects/{projectId}/ai/conversations/{conversationId}/messages:stream` | `text/event-stream` |
+
+질문 본문은 `{ "content": "소파가 이 방에 맞을까?" }`이며 공백 제외 1~2,000자다. 대화 생성 요청 본문은 없다.
+목록의 `size`는 1~50, 메시지는 1~100이다. 페이지 응답은 `content`, `page`, `size`, `totalElements`,
+`totalPages`를 포함한다.
+
+SSE는 인증 헤더를 보낼 수 있는 `fetch` 스트림으로 연결하고 토큰을 URL에 넣지 않는다.
+
+```text
+event: message
+data: {"conversationId":12,"messageId":null,"delta":"소파의 폭은"}
+
+event: done
+data: {"conversationId":12,"messageId":81,"inputTokens":234,"outputTokens":96}
+
+event: error
+data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 시도해 주세요."}
+```
+
+`message`는 0회 이상, `done` 또는 `error`는 정확히 한 번 전송한다. 전송 시작 뒤 실패는 HTTP 상태를 바꾸지 않고
+`error` 이벤트로 알린다. 클라이언트 연결 종료 시 진행 중 호출을 취소한다. 완료된 AI 메시지만 저장하며 실패한
+스트림의 부분 답변은 저장하지 않는다.
+
+| HTTP/이벤트 코드 | 조건 |
+| --- | --- |
+| `AI_400` | 빈 질문, 길이 초과, 등록되지 않은 Tool/잘못된 인자 |
+| `AI_403` | 타인 대화 또는 다른 워크스페이스 대화 |
+| `AI_404` | 대화 없음 |
+| `AI_429` | 사용자별 분당 요청 한도 초과 |
+| `AI_TIMEOUT` | 모델 전체 제한 시간 초과 |
+| `AI_PROVIDER_ERROR` | 모델 호출 실패 |
+
+읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt` 네 개다.
+사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다. 한 질문에서
+커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
+추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.
