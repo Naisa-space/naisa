@@ -143,7 +143,7 @@ function doorSwing(room: Room, opening: Opening) {
   return `M ${x1} ${z1} L ${tipX} ${tipZ} A ${width} ${width} 0 0 ${sweep} ${x2} ${z2}`
 }
 
-const pieces = computed(() =>
+const drawPieces = () =>
   // 러그가 다른 가구를 가리지 않도록 낮은 것부터 그린다.
   [...editor.furniture]
     .sort((a, b) => a.height - b.height)
@@ -160,8 +160,15 @@ const pieces = computed(() =>
         collided: editor.issues.get(item.id)?.some(({ type }) => type === 'collision') ?? false,
         selected: item.id === editor.selectedId,
       }
-    }),
-)
+    })
+
+/** 3D로 보는 동안에는 숨어 있으므로 다시 계산하지 않는다. 2D로 돌아오면 그때 맞춘다. */
+let shownPieces: ReturnType<typeof drawPieces> = []
+const pieces = computed(() => {
+  if (editor.mode !== '2d') return shownPieces
+  shownPieces = drawPieces()
+  return shownPieces
+})
 
 defineExpose({ fit, zoom })
 </script>

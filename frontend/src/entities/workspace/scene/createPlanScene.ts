@@ -20,7 +20,7 @@ import {
 import { planBounds, WALL_THICKNESS } from '../lib/geometry'
 import type { Furniture, Page } from '../model/types'
 import { type Wallpaper, wallpaperOf } from '../model/wallpaper'
-import { createFurnitureModel, toWorld } from './createFurnitureModel'
+import { createFurnitureModel, isSharedGeometry, toWorld } from './createFurnitureModel'
 import { createWalls } from './createWalls'
 import { STATUS_TOKEN, tokenColor } from './palette'
 
@@ -30,8 +30,11 @@ export interface PlanScene {
   scene: Scene
   bounds: Box3
   furniture: Map<string, Group>
-  /** 카메라 쪽 벽을 숨긴다. direction은 중심에서 카메라를 향하는 방향 */
-  hideNearWalls: (direction: Vector3) => void
+  /**
+   * 카메라 쪽 벽을 숨긴다. direction은 중심에서 카메라를 향하는 방향
+   * @returns 숨긴 벽이 바뀌었는지. 숨긴 벽은 그림자를 드리우지 않으므로 그림자를 다시 그려야 한다.
+   */
+  hideNearWalls: (direction: Vector3) => boolean
   /** 장면을 다시 만들지 않고 벽 색만 바꾼다. */
   setWallpaper: (wallpaper: Wallpaper) => void
   dispose: () => void
@@ -72,7 +75,8 @@ export function positionFurniture(model: Object3D, item: Furniture) {
 export function disposeObject(root: Object3D) {
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return
-    object.geometry.dispose()
+    // 여러 가구가 같이 쓰는 형상은 남겨 둔다. 다음 장면에서 다시 쓴다.
+    if (!isSharedGeometry(object.geometry)) object.geometry.dispose()
     for (const material of [object.material].flat()) {
       if (material instanceof MeshStandardMaterial) material.map?.dispose()
       material.dispose()
@@ -160,7 +164,13 @@ export function createPlanScene({
     bounds,
     furniture: models,
     hideNearWalls(direction) {
-      for (const wall of walls) wall.visible = direction.dot(wall.userData.normal as Vector3) < 0.05
+      let changed = false
+      for (const wall of walls) {
+        const visible = direction.dot(wall.userData.normal as Vector3) < 0.05
+        changed ||= wall.visible !== visible
+        wall.visible = visible
+      }
+      return changed
     },
     setWallpaper(next) {
       const color = tokenColor(wallpaperOf(next).token)

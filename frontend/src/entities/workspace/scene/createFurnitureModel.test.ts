@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { Box3 } from 'three'
+import { Box3, type Group, Mesh, type MeshStandardMaterial } from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FURNITURE_CATALOG } from '../model/catalog'
-import { createFurnitureModel } from './createFurnitureModel'
+import { createFurnitureModel, isSharedGeometry } from './createFurnitureModel'
 import { furnitureIdOf } from './createPlanScene'
 
 // 모양만 확인하므로 색은 아무 값이나 쓴다.
@@ -13,6 +13,35 @@ beforeAll(() => {
   vi.stubGlobal('document', { documentElement: null })
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#888888' }))
   return () => vi.unstubAllGlobals()
+})
+
+describe('형상 재사용', () => {
+  const geometries = (model: Group) =>
+    model.children.flatMap((part) => (part instanceof Mesh ? [part.geometry] : []))
+  const colors = (model: Group) =>
+    model.children.flatMap((part) =>
+      part instanceof Mesh ? [(part.material as MeshStandardMaterial).color.getHexString()] : [],
+    )
+
+  it('종류와 크기가 같으면 분류 색이 달라도 형상을 같이 쓰고, 재질은 따로 만든다', () => {
+    const [sofa] = FURNITURE_CATALOG
+    const owned = createFurnitureModel(sofa!.kind, sofa!, '#2f5d50')
+    const disposal = createFurnitureModel(sofa!.kind, sofa!, '#c0392b')
+    expect(geometries(disposal)).toEqual(geometries(owned))
+    expect(geometries(owned).every(isSharedGeometry)).toBe(true)
+    expect(colors(owned)).toContain('2f5d50')
+    expect(colors(disposal)).toContain('c0392b')
+    expect(colors(owned)).not.toContain('c0392b')
+    const [mesh] = owned.children as Mesh[]
+    expect(mesh!.material).not.toBe((disposal.children[0] as Mesh).material)
+  })
+
+  it('크기가 다르면 형상을 따로 만든다', () => {
+    const [sofa] = FURNITURE_CATALOG
+    const base = createFurnitureModel(sofa!.kind, sofa!, '#2f5d50')
+    const resized = createFurnitureModel(sofa!.kind, { ...sofa!, width: 1800 }, '#2f5d50')
+    expect(geometries(resized)).not.toEqual(geometries(base))
+  })
 })
 
 describe.each(FURNITURE_CATALOG)('$name', (item) => {
@@ -51,6 +80,15 @@ describe.each(FURNITURE_CATALOG)('$name', (item) => {
     // 2D에 그린 자리보다 눈에 띄게 작아도 안 된다.
     expect(max.x - min.x).toBeGreaterThan((size.width / 1000) * 0.75)
     expect(max.z - min.z).toBeGreaterThan((size.depth / 1000) * 0.75)
+  })
+
+  it('같은 재질의 부품은 한 메시로 그린다', () => {
+    const model = createFurnitureModel(item.kind, item, '#888888')
+    const meshes = model.children.filter((part): part is Mesh => part instanceof Mesh)
+    expect(meshes.length).toBeGreaterThan(0)
+    expect(new Set(meshes.map(({ material }) => material)).size).toBe(meshes.length)
+    for (const { geometry } of meshes)
+      expect(geometry.getAttribute('position').count).toBeGreaterThan(0)
   })
 
   it('어느 부품을 눌러도 가구를 찾는다', () => {
