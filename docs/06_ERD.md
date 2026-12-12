@@ -86,7 +86,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 갱신 트랜잭션은 사용한 행을 먼저 폐기하고 같은 `session_id`로 새 Refresh Token 해시를 추가한다.
 로그아웃은 제시된 토큰이 이미 회전된 경우에도 같은 로그인 계보 전체를 폐기한다. 원문 Refresh Token과
-JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9__jwt_refresh_token.sql`이다.
+JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 MIBT V9/V10 다음의
+`V11__jwt_refresh_token.sql`이다. 따라서 JWT 변경은 MIBT PR #43 이후 병합한다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 
