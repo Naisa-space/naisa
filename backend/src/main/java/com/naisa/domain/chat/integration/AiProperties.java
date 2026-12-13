@@ -16,6 +16,7 @@ public class AiProperties {
 	private Duration connectTimeout = Duration.ofSeconds(5);
 	private Duration responseTimeout = Duration.ofSeconds(45);
 	private int maxInputChars = 2_000;
+	private int maxInputTokens = 8_000;
 	private int maxOutputTokens = 1_200;
 	private int maxToolCalls = 4;
 	private int requestsPerMinute = 10;
@@ -38,6 +39,8 @@ public class AiProperties {
 	public void setResponseTimeout(Duration responseTimeout) { this.responseTimeout = responseTimeout; }
 	public int getMaxInputChars() { return maxInputChars; }
 	public void setMaxInputChars(int maxInputChars) { this.maxInputChars = maxInputChars; }
+	public int getMaxInputTokens() { return maxInputTokens; }
+	public void setMaxInputTokens(int maxInputTokens) { this.maxInputTokens = maxInputTokens; }
 	public int getMaxOutputTokens() { return maxOutputTokens; }
 	public void setMaxOutputTokens(int maxOutputTokens) { this.maxOutputTokens = maxOutputTokens; }
 	public int getMaxToolCalls() { return maxToolCalls; }

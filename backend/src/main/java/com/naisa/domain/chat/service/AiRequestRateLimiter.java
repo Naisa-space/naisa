@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.naisa.domain.chat.integration.AiProperties;
@@ -20,6 +21,7 @@ public class AiRequestRateLimiter {
 	private final AiProperties properties;
 	private final Clock clock;
 
+	@Autowired
 	public AiRequestRateLimiter(AiProperties properties) {
 		this(properties, Clock.systemUTC());
 	}

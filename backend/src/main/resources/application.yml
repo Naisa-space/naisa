@@ -23,6 +23,7 @@ naisa:
     connect-timeout: ${AI_CONNECT_TIMEOUT:5s}
     response-timeout: ${AI_RESPONSE_TIMEOUT:45s}
     max-input-chars: ${AI_MAX_INPUT_CHARS:2000}
+    max-input-tokens: ${AI_MAX_INPUT_TOKENS:8000}
     max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1200}
     max-tool-calls: ${AI_MAX_TOOL_CALLS:4}
     requests-per-minute: ${AI_REQUESTS_PER_MINUTE:10}
