@@ -29,6 +29,7 @@ public class FurnitureLayoutTool implements ChatTool {
 		result.put("dimensionUnit", "mm");
 		result.put("rotationUnit", "degree");
 		ArrayNode output = result.putArray("pages");
+		boolean hasFurniture = false;
 		for (JsonNode page : pages) {
 			ObjectNode pageOutput = output.addObject();
 			JsonNode pageId = page.get("id"); if (pageId != null && pageId.isString()) pageOutput.put("id", pageId.stringValue());
@@ -36,6 +37,7 @@ public class FurnitureLayoutTool implements ChatTool {
 			ArrayNode furnitureOutput = pageOutput.putArray("furniture");
 			JsonNode furniture = page.get("furniture");
 			if (furniture != null && furniture.isArray()) for (JsonNode item : furniture) {
+				hasFurniture = true;
 				ObjectNode itemOutput = furnitureOutput.addObject();
 				for (String field : TEXT_FIELDS) {
 					JsonNode value = item.get(field); if (value != null && value.isString()) itemOutput.put(field, value.stringValue());
@@ -45,7 +47,7 @@ public class FurnitureLayoutTool implements ChatTool {
 				}
 			}
 		}
-		result.put("notAvailable", output.isEmpty());
+		result.put("notAvailable", !hasFurniture);
 		return result;
 	}
 }

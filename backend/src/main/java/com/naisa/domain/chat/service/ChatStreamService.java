@@ -91,8 +91,14 @@ public class ChatStreamService {
 
 	private static void sendDelta(SseEmitter emitter, AtomicBoolean closed, Long conversationId, String delta) {
 		if (closed.get()) throw new ClientDisconnectedException();
-		send(emitter, SseEmitter.event().name("message").data(Map.of(
-			"conversationId", conversationId, "delta", delta)));
+		try {
+			send(emitter, SseEmitter.event().name("message").data(Map.of(
+				"conversationId", conversationId, "delta", delta)));
+		}
+		catch (ClientDisconnectedException exception) {
+			closed.set(true);
+			throw exception;
+		}
 	}
 
 	private static void send(SseEmitter emitter, SseEmitter.SseEventBuilder event) {

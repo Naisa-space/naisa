@@ -26,6 +26,7 @@ public class SpaceDimensionsTool implements ChatTool {
 		ObjectNode result = objectMapper.createObjectNode();
 		result.put("unit", "mm");
 		ArrayNode output = result.putArray("pages");
+		boolean hasRooms = false;
 		for (JsonNode page : pages) {
 			ObjectNode pageOutput = output.addObject();
 			copyText(page, pageOutput, "id");
@@ -33,6 +34,7 @@ public class SpaceDimensionsTool implements ChatTool {
 			ArrayNode rooms = pageOutput.putArray("rooms");
 			JsonNode sourceRooms = page.get("rooms");
 			if (sourceRooms != null && sourceRooms.isArray()) for (JsonNode room : sourceRooms) {
+				hasRooms = true;
 				ObjectNode roomOutput = rooms.addObject();
 				copyText(room, roomOutput, "id");
 				copyText(room, roomOutput, "name");
@@ -41,7 +43,7 @@ public class SpaceDimensionsTool implements ChatTool {
 				copyNumber(room, roomOutput, "height");
 			}
 		}
-		result.put("notAvailable", output.isEmpty());
+		result.put("notAvailable", !hasRooms);
 		return result;
 	}
 
