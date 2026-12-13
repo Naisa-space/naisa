@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ensureAccessToken } from '@/shared/api'
+
+import { streamChat } from './chatApi'
+
+vi.mock('@/shared/api', async (original) => ({
+  ...(await original<typeof import('@/shared/api')>()),
+  apiClient: { get: vi.fn(), post: vi.fn() },
+  clearAccessToken: vi.fn(),
+  ensureAccessToken: vi.fn(async (force: boolean) => (force ? 'fresh-token' : 'access-token')),
+  getAccessTokenSubject: vi.fn(() => '7'),
+  getCsrfToken: vi.fn(async () => 'csrf-token'),
+}))
+
+function sse(body: string, status = 200) {
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': 'text/event-stream' },
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('streamChat', () => {
+  it('JWT와 CSRF 헤더로 SSE 델타와 완료 이벤트를 전달한다', async () => {
+    const fetchMock = vi.fn(async () =>
+      sse(
+        'event: message\ndata: {"conversationId":3,"delta":"안녕"}\n\n' +
+          'event: done\ndata: {"conversationId":3,"messageId":9,"inputTokens":4,"outputTokens":2}\n\n',
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const onDelta = vi.fn()
+    const onDone = vi.fn()
+
+    await streamChat(2, 3, '질문', {
+      signal: new AbortController().signal,
+      onDelta,
+      onDone,
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/projects/2/ai/conversations/3/messages:stream',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer access-token',
+          'X-XSRF-TOKEN': 'csrf-token',
+        }),
+      }),
+    )
+    expect(onDelta).toHaveBeenCalledWith({ conversationId: 3, delta: '안녕' })
+    expect(onDone).toHaveBeenCalledWith({
+      conversationId: 3,
+      messageId: 9,
+      inputTokens: 4,
+      outputTokens: 2,
+    })
+  })
+
+  it('401이면 토큰을 한 번 갱신하고 스트림 요청을 재시도한다', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(sse('', 401))
+      .mockResolvedValueOnce(sse('event: done\ndata: {"messageId":9}\n\n'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await streamChat(2, 3, '질문', {
+      signal: new AbortController().signal,
+      onDelta: vi.fn(),
+      onDone: vi.fn(),
+    })
+
+    expect(ensureAccessToken).toHaveBeenNthCalledWith(1, false)
+    expect(ensureAccessToken).toHaveBeenNthCalledWith(2, true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('SSE 오류 이벤트를 화면이 처리할 API 오류로 바꾼다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        sse('event: error\ndata: {"code":"AI_429","message":"잠시 뒤 시도해 주세요."}\n\n'),
+      ),
+    )
+
+    await expect(
+      streamChat(2, 3, '질문', {
+        signal: new AbortController().signal,
+        onDelta: vi.fn(),
+        onDone: vi.fn(),
+      }),
+    ).rejects.toEqual(expect.objectContaining({ code: 'AI_429' }))
+  })
+})
