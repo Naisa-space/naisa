@@ -526,8 +526,6 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 제약: `INDEX(item_id, pair_key, purpose, uploaded_at)`. `BEFORE`와 `AFTER`에는 `pair_key`가 필수다.
 
-## 5. JSON 계약
-
 ### 4.6 남이사 AI 챗봇
 
 #### `ai_conversation`
@@ -556,6 +554,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 실행 마이그레이션은 JWT 예약 버전 V11 다음의 `V12__ai_chat.sql`이다. 대화는 프로젝트 멤버라고 해서 공유하지
 않으며 소유자만 목록·메시지를 조회한다. 실패한 사용자 질문은 재시도를 위해 남기되 불완전한 AI 본문은 저장하지 않는다.
+
+## 5. JSON 계약
 
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
 - `floor_plan.structure`: `schemaVersion`, walls, rooms(방향 있는 닫힌 wall 경계), openings. 좌표는 화면 왼쪽 위 원점, +X 오른쪽, +Z 아래, 3D +Y 높이, 단위 mm. 문 기본 개방각 90°.
