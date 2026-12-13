@@ -20,6 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 import com.naisa.domain.chat.domain.ChatMessage;
 import com.naisa.domain.chat.domain.ChatRole;
 import com.naisa.domain.chat.service.ChatTool;
+import com.naisa.domain.chat.service.ChatToolAccessService;
 import com.naisa.domain.chat.service.ChatToolRegistry;
 import com.naisa.domain.chat.service.InteriorSystemPrompt;
 import com.naisa.global.exception.BusinessException;
@@ -29,14 +30,17 @@ import com.naisa.global.exception.ErrorCode;
 public class GmsResponsesClient implements AiModelClient {
 	private final AiProperties properties;
 	private final ChatToolRegistry toolRegistry;
+	private final ChatToolAccessService toolAccessService;
 	private final InteriorSystemPrompt systemPrompt;
 	private final ObjectMapper objectMapper;
 	private final HttpClient httpClient;
 
 	public GmsResponsesClient(AiProperties properties, ChatToolRegistry toolRegistry,
+		ChatToolAccessService toolAccessService,
 		InteriorSystemPrompt systemPrompt, ObjectMapper objectMapper) {
 		this.properties = properties;
 		this.toolRegistry = toolRegistry;
+		this.toolAccessService = toolAccessService;
 		this.systemPrompt = systemPrompt;
 		this.objectMapper = objectMapper;
 		this.httpClient = HttpClient.newBuilder().connectTimeout(properties.getConnectTimeout()).build();
@@ -53,6 +57,7 @@ public class GmsResponsesClient implements AiModelClient {
 		int outputTokens = 0;
 		int toolCalls = 0;
 		StringBuilder answer = new StringBuilder();
+		ChatTool.Context toolContext = toolAccessService.authorizedContext(request.projectId(), request.userId());
 
 		while (true) {
 			StreamResult result = send(input, previousResponseId, onDelta, answer);
@@ -69,8 +74,7 @@ public class GmsResponsesClient implements AiModelClient {
 			previousResponseId = result.responseId();
 			input = objectMapper.createArrayNode();
 			for (ToolCall call : result.calls()) {
-				JsonNode output = toolRegistry.execute(call.name(), call.arguments(),
-					new ChatTool.Context(request.projectId(), request.userId()));
+				JsonNode output = toolRegistry.execute(call.name(), call.arguments(), toolContext);
 				ObjectNode item = input.addObject();
 				item.put("type", "function_call_output");
 				item.put("call_id", call.callId());
@@ -154,7 +158,16 @@ public class GmsResponsesClient implements AiModelClient {
 
 	private ArrayNode history(List<ChatMessage> history) {
 		ArrayNode input = objectMapper.createArrayNode();
-		for (ChatMessage message : history) {
+		List<ChatMessage> selected = new ArrayList<>();
+		int estimatedTokens = 0;
+		for (int index = history.size() - 1; index >= 0; index--) {
+			ChatMessage message = history.get(index);
+			int messageTokens = Math.max(1, message.getContent().codePointCount(0, message.getContent().length()));
+			if (!selected.isEmpty() && estimatedTokens + messageTokens > properties.getMaxInputTokens()) break;
+			selected.add(0, message);
+			estimatedTokens += messageTokens;
+		}
+		for (ChatMessage message : selected) {
 			ObjectNode item = input.addObject();
 			item.put("role", message.getRole() == ChatRole.USER ? "user" : "assistant");
 			item.put("content", message.getContent());
