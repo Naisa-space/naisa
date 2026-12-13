@@ -311,7 +311,7 @@ onBeforeUnmount(() => {
             <PlacementPanel @register="registering = true" />
           </fieldset>
           <VersionPanel v-else-if="panel === 'history'" />
-          <ChatPanel v-else />
+          <ChatPanel v-else :project-id="editor.shared?.id ?? null" />
         </div>
       </aside>
     </main>
