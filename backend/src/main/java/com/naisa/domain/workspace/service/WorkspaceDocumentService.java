@@ -55,10 +55,10 @@ public class WorkspaceDocumentService {
 			project.name());
 	}
 
-	/** 화면이 보낸 이름은 믿지 않고 저장된 이름을 읽는다. 열 권한이 없으면 예외가 난다. */
+	/** 화면이 보낸 이름은 믿지 않고 저장된 이름과 역할을 읽는다. 열 권한이 없으면 예외가 난다. */
 	@Transactional(readOnly = true)
-	public String findName(Long projectId, Long userId) {
-		return projectService.getProject(projectId, userId).name();
+	public ProjectDetails findProject(Long projectId, Long userId) {
+		return projectService.getProject(projectId, userId);
 	}
 
 	/** @return 반영한 순번. 이미 반영한 편집이면 {@code applied}가 false다. */

@@ -27,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.member.domain.MemberAccessChanged;
 import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.repository.ProjectDetails;
 import com.naisa.domain.workspace.domain.EditOperation;
 import com.naisa.domain.workspace.domain.InvalidEditException;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
@@ -73,6 +74,11 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			return;
 		}
 		inRoom(visitor.projectId(), () -> {
+			// 잠금을 기다리는 동안 만료됐으면 이름과 배치를 보내지 않는다.
+			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
 			Snapshot snapshot;
 			try {
 				snapshot = documentService.open(visitor.projectId(), visitor.userId());
@@ -124,6 +130,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			return;
 		}
 		Visitor visitor = visitorOf(session);
+		if (request.type() == RequestType.renamed) {
+			renamed(session, visitor);
+			return;
+		}
 		inRoom(visitor.projectId(), () -> {
 			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
 				closeQuietly(session, ACCESS_LOST);
@@ -137,7 +147,9 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			switch (request.type()) {
 				case edit -> edit(connection, request, room.values());
 				case look -> look(connection, request);
-				case renamed -> renamed(connection, room.values());
+				case renamed -> {
+					// 잠금 밖에서 처리한다.
+				}
 				case ping -> connection.send(message(new Pong()));
 			}
 		});
@@ -178,19 +190,29 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	/**
 	 * 이름은 프로젝트 수정 API로 바꾸고, 바꾼 화면이 성공한 뒤 이것을 보낸다. 다른 사람 화면에 바로 반영하려고
 	 * 저장된 이름을 읽어 모두에게 알린다. 화면이 보낸 이름은 받지 않아 저장되지 않은 이름이 퍼지지 않는다.
+	 *
+	 * <p>이름은 소유자만 바꿀 수 있어 소유자의 알림만 처리한다. 프로젝트 조회는 방 잠금 밖에서 해, 같은 잠금을 쓰는
+	 * 다른 프로젝트의 편집이 이 조회를 기다리지 않게 한다.
 	 */
-	private void renamed(WorkspaceConnection sender, Collection<WorkspaceConnection> everyone) {
-		Visitor visitor = sender.visitor();
-		String name;
+	private void renamed(WebSocketSession session, Visitor visitor) {
+		ProjectDetails project;
 		try {
-			name = documentService.findName(visitor.projectId(), visitor.userId());
+			project = documentService.findProject(visitor.projectId(), visitor.userId());
 		}
 		catch (BusinessException exception) {
-			sender.close(ACCESS_LOST);
+			closeQuietly(session, ACCESS_LOST);
 			return;
 		}
-		TextMessage project = message(new Project(name));
-		everyone.forEach(connection -> connection.send(project));
+		if (project.role() != ProjectRole.OWNER) {
+			return;
+		}
+		TextMessage notice = message(new Project(project.name()));
+		inRoom(visitor.projectId(), () -> {
+			Map<String, WorkspaceConnection> room = rooms.get(visitor.projectId());
+			if (room != null && room.containsKey(session.getId())) {
+				room.values().forEach(connection -> connection.send(notice));
+			}
+		});
 	}
 
 	private void look(WorkspaceConnection connection, Request request) {

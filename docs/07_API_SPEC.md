@@ -324,7 +324,7 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | --- | --- | --- |
 | `edit` | `eventId`(UUID), `operations`(1~2,000개) | 편집. 모두 반영되거나 모두 거절된다 |
 | `look` | `pageId` | 지금 보고 있는 페이지 |
-| `renamed` | 없음 | `PUT /api/projects/{projectId}`로 이름을 바꿔 저장했음. 다른 필드는 무시한다 |
+| `renamed` | 없음 | `PUT /api/projects/{projectId}`로 이름을 바꿔 저장했음. 소유자가 보낸 것만 처리하고 다른 필드는 무시한다 |
 | `ping` | 없음 | 20초마다 보내는 연결 확인 |
 
 ### 서버 → 화면

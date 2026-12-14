@@ -258,6 +258,45 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void ignoresRenameNoticeFromSomeoneWhoCannotRename() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client owners = connect(owner);
+		Client viewer = connect(member);
+
+		viewer.send("{\"type\":\"renamed\"}");
+		// 뒤에 보낸 ping의 답이 오면 앞의 renamed는 이미 처리됐다.
+		viewer.send("{\"type\":\"ping\"}");
+		viewer.next("pong");
+
+		assertThat(owners.messages.stream().noneMatch(message -> message.contains("\"project\""))).isTrue();
+		assertThat(viewer.messages.stream().noneMatch(message -> message.contains("\"project\""))).isTrue();
+	}
+
+	@Test
+	void doesNotSendInitWhenTheAccessTokenExpiresWhileWaitingForTheProjectLock() throws Exception {
+		ReentrantLock lock = (ReentrantLock) handler.roomLock(projectId);
+		String token = tokenService.issue(owner.getId()).accessToken();
+		Client client = new Client("");
+		lock.lock();
+		try {
+			client.socket = http.newWebSocketBuilder().header("Origin", ORIGIN).subprotocols("naisa", "naisa.jwt." + token)
+				.buildAsync(URI.create("ws://localhost:%d/api/workspaces/%d/socket".formatted(port, projectId)), client)
+				.join();
+			clients.add(client);
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+			while (!lock.hasQueuedThreads() && System.nanoTime() < deadline) Thread.sleep(10);
+			assertThat(lock.hasQueuedThreads()).isTrue();
+			clock.advance(Duration.ofMinutes(3));
+		}
+		finally {
+			lock.unlock();
+		}
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(client.messages.stream().noneMatch(message -> message.contains("\"init\""))).isTrue();
+	}
+
+	@Test
 	void disconnectsRenameNoticeFromSomeoneWhoLostAccess() throws Exception {
 		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
 		Client stranger = connect(member);
