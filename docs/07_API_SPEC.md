@@ -443,7 +443,9 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
     "email": "user@example.com",
     "signupCompleted": false,
     "provider": "KAKAO",
-    "createdAt": "2026-12-10T09:30:00"
+    "createdAt": "2026-12-10T09:30:00",
+    "mibtOnboardingStatus": "PENDING",
+    "latestMibtResult": null
   }
 }
 ```
@@ -475,3 +477,148 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
 `oauth_failed`만 FE에 전달한다.
 Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요한 보호 API를 호출해도 `401 COMMON_401`을
 반환한다. 인증된 사용자가 CSRF 토큰 없이 변경을 요청하면 `403 COMMON_403`을 반환한다.
+
+## 7단계 MIBT 인테리어 선호도 검사 계약
+
+### 적용 결정
+
+- 인증과 가입을 완료한 본인만 문항·결과에 접근한다. 상태 변경 API는 CSRF 토큰이 필요하다.
+- 간단 검사는 `QUICK`/`quick-v1` 10문항, 심층 검사는 `DETAILED`/`detailed-v1` 30문항이다.
+- 채점표는 서버 자원이며 문항 조회 응답에 포함하지 않는다. 유형과 점수는 서버가 계산한다.
+- 결과 저장, 회원 최근 결과 연결, 온보딩 완료 전환은 한 트랜잭션이다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 인증 | 성공 |
+| --- | --- | --- | --- |
+| 활성 문항 조회 | `GET /api/mibt/questions?mode=QUICK` | 가입 완료 세션 | `200`, 버전과 문항 세트 |
+| 응답 제출 | `POST /api/mibt/results` | 가입 완료 세션, CSRF | `200`, 저장된 결과와 추천 |
+| 결과 이력 | `GET /api/mibt/results` | 가입 완료 세션 | `200`, 최신순 본인 이력 |
+| 최근 결과 | `GET /api/mibt/results/latest` | 가입 완료 세션 | `200`, 최근 결과 |
+| 결과 상세 | `GET /api/mibt/results/{resultId}` | 가입 완료 세션, 본인 | `200`, 결과 상세 |
+| 온보딩 건너뛰기 | `POST /api/mibt/onboarding/skip` | 가입 완료 세션, CSRF | `200`, 결과 생성 없음 |
+
+### 문항 조회 응답
+
+```json
+{
+  "success": true,
+  "data": {
+    "mode": "DETAILED",
+    "version": "detailed-v1",
+    "totalCount": 30,
+    "questions": [{
+      "id": "D01",
+      "text": "살고 싶은 거실은?",
+      "displayMode": "IMAGE",
+      "displayOrder": 1,
+      "options": [{
+        "id": "D01_A",
+        "label": "햇살과 포근함 / 묵직한 로프트 / 컬러와 예술",
+        "displayOrder": 1,
+        "imageUrl": "/mibt/images/D01_A.webp",
+        "imageAlt": "햇살과 포근함 / 묵직한 로프트 / 컬러와 예술"
+      }]
+    }]
+  }
+}
+```
+
+### 제출 요청과 결과 응답
+
+```json
+{
+  "mode": "QUICK",
+  "questionVersion": "quick-v1",
+  "answers": [
+    { "questionId": "Q01", "optionId": "Q01_D" },
+    { "questionId": "Q02", "optionId": "Q02_D" }
+  ]
+}
+```
+
+실제 제출은 활성 세트의 모든 문항을 정확히 한 번 포함해야 한다. 응답의 `data`는 다음 형식이며 이력·최근·상세 API도 같은 결과 형식을 쓴다.
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 41,
+    "mode": "QUICK",
+    "resultType": "M01",
+    "tiedTypes": ["M01"],
+    "nearbyTypes": ["M08"],
+    "questionVersion": "quick-v1",
+    "scoringVersion": "score-v1",
+    "completedAt": "2026-12-11T02:30:00",
+    "recommendation": {
+      "name": "여백 수집가",
+      "description": "정돈된 동선과 비워 둔 공간에서 편안함을 느끼는 유형",
+      "style": "미니멀",
+      "keywords": ["숨은 수납", "직선 가구", "여백"],
+      "colors": ["#F5F3EF", "#E0DDD6", "#A6A7A4", "#343434"],
+      "imageUrl": "/mibt/images/M01.webp"
+    }
+  }
+}
+```
+
+### MIBT 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | JSON 변환 실패, 알 수 없는 `mode`, 빈 `answers`, `answers` 내부 `null`, DTO 필드 형식 오류 |
+| `400` | `MIBT_400` | 문항 누락·중복, 잘못된 선택지, 모드·버전 불일치 |
+| `401` | `COMMON_401` | 비로그인·만료 세션 |
+| `403` | `USER_403` | 가입 미완료 회원 |
+| `403` | `MIBT_403` | 다른 사용자의 결과 상세 접근 |
+| `404` | `MIBT_404` | 결과가 없거나 존재하지 않는 ID |
+
+온보딩 건너뛰기는 `mibtOnboardingStatus=SKIPPED`만 저장하고 결과를 만들지 않는다. 완료 또는 건너뛴 사용자는 재로그인 시 강제 온보딩 대상이 아니다. 홈에서는 상태와 관계없이 재검사할 수 있다.
+
+## 남이사 AI 챗봇
+
+모든 경로의 `{projectId}`는 워크스페이스 ID와 같다. 가입 완료 인증 사용자만 호출하며 대화는 프로젝트 멤버십과
+대화 소유권을 모두 확인한다. 상태 변경 요청은 기존 CSRF/JWT 정책을 따른다.
+
+| 기능 | 메서드·경로 | 응답 |
+| --- | --- | --- |
+| 대화 생성 | `POST /api/projects/{projectId}/ai/conversations` | `201`, 대화 |
+| 내 대화 목록 | `GET /api/projects/{projectId}/ai/conversations?page=0&size=20` | `200`, 최신순 페이지 |
+| 이전 메시지 | `GET /api/projects/{projectId}/ai/conversations/{conversationId}/messages?page=0&size=50` | `200`, 오래된 순 페이지 |
+| 질문·스트림 | `POST /api/projects/{projectId}/ai/conversations/{conversationId}/messages:stream` | `text/event-stream` |
+
+질문 본문은 `{ "content": "소파가 이 방에 맞을까?" }`이며 공백 제외 1~2,000자다. 대화 생성 요청 본문은 없다.
+목록의 `size`는 1~50, 메시지는 1~100이다. 페이지 응답은 `content`, `page`, `size`, `totalElements`,
+`totalPages`를 포함한다.
+
+SSE는 인증 헤더를 보낼 수 있는 `fetch` 스트림으로 연결하고 토큰을 URL에 넣지 않는다.
+
+```text
+event: message
+data: {"conversationId":12,"messageId":null,"delta":"소파의 폭은"}
+
+event: done
+data: {"conversationId":12,"messageId":81,"inputTokens":234,"outputTokens":96}
+
+event: error
+data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 시도해 주세요."}
+```
+
+`message`는 0회 이상, `done` 또는 `error`는 정확히 한 번 전송한다. 전송 시작 뒤 실패는 HTTP 상태를 바꾸지 않고
+`error` 이벤트로 알린다. 클라이언트 연결 종료 시 진행 중 호출을 취소한다. 완료된 AI 메시지만 저장하며 실패한
+스트림의 부분 답변은 저장하지 않는다.
+
+| HTTP/이벤트 코드 | 조건 |
+| --- | --- |
+| `AI_400` | 빈 질문, 길이 초과, 등록되지 않은 Tool/잘못된 인자 |
+| `AI_403` | 타인 대화 또는 다른 워크스페이스 대화 |
+| `AI_404` | 대화 없음 |
+| `AI_429` | 사용자별 분당 요청 한도 초과 |
+| `AI_TIMEOUT` | 모델 전체 제한 시간 초과 |
+| `AI_PROVIDER_ERROR` | 모델 호출 실패 |
+
+읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt` 네 개다.
+사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다. 한 질문에서
+커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
+추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.

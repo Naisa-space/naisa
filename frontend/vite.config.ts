@@ -21,6 +21,7 @@ export default defineConfig({
     // /api 요청은 로컬 백엔드(Spring Boot)로 넘겨요 → CORS 신경 안 써도 됨
     proxy: {
       '/api': { target: 'http://localhost:8080', ws: true },
+      '/mibt/images': 'http://localhost:8080',
       '/oauth2': 'http://localhost:8080',
       '/login/oauth2': 'http://localhost:8080',
     },

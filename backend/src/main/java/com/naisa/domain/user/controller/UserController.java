@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.service.UserService;
+import com.naisa.domain.mibt.domain.MibtResult;
+import com.naisa.domain.mibt.service.MibtResultService;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
@@ -26,22 +28,29 @@ import lombok.RequiredArgsConstructor;
 public class UserController {
 
 	private final UserService userService;
+	private final MibtResultService mibtResultService;
 
 	@GetMapping
 	public ApiResponse<UserResponse> getMe(@AuthenticationPrincipal NaisaOAuth2User principal) {
-		return ApiResponse.ok(UserResponse.from(userService.getUser(principal.userId())));
+		AppUser user = userService.getUser(principal.userId());
+		return ApiResponse.ok(toResponse(user));
 	}
 
 	@PutMapping
 	public ApiResponse<UserResponse> updateMe(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody UpdateUserRequest request) {
-		return ApiResponse.ok(UserResponse.from(userService.updateProfile(principal.userId(), request.displayName())));
+		return ApiResponse.ok(toResponse(userService.updateProfile(principal.userId(), request.displayName())));
 	}
 
 	@PostMapping("/signup")
 	public ApiResponse<UserResponse> completeSignup(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody UpdateUserRequest request) {
-		return ApiResponse.ok(UserResponse.from(userService.completeSignup(principal.userId(), request.displayName())));
+		return ApiResponse.ok(toResponse(userService.completeSignup(principal.userId(), request.displayName())));
+	}
+
+	private UserResponse toResponse(AppUser user) {
+		MibtResult latest = mibtResultService.findLatest(user.getId(), user.getLatestMibtResultId()).orElse(null);
+		return UserResponse.from(user, latest);
 	}
 
 	public record UpdateUserRequest(
@@ -51,11 +60,15 @@ public class UserController {
 	}
 
 	public record UserResponse(Long id, String displayName, String email, boolean signupCompleted,
-		String provider, LocalDateTime createdAt) {
+		String provider, LocalDateTime createdAt, String mibtOnboardingStatus, LatestMibtResult latestMibtResult) {
 
-		static UserResponse from(AppUser user) {
+		static UserResponse from(AppUser user, MibtResult latest) {
 			return new UserResponse(user.getId(), user.getDisplayName(), user.getEmail(),
-				user.isSignupCompleted(), "KAKAO", user.getCreatedAt());
+				user.isSignupCompleted(), "KAKAO", user.getCreatedAt(), user.getMibtOnboardingStatus().name(),
+				latest == null ? null : new LatestMibtResult(latest.getId(), latest.getResultType(), latest.getCompletedAt()));
 		}
+	}
+
+	public record LatestMibtResult(Long id, String type, LocalDateTime completedAt) {
 	}
 }

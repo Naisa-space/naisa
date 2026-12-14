@@ -3,8 +3,10 @@ package com.naisa.global.exception;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.naisa.global.response.ApiResponse;
 
@@ -47,6 +49,13 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<ApiResponse<Void>> handleUnreadableMessage(HttpMessageNotReadableException e) {
+		ErrorCode code = ErrorCode.INVALID_INPUT;
+		return ResponseEntity.status(code.getStatus())
+			.body(ApiResponse.fail(code.getCode(), code.getMessage()));
+	}
+
+	@ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+	public ResponseEntity<ApiResponse<Void>> handleRequestParameter(Exception e) {
 		ErrorCode code = ErrorCode.INVALID_INPUT;
 		return ResponseEntity.status(code.getStatus())
 			.body(ApiResponse.fail(code.getCode(), code.getMessage()));

@@ -33,7 +33,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 | 영역 | 테이블 | 현재 범위 | 주요 책임 |
 | --- | --- | --- | --- |
-| 계정·워크스페이스 | `app_user`, `oauth_identity`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 프로젝트, 멤버와 초대 |
+| 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `moving_company`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
@@ -51,6 +51,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `email` | `VARCHAR(254)` | NULL | `NULL` | — | 현재는 필수 동의로 요청. 기존 NULL 레코드 호환을 위해 nullable이며 식별·병합에 사용하지 않음 |
 | `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
 | `signup_completed` | `BOOLEAN` | NOT NULL | `FALSE` | — | 추가 표시 이름 확인 완료 여부. 기존 회원은 마이그레이션에서 `TRUE`로 처리 |
+| `mibt_onboarding_status` | `VARCHAR(16)` | NOT NULL | `PENDING` | — | 신규 회원 MIBT 온보딩 상태: `PENDING`, `COMPLETED`, `SKIPPED`. 기존 회원은 마이그레이션에서 `SKIPPED` |
+| `latest_mibt_result_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `mibt_result.id` | 가장 최근에 정상 완료한 검사 결과. 건너뛰기·중간 이탈 시 유지 |
 | `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 카카오 단일 로그인 단계에서는 항상 NULL |
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 가입 시각 |
 | `updated_at` | `DATETIME(3)` | NULL | `NULL` | — | 프로필 최종 수정 시각 |
@@ -88,6 +90,22 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 로그아웃은 제시된 토큰이 이미 회전된 경우에도 같은 로그인 계보 전체를 폐기한다. 원문 Refresh Token과
 JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 MIBT V9/V10 다음의
 `V11__jwt_refresh_token.sql`이다. 따라서 JWT 변경은 MIBT PR #43 이후 병합한다.
+
+#### `mibt_result` — MIBT 검사 이력 (팀 MVP 추가)
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 검사 결과 ID |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX 구성 | 검사 사용자 |
+| `mode` | `VARCHAR(10)` | NOT NULL | 입력 | — | `QUICK`, `DETAILED` |
+| `result_type` | `VARCHAR(3)` | NOT NULL | 입력 | — | 대표 유형 `M01`~`M12` |
+| `tied_types` | `VARCHAR(47)` | NOT NULL | 입력 | — | 공동 최고점 유형의 쉼표 구분 ID 목록 |
+| `nearby_types` | `VARCHAR(47)` | NOT NULL | `''` | — | 최고점과 10%p 이내인 유사 유형의 쉼표 구분 ID 목록. V10에서 추가 |
+| `question_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 제출한 문항 버전 |
+| `scoring_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 서버 채점 버전 |
+| `completed_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX 구성 | UTC 완료 시각 |
+
+제약: `INDEX(user_id, completed_at DESC, id DESC)`. 결과 추가와 `app_user.latest_mibt_result_id`, 온보딩 상태 변경은 한 트랜잭션이다. 사용자 행을 잠근 뒤 제출을 직렬화하며, 건너뛰기는 DB 상태가 `PENDING`일 때만 조건부 갱신하고 최근 결과 참조는 변경하지 않는다. 실행 마이그레이션은 `V9__mibt_preferences.sql`, 유사 유형 필드는 `V10__mibt_nearby_types.sql`이다.
 
 #### `move_project` — 이사 프로젝트 (원문 M)
 
@@ -525,6 +543,35 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 MIBT
 
 제약: `INDEX(item_id, pair_key, purpose, uploaded_at)`. `BEFORE`와 `AFTER`에는 `pair_key`가 필수다.
 
+### 4.6 남이사 AI 챗봇
+
+#### `ai_conversation`
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 대화 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, INDEX | 워크스페이스 범위 |
+| `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX | 대화 소유자 |
+| `title` | `VARCHAR(80)` | NOT NULL | 입력 | — | 첫 질문 기반 제목 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 생성 시각(UTC) |
+| `updated_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX | 마지막 완료 메시지 시각(UTC) |
+
+#### `ai_message`
+
+| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 메시지 ID |
+| `conversation_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `ai_conversation.id`, INDEX | 대화 |
+| `role` | `VARCHAR(12)` | NOT NULL | 입력 | — | `USER`, `ASSISTANT` |
+| `status` | `VARCHAR(12)` | NOT NULL | 입력 | — | `COMPLETED`, `FAILED` |
+| `content` | `TEXT` | NOT NULL | 입력 | — | 메시지 본문. 운영 로그에는 기록하지 않음 |
+| `input_tokens` | `INT UNSIGNED` | NULL | `NULL` | — | 공급자 입력 토큰 |
+| `output_tokens` | `INT UNSIGNED` | NULL | `NULL` | — | 공급자 출력 토큰 |
+| `created_at` | `DATETIME(3)` | NOT NULL | 입력 | INDEX | 생성 시각(UTC) |
+
+실행 마이그레이션은 JWT 예약 버전 V11 다음의 `V12__ai_chat.sql`이다. 대화는 프로젝트 멤버라고 해서 공유하지
+않으며 소유자만 목록·메시지를 조회한다. 실패한 사용자 질문은 재시도를 위해 남기되 불완전한 AI 본문은 저장하지 않는다.
+
 ## 5. JSON 계약
 
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
@@ -539,6 +586,6 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 MIBT
 
 ## 7. 확인 필요
 
-- AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
 - 회원 인증은 카카오 OAuth2 뒤 나이사 JWT를 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
+- AI 대화의 운영 보존 기간과 사용자 삭제 시 정리 정책은 확정이 필요하다.
 - 운영 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.
