@@ -23,3 +23,20 @@ export async function issueLayoutShare(
   )
   return data.data
 }
+
+export async function revokeLayoutShare(projectId: number, shareId: number): Promise<void> {
+  await apiClient.delete(`/projects/${projectId}/layout-shares/${shareId}`, await csrf())
+}
+
+export async function reissueLayoutShare(
+  projectId: number,
+  shareId: number,
+  expiresInDays: number,
+): Promise<IssuedLayoutShare> {
+  const { data } = await apiClient.post<ApiSuccessResponse<IssuedLayoutShare>>(
+    `/projects/${projectId}/layout-shares/${shareId}/reissue`,
+    { expiresInDays },
+    await csrf(),
+  )
+  return data.data
+}

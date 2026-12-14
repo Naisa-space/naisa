@@ -5,6 +5,8 @@ import { computed, ref, watch } from 'vue'
 import {
   fetchLatestLayoutShare,
   issueLayoutShare,
+  reissueLayoutShare,
+  revokeLayoutShare,
   type IssuedLayoutShare,
   type LayoutShareStatus,
 } from '@/entities/layout-share'
@@ -19,6 +21,7 @@ const selectedVersionId = ref('')
 const expiresInDays = ref(7)
 const busy = ref(false)
 const error = ref('')
+const notice = ref('')
 
 const serverVersions = computed(() => versions.items.filter((version) => !version.local))
 const canIssue = computed(
@@ -49,8 +52,48 @@ async function issue() {
   error.value = ''
   try {
     share.value = await issueLayoutShare(projectId, Number(selectedVersionId.value), expiresInDays.value)
+    notice.value = '새 링크를 만들었어요. 이 창을 닫기 전에 복사해 주세요.'
   } catch {
     error.value = '공유 링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function copyLink() {
+  if (!share.value || !('url' in share.value)) return
+  try {
+    await navigator.clipboard.writeText(share.value.url)
+    notice.value = '공유 링크를 복사했어요.'
+  } catch {
+    error.value = '링크를 복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.'
+  }
+}
+
+async function revoke() {
+  if (!share.value || busy.value || !window.confirm('이 링크를 폐기할까요? 받은 사람은 더 이상 열 수 없어요.')) return
+  busy.value = true
+  error.value = ''
+  try {
+    await revokeLayoutShare(projectId, share.value.id)
+    share.value = { ...share.value, state: 'REVOKED' }
+    notice.value = '공유 링크를 폐기했어요.'
+  } catch {
+    error.value = '공유 링크를 폐기하지 못했어요.'
+  } finally {
+    busy.value = false
+  }
+}
+
+async function reissue() {
+  if (!share.value || busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    share.value = await reissueLayoutShare(projectId, share.value.id, expiresInDays.value)
+    notice.value = '이전 링크를 닫고 새 링크를 만들었어요. 지금 복사해 주세요.'
+  } catch {
+    error.value = '공유 링크를 재발급하지 못했어요.'
   } finally {
     busy.value = false
   }
@@ -76,8 +119,19 @@ watch(open, (value) => value && void load(), { immediate: true })
         </p>
         <p class="mt-1 text-sm text-gray700-sub">만료 {{ formatTime(share.expiresAt) }}</p>
       </section>
+      <UiAlert v-if="notice" variant="success">{{ notice }}</UiAlert>
       <UiAlert v-if="error" variant="danger">{{ error }}</UiAlert>
-      <template v-if="share?.state !== 'ACTIVE'">
+      <div v-if="share && 'url' in share" class="space-y-2">
+        <label for="issued-share-url" class="text-sm font-semibold text-gray700">이번에 발급한 링크</label>
+        <div class="flex gap-2">
+          <input id="issued-share-url" :value="share.url" readonly class="input-white-base min-w-0 flex-1" />
+          <UiButton variant="outline" @click="copyLink">복사</UiButton>
+        </div>
+      </div>
+      <UiAlert v-else-if="share?.state === 'ACTIVE'" variant="info">
+        보안을 위해 기존 링크 주소는 다시 표시하지 않아요. 주소가 필요하면 재발급해 주세요.
+      </UiAlert>
+      <template v-if="!share">
         <label class="block space-y-2 text-sm font-semibold text-gray700">
           공유할 저장 버전
           <select v-model="selectedVersionId" class="input-white-base w-full" :disabled="busy">
@@ -99,11 +153,25 @@ watch(open, (value) => value && void load(), { immediate: true })
           먼저 버전 기록에서 현재 배치를 저장해 주세요.
         </p>
       </template>
+      <label v-if="share" class="block space-y-2 text-sm font-semibold text-gray700">
+        재발급 링크 유효기간
+        <select v-model="expiresInDays" class="input-white-base w-full" :disabled="busy">
+          <option :value="1">1일</option><option :value="3">3일</option>
+          <option :value="7">7일</option><option :value="14">14일</option>
+          <option :value="30">30일</option>
+        </select>
+      </label>
     </div>
     <template #actions>
       <UiButton variant="outline" @click="open = false">닫기</UiButton>
-      <UiButton v-if="share?.state !== 'ACTIVE' && status === 'ready'" :disabled="!canIssue" @click="issue">
+      <UiButton v-if="!share && status === 'ready'" :disabled="!canIssue" @click="issue">
         {{ busy ? '발급 중…' : '조회 링크 발급' }}
+      </UiButton>
+      <UiButton v-if="share?.state === 'ACTIVE'" variant="dangerline" :disabled="busy" @click="revoke">
+        폐기
+      </UiButton>
+      <UiButton v-if="share" :disabled="busy" @click="reissue">
+        {{ busy ? '처리 중…' : '재발급' }}
       </UiButton>
     </template>
   </UiModal>
