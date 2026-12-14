@@ -628,3 +628,14 @@ data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 �
 사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다. 한 질문에서
 커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
 추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.
+
+공간·가구 Tool은 워크스페이스 도메인(`WorkspaceAiQueryService`)이 만든다. 두 결과 모두 `coordinateSystem`에 좌표 기준을
+문장으로 담는다(x는 오른쪽, z는 아래쪽이 +, 방 x·z는 안쪽 왼쪽 위 모서리, 가구 x·z는 중심점, 회전은 위에서 본 시계 방향).
+
+| Tool | 페이지별 내용 |
+| --- | --- |
+| `get_space_dimensions` | 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`) |
+| `get_furniture_layout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
+
+`issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
+넣지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
