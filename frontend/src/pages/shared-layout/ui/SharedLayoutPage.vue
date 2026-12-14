@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { fetchPublicLayoutShare, type PublicLayoutShare } from '@/entities/layout-share'
 import { ApiClientError } from '@/shared/api'
 import { BrandLogo } from '@/shared/ui'
+import { ReadOnlyLayoutViewer } from '@/widgets/layout-canvas'
 
 const { token } = defineProps<{ token: string }>()
 const state = ref<'loading' | 'ready' | 'expired' | 'revoked' | 'invalid' | 'error'>('loading')
 const layout = ref<PublicLayoutShare>()
 const selectedPageId = ref('')
+const viewerFailed = ref(false)
 
 const selectedPage = computed(() =>
   layout.value?.pages.find((page) => page.id === selectedPageId.value),
 )
+watch(selectedPageId, () => (viewerFailed.value = false))
 
 let referrerMeta: HTMLMetaElement | null = null
 let previousReferrer: string | null = null
@@ -96,10 +99,15 @@ onBeforeUnmount(() => {
           </label>
         </div>
 
-        <section class="rounded-card border border-gray200 bg-white p-5">
-          <h2 class="font-semibold">{{ selectedPage?.name ?? '공간 없음' }}</h2>
-          <p class="mt-3 text-sm text-gray700-sub">
-            저장된 배치도를 조회 전용으로 표시합니다. 3D 배치도와 현장 가이드는 다음 영역에서 확인할 수 있어요.
+        <section v-if="selectedPage" class="rounded-card border border-gray200 bg-white p-3 sm:p-5">
+          <h2 class="mb-3 font-semibold">{{ selectedPage.name }}</h2>
+          <ReadOnlyLayoutViewer
+            :key="selectedPage.id"
+            :page="selectedPage"
+            @failed="viewerFailed = true"
+          />
+          <p v-if="!viewerFailed" class="mt-3 text-xs text-gray700-sub">
+            마우스나 손가락으로 회전하고 확대해 볼 수 있어요. 이 화면에서는 배치를 수정할 수 없습니다.
           </p>
         </section>
       </template>

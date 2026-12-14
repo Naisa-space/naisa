@@ -34,7 +34,7 @@ export interface PublicLayoutShare {
 export interface PublicLayoutPage {
   id: string
   name: string
-  wallpaper: string
+  wallpaper: 'ivory' | 'white' | 'gray' | 'sand' | 'blush' | 'sky' | 'lily' | 'aloe'
   floorPlan: { width: number; depth: number } | null
   rooms: Array<{
     id: string
@@ -44,20 +44,49 @@ export interface PublicLayoutPage {
     height: number
     x: number
     z: number
-    openings: Array<{ type: string; wall: string; offset: number; width: number }>
+    openings: Array<{
+      type: 'door' | 'window'
+      wall: 'north' | 'east' | 'south' | 'west'
+      offset: number
+      width: number
+    }>
   }>
   furniture: Array<{
     id: string
     number: number
-    kind: string
+    kind:
+      | 'sofa'
+      | 'bed'
+      | 'table'
+      | 'desk'
+      | 'chair'
+      | 'wardrobe'
+      | 'shelf'
+      | 'tv'
+      | 'fridge'
+      | 'lamp'
+      | 'plant'
+      | 'rug'
+      | 'box'
+      | 'armchair'
+      | 'dining'
+      | 'nightstand'
+      | 'drawer'
+      | 'vanity'
+      | 'mirror'
+      | 'hanger'
+      | 'curtain'
+      | 'aircon'
+      | 'washer'
+      | 'shoerack'
     name: string
-    status: string
+    status: 'OWNED' | 'PLANNED' | 'DISPOSAL'
     width: number
     depth: number
     height: number
     x: number
     z: number
-    rotation: number
+    rotation: 0 | 90 | 180 | 270
   }>
 }
 
