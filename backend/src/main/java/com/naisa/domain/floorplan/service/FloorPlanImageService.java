@@ -46,7 +46,11 @@ public class FloorPlanImageService {
 		byte[] hash = sha256(content);
 		StoredPlanImage existing = imageRepository.find(projectId, id).orElse(null);
 		if (existing != null) {
-			return requireSame(existing, hash);
+			requireSame(existing, hash);
+			// 다시 올렸으면 페이지에 등록하기 전에 정리되지 않도록 올린 시각을 고친다. 그사이 정리됐으면 새로 저장한다.
+			if (imageRepository.touch(projectId, id, now()) > 0) {
+				return existing;
+			}
 		}
 
 		String key = "floor-plans/%d/%s.%s".formatted(projectId, UUID.randomUUID(), file.extension());
