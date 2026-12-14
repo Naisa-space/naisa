@@ -258,18 +258,30 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void dropsANoticeThatReadAnOlderNameThanOneAlreadySent() throws Exception {
+		Client renamer = connect(owner);
+		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
+		renamer.send("{\"type\":\"renamed\"}");
+		assertThat(renamer.next("project").get("name").stringValue()).isEqualTo("망원동 집");
+
+		// 다른 탭의 알림이 먼저 저장된 이름을 읽은 채 늦게 도착한 상황을 저장 시각으로 만든다.
+		jdbcTemplate.update("UPDATE move_project SET name = ?, updated_at = ? WHERE id = ?",
+			"성수동 집", LocalDateTime.of(2000, 1, 1, 0, 0), projectId);
+		renamer.send("{\"type\":\"renamed\"}");
+
+		assertThat(renamer.untilPong()).noneMatch(message -> message.contains("\"project\""));
+	}
+
+	@Test
 	void ignoresRenameNoticeFromSomeoneWhoCannotRename() throws Exception {
 		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
 		Client owners = connect(owner);
 		Client viewer = connect(member);
 
 		viewer.send("{\"type\":\"renamed\"}");
-		// 뒤에 보낸 ping의 답이 오면 앞의 renamed는 이미 처리됐다.
-		viewer.send("{\"type\":\"ping\"}");
-		viewer.next("pong");
 
-		assertThat(owners.messages.stream().noneMatch(message -> message.contains("\"project\""))).isTrue();
-		assertThat(viewer.messages.stream().noneMatch(message -> message.contains("\"project\""))).isTrue();
+		assertThat(viewer.untilPong()).noneMatch(message -> message.contains("\"project\""));
+		assertThat(owners.untilPong()).noneMatch(message -> message.contains("\"project\""));
 	}
 
 	@Test
@@ -558,6 +570,20 @@ class WorkspaceSocketIntegrationTest {
 
 		void edit(UUID eventId, String operation) {
 			send("{\"type\":\"edit\",\"eventId\":\"%s\",\"operations\":[%s]}".formatted(eventId, operation));
+		}
+
+		/** ping을 보내 답이 올 때까지 받은 메시지. 앞서 보낸 메시지의 처리가 끝났는지 확인할 때 쓴다. */
+		List<String> untilPong() throws Exception {
+			send("{\"type\":\"ping\"}");
+			List<String> received = new ArrayList<>();
+			while (true) {
+				String message = messages.poll(5, TimeUnit.SECONDS);
+				assertThat(message).as("pong 메시지").isNotNull();
+				if (objectMapper.readTree(message).get("type").stringValue().equals("pong")) {
+					return received;
+				}
+				received.add(message);
+			}
 		}
 
 		/** 다른 종류의 메시지는 건너뛴다. */

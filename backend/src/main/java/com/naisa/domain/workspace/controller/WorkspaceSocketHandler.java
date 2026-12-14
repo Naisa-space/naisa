@@ -2,6 +2,7 @@ package com.naisa.domain.workspace.controller;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,8 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 
 	/** 프로젝트별 연결. 저장과 전달 순서가 같도록 프로젝트의 잠금 안에서만 바꾸고 읽는다. */
 	private final Map<Long, Map<String, WorkspaceConnection>> rooms = new ConcurrentHashMap<>();
+	/** 방마다 마지막으로 알린 프로젝트 정보의 저장 시각. 늦게 도착한 이전 이름 알림을 버린다. 방 잠금 안에서만 쓴다. */
+	private final Map<Long, LocalDateTime> namedAt = new ConcurrentHashMap<>();
 	private final List<Lock> locks = Stream.generate(() -> (Lock) new ReentrantLock()).limit(64).toList();
 
 	@Override
@@ -87,6 +90,12 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 				closeQuietly(session, ACCESS_LOST);
 				return;
 			}
+			// 문서를 읽는 동안 만료됐을 수도 있다.
+			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
+			namedAt.merge(visitor.projectId(), snapshot.projectUpdatedAt(), WorkspaceSocketHandler::later);
 			WorkspaceConnection connection = new WorkspaceConnection(session, visitor, snapshot.role());
 			rooms.computeIfAbsent(visitor.projectId(), id -> new LinkedHashMap<>())
 				.put(connection.id(), connection);
@@ -108,6 +117,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			connection.stop();
 			if (room.isEmpty()) {
 				rooms.remove(projectId);
+				namedAt.remove(projectId);
 			}
 			else {
 				sendParticipants(projectId);
@@ -209,9 +219,20 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		TextMessage notice = message(new Project(project.name()));
 		inRoom(visitor.projectId(), () -> {
 			Map<String, WorkspaceConnection> room = rooms.get(visitor.projectId());
-			if (room != null && room.containsKey(session.getId())) {
-				room.values().forEach(connection -> connection.send(notice));
+			if (room == null || !room.containsKey(session.getId())) {
+				return;
 			}
+			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
+			// 두 탭에서 연이어 바꾸면 먼저 읽은 이름이 나중에 잠금을 얻을 수 있다. 이미 알린 것보다 오래된 이름은 버린다.
+			LocalDateTime known = namedAt.get(visitor.projectId());
+			if (known != null && project.updatedAt().isBefore(known)) {
+				return;
+			}
+			namedAt.put(visitor.projectId(), project.updatedAt());
+			room.values().forEach(connection -> connection.send(notice));
 		});
 	}
 
@@ -280,6 +301,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		finally {
 			lock.unlock();
 		}
+	}
+
+	private static LocalDateTime later(LocalDateTime a, LocalDateTime b) {
+		return a.isAfter(b) ? a : b;
 	}
 
 	Lock roomLock(Long projectId) {
