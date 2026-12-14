@@ -36,6 +36,9 @@ public interface LayoutVersionRepository {
 	@Select("SELECT pages FROM layout_version WHERE project_id = #{projectId} AND id = #{id}")
 	Optional<String> findPages(@Param("projectId") Long projectId, @Param("id") Long id);
 
+	@Select("SELECT id FROM layout_version WHERE project_id = #{projectId} AND id = #{id} FOR UPDATE")
+	Optional<Long> lockForSharing(@Param("projectId") Long projectId, @Param("id") Long id);
+
 	@Select(SUMMARY + """
 		JOIN move_project p ON p.id = v.project_id
 		WHERE v.project_id = #{projectId} AND v.id = #{id} AND p.deleted_at IS NULL

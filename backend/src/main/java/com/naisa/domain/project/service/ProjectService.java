@@ -41,11 +41,24 @@ public class ProjectService {
 		return requireAccessible(projectId, userId);
 	}
 
+	/** 공개 토큰 검증처럼 회원 권한과 무관하게 프로젝트가 활성 상태인지 확인한다. */
+	@Transactional(readOnly = true)
+	public boolean isActiveProject(Long projectId) {
+		return moveProjectRepository.findProject(projectId).isPresent();
+	}
+
 	/** 공유 링크 발급처럼 프로젝트별 직렬화가 필요한 작업에서 활성 프로젝트 행을 잠근다. */
 	@Transactional
 	public void lockActiveProject(Long projectId) {
 		moveProjectRepository.lockActiveProject(projectId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+	}
+
+	/** 프로젝트 행을 먼저 잠근 뒤 OWNER 권한을 확인한다. 공유 관리와 삭제가 같은 잠금 순서를 사용한다. */
+	@Transactional
+	public ProjectDetails lockOwnedActiveProject(Long projectId, Long userId) {
+		lockActiveProject(projectId);
+		return requireOwner(projectId, userId);
 	}
 
 	@Transactional
@@ -60,9 +73,7 @@ public class ProjectService {
 		return findAccessible(project.id(), userId);
 	}
 
-	@Transactional
-	public void deleteProject(Long projectId, Long userId) {
-		requireOwner(projectId, userId);
+	void deleteLockedProject(Long projectId, Long userId) {
 		if (moveProjectRepository.softDeleteOwnedProject(projectId, userId) != 1) {
 			throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
 		}

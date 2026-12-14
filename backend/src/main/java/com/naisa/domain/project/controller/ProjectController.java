@@ -19,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import com.naisa.domain.project.domain.MoveProject;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectDetails;
+import com.naisa.domain.project.service.ProjectDeletionService;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
@@ -41,6 +42,7 @@ import lombok.RequiredArgsConstructor;
 public class ProjectController {
 
 	private final ProjectService projectService;
+	private final ProjectDeletionService projectDeletionService;
 
 	@GetMapping
 	public ApiResponse<ProjectPageResponse> getProjects(@AuthenticationPrincipal NaisaOAuth2User principal,
@@ -74,7 +76,7 @@ public class ProjectController {
 	@DeleteMapping("/{projectId}")
 	public ApiResponse<Void> deleteProject(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId) {
-		projectService.deleteProject(projectId, principal.userId());
+		projectDeletionService.deleteProject(projectId, principal.userId());
 		return ApiResponse.ok();
 	}
 
