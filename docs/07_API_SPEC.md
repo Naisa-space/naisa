@@ -300,6 +300,94 @@
 | `404` | `VERSION_404` | 없거나 다른 프로젝트의 버전, 정리돼 지워진 자동 버전 |
 | `409` | `VERSION_409` | 이름 붙인 버전이 이미 100개 |
 
+## 배치도 공유 계약
+
+### 적용 결정
+
+- 공유 대상은 발급 요청의 `versionId`가 가리키는 불변 `layout_version`이다. 이후 워크스페이스 편집은 기존 링크에 반영되지 않는다.
+- 링크 관리는 워크스페이스 OWNER만 할 수 있다. 공개 조회만 비회원에게 허용하며 편집·저장·내부 프로젝트 API 권한을 부여하지 않는다.
+- 토큰은 32바이트 암호학적 난수의 base64url(패딩 없음, 43자)이고 원문은 발급·재발급 성공 응답에서 한 번만 반환한다. DB에는 SHA-256 16진 해시만 저장하고 원문을 로그에 남기지 않는다.
+- 기본 유효기간은 `SHARE_DEFAULT_TTL`(기본 7일), 최대값은 `SHARE_MAX_TTL`(기본 30일)이다. API의 선택 범위는 1~30일이다.
+- 재발급은 기존 행 폐기와 새 행 삽입을 한 트랜잭션에서 수행한다. 만료·폐기된 링크의 공개 응답에는 배치 데이터가 없다.
+- 공개 성공·오류 응답은 `Cache-Control: no-store`, `Pragma: no-cache`, `Referrer-Policy: no-referrer`를 사용한다.
+- 공개 페이지는 좌표 원점이 왼쪽 위, +X 오른쪽, +Z 아래, 단위 mm다. 가구 좌표는 중심점이고 회전은 위에서 보아 시계 방향이며 0°의 정면은 +Z다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 최신 공유 상태 | `GET /api/projects/{projectId}/layout-shares/latest` | OWNER | `200`, 링크가 없으면 `data: null`; 토큰·URL 없음 |
+| 링크 발급 | `POST /api/projects/{projectId}/layout-shares` | OWNER | `200`, 토큰과 공개 URL을 한 번 반환 |
+| 링크 폐기 | `DELETE /api/projects/{projectId}/layout-shares/{shareId}` | OWNER | `200` |
+| 링크 재발급 | `POST /api/projects/{projectId}/layout-shares/{shareId}/reissue` | OWNER | `200`, 새 토큰과 공개 URL을 한 번 반환 |
+| 공개 배치 조회 | `GET /api/public/layout-shares/{token}` | 비회원 허용 | `200`, 공개 배치와 방별 가이드 |
+
+### 관리 요청·응답
+
+```json
+// POST /api/projects/7/layout-shares
+{ "versionId": 12, "expiresInDays": 7 }
+
+// 발급·재발급 성공의 data. token과 url은 이후 상태 조회에서 반환하지 않는다.
+{
+  "id": 31,
+  "projectId": 7,
+  "versionId": 12,
+  "state": "ACTIVE",
+  "expiresAt": "2026-12-21T01:00:00",
+  "createdAt": "2026-12-14T01:00:00",
+  "token": "43자-base64url-token",
+  "url": "https://서비스주소/shared/layouts/43자-base64url-token"
+}
+```
+
+재발급 본문은 선택이며 `{ "expiresInDays": 3 }` 형식이다. 본문 또는 값이 없으면 기본 유효기간을 쓴다. 최신 상태의 `state`는 `ACTIVE`, `EXPIRED`, `REVOKED`다.
+
+### 공개 응답
+
+```json
+{
+  "version": { "id": 12, "versionNo": 3, "createdAt": "2026-12-14T00:30:00" },
+  "expiresAt": "2026-12-21T01:00:00",
+  "coordinateSystem": {
+    "origin": "TOP_LEFT", "positiveX": "RIGHT", "positiveZ": "DOWN",
+    "unit": "MM", "rotation": "CLOCKWISE"
+  },
+  "pages": [{
+    "id": "page-1", "name": "거실안", "wallpaper": "ivory",
+    "floorPlan": { "width": 8000, "depth": 6000 },
+    "rooms": [], "furniture": []
+  }],
+  "guides": [{
+    "pageId": "page-1", "pageName": "거실안",
+    "rooms": [{
+      "roomId": "room-1", "roomName": "거실",
+      "furniture": [{
+        "id": "sofa-1", "number": 1, "name": "소파", "x": 1600, "z": 1200,
+        "offsetFromLeft": 1500, "offsetFromTop": 1000,
+        "rotationDegrees": 90, "facing": "왼쪽(-X)"
+      }]
+    }]
+  }]
+}
+```
+
+- 공개 `pages`는 렌더링에 필요한 페이지·방·문/창·가구 필드만 포함한다. `floorPlan`은 실제 폭·깊이만 포함하고 원본 이미지 ID·저장 경로를 제외한다.
+- 저장자, 회원, 주소, 내부 메모와 다른 배치도 정보는 포함하지 않는다. 방 중심점 안에 없는 가구는 `roomId: null`, `roomName: "방 미지정"`으로 묶고 방 기준 offset은 `null`이다.
+
+### 공유 오류
+
+| HTTP | 코드 | 조건·복구 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 요청 필드·1~30일 범위 위반 |
+| `400` | `SHARE_400` | 서버 설정의 최대 유효기간 위반 |
+| `403` | `PROJECT_403` | OWNER가 아닌 사용자의 발급·상태 조회·폐기·재발급 |
+| `404` | `VERSION_404` | 발급 대상 버전이 없거나 다른 프로젝트에 속함 |
+| `404` | `SHARE_404` | 공유 관리 ID 또는 공개 토큰이 없거나 형식이 잘못됨 |
+| `409` | `SHARE_409` | 유효한 기존 링크가 있어 새 발급 대신 재발급 필요 |
+| `410` | `SHARE_EXPIRED` | 공개 링크 만료. 배치 데이터 없음 |
+| `410` | `SHARE_REVOKED` | 공개 링크 폐기 또는 이미 폐기한 링크 재처리. 배치 데이터 없음 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.
