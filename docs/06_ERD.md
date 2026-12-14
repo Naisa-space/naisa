@@ -88,7 +88,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 
 갱신 트랜잭션은 사용한 행을 먼저 폐기하고 같은 `session_id`로 새 Refresh Token 해시를 추가한다.
 로그아웃은 제시된 토큰이 이미 회전된 경우에도 같은 로그인 계보 전체를 폐기한다. 원문 Refresh Token과
-JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9__jwt_refresh_token.sql`이다.
+JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main의 MIBT V9·V10 다음인
+`V11__jwt_refresh_token.sql`이다. 공유 이력에 이미 존재하는 V9·V10 파일은 수정하지 않는다.
 #### `mibt_result` — MIBT 검사 이력 (팀 MVP 추가)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
@@ -541,6 +542,19 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9_
 
 제약: `INDEX(item_id, pair_key, purpose, uploaded_at)`. `BEFORE`와 `AFTER`에는 `pair_key`가 필수다.
 
+### 4.6 남이사 AI 챗봇
+
+`ai_conversation`은 프로젝트와 대화 소유자를 참조한다. `ai_message`는 `request_id`와 역할의 복합 유일 제약으로
+동일 요청의 질문·답변 중복을 막고, AI 답변의 `reply_to_message_id`가 해당 사용자 질문을 참조한다. 사용자 질문은
+`PROCESSING`, `COMPLETED`, `FAILED` 상태를 가지며 완료된 AI 답변만 저장한다. 실행 마이그레이션은
+`V12__ai_chat.sql`과 후속 무결성 마이그레이션 `V13__ai_request_integrity.sql`이다.
+
+| 컬럼 | 설명 |
+| --- | --- |
+| `ai_message.request_id` | 클라이언트 생성 UUID. `(conversation_id, request_id, role)` 유일 |
+| `ai_message.reply_to_message_id` | AI 답변이 응답한 USER 메시지 ID |
+| `ai_message.status` | `PROCESSING`, `COMPLETED`, `FAILED` |
+
 ## 5. JSON 계약
 
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
@@ -555,6 +569,6 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 `V9_
 
 ## 7. 확인 필요
 
-- AI 챗봇, 기타 AI와 MIBT의 데이터 모델·보존 정책이 없다.
+- AI 대화의 운영 보존 기간과 사용자 삭제 시 정리 정책은 확정이 필요하다.
 - 회원 인증은 카카오 OAuth2 뒤 나이사 JWT를 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
 - 운영 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.

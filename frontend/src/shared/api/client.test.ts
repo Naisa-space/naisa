@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const auth = vi.hoisted(() => ({
   clearAccessToken: vi.fn(),
   ensureAccessToken: vi.fn(),
+  getAuthGeneration: vi.fn<() => number>(),
   getAccessToken: vi.fn<() => string | null>(),
   getAccessTokenSubject: vi.fn<() => string | null>(),
 }))
@@ -30,6 +31,7 @@ describe('apiClient authentication retry', () => {
     vi.clearAllMocks()
     auth.getAccessToken.mockReturnValue('expired')
     auth.getAccessTokenSubject.mockReturnValue('1')
+    auth.getAuthGeneration.mockReturnValue(1)
   })
 
   it('propagates a temporary refresh failure and keeps the local authentication state', async () => {
@@ -47,6 +49,7 @@ describe('apiClient authentication retry', () => {
     apiClient.defaults.adapter = adapter
     auth.ensureAccessToken.mockImplementation(async () => {
       auth.getAccessTokenSubject.mockReturnValue('2')
+      auth.getAuthGeneration.mockReturnValue(2)
       return 'new-user-token'
     })
 
@@ -55,6 +58,6 @@ describe('apiClient authentication retry', () => {
       status: 401,
     })
     expect(adapter).toHaveBeenCalledTimes(1)
-    expect(auth.clearAccessToken).toHaveBeenCalledOnce()
+    expect(auth.clearAccessToken).not.toHaveBeenCalled()
   })
 })

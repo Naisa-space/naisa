@@ -2,7 +2,7 @@
 import { LoaderCircle, Plus, RotateCw, Send } from '@lucide/vue'
 import { UiButton, UiEmptyState } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
   createConversation,
@@ -14,6 +14,7 @@ import {
 } from '@/entities/chat'
 import { ApiClientError } from '@/shared/api'
 
+import { createChatTaskGate, type ChatTask } from '../model/chatTask'
 import PanelFrame from './PanelFrame.vue'
 
 const { projectId } = defineProps<{ projectId: number | null }>()
@@ -28,12 +29,16 @@ const messages = ref<DisplayMessage[]>([])
 const draft = ref('')
 const loading = ref(false)
 const sending = ref(false)
-const error = ref('')
+const creating = ref(false)
+const loadError = ref('')
+const sendError = ref('')
 const retryContent = ref('')
+const retryRequestId = ref('')
 const messageList = ref<HTMLElement>()
-let request: AbortController | undefined
-let visit = 0
 let temporaryId = 0
+const loadGate = createChatTaskGate()
+const actionGate = createChatTaskGate()
+const busy = computed(() => loading.value || sending.value || creating.value)
 
 function errorMessage(value: unknown) {
   if (value instanceof ApiClientError) {
@@ -50,83 +55,118 @@ async function scrollToLatest() {
   messageList.value?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' })
 }
 
-async function loadMessages(conversationId: number, current = visit) {
-  if (!projectId) return
-  loading.value = true
-  error.value = ''
+function current(task: ChatTask) {
+  return actionGate.current(task) && projectId === task.projectId
+}
+
+async function loadMessages(conversationId: number, task: ChatTask) {
   try {
-    const result = await fetchMessages(projectId, conversationId)
-    if (current !== visit || activeId.value !== conversationId) return
+    const result = await fetchMessages(task.projectId, conversationId, task.controller.signal)
+    if (!loadGate.current(task) || projectId !== task.projectId || activeId.value !== conversationId)
+      return
     messages.value = result
     await scrollToLatest()
   } catch (value) {
-    if (current === visit) error.value = errorMessage(value)
+    if (loadGate.current(task) && !(value instanceof DOMException && value.name === 'AbortError'))
+      loadError.value = errorMessage(value)
   } finally {
-    if (current === visit) loading.value = false
+    if (loadGate.finish(task)) loading.value = false
   }
 }
 
 async function openConversation(conversationId: number) {
-  request?.abort()
-  sending.value = false
+  if (!projectId || busy.value) return
+  loadGate.cancel()
+  const task = loadGate.begin(projectId)
+  if (!task) return
+  loading.value = true
+  loadError.value = ''
   activeId.value = conversationId
   messages.value = []
-  await loadMessages(conversationId)
+  await loadMessages(conversationId, task)
 }
 
 async function load() {
-  const current = ++visit
-  request?.abort()
+  actionGate.cancel()
+  loadGate.cancel()
+  sending.value = false
+  creating.value = false
+  loading.value = false
   conversations.value = []
   activeId.value = undefined
   messages.value = []
-  error.value = ''
+  loadError.value = ''
+  sendError.value = ''
   retryContent.value = ''
+  retryRequestId.value = ''
   if (!projectId) return
+  const task = loadGate.begin(projectId)
+  if (!task) return
   loading.value = true
   try {
-    const result = await fetchConversations(projectId)
-    if (current !== visit) return
+    const result = await fetchConversations(task.projectId, task.controller.signal)
+    if (!loadGate.current(task) || projectId !== task.projectId) return
     conversations.value = result
     const first = result[0]
     if (first) {
       activeId.value = first.id
-      await loadMessages(first.id, current)
+      const messageResult = await fetchMessages(
+        task.projectId,
+        first.id,
+        task.controller.signal,
+      )
+      if (!loadGate.current(task) || projectId !== task.projectId || activeId.value !== first.id)
+        return
+      messages.value = messageResult
+      await scrollToLatest()
     }
   } catch (value) {
-    if (current === visit) error.value = errorMessage(value)
+    if (loadGate.current(task) && !(value instanceof DOMException && value.name === 'AbortError'))
+      loadError.value = errorMessage(value)
   } finally {
-    if (current === visit) loading.value = false
+    if (loadGate.finish(task)) loading.value = false
   }
 }
 
 async function startConversation() {
-  if (!projectId || sending.value) return
-  request?.abort()
-  error.value = ''
+  if (!projectId || busy.value) return
+  const task = actionGate.begin(projectId)
+  if (!task) return
+  creating.value = true
+  sendError.value = ''
   try {
-    const conversation = await createConversation(projectId)
+    const conversation = await createConversation(task.projectId, task.controller.signal)
+    if (!current(task)) return
     conversations.value.unshift(conversation)
     activeId.value = conversation.id
     messages.value = []
   } catch (value) {
-    error.value = errorMessage(value)
+    if (current(task) && !(value instanceof DOMException && value.name === 'AbortError'))
+      sendError.value = errorMessage(value)
+  } finally {
+    if (actionGate.finish(task)) creating.value = false
   }
 }
 
-async function send(content = draft.value) {
+async function send(content: string = draft.value, requestId: string = crypto.randomUUID()) {
   const question = content.trim()
-  if (!projectId || !question || sending.value) return
-  error.value = ''
+  if (!projectId || !question || busy.value) return
+  const task = actionGate.begin(projectId)
+  if (!task) return
+  sending.value = true
+  sendError.value = ''
   retryContent.value = ''
+  retryRequestId.value = ''
   let conversationId = activeId.value
   try {
     if (!conversationId) {
-      const conversation = await createConversation(projectId)
+      const conversation = await createConversation(task.projectId, task.controller.signal)
+      if (!current(task)) return
       conversations.value.unshift(conversation)
       activeId.value = conversation.id
       conversationId = conversation.id
     }
+    if (!current(task) || activeId.value !== conversationId) return
     draft.value = ''
     const createdAt = new Date().toISOString()
     const userMessage: DisplayMessage = {
@@ -145,43 +185,58 @@ async function send(content = draft.value) {
       content: '',
       pending: true,
     }
+    const assistantId = assistantMessage.id
     messages.value.push(userMessage, assistantMessage)
-    sending.value = true
     await scrollToLatest()
-    request = new AbortController()
-    await streamChat(projectId, conversationId, question, {
-      signal: request.signal,
+    if (!current(task)) return
+    await streamChat(task.projectId, conversationId, question, requestId, {
+      signal: task.controller.signal,
       onDelta: ({ delta }) => {
-        assistantMessage.content += delta
+        if (!current(task)) return
+        const assistant = messages.value.find(({ id }) => id === assistantId)
+        if (!assistant) return
+        assistant.content += delta
         void scrollToLatest()
       },
       onDone: ({ messageId, inputTokens, outputTokens }) => {
-        assistantMessage.id = messageId
-        assistantMessage.inputTokens = inputTokens
-        assistantMessage.outputTokens = outputTokens
-        assistantMessage.pending = false
+        if (!current(task)) return
+        const assistant = messages.value.find(({ id }) => id === assistantId)
+        if (!assistant) return
+        assistant.id = messageId
+        assistant.inputTokens = inputTokens
+        assistant.outputTokens = outputTokens
+        assistant.pending = false
       },
     })
+    if (!current(task)) return
     try {
-      conversations.value = await fetchConversations(projectId)
+      const result = await fetchConversations(task.projectId, task.controller.signal)
+      if (current(task)) conversations.value = result
     } catch {
       // 답변은 완료됐으므로 대화 제목 새로고침 실패를 전송 실패로 보이지 않는다.
     }
   } catch (value) {
-    if (value instanceof DOMException && value.name === 'AbortError') return
-    error.value = errorMessage(value)
+    if (!current(task) || (value instanceof DOMException && value.name === 'AbortError')) return
+    sendError.value = errorMessage(value)
     retryContent.value = question
-    if (conversationId) await loadMessages(conversationId)
+    retryRequestId.value = requestId
+    if (conversationId) {
+      try {
+        const result = await fetchMessages(task.projectId, conversationId, task.controller.signal)
+        if (current(task) && activeId.value === conversationId) messages.value = result
+      } catch (loadFailure) {
+        if (current(task)) loadError.value = errorMessage(loadFailure)
+      }
+    }
   } finally {
-    sending.value = false
-    request = undefined
+    if (actionGate.finish(task)) sending.value = false
   }
 }
 
 watch(() => projectId, load, { immediate: true })
 onBeforeUnmount(() => {
-  visit++
-  request?.abort()
+  actionGate.cancel()
+  loadGate.cancel()
 })
 </script>
 
@@ -191,7 +246,7 @@ onBeforeUnmount(() => {
       <UiButton
         size="sm"
         variant="outline"
-        :disabled="!projectId || sending"
+        :disabled="!projectId || busy"
         @click="startConversation"
       >
         <Plus class="size-4" aria-hidden="true" /> 새 대화
@@ -204,7 +259,7 @@ onBeforeUnmount(() => {
         id="chat-history"
         class="input-white-base w-full"
         :value="activeId"
-        :disabled="sending"
+        :disabled="busy"
         @change="openConversation(Number(($event.target as HTMLSelectElement).value))"
       >
         <option v-for="conversation in conversations" :key="conversation.id" :value="conversation.id">
@@ -258,14 +313,19 @@ onBeforeUnmount(() => {
       </article>
     </div>
 
-    <div v-if="error" class="mt-4 rounded-lg bg-red50 p-3 text-red700-caption" role="alert">
-      <p>{{ error }}</p>
+    <div
+      v-if="loadError || sendError"
+      class="mt-4 rounded-lg bg-red50 p-3 text-red700-caption"
+      role="alert"
+    >
+      <p v-if="sendError">{{ sendError }}</p>
+      <p v-if="loadError">{{ loadError }}</p>
       <button
         v-if="retryContent"
         type="button"
         class="mt-2 inline-flex items-center gap-1 font-semibold underline"
-        :disabled="sending"
-        @click="send(retryContent)"
+        :disabled="busy"
+        @click="send(retryContent, retryRequestId)"
       >
         <RotateCw class="size-3.5" aria-hidden="true" /> 다시 보내기
       </button>
@@ -279,7 +339,7 @@ onBeforeUnmount(() => {
           aria-label="남이사에게 질문"
           maxlength="2000"
           rows="2"
-          :disabled="!projectId || sending"
+          :disabled="!projectId || busy"
           :placeholder="
             projectId
               ? '가구 배치와 공간에 관해 물어보세요'
@@ -289,10 +349,10 @@ onBeforeUnmount(() => {
         />
         <UiButton
           type="submit"
-          :disabled="!projectId || !draft.trim() || sending"
+          :disabled="!projectId || !draft.trim() || busy"
           aria-label="질문 보내기"
         >
-          <LoaderCircle v-if="sending" class="size-4 animate-spin" aria-hidden="true" />
+          <LoaderCircle v-if="sending || creating" class="size-4 animate-spin" aria-hidden="true" />
           <Send v-else class="size-4" aria-hidden="true" />
         </UiButton>
       </form>

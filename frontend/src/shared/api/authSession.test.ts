@@ -16,6 +16,7 @@ function accessToken(subject = '1'): string {
 describe('authSession', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     clearAccessToken()
   })
 
@@ -44,5 +45,18 @@ describe('authSession', () => {
       code: 'NETWORK_TIMEOUT',
       status: undefined,
     })
+  })
+
+  it('serializes refresh token rotation with the browser Web Lock when available', async () => {
+    const request = vi.fn(async (_name: string, callback: () => Promise<string>) => callback())
+    vi.stubGlobal('navigator', { locks: { request } })
+    vi.spyOn(authClient, 'get').mockResolvedValue({ data: { data: { token: 'csrf' } } })
+    vi.spyOn(authClient, 'post').mockResolvedValue({
+      data: { data: { accessToken: accessToken(), tokenType: 'Bearer', expiresIn: 180 } },
+    })
+
+    await ensureAccessToken(true)
+
+    expect(request).toHaveBeenCalledWith('naisa-refresh-token', expect.any(Function))
   })
 })

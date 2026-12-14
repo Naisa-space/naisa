@@ -104,7 +104,7 @@ Invoke-WebRequest -UseBasicParsing http://localhost:8080/swagger-ui.html
 docker compose down
 ```
 
-필요하면 루트 `.env.example`을 `.env`로 복사해 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` 기본값을 바꿀 수 있습니다. `.env`는 커밋하지 않습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
+필요하면 루트 `.env.example`을 `.env`로 복사해 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` 기본값을 바꿀 수 있습니다. `.env`는 커밋하지 않습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다. 로컬 HTTP는 `AUTH_COOKIE_SECURE=false`, HTTPS 운영 환경은 `AUTH_COOKIE_SECURE=true`를 사용합니다.
 
 ## 공통 검증
 

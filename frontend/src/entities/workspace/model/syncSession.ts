@@ -68,6 +68,7 @@ export function createSyncSession(
   openSocket: OpenSocket = openWorkspaceSocket,
 ) {
   let socket: WorkspaceSocket | undefined
+  let sessionSubject: string | undefined
   let online = false
   let closed = false
   let confirmed: Page[] = []
@@ -245,6 +246,26 @@ export function createSyncSession(
     handlers.state(state)
   }
 
+  function authenticate(subject: string): boolean {
+    if (sessionSubject === undefined) {
+      sessionSubject = subject
+      return true
+    }
+    if (sessionSubject === subject) return true
+
+    sessionSubject = subject
+    sent = []
+    queue = []
+    sentAt.clear()
+    confirmed = []
+    online = false
+    handlers.pages([])
+    handlers.participants([], '')
+    handlers.pending(false)
+    handlers.rejected()
+    return true
+  }
+
   async function lost(code: number) {
     const wasOnline = online
     online = false
@@ -274,7 +295,11 @@ export function createSyncSession(
   function connect() {
     clearTimeout(retryTimer)
     if (closed || socket) return
-    socket = openSocket(workspaceId, { message: receive, closed: (code) => void lost(code) })
+    socket = openSocket(workspaceId, {
+      authenticated: authenticate,
+      message: receive,
+      closed: (code) => void lost(code),
+    })
   }
 
   const keepLogin = setInterval(() => {

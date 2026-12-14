@@ -5,6 +5,7 @@ export {
   clearAccessToken,
   ensureAccessToken,
   exchangeLoginToken,
+  getAuthGeneration,
   getAccessToken,
   getAccessTokenSubject,
 } from './authSession'

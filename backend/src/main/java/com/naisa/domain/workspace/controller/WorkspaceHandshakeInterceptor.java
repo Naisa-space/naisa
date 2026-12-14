@@ -1,5 +1,6 @@
 package com.naisa.domain.workspace.controller;
 
+import java.time.Clock;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,6 +16,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import com.naisa.domain.user.service.UserService;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 import com.naisa.global.exception.BusinessException;
+import com.naisa.global.security.JwtProperties;
 import com.naisa.global.security.JwtTokenService;
 import com.naisa.global.security.NaisaOAuth2User;
 
@@ -30,6 +32,7 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 
 	private final WorkspaceDocumentService documentService;
 	private final UserService userService;
+	private final Clock clock;
 
 	@Override
 	public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler handler,
@@ -43,7 +46,8 @@ public class WorkspaceHandshakeInterceptor implements HandshakeInterceptor {
 		if (request.getPrincipal() instanceof Authentication authentication
 			&& authentication.getPrincipal() instanceof NaisaOAuth2User user) {
 			token = authentication.getDetails() instanceof JwtTokenService.VerifiedToken jwt
-				? jwt : new JwtTokenService.VerifiedToken(user.userId(), java.time.Instant.MAX);
+				? jwt : new JwtTokenService.VerifiedToken(user.userId(),
+					clock.instant().plus(JwtProperties.ACCESS_TOKEN_TTL));
 		}
 		if (token == null) {
 			response.setStatusCode(HttpStatus.UNAUTHORIZED);

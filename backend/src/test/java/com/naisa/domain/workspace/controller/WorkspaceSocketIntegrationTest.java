@@ -25,6 +25,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -320,6 +321,26 @@ class WorkspaceSocketIntegrationTest {
 		handler.checkAccess();
 
 		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+	}
+
+	@Test
+	void rejectsAnEditWhenTheAccessTokenExpiresWhileWaitingForTheProjectLock() throws Exception {
+		Client client = connectWithJwt(owner, true);
+		ReentrantLock lock = (ReentrantLock) handler.roomLock(projectId);
+		lock.lock();
+		try {
+			client.edit(UUID.randomUUID(), wallpaper(client, "sky"));
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+			while (!lock.hasQueuedThreads() && System.nanoTime() < deadline) Thread.sleep(10);
+			assertThat(lock.hasQueuedThreads()).isTrue();
+			clock.advance(Duration.ofMinutes(3));
+		}
+		finally {
+			lock.unlock();
+		}
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(connect(owner).init.get("pages").get(0).get("wallpaper").stringValue()).isEqualTo("ivory");
 	}
 
 	@Test

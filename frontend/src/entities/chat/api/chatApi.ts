@@ -1,8 +1,8 @@
 import {
   apiClient,
   ApiClientError,
-  clearAccessToken,
   ensureAccessToken,
+  getAuthGeneration,
   getCsrfToken,
   getAccessTokenSubject,
   type ApiFailureResponse,
@@ -22,19 +22,26 @@ import { createSseParser } from './sse'
 
 const conversationsPath = (projectId: number) => `/projects/${projectId}/ai/conversations`
 
-export async function createConversation(projectId: number): Promise<ChatConversation> {
+export async function createConversation(
+  projectId: number,
+  signal?: AbortSignal,
+): Promise<ChatConversation> {
   const csrf = await getCsrfToken()
   const response = await apiClient.post<ApiSuccessResponse<ChatConversation>>(
     conversationsPath(projectId),
     null,
-    { headers: { 'X-XSRF-TOKEN': csrf } },
+    { headers: { 'X-XSRF-TOKEN': csrf }, signal },
   )
   return response.data.data
 }
 
-export async function fetchConversations(projectId: number): Promise<ChatConversation[]> {
+export async function fetchConversations(
+  projectId: number,
+  signal?: AbortSignal,
+): Promise<ChatConversation[]> {
   const response = await apiClient.get<ApiSuccessResponse<PageResponse<ChatConversation>>>(
     conversationsPath(projectId),
+    { signal },
   )
   return response.data.data.content
 }
@@ -42,9 +49,11 @@ export async function fetchConversations(projectId: number): Promise<ChatConvers
 export async function fetchMessages(
   projectId: number,
   conversationId: number,
+  signal?: AbortSignal,
 ): Promise<ChatMessage[]> {
   const response = await apiClient.get<ApiSuccessResponse<PageResponse<ChatMessage>>>(
     `${conversationsPath(projectId)}/${conversationId}/messages`,
+    { signal },
   )
   return response.data.data.content
 }
@@ -53,13 +62,17 @@ async function streamResponse(
   projectId: number,
   conversationId: number,
   content: string,
+  requestId: string,
   signal: AbortSignal,
   forceRefresh: boolean,
 ): Promise<Response> {
   const previousSubject = getAccessTokenSubject()
+  const previousGeneration = getAuthGeneration()
   const [token, csrf] = await Promise.all([ensureAccessToken(forceRefresh), getCsrfToken()])
-  if (previousSubject && getAccessTokenSubject() !== previousSubject) {
-    clearAccessToken()
+  if (
+    previousGeneration !== getAuthGeneration() ||
+    previousSubject !== getAccessTokenSubject()
+  ) {
     throw new ApiClientError('AUTH_SUBJECT_CHANGED', '로그인 사용자가 변경되었습니다.', 401)
   }
   return fetch(
@@ -74,7 +87,7 @@ async function streamResponse(
         'Content-Type': 'application/json',
         'X-XSRF-TOKEN': csrf,
       },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ requestId, content }),
     },
   )
 }
@@ -97,6 +110,7 @@ export async function streamChat(
   projectId: number,
   conversationId: number,
   content: string,
+  requestId: string,
   handlers: {
     signal: AbortSignal
     onDelta: (event: ChatDeltaEvent) => void
@@ -107,6 +121,7 @@ export async function streamChat(
     projectId,
     conversationId,
     content,
+    requestId,
     handlers.signal,
     false,
   )
@@ -115,6 +130,7 @@ export async function streamChat(
       projectId,
       conversationId,
       content,
+      requestId,
       handlers.signal,
       true,
     )

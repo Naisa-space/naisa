@@ -35,10 +35,20 @@ services:
       KAKAO_REDIRECT_URI: ${KAKAO_REDIRECT_URI:-http://localhost:8080/login/oauth2/code/kakao}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET to at least 32 UTF-8 bytes}
       JWT_REFRESH_TOKEN_TTL: ${JWT_REFRESH_TOKEN_TTL:-14d}
       JWT_ALLOW_EPHEMERAL_SECRET: "false"
       FILE_STORAGE_DIR: /app/data/files
+      GMS_KEY: ${GMS_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-gms}
+      AI_BASE_URL: ${AI_BASE_URL:-https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-gpt-6.1-sol}
+      AI_CONNECT_TIMEOUT: ${AI_CONNECT_TIMEOUT:-5s}
+      AI_RESPONSE_TIMEOUT: ${AI_RESPONSE_TIMEOUT:-45s}
+      AI_AGENT_TIMEOUT: ${AI_AGENT_TIMEOUT:-55s}
+      AI_STREAM_GRACE: ${AI_STREAM_GRACE:-5s}
+      AI_STORE: ${AI_STORE:-false}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     volumes:

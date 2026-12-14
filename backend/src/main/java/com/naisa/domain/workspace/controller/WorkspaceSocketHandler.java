@@ -124,6 +124,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		}
 		Visitor visitor = visitorOf(session);
 		inRoom(visitor.projectId(), () -> {
+			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
 			Map<String, WorkspaceConnection> room = rooms.get(visitor.projectId());
 			WorkspaceConnection connection = room == null ? null : room.get(session.getId());
 			if (connection == null) {
@@ -226,7 +230,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	}
 
 	private void inRoom(Long projectId, Runnable action) {
-		Lock lock = locks.get(Math.floorMod(projectId.hashCode(), locks.size()));
+		Lock lock = roomLock(projectId);
 		lock.lock();
 		try {
 			action.run();
@@ -234,6 +238,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		finally {
 			lock.unlock();
 		}
+	}
+
+	Lock roomLock(Long projectId) {
+		return locks.get(Math.floorMod(projectId.hashCode(), locks.size()));
 	}
 
 	private TextMessage message(Object body) {

@@ -17,7 +17,7 @@ class MibtMigrationMySqlTest {
 	private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
 
 	@Test
-	void migratesV6DatabaseThroughMibtV10WithoutLosingExistingUsers() throws Exception {
+	void migratesV6DatabaseThroughLatestWithoutLosingExistingUsers() throws Exception {
 		Flyway.configure()
 			.dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
 			.target("6")
@@ -63,6 +63,38 @@ class MibtMigrationMySqlTest {
 			assertThat(column.next()).isTrue();
 			assertThat(column.getString("is_nullable")).isEqualTo("NO");
 			assertThat(column.getString("column_default")).isEmpty();
+		}
+
+		try (var connection = DriverManager.getConnection(
+			MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+			var table = connection.createStatement().executeQuery("""
+				SELECT COUNT(*) AS table_count
+				FROM information_schema.tables
+				WHERE table_schema = DATABASE() AND table_name = 'auth_refresh_token'
+				""")) {
+			assertThat(table.next()).isTrue();
+			assertThat(table.getInt("table_count")).isOne();
+		}
+
+		try (var connection = DriverManager.getConnection(
+			MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+			var columns = connection.createStatement().executeQuery("""
+				SELECT COUNT(*) AS column_count
+				FROM information_schema.columns
+				WHERE table_schema = DATABASE() AND table_name = 'ai_message'
+				  AND column_name IN ('request_id', 'reply_to_message_id')
+				""")) {
+			assertThat(columns.next()).isTrue();
+			assertThat(columns.getInt("column_count")).isEqualTo(2);
+		}
+
+		try (var connection = DriverManager.getConnection(
+			MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+			var history = connection.createStatement().executeQuery("""
+				SELECT success FROM flyway_schema_history WHERE version = '13'
+				""")) {
+			assertThat(history.next()).isTrue();
+			assertThat(history.getBoolean("success")).isTrue();
 		}
 	}
 }

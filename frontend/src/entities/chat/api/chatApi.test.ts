@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ensureAccessToken } from '@/shared/api'
+import { apiClient, ensureAccessToken } from '@/shared/api'
 
-import { streamChat } from './chatApi'
+import { createConversation, streamChat } from './chatApi'
 
 vi.mock('@/shared/api', async (original) => ({
   ...(await original<typeof import('@/shared/api')>()),
   apiClient: { get: vi.fn(), post: vi.fn() },
   clearAccessToken: vi.fn(),
   ensureAccessToken: vi.fn(async (force: boolean) => (force ? 'fresh-token' : 'access-token')),
+  getAuthGeneration: vi.fn(() => 1),
   getAccessTokenSubject: vi.fn(() => '7'),
   getCsrfToken: vi.fn(async () => 'csrf-token'),
 }))
@@ -25,6 +26,19 @@ beforeEach(() => {
 })
 
 describe('streamChat', () => {
+  it('passes the task abort signal to conversation creation', async () => {
+    const controller = new AbortController()
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { data: { id: 3, title: 'new' } } })
+
+    await createConversation(2, controller.signal)
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/projects/2/ai/conversations',
+      null,
+      expect.objectContaining({ signal: controller.signal }),
+    )
+  })
+
   it('JWT와 CSRF 헤더로 SSE 델타와 완료 이벤트를 전달한다', async () => {
     const fetchMock = vi.fn(async () =>
       sse(
@@ -36,7 +50,7 @@ describe('streamChat', () => {
     const onDelta = vi.fn()
     const onDone = vi.fn()
 
-    await streamChat(2, 3, '질문', {
+    await streamChat(2, 3, '질문', 'request-1', {
       signal: new AbortController().signal,
       onDelta,
       onDone,
@@ -68,7 +82,7 @@ describe('streamChat', () => {
       .mockResolvedValueOnce(sse('event: done\ndata: {"messageId":9}\n\n'))
     vi.stubGlobal('fetch', fetchMock)
 
-    await streamChat(2, 3, '질문', {
+    await streamChat(2, 3, '질문', 'request-1', {
       signal: new AbortController().signal,
       onDelta: vi.fn(),
       onDone: vi.fn(),
@@ -88,7 +102,7 @@ describe('streamChat', () => {
     )
 
     await expect(
-      streamChat(2, 3, '질문', {
+      streamChat(2, 3, '질문', 'request-1', {
         signal: new AbortController().signal,
         onDelta: vi.fn(),
         onDone: vi.fn(),

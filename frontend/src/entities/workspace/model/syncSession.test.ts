@@ -109,6 +109,57 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('공동 편집', () => {
+  it('다른 계정으로 재연결하기 전에 이전 계정의 편집을 버린다', async () => {
+    const page = createPage('account-a')
+    const socketHandlers: Parameters<OpenSocket>[1][] = []
+    const sent: ClientMessage[] = []
+    const shown: Page[][] = []
+    let rejected = 0
+    const session = createSyncSession(
+      '1',
+      {
+        pages: (pages) => shown.push(pages),
+        remote: () => undefined,
+        state: () => undefined,
+        role: () => undefined,
+        participants: () => undefined,
+        pending: () => undefined,
+        rejected: () => rejected++,
+      },
+      (_, handlers) => {
+        socketHandlers.push(handlers)
+        return { send: (message) => sent.push(message), close: () => undefined }
+      },
+    )
+    socketHandlers[0]!.authenticated('account-a')
+    socketHandlers[0]!.message({
+      type: 'init',
+      connectionId: 'a',
+      seq: 0,
+      role: 'OWNER',
+      pages: [page],
+    })
+    session.push(diffPages([page], [{ ...page, wallpaper: 'sky' }]))
+    expect(sent.filter(({ type }) => type === 'edit')).toHaveLength(1)
+
+    socketHandlers[0]!.closed(1006)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(socketHandlers).toHaveLength(2)
+    socketHandlers[1]!.authenticated('account-b')
+    expect(shown.at(-1)).toEqual([])
+    expect(rejected).toBe(1)
+
+    socketHandlers[1]!.message({
+      type: 'init',
+      connectionId: 'b',
+      seq: 0,
+      role: 'EDITOR',
+      pages: [page],
+    })
+    expect(sent.filter(({ type }) => type === 'edit')).toHaveLength(1)
+    session.close()
+  })
+
   it('서로 다른 속성을 동시에 바꾸면 둘 다 남는다', async () => {
     const server = createServer([createPage('페이지 1')])
     const [a, b] = [join(server), join(server)]

@@ -310,7 +310,7 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | --- | --- |
 | 경로 | `GET /api/workspaces/{projectId}/socket` (WebSocket 업그레이드) |
 | 인증 | `Sec-WebSocket-Protocol: naisa, naisa.jwt.{Access Token}`. 가입을 마친 회원만 연결한다 |
-| JWT 만료 | 업그레이드 필터에서 검증하고 만료·역할 변경 시 `4403`으로 닫는다. 만료 후 메시지는 저장하지 않는다 |
+| JWT 만료 | 업그레이드 필터에서 검증하고 만료·역할 변경 시 `4403`으로 닫는다. 메시지 수신 시점과 프로젝트 잠금 획득 직후 모두 만료를 확인하므로 잠금을 기다리는 동안 만료된 편집도 저장하지 않는다 |
 | 권한 | OWNER·EDITOR는 편집, VIEWER는 받기만 한다 |
 | Origin | `naisa.frontend-base-url`과 같아야 한다 |
 | 연결 거절 | `401` 비로그인, `403` 가입 미완료·비참여자·다른 Origin, `404` 없거나 삭제된 프로젝트 |
@@ -575,3 +575,56 @@ Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요
 | `404` | `MIBT_404` | 결과가 없거나 존재하지 않는 ID |
 
 온보딩 건너뛰기는 `mibtOnboardingStatus=SKIPPED`만 저장하고 결과를 만들지 않는다. 완료 또는 건너뛴 사용자는 재로그인 시 강제 온보딩 대상이 아니다. 홈에서는 상태와 관계없이 재검사할 수 있다.
+
+## 남이사 AI 챗봇
+
+모든 경로의 `{projectId}`는 워크스페이스 ID와 같다. 가입 완료 인증 사용자만 호출하며 대화는 프로젝트 멤버십과
+대화 소유권을 모두 확인한다. 상태 변경 요청은 기존 CSRF/JWT 정책을 따른다.
+
+| 기능 | 메서드·경로 | 응답 |
+| --- | --- | --- |
+| 대화 생성 | `POST /api/projects/{projectId}/ai/conversations` | `201`, 대화 |
+| 내 대화 목록 | `GET /api/projects/{projectId}/ai/conversations?page=0&size=20` | `200`, 최신순 페이지 |
+| 이전 메시지 | `GET /api/projects/{projectId}/ai/conversations/{conversationId}/messages?page=0&size=50` | `200`, 오래된 순 페이지 |
+| 질문·스트림 | `POST /api/projects/{projectId}/ai/conversations/{conversationId}/messages:stream` | `text/event-stream` |
+
+질문 본문은 `{ "requestId": "UUID", "content": "소파가 이 방에 맞을까?" }`이다. `content`는 양끝 공백을
+제거한 뒤 내부 공백을 포함해 1~2,000자이며, `requestId`는 재시도에도 동일하게 보내는 클라이언트 생성 UUID다.
+대화 생성 요청 본문은 없다.
+목록의 `size`는 1~50, 메시지는 1~100이다. 페이지 응답은 `content`, `page`, `size`, `totalElements`,
+`totalPages`를 포함한다.
+
+SSE는 인증 헤더를 보낼 수 있는 `fetch` 스트림으로 연결하고 토큰을 URL에 넣지 않는다.
+
+```text
+event: message
+data: {"conversationId":12,"messageId":null,"delta":"소파의 폭은"}
+
+event: done
+data: {"conversationId":12,"messageId":81,"requestId":"UUID","inputTokens":234,"outputTokens":96}
+
+event: error
+data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 시도해 주세요."}
+```
+
+연결이 쓰기 가능한 동안 `message`는 0회 이상, `done` 또는 `error`는 최대 한 번 전송한다. 전체 Agent 제한 시간이
+지나면 `AI_TIMEOUT`을 전송하고 작업을 취소한다. 클라이언트가 먼저 연결을 끊으면 terminal 이벤트를 받을 수 없으므로
+메시지 목록을 다시 조회한다. 답변은 DB 저장 뒤 `done`을 보내므로 `done` 유실 시에도 목록에서 완료 결과를 복구한다.
+실패한 사용자 질문은 `FAILED`로 보존하고 부분 AI 답변은 저장하지 않는다. 같은 `requestId`의 완료 요청은 모델을
+다시 호출하거나 메시지를 중복 저장하지 않고 기존 `done` 결과를 반환한다. 서버 비정상 종료 등으로 `PROCESSING`
+상태가 2분을 넘긴 요청은 다음 요청에서 `FAILED`로 회수되어 같은 `requestId`로 재시도할 수 있다.
+
+| HTTP/이벤트 코드 | 조건 |
+| --- | --- |
+| `AI_400` | 빈 질문, 길이 초과, 등록되지 않은 Tool/잘못된 인자 |
+| `AI_403` | 타인·다른 워크스페이스·존재하지 않는 대화(존재 여부 비공개) |
+| `AI_409` | 같은 대화의 다른 질문이 처리 중 |
+| `AI_429` | 사용자별 분당 요청 한도 초과 |
+| `AI_TIMEOUT` | 모델 전체 제한 시간 초과 |
+| `AI_PROVIDER_ERROR` | 모델 호출 실패 |
+| `AI_503` | API Key 등 AI 필수 설정 누락. 질문은 저장하지 않음 |
+
+읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt` 네 개다.
+사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다. 한 질문에서
+커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
+추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.

@@ -6,6 +6,7 @@ import { ApiClientError } from './types'
 import {
   clearAccessToken,
   ensureAccessToken,
+  getAuthGeneration,
   getAccessToken,
   getAccessTokenSubject,
 } from './authSession'
@@ -19,6 +20,12 @@ export const apiClient = axios.create({
 })
 
 apiClient.interceptors.request.use((config) => {
+  const request = config as typeof config & {
+    _authGeneration?: number
+    _authSubject?: string | null
+  }
+  request._authGeneration ??= getAuthGeneration()
+  if (!('_authSubject' in request)) request._authSubject = getAccessTokenSubject()
   const token = getAccessToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
@@ -30,15 +37,22 @@ apiClient.interceptors.response.use(
     if (!axios.isAxiosError(error)) return Promise.reject(error)
 
     const status = error.response?.status
-    const request = error.config as (typeof error.config & { _authRetried?: boolean }) | undefined
+    const request = error.config as
+      | (typeof error.config & {
+          _authRetried?: boolean
+          _authGeneration?: number
+          _authSubject?: string | null
+        })
+      | undefined
     const isAuthRequest = request?.url?.startsWith('/auth/') ?? false
     if (status === 401 && request && !request._authRetried && !isAuthRequest) {
       request._authRetried = true
-      const originalSubject = getAccessTokenSubject()
       try {
         const token = await ensureAccessToken(true)
-        if (originalSubject && getAccessTokenSubject() !== originalSubject) {
-          clearAccessToken()
+        if (
+          request._authGeneration !== getAuthGeneration() ||
+          request._authSubject !== getAccessTokenSubject()
+        ) {
           return Promise.reject(
             new ApiClientError('AUTH_SUBJECT_CHANGED', '로그인 사용자가 변경되었습니다.', 401),
           )
@@ -47,7 +61,7 @@ apiClient.interceptors.response.use(
         return apiClient.request(request)
       } catch (refreshError) {
         const apiError = toApiClientError(refreshError)
-        if (apiError.status === 401) clearAccessToken()
+        if (apiError.status === 401 && apiError.code !== 'AUTH_SESSION_CHANGED') clearAccessToken()
         return Promise.reject(apiError)
       }
     }

@@ -1,5 +1,5 @@
 import { env } from '@/shared/config'
-import { ensureAccessToken } from '@/shared/api'
+import { ensureAccessToken, getAccessTokenSubject } from '@/shared/api'
 import { ApiClientError } from '@/shared/api'
 
 import type { EditOperation } from '../lib/operations'
@@ -31,6 +31,8 @@ export type ServerMessage =
   | { type: 'pong' }
 
 export interface SocketHandlers {
+  /** 재연결에 사용할 인증 주체가 이 세션의 보류 편집을 소유하는지 확인한다. */
+  authenticated(subject: string): boolean
   message(message: ServerMessage): void
   /** 연결에 실패했거나 끊겼을 때 한 번만 부른다. */
   closed(code: number): void
@@ -74,6 +76,11 @@ export const openWorkspaceSocket: OpenSocket = (workspaceId, handlers) => {
   void ensureAccessToken()
     .then((token) => {
       if (done) return
+      const subject = getAccessTokenSubject()
+      if (!subject || !handlers.authenticated(subject)) {
+        finish(1008)
+        return
+      }
       const url = new URL(`${env.apiBaseUrl}/workspaces/${workspaceId}/socket`, window.location.href)
       url.protocol = url.protocol.replace('http', 'ws')
       socket = new WebSocket(url, ['naisa', `naisa.jwt.${token}`])

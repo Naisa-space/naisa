@@ -1,5 +1,5 @@
 export type ChatRole = 'USER' | 'ASSISTANT'
-export type ChatMessageStatus = 'COMPLETED' | 'FAILED'
+export type ChatMessageStatus = 'PROCESSING' | 'COMPLETED' | 'FAILED'
 
 export interface ChatConversation {
   id: number
@@ -37,6 +37,7 @@ export interface ChatDoneEvent {
   messageId: number
   inputTokens: number
   outputTokens: number
+  requestId?: string
 }
 
 export interface ChatErrorEvent {

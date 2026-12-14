@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockCookie;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -65,6 +66,18 @@ class JwtAuthenticationIntegrationTest {
 			.andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user.getId()));
 		mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + pair.refreshToken()))
 			.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error.code").value("COMMON_401"));
+	}
+
+	@Test
+	void returnsForbiddenForMissingCsrfAfterBearerAuthentication() throws Exception {
+		TokenService.TokenPair pair = tokenService.issue(user.getId());
+
+		mockMvc.perform(post("/api/users/me/signup")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + pair.accessToken())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"secured\"}"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("COMMON_403"));
 	}
 
 	@Test
