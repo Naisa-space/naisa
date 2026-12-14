@@ -512,8 +512,10 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const imageIds = version.pages.flatMap(({ floorPlan }) =>
       floorPlan ? [floorPlan.imageId] : [],
     )
+    const current = session
     await reuploadFloorPlanImages(id, imageIds)
-    if (workspace.value?.id !== id) return
+    // 기다리는 동안 작업을 다시 열었거나 미리보기를 닫았으면 버전도 남기지 않는다.
+    if (workspace.value?.id !== id || session !== current || preview.value !== version) return
     await recordAfterSent()
     // 기다리는 동안 다른 작업을 열었거나, 미리보기를 닫았거나, 새로 편집했으면 복원하지 않는다.
     const changed = workspace.value.id !== id || preview.value !== version || edits !== before

@@ -610,6 +610,25 @@ describe('함께 편집', () => {
     expect(server.names).toEqual([''])
   })
 
+  it('다시 올리는 동안 미리보기를 닫으면 버전을 남기지 않고 복원하지 않는다', async () => {
+    const editor = await join()
+    let finish = () => {}
+    images.reupload.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+    const version = {
+      id: 'v-old',
+      workspaceId: '7',
+      name: '',
+      createdAt: '',
+      pages: [home],
+    } as never
+    editor.showVersion(version)
+    const restoring = editor.restoreVersion(version)
+    editor.showVersion(undefined)
+    finish()
+    await restoring
+    expect(server.names).toEqual([])
+  })
+
   it('서버 기록에서 밀려난 버전을 복원해도 그 평면도를 서버에 다시 올린다', async () => {
     const editor = await join()
     images.reupload.mockClear()
