@@ -21,6 +21,7 @@ import com.naisa.global.security.NaisaOAuth2User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 
@@ -61,7 +62,7 @@ public class LayoutShareController {
 			days == null ? null : Duration.ofDays(days)));
 	}
 
-	public record IssueShareRequest(@Positive Long versionId,
+	public record IssueShareRequest(@NotNull @Positive Long versionId,
 		@Min(1) @Max(30) Integer expiresInDays) {
 	}
 

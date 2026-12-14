@@ -11,9 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,13 +41,16 @@ import tools.jackson.databind.node.ObjectNode;
 
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectMemberRepository;
+import com.naisa.domain.project.service.ProjectDeletionService;
 import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.share.service.LayoutShareService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.workspace.domain.EditOperation;
 import com.naisa.domain.workspace.service.VersionService;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 import com.naisa.global.security.NaisaOAuth2User;
+import com.naisa.global.exception.BusinessException;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,10 +60,12 @@ class LayoutShareIntegrationTest {
 	@Autowired MockMvc mockMvc;
 	@Autowired ObjectMapper objectMapper;
 	@Autowired ProjectService projectService;
+	@Autowired ProjectDeletionService projectDeletionService;
 	@Autowired ProjectMemberRepository memberRepository;
 	@Autowired AppUserRepository userRepository;
 	@Autowired WorkspaceDocumentService documentService;
 	@Autowired VersionService versionService;
+	@Autowired LayoutShareService shareService;
 	@Autowired JdbcTemplate jdbcTemplate;
 
 	private AppUser owner;
@@ -101,12 +112,108 @@ class LayoutShareIntegrationTest {
 	}
 
 	@Test
+	void missingVersionIdIsRejectedAtRequestBoundary() throws Exception {
+		mockMvc.perform(post("/api/projects/{id}/layout-shares", projectId).with(login(owner)).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.error.code").value("COMMON_400"));
+	}
+
+	@Test
+	void nonPositiveVersionIdIsRejectedAtRequestBoundary() throws Exception {
+		for (long invalidId : List.of(0L, -1L)) {
+			mockMvc.perform(post("/api/projects/{id}/layout-shares", projectId)
+					.with(login(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"versionId\":" + invalidId + "}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.code").value("COMMON_400"));
+		}
+	}
+
+	@Test
+	void concurrentIssueCreatesOnlyOneActiveShare() throws Exception {
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		CyclicBarrier barrier = new CyclicBarrier(2);
+		try {
+			java.util.concurrent.Callable<String> request = () -> {
+				barrier.await(10, TimeUnit.SECONDS);
+				try {
+					shareService.issue(projectId, versionId, owner.getId(), Duration.ofDays(7));
+					return "ACTIVE";
+				}
+				catch (BusinessException exception) {
+					return exception.getErrorCode().getCode();
+				}
+			};
+			List<Future<String>> futures = List.of(executor.submit(request), executor.submit(request));
+			List<String> results = List.of(
+				futures.get(0).get(10, TimeUnit.SECONDS), futures.get(1).get(10, TimeUnit.SECONDS));
+			assertThat(results).containsExactlyInAnyOrder("ACTIVE", "SHARE_409");
+			assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM share_link WHERE revoked_at IS NULL", Integer.class)).isEqualTo(1);
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void revokeRecoversAllLegacyActiveShares() throws Exception {
+		JsonNode first = data(issue(owner));
+		jdbcTemplate.update("UPDATE share_link SET expires_at = DATEADD('SECOND', -1, created_at) WHERE id = ?",
+			first.get("id").asLong());
+		JsonNode second = data(issue(owner));
+		jdbcTemplate.update("UPDATE share_link SET expires_at = DATEADD('DAY', 1, created_at) WHERE id = ?",
+			first.get("id").asLong());
+
+		mockMvc.perform(delete("/api/projects/{id}/layout-shares/{shareId}", projectId,
+			second.get("id").asLong()).with(login(owner)).with(csrf())).andExpect(status().isOk());
+
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM share_link WHERE project_id = ? AND revoked_at IS NULL",
+			Integer.class, projectId)).isZero();
+	}
+
+	@Test
+	void concurrentDeleteAndIssueNeverLeavesPublicLink() throws Exception {
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		CyclicBarrier barrier = new CyclicBarrier(2);
+		try {
+			Future<String> issued = executor.submit(() -> {
+				barrier.await(10, TimeUnit.SECONDS);
+				try {
+					shareService.issue(projectId, versionId, owner.getId(), Duration.ofDays(7));
+					return "ISSUED";
+				}
+				catch (BusinessException exception) {
+					return exception.getErrorCode().getCode();
+				}
+			});
+			Future<String> deleted = executor.submit(() -> {
+				barrier.await(10, TimeUnit.SECONDS);
+				projectDeletionService.deleteProject(projectId, owner.getId());
+				return "DELETED";
+			});
+			assertThat(deleted.get(10, TimeUnit.SECONDS)).isEqualTo("DELETED");
+			assertThat(issued.get(10, TimeUnit.SECONDS)).isIn("ISSUED", "PROJECT_404");
+			assertThat(jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM share_link WHERE project_id = ? AND revoked_at IS NULL",
+				Integer.class, projectId)).isZero();
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
 	void anonymousReadsOnlyPublicSnapshotAndRoomGuide() throws Exception {
 		String token = data(issue(owner)).get("token").asString();
 		String body = mockMvc.perform(get("/api/public/layout-shares/{token}", token))
 			.andExpect(status().isOk())
 			.andExpect(header().string("Cache-Control", "no-store"))
 			.andExpect(header().string("Referrer-Policy", "no-referrer"))
+			.andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+			.andExpect(header().doesNotExist("Set-Cookie"))
 			.andExpect(jsonPath("$.data.coordinateSystem.unit").value("MM"))
 			.andExpect(jsonPath("$.data.pages[0].rooms[0].name").value("거실"))
 			.andExpect(jsonPath("$.data.pages[0].furniture[0].name").value("소파"))
@@ -116,6 +223,49 @@ class LayoutShareIntegrationTest {
 			.andReturn().getResponse().getContentAsString();
 		assertThat(body).doesNotContain(owner.getEmail(), owner.getDisplayName(), "노출하면 안 되는 주소",
 			"savedBy", "createdBy", "tokenHash");
+	}
+
+	@Test
+	void explicitNullFloorPlanIsReturnedWithoutServerError() throws Exception {
+		String stored = jdbcTemplate.queryForObject(
+			"SELECT pages FROM layout_version WHERE id = ?", String.class, versionId);
+		JsonNode pages = objectMapper.readTree(stored);
+		((ObjectNode)pages.get(0)).putNull("floorPlan");
+		jdbcTemplate.update("UPDATE layout_version SET pages = ? WHERE id = ?", pages.toString(), versionId);
+
+		String token = data(issue(owner)).get("token").asString();
+		mockMvc.perform(get("/api/public/layout-shares/{token}", token))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.pages[0].floorPlan").doesNotExist());
+	}
+
+	@Test
+	void publicGetIgnoresLoginJwtAndKeepsSecurityHeaders() throws Exception {
+		String token = data(issue(owner)).get("token").asString();
+		mockMvc.perform(get("/api/public/layout-shares/{token}", token)
+				.header("Authorization", "Bearer invalid-token"))
+			.andExpect(status().isOk())
+			.andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(header().string("Referrer-Policy", "no-referrer"))
+			.andExpect(header().string("X-Robots-Tag", "noindex, nofollow"));
+		mockMvc.perform(get("/api/public/layout-shares/not-a-token"))
+			.andExpect(status().isNotFound())
+			.andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(header().string("Referrer-Policy", "no-referrer"));
+	}
+
+	@Test
+	void deletedProjectImmediatelyBlocksPublicSnapshot() throws Exception {
+		String token = data(issue(owner)).get("token").asString();
+		projectDeletionService.deleteProject(projectId, owner.getId());
+		assertThat(jdbcTemplate.queryForObject(
+			"SELECT COUNT(*) FROM share_link WHERE project_id = ? AND revoked_at IS NULL",
+			Integer.class, projectId)).isZero();
+
+		mockMvc.perform(get("/api/public/layout-shares/{token}", token))
+			.andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("SHARE_404"))
+			.andExpect(jsonPath("$.data").doesNotExist());
 	}
 
 	@Test
@@ -159,6 +309,28 @@ class LayoutShareIntegrationTest {
 	}
 
 	@Test
+	void revokedShareCanBeReissuedOrReplacedWithAnotherVersion() throws Exception {
+		JsonNode first = data(issue(owner));
+		Long firstShareId = first.get("id").asLong();
+		mockMvc.perform(delete("/api/projects/{id}/layout-shares/{shareId}", projectId, firstShareId)
+				.with(login(owner)).with(csrf()))
+			.andExpect(status().isOk());
+
+		JsonNode sameVersion = data(mockMvc.perform(post(
+			"/api/projects/{id}/layout-shares/{shareId}/reissue", projectId, firstShareId)
+			.with(login(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isOk()));
+		mockMvc.perform(delete("/api/projects/{id}/layout-shares/{shareId}", projectId,
+				sameVersion.get("id").asLong()).with(login(owner)).with(csrf()))
+			.andExpect(status().isOk());
+
+		jdbcTemplate.update("UPDATE workspace_document SET seq = seq + 1 WHERE project_id = ?", projectId);
+		Long otherVersionId = versionService.save(projectId, owner.getId(), "다른 저장 버전").id();
+		JsonNode otherVersion = data(issue(owner, otherVersionId));
+		assertThat(otherVersion.get("versionId").asLong()).isEqualTo(otherVersionId);
+	}
+
+	@Test
 	void automaticCleanupKeepsSharedVersion() throws Exception {
 		jdbcTemplate.update("UPDATE workspace_document SET seq = seq + 1 WHERE project_id = ?", projectId);
 		Long sharedAutoVersionId = versionService.save(projectId, owner.getId(), null).id();
@@ -171,6 +343,21 @@ class LayoutShareIntegrationTest {
 			Integer.class, sharedAutoVersionId)).isEqualTo(1);
 		mockMvc.perform(get("/api/public/layout-shares/{token}", issued.get("token").asString()))
 			.andExpect(status().isOk());
+	}
+
+	@Test
+	void automaticCleanupKeepsRevokedSharedVersion() throws Exception {
+		jdbcTemplate.update("UPDATE workspace_document SET seq = seq + 1 WHERE project_id = ?", projectId);
+		Long sharedAutoVersionId = versionService.save(projectId, owner.getId(), null).id();
+		JsonNode issued = data(issue(owner, sharedAutoVersionId));
+		mockMvc.perform(delete("/api/projects/{id}/layout-shares/{shareId}", projectId,
+			issued.get("id").asLong()).with(login(owner)).with(csrf())).andExpect(status().isOk());
+		for (int index = 0; index < 31; index++) {
+			jdbcTemplate.update("UPDATE workspace_document SET seq = seq + 1 WHERE project_id = ?", projectId);
+			versionService.save(projectId, owner.getId(), null);
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM layout_version WHERE id = ?",
+			Integer.class, sharedAutoVersionId)).isEqualTo(1);
 	}
 
 	private void prepareLayout() {

@@ -20,9 +20,9 @@ import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.share.domain.LayoutShare;
 import com.naisa.domain.share.repository.LayoutShareRepository;
 import com.naisa.domain.share.repository.LayoutShareRepository.NewShare;
-import com.naisa.domain.workspace.repository.LayoutVersionRepository;
 import com.naisa.domain.workspace.domain.LayoutVersion;
-import com.naisa.domain.workspace.domain.WorkspaceDocument;
+import com.naisa.domain.workspace.service.LayoutVersionSnapshotService;
+import com.naisa.domain.workspace.service.LayoutVersionSnapshotService.SharedSnapshot;
 import tools.jackson.databind.JsonNode;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
@@ -34,20 +34,20 @@ public class LayoutShareService {
 	private static final Base64.Encoder TOKEN_ENCODER = Base64.getUrlEncoder().withoutPadding();
 
 	private final ProjectService projectService;
-	private final LayoutVersionRepository versionRepository;
+	private final LayoutVersionSnapshotService snapshotService;
 	private final LayoutShareRepository shareRepository;
 	private final Clock clock;
 	private final Duration defaultTtl;
 	private final Duration maxTtl;
 	private final String frontendBaseUrl;
 
-	public LayoutShareService(ProjectService projectService, LayoutVersionRepository versionRepository,
+	public LayoutShareService(ProjectService projectService, LayoutVersionSnapshotService snapshotService,
 		LayoutShareRepository shareRepository, Clock clock,
 		@Value("${naisa.share.default-ttl:168h}") Duration defaultTtl,
 		@Value("${naisa.share.max-ttl:720h}") Duration maxTtl,
 		@Value("${naisa.frontend-base-url}") String frontendBaseUrl) {
 		this.projectService = projectService;
-		this.versionRepository = versionRepository;
+		this.snapshotService = snapshotService;
 		this.shareRepository = shareRepository;
 		this.clock = clock;
 		this.defaultTtl = defaultTtl;
@@ -57,12 +57,14 @@ public class LayoutShareService {
 
 	@Transactional
 	public IssuedShare issue(Long projectId, Long versionId, Long userId, Duration requestedTtl) {
-		requireOwner(projectId, userId);
-		versionRepository.find(projectId, versionId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.VERSION_NOT_FOUND));
+		requireLockedOwner(projectId, userId);
+		return issueLocked(projectId, versionId, userId, requestedTtl);
+	}
+
+	private IssuedShare issueLocked(Long projectId, Long versionId, Long userId, Duration requestedTtl) {
+		snapshotService.requireSavedVersion(projectId, versionId);
 		LocalDateTime now = now();
-		LayoutShare latest = shareRepository.findLatest(projectId).orElse(null);
-		if (latest != null && !latest.revoked() && !latest.expiredAt(now)) {
+		if (shareRepository.findActive(projectId, now).isPresent()) {
 			throw new BusinessException(ErrorCode.SHARE_ALREADY_ACTIVE);
 		}
 		Duration ttl = requestedTtl == null ? defaultTtl : requestedTtl;
@@ -90,6 +92,9 @@ public class LayoutShareService {
 		}
 		LayoutShare share = shareRepository.findByTokenHash(hash(token))
 			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		if (!projectService.isActiveProject(share.projectId())) {
+			throw new BusinessException(ErrorCode.SHARE_NOT_FOUND);
+		}
 		if (share.revoked()) {
 			throw new BusinessException(ErrorCode.SHARE_REVOKED);
 		}
@@ -102,33 +107,43 @@ public class LayoutShareService {
 	@Transactional(readOnly = true)
 	public PublicLayout getPublicLayout(String token) {
 		LayoutShare share = requireValid(token);
-		LayoutVersion version = versionRepository.find(share.projectId(), share.versionId())
-			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
-		String pages = versionRepository.findPages(share.projectId(), share.versionId())
-			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
-		return new PublicLayout(version, share.expiresAt(), WorkspaceDocument.parse(pages).pages());
+		SharedSnapshot snapshot = snapshotService.getSharedSnapshot(share.projectId(), share.versionId());
+		return new PublicLayout(snapshot.version(), share.expiresAt(), snapshot.pages());
 	}
 
 	@Transactional
 	public void revoke(Long projectId, Long shareId, Long userId) {
-		requireOwner(projectId, userId);
+		requireLockedOwner(projectId, userId);
 		LayoutShare share = shareRepository.find(projectId, shareId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
-		if (share.revoked() || shareRepository.revoke(projectId, shareId, now()) != 1) {
+		if (share.revoked()) {
 			throw new BusinessException(ErrorCode.SHARE_REVOKED);
 		}
+		shareRepository.revokeAll(projectId, now());
 	}
 
 	/** 구 링크 폐기와 새 링크 저장을 같은 트랜잭션에서 끝낸다. */
 	@Transactional
 	public IssuedShare reissue(Long projectId, Long shareId, Long userId, Duration requestedTtl) {
-		requireOwner(projectId, userId);
+		requireLockedOwner(projectId, userId);
 		LayoutShare previous = shareRepository.find(projectId, shareId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
-		if (previous.revoked() || shareRepository.revoke(projectId, shareId, now()) != 1) {
-			throw new BusinessException(ErrorCode.SHARE_REVOKED);
+		shareRepository.revokeAll(projectId, now());
+		return issueLocked(projectId, previous.versionId(), userId, requestedTtl);
+	}
+
+	/** ProjectDeletionService가 프로젝트 행을 잠근 뒤 호출한다. 복구되더라도 기존 링크는 다시 살아나지 않는다. */
+	@Transactional
+	public void revokeAllForProject(Long projectId) {
+		shareRepository.revokeAll(projectId, now());
+	}
+
+	private ProjectDetails requireLockedOwner(Long projectId, Long userId) {
+		ProjectDetails project = projectService.lockOwnedActiveProject(projectId, userId);
+		if (project.role() != ProjectRole.OWNER) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "공유 링크는 워크스페이스 소유자만 관리할 수 있습니다.");
 		}
-		return issue(projectId, previous.versionId(), userId, requestedTtl);
+		return project;
 	}
 
 	private ProjectDetails requireOwner(Long projectId, Long userId) {

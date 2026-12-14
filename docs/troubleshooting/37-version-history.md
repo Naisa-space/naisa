@@ -52,8 +52,11 @@
 ## 6. 공유 링크와 자동 버전 정리가 부딪힐 수 있다
 
 - **증상(설계 검토에서 발견)**: 자동 버전은 최근 30개만 남기고 지운다. B 담당인 `share_link`는 버전을 FK로 가리키므로, 공유한 자동 버전을 지우려 하면 FK 위반으로 **편집 저장 전체가 실패**한다. 자동 버전 정리가 편집 트랜잭션 안에서 돌기 때문이다.
-- **해결**: 지금은 `share_link`가 없어 코드는 바꾸지 않았다. `layout_version`에 `UK(project_id, id)`를 두어 복합 FK를 받을 수 있게 하고, API 명세와 ERD에 "공유 링크가 생기면 공유한 자동 버전은 정리에서 뺀다"를 적었다.
-- **다음에 볼 점**: 공유 링크를 구현할 때 `LayoutVersionRepository.deleteAutoBefore`에 `NOT EXISTS (SELECT 1 FROM share_link …)` 조건을 더한다.
+- **해결**:
+  - `LayoutVersionRepository.findAutoNoAt`과 `deleteAutoBefore`가 활성·만료·폐기 여부와 무관하게 `share_link`가 한 번이라도 참조한 버전을 정리 대상에서 제외한다. FK와 공유 감사 이력을 함께 보존한다.
+  - 공유 발급은 대상 `layout_version` 행을 `FOR UPDATE`로 잠근 뒤 `share_link`를 삽입한다. 정리가 먼저 끝나면 `VERSION_404`, 발급이 먼저 잠그면 정리는 커밋 뒤 `NOT EXISTS`를 다시 평가해 해당 버전을 건너뛴다.
+- **확인**: `LayoutShareIntegrationTest.automaticCleanupKeepsSharedVersion`, `automaticCleanupKeepsRevokedSharedVersion`.
+- **배포 주의**: 현재 `compose.yaml`은 backend 컨테이너가 하나인 중단 교체 구조다. V14를 적용한 DB에 공유 참조 보호 코드가 없는 구버전 backend를 함께 실행하거나 롤백하면, 구버전 자동 정리가 공유 버전을 삭제하려다 FK 위반으로 편집 트랜잭션을 실패시킬 수 있다. 배포는 기존 backend 중지 → V14와 보호 코드가 포함된 새 backend 기동 순서로 하고, V14 적용 뒤 애플리케이션만 구버전으로 롤백하지 않는다. 향후 다중 replica/무중단 배포를 도입하면 먼저 정리 보호 코드를 V14 이전 스키마와 호환되게 선배포하는 별도 마이그레이션 전략이 필요하다.
 
 ## 7. 동시에 저장한 두 요청이 같은 버전 번호를 넣을 수 있었다
 
