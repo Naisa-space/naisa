@@ -36,6 +36,10 @@ public interface LayoutVersionRepository {
 	@Select("SELECT pages FROM layout_version WHERE project_id = #{projectId} AND id = #{id}")
 	Optional<String> findPages(@Param("projectId") Long projectId, @Param("id") Long id);
 
+	/** 평면도 이미지 정리에서 버전이 가리키는 이미지를 찾을 때 쓴다. */
+	@Select("SELECT pages FROM layout_version WHERE project_id = #{projectId}")
+	List<String> findAllPages(@Param("projectId") Long projectId);
+
 	@Select("SELECT COALESCE(MAX(version_no), 0) FROM layout_version WHERE project_id = #{projectId}")
 	int findLastNo(@Param("projectId") Long projectId);
 

@@ -207,7 +207,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 #### `floor_plan_image` — 평면도 이미지 (구현, 원문 `floor_plan` 대신)
 
-원문 `floor_plan`은 프로젝트당 평면도 하나와 구조 JSON을 둔다. 지금은 페이지마다 평면도가 있고 크기·구조는 공동 편집 배치(`workspace_document.pages`)에 저장하므로, 페이지가 가리키는 이미지 ID와 파일만 잇는다. 버전 기록이 예전 이미지를 가리킬 수 있어 지우지 않는다.
+원문 `floor_plan`은 프로젝트당 평면도 하나와 구조 JSON을 둔다. 지금은 페이지마다 평면도가 있고 크기·구조는 공동 편집 배치(`workspace_document.pages`)에 저장하므로, 페이지가 가리키는 이미지 ID와 파일만 잇는다. 지금 페이지와 남은 버전 기록이 모두 가리키지 않고 올린 지 24시간이 지난 이미지는 매일 정리하며, 이때 `file_asset` 행과 파일도 함께 지운다.
 
 | 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- |
@@ -217,7 +217,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `width` | `INT UNSIGNED` | NOT NULL | — | 이미지 가로(px) |
 | `height` | `INT UNSIGNED` | NOT NULL | — | 이미지 세로(px) |
 | `uploaded_by` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 올린 사람 |
-| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC) |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 올린 시각(UTC). 같은 이미지를 다시 올리면 그 시각으로 바꿔 정리 유예를 새로 센다 |
 
 제약: `PK(project_id, image_id)`, `UK(file_asset_id)`.
 
