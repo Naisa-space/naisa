@@ -12,6 +12,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.repository.ProjectDetails;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.workspace.domain.EditOperation;
 import com.naisa.domain.workspace.domain.WorkspaceDocument;
@@ -45,12 +46,19 @@ public class WorkspaceDocumentService {
 
 	@Transactional
 	public Snapshot open(Long projectId, Long userId) {
-		ProjectRole role = requireAccess(projectId, userId);
+		ProjectDetails project = projectService.getProject(projectId, userId);
 		StoredDocument document = documentRepository.find(projectId).orElseGet(() -> {
 			documentRepository.insertIfAbsent(projectId, WorkspaceDocument.create().toJson(), now());
 			return load(projectId);
 		});
-		return new Snapshot(document.seq(), WorkspaceDocument.parse(document.pages()).pages(), role);
+		return new Snapshot(document.seq(), WorkspaceDocument.parse(document.pages()).pages(), project.role(),
+			project.name());
+	}
+
+	/** 화면이 보낸 이름은 믿지 않고 저장된 이름과 역할을 읽는다. 열 권한이 없으면 예외가 난다. */
+	@Transactional(readOnly = true)
+	public ProjectDetails findProject(Long projectId, Long userId) {
+		return projectService.getProject(projectId, userId);
 	}
 
 	/** @return 반영한 순번. 이미 반영한 편집이면 {@code applied}가 false다. */
@@ -93,7 +101,7 @@ public class WorkspaceDocumentService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
 	}
 
-	public record Snapshot(long seq, JsonNode pages, ProjectRole role) {
+	public record Snapshot(long seq, JsonNode pages, ProjectRole role, String name) {
 	}
 
 	public record EditResult(long seq, boolean applied) {

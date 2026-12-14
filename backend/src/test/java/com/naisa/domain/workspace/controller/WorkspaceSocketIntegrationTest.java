@@ -241,6 +241,93 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void tellsEveryoneTheSavedNameAfterRename() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client renamer = connect(owner);
+		Client watcher = connect(member);
+		assertThat(watcher.init.get("name").stringValue()).isEqualTo("성수동 집");
+
+		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
+		// 화면이 보낸 이름은 받지 않는다. 저장된 이름만 알린다.
+		renamer.send("{\"type\":\"renamed\",\"name\":\"저장 안 된 이름\"}");
+
+		for (Client client : List.of(renamer, watcher)) {
+			assertThat(client.next("project").get("name").stringValue()).isEqualTo("망원동 집");
+		}
+		assertThat(connect(member).init.get("name").stringValue()).isEqualTo("망원동 집");
+	}
+
+	@Test
+	void doesNotResendANameThatHasNotChanged() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client renamer = connect(owner);
+		Client watcher = connect(member);
+
+		// 저장하지 않고 알리기만 하면 보낼 것이 없다.
+		renamer.send("{\"type\":\"renamed\"}");
+		renamer.send("{\"type\":\"renamed\"}");
+
+		assertThat(renamer.untilPong()).noneMatch(message -> message.contains("\"project\""));
+		assertThat(watcher.untilPong()).noneMatch(message -> message.contains("\"project\""));
+
+		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
+		renamer.send("{\"type\":\"renamed\"}");
+		renamer.send("{\"type\":\"renamed\"}");
+		// 보낸 사람의 pong까지 받아야 두 알림이 모두 처리된 뒤다.
+		assertThat(renamer.untilPong()).filteredOn(message -> message.contains("\"project\"")).hasSize(1);
+		assertThat(watcher.untilPong()).filteredOn(message -> message.contains("\"project\"")).hasSize(1);
+	}
+
+	@Test
+	void ignoresRenameNoticeFromSomeoneWhoCannotRename() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client owners = connect(owner);
+		Client viewer = connect(member);
+
+		viewer.send("{\"type\":\"renamed\"}");
+
+		assertThat(viewer.untilPong()).noneMatch(message -> message.contains("\"project\""));
+		assertThat(owners.untilPong()).noneMatch(message -> message.contains("\"project\""));
+	}
+
+	@Test
+	void doesNotSendInitWhenTheAccessTokenExpiresWhileWaitingForTheProjectLock() throws Exception {
+		ReentrantLock lock = (ReentrantLock) handler.roomLock(projectId);
+		String token = tokenService.issue(owner.getId()).accessToken();
+		Client client = new Client("");
+		lock.lock();
+		try {
+			client.socket = http.newWebSocketBuilder().header("Origin", ORIGIN).subprotocols("naisa", "naisa.jwt." + token)
+				.buildAsync(URI.create("ws://localhost:%d/api/workspaces/%d/socket".formatted(port, projectId)), client)
+				.join();
+			clients.add(client);
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+			while (!lock.hasQueuedThreads() && System.nanoTime() < deadline) Thread.sleep(10);
+			assertThat(lock.hasQueuedThreads()).isTrue();
+			clock.advance(Duration.ofMinutes(3));
+		}
+		finally {
+			lock.unlock();
+		}
+
+		assertThat(client.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(client.messages.stream().noneMatch(message -> message.contains("\"init\""))).isTrue();
+	}
+
+	@Test
+	void disconnectsRenameNoticeFromSomeoneWhoLostAccess() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client stranger = connect(member);
+		Client owners = connect(owner);
+		projectMemberRepository.deleteAll();
+
+		stranger.send("{\"type\":\"renamed\"}");
+
+		assertThat(stranger.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(owners.messages.stream().noneMatch(message -> message.contains("\"project\""))).isTrue();
+	}
+
+	@Test
 	void viewerCannotEdit() throws Exception {
 		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
 		Client viewer = connect(member);
@@ -489,6 +576,20 @@ class WorkspaceSocketIntegrationTest {
 
 		void edit(UUID eventId, String operation) {
 			send("{\"type\":\"edit\",\"eventId\":\"%s\",\"operations\":[%s]}".formatted(eventId, operation));
+		}
+
+		/** ping을 보내 답이 올 때까지 받은 메시지. 앞서 보낸 메시지의 처리가 끝났는지 확인할 때 쓴다. */
+		List<String> untilPong() throws Exception {
+			send("{\"type\":\"ping\"}");
+			List<String> received = new ArrayList<>();
+			while (true) {
+				String message = messages.poll(5, TimeUnit.SECONDS);
+				assertThat(message).as("pong 메시지").isNotNull();
+				if (objectMapper.readTree(message).get("type").stringValue().equals("pong")) {
+					return received;
+				}
+				received.add(message);
+			}
 		}
 
 		/** 다른 종류의 메시지는 건너뛴다. */

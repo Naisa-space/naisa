@@ -1,4 +1,8 @@
-export { fetchFloorPlanImage, saveFloorPlanImage } from './api/floorPlanImages'
+export {
+  fetchFloorPlanImage,
+  reuploadFloorPlanImages,
+  saveFloorPlanImage,
+} from './api/floorPlanImages'
 export {
   createSharedWorkspace,
   fetchSharedWorkspace,

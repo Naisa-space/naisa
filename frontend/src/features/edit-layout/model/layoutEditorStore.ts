@@ -19,6 +19,7 @@ import {
   nextPageName,
   type Page,
   PAGE_NAME_MAX,
+  reuploadFloorPlanImages,
   type Participant,
   renameSharedWorkspace,
   type Rotation,
@@ -234,6 +235,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         role(role) {
           if (shared.value) shared.value = { ...shared.value, role }
         },
+        name(name) {
+          if (shared.value && shared.value.name !== name) shared.value = { ...shared.value, name }
+          if (workspace.value && workspace.value.name !== name)
+            workspace.value = { ...workspace.value, name }
+        },
         participants(everyone, connectionId) {
           others.value = everyone.filter((item) => item.connectionId !== connectionId)
         },
@@ -434,6 +440,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (shared.value?.id !== id || !workspace.value) return
     shared.value = { ...shared.value, name: renamed.name }
     workspace.value = { ...workspace.value, name: renamed.name }
+    session?.renamed(renamed.name)
   }
   const select = (id?: string) => (selectedId.value = id)
 
@@ -547,6 +554,15 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (!workspace.value || isViewer.value || locked.value) return
     const { id } = workspace.value
     const before = edits
+    // 버전의 평면도는 서버에서 정리됐을 수 있다(이 브라우저에만 남은 버전, 서버 기록에서 밀려난 자동 버전).
+    // 다른 참여자도 보도록 이 브라우저의 사본을 먼저 다시 올린다. 서버에 이미 있으면 바뀌지 않는다.
+    const imageIds = version.pages.flatMap(({ floorPlan }) =>
+      floorPlan ? [floorPlan.imageId] : [],
+    )
+    const current = session
+    await reuploadFloorPlanImages(id, imageIds)
+    // 기다리는 동안 작업을 다시 열었거나 미리보기를 닫았으면 버전도 남기지 않는다.
+    if (workspace.value?.id !== id || session !== current || preview.value !== version) return
     await recordAfterSent()
     // 기다리는 동안 다른 작업을 열었거나, 미리보기를 닫았거나, 새로 편집했으면 복원하지 않는다.
     const changed = workspace.value.id !== id || preview.value !== version || edits !== before
