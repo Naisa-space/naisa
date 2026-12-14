@@ -610,6 +610,22 @@ describe('함께 편집', () => {
     expect(server.names).toEqual([''])
   })
 
+  it('서버 기록에서 밀려난 버전을 복원해도 그 평면도를 서버에 다시 올린다', async () => {
+    const editor = await join()
+    images.reupload.mockClear()
+    const floorPlan = { imageId: 'pushed-out', width: 8000, depth: 6000 }
+    const version = {
+      id: 'v-old',
+      workspaceId: '7',
+      name: '',
+      createdAt: '',
+      pages: [{ ...home, floorPlan }],
+    } as never
+    editor.showVersion(version)
+    await editor.restoreVersion(version)
+    expect(images.reupload).toHaveBeenCalledWith('7', ['pushed-out'])
+  })
+
   it('이 브라우저에만 남은 버전을 복원하면 그 평면도를 서버에 다시 올린 뒤 복원한다', async () => {
     const editor = await join()
     images.reupload.mockClear()

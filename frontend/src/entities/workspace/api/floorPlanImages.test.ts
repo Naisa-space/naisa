@@ -57,6 +57,11 @@ describe('평면도 이미지', () => {
     expect(uploadFloorPlanImage).toHaveBeenCalledOnce()
   })
 
+  it('이 브라우저의 사본을 읽지 못하면 다시 올리지 못한 것으로 알린다', async () => {
+    local.broken = true
+    await expect(reuploadFloorPlanImages('7', ['a'])).rejects.toThrow('blocked')
+  })
+
   it('이 브라우저에만 있는 워크스페이스는 서버에 올리지 않는다', async () => {
     await saveFloorPlanImage(LOCAL_ID, 'a', image)
     expect(uploadFloorPlanImage).not.toHaveBeenCalled()
