@@ -21,6 +21,9 @@ import com.naisa.domain.share.domain.LayoutShare;
 import com.naisa.domain.share.repository.LayoutShareRepository;
 import com.naisa.domain.share.repository.LayoutShareRepository.NewShare;
 import com.naisa.domain.workspace.repository.LayoutVersionRepository;
+import com.naisa.domain.workspace.domain.LayoutVersion;
+import com.naisa.domain.workspace.domain.WorkspaceDocument;
+import tools.jackson.databind.JsonNode;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -96,6 +99,16 @@ public class LayoutShareService {
 		return share;
 	}
 
+	@Transactional(readOnly = true)
+	public PublicLayout getPublicLayout(String token) {
+		LayoutShare share = requireValid(token);
+		LayoutVersion version = versionRepository.find(share.projectId(), share.versionId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		String pages = versionRepository.findPages(share.projectId(), share.versionId())
+			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		return new PublicLayout(version, share.expiresAt(), WorkspaceDocument.parse(pages).pages());
+	}
+
 	@Transactional
 	public void revoke(Long projectId, Long shareId, Long userId) {
 		requireOwner(projectId, userId);
@@ -159,5 +172,8 @@ public class LayoutShareService {
 
 	public record IssuedShare(Long id, Long projectId, Long versionId, String state,
 		LocalDateTime expiresAt, LocalDateTime createdAt, String token, String url) {
+	}
+
+	public record PublicLayout(LayoutVersion version, LocalDateTime expiresAt, JsonNode pages) {
 	}
 }
