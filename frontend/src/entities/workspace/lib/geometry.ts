@@ -67,7 +67,11 @@ export function doorAreas(room: Room): Rect[] {
     })
 }
 
-/** 가구 ID별 간섭 목록. 저장을 막지 않고 안내에만 쓴다. */
+/**
+ * 가구 ID별 간섭 목록. 저장을 막지 않고 안내에만 쓴다.
+ * 서버(PlacementRules)도 같은 규칙으로 남이사 AI에 간섭을 알려 준다. 규칙을 바꾸면 두 곳을 함께 바꾸고
+ * backend/src/test/resources/placement-issues.json으로 같이 검사한다.
+ */
 export function findPlacementIssues({
   rooms,
   furniture,

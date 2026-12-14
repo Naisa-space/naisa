@@ -1,8 +1,17 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { createSamplePlan } from '../model/sample'
-import type { Furniture, Room } from '../model/types'
-import { findPlacementIssues, footprint, formatSize, keepInRoom, snapPosition } from './geometry'
+import type { Furniture, Page, Room } from '../model/types'
+import {
+  findPlacementIssues,
+  findRoomAt,
+  footprint,
+  formatSize,
+  keepInRoom,
+  snapPosition,
+} from './geometry'
 
 const room: Room = {
   id: 'room',
@@ -32,6 +41,33 @@ const item = (id: string, override: Partial<Furniture> = {}): Furniture => ({
 
 const messages = (furniture: Furniture[], id: string) =>
   (findPlacementIssues({ rooms: [room], furniture }).get(id) ?? []).map(({ message }) => message)
+
+/** 서버(PlacementRules)도 같은 파일로 검사한다. 남이사 AI에 화면과 같은 간섭 결과를 넘기기 위해서다. */
+const examples = JSON.parse(
+  readFileSync(
+    new URL('../../../../../backend/src/test/resources/placement-issues.json', import.meta.url),
+    'utf8',
+  ),
+) as {
+  name: string
+  page: Pick<Page, 'rooms' | 'furniture'>
+  issues: Record<string, string[]>
+  roomOf: Record<string, string | null>
+}[]
+
+describe('배치 간섭 검사(서버와 같은 예시)', () => {
+  it.each(examples)('$name', ({ page, issues, roomOf }) => {
+    const found = findPlacementIssues(page)
+    expect(
+      Object.fromEntries([...found].map(([id, list]) => [id, list.map(({ message }) => message)])),
+    ).toEqual(issues)
+    expect(
+      Object.fromEntries(
+        page.furniture.map((item) => [item.id, findRoomAt(item, page.rooms)?.id ?? null]),
+      ),
+    ).toEqual(roomOf)
+  })
+})
 
 describe('배치 간섭 검사', () => {
   it('90도 돌리면 가로와 깊이가 바뀐다', () => {
