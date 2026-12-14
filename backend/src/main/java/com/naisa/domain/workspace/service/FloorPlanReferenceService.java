@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.JsonNode;
@@ -22,11 +23,16 @@ public class FloorPlanReferenceService {
 	private final LayoutVersionRepository versionRepository;
 	private final ObjectMapper objectMapper;
 
-	/** 지금 페이지와 남아 있는 모든 버전 기록이 가리키는 이미지 ID. 버전을 되돌리면 다시 쓰기 때문이다. */
-	@Transactional(readOnly = true)
-	public Set<String> findReferencedImageIds(Long projectId) {
+	/**
+	 * 지금 페이지와 남아 있는 모든 버전 기록이 가리키는 이미지 ID. 버전을 되돌리면 다시 쓰기 때문이다.
+	 *
+	 * <p>편집과 같은 배치 문서 잠금을 잡는다. 부른 트랜잭션이 끝날 때까지 편집이 기다리므로, 그 안에서 지운
+	 * 이미지를 그사이 페이지가 다시 가리키는 일이 없다. 버전 기록은 편집과 같은 트랜잭션에서 남는다.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Set<String> lockAndFindReferencedImageIds(Long projectId) {
 		Set<String> ids = new HashSet<>();
-		documentRepository.find(projectId).ifPresent(document -> collect(document.pages(), ids));
+		documentRepository.findForUpdate(projectId).ifPresent(document -> collect(document.pages(), ids));
 		versionRepository.findAllPages(projectId).forEach(pages -> collect(pages, ids));
 		return ids;
 	}

@@ -12,6 +12,9 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import javax.imageio.ImageIO;
@@ -24,6 +27,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
@@ -46,6 +50,8 @@ class FloorPlanCleanupIntegrationTest {
 	private AppUserRepository appUserRepository;
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+	@Autowired
+	private TransactionTemplate transaction;
 	@Value("${naisa.storage.local-dir}")
 	private String storageDirectory;
 
@@ -89,6 +95,37 @@ class FloorPlanCleanupIntegrationTest {
 	}
 
 	@Test
+	void waitsForAnEditThatPointsToTheImageAgain() throws Exception {
+		String restored = upload(1);
+		documentRepository.insertIfAbsent(projectId, "[]", now());
+		CountDownLatch editing = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		// 편집처럼 배치 문서를 잠근 채, 예전 평면도를 다시 가리키게 저장하고 아직 커밋하지 않는다.
+		CompletableFuture<Void> edit = CompletableFuture.runAsync(() -> transaction.executeWithoutResult(status -> {
+			documentRepository.findForUpdate(projectId).orElseThrow();
+			documentRepository.update(projectId, 1, pages(restored), now());
+			editing.countDown();
+			await(release);
+		}));
+		CompletableFuture<Integer> cleanup;
+		try {
+			assertThat(editing.await(5, TimeUnit.SECONDS)).isTrue();
+			cleanup = CompletableFuture.supplyAsync(() -> cleanupService.cleanUp(now().plusHours(25)));
+			Thread.sleep(300);
+			assertThat(cleanup).as("편집이 끝날 때까지 기다린다").isNotDone();
+		}
+		finally {
+			// 실패해도 잠금을 풀어야 다음 테스트가 멈추지 않는다.
+			release.countDown();
+			edit.get(5, TimeUnit.SECONDS);
+		}
+
+		assertThat(cleanup.get(5, TimeUnit.SECONDS)).isZero();
+		assertThat(imageIds()).containsExactly(restored);
+		assertThat(storedFiles()).hasSize(1);
+	}
+
+	@Test
 	void keepsImagesUploadedWithinADayEvenIfUnused() throws Exception {
 		String justUploaded = upload(1);
 
@@ -109,6 +146,16 @@ class FloorPlanCleanupIntegrationTest {
 		assertThat(cleanupService.cleanUp(now().plusHours(25))).isEqualTo(1);
 		assertThat(count("floor_plan_image")).isZero();
 		assertThat(count("file_asset")).isZero();
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+		}
+		catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(exception);
+		}
 	}
 
 	private String upload(int seed) throws IOException {

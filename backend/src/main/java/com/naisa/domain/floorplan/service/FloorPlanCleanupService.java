@@ -3,6 +3,7 @@ package com.naisa.domain.floorplan.service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +25,10 @@ import lombok.extern.slf4j.Slf4j;
  * 어디에서도 쓰지 않는 평면도 이미지를 지운다. 지금 페이지와 남아 있는 버전 기록이 가리키지 않고, 올린 지 하루가
  * 지난 이미지가 대상이다. 화면은 이미지를 올린 뒤 페이지에 등록하므로 막 올린 이미지는 아직 가리키는 곳이 없다.
  *
- * <p>DB 행을 먼저 지우고 파일을 지운다. 파일을 지우지 못하면 파일만 남고(다음에 다시 지우지 않는다), 화면이
+ * <p>프로젝트마다 편집과 같은 잠금을 잡고 가리키는 이미지를 다시 읽은 뒤 DB 행을 지운다. 정리 중에 들어온 편집은
+ * 기다렸다가 반영되고, 먼저 저장된 편집이 가리킨 이미지는 지우지 않는다.
+ *
+ * <p>파일은 DB 삭제가 커밋된 뒤에 지운다. 파일을 지우지 못하면 파일만 남고(다음에 다시 지우지 않는다), 화면이
  * 받을 수 없는 행은 남지 않는다.
  */
 @Slf4j
@@ -53,38 +57,42 @@ public class FloorPlanCleanupService {
 			.collect(Collectors.groupingBy(CleanupCandidate::projectId));
 		int deleted = 0;
 		for (Map.Entry<Long, List<CleanupCandidate>> entry : byProject.entrySet()) {
-			Set<String> referenced = referenceService.findReferencedImageIds(entry.getKey());
-			for (CleanupCandidate image : entry.getValue()) {
-				if (!referenced.contains(image.imageId()) && delete(image)) {
-					deleted++;
-				}
+			List<CleanupCandidate> removed = transaction.execute(status -> deleteRows(entry.getKey(), entry.getValue()));
+			for (CleanupCandidate image : removed) {
+				deleteFile(image);
 			}
+			deleted += removed.size();
 		}
 		return deleted;
 	}
 
-	private boolean delete(CleanupCandidate image) {
-		if (!image.storageType().equals(storage.type())) {
-			log.warn("다른 저장소의 평면도 이미지는 지우지 않습니다. projectId={}, imageId={}, storage={}",
-				image.projectId(), image.imageId(), image.storageType());
-			return false;
-		}
-		Boolean removed = transaction.execute(status -> {
-			if (imageRepository.deleteImage(image.projectId(), image.imageId()) == 0) {
-				// 그사이 다른 정리 작업이 지웠다.
-				return false;
+	/** 잠금을 잡은 트랜잭션 안에서 부른다. 잠금은 트랜잭션이 끝날 때 풀린다. */
+	private List<CleanupCandidate> deleteRows(Long projectId, List<CleanupCandidate> candidates) {
+		Set<String> referenced = referenceService.lockAndFindReferencedImageIds(projectId);
+		List<CleanupCandidate> removed = new ArrayList<>();
+		for (CleanupCandidate image : candidates) {
+			if (referenced.contains(image.imageId())) {
+				continue;
 			}
-			imageRepository.deleteFile(image.fileAssetId());
-			return true;
-		});
-		if (!Boolean.TRUE.equals(removed)) {
-			return false;
+			if (!image.storageType().equals(storage.type())) {
+				log.warn("다른 저장소의 평면도 이미지는 지우지 않습니다. projectId={}, imageId={}, storage={}",
+					image.projectId(), image.imageId(), image.storageType());
+				continue;
+			}
+			// 0이면 그사이 다른 정리 작업이 지웠다.
+			if (imageRepository.deleteImage(image.projectId(), image.imageId()) > 0) {
+				imageRepository.deleteFile(image.fileAssetId());
+				removed.add(image);
+			}
 		}
+		return removed;
+	}
+
+	private void deleteFile(CleanupCandidate image) {
 		try {
 			storage.delete(image.objectKey());
 		} catch (RuntimeException exception) {
 			log.warn("평면도 이미지 파일을 지우지 못했습니다. key={}", image.objectKey(), exception);
 		}
-		return true;
 	}
 }
