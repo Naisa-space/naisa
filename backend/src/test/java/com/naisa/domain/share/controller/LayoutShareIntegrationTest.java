@@ -158,6 +158,21 @@ class LayoutShareIntegrationTest {
 			.andExpect(jsonPath("$.error.code").value("SHARE_404"));
 	}
 
+	@Test
+	void automaticCleanupKeepsSharedVersion() throws Exception {
+		jdbcTemplate.update("UPDATE workspace_document SET seq = seq + 1 WHERE project_id = ?", projectId);
+		Long sharedAutoVersionId = versionService.save(projectId, owner.getId(), null).id();
+		JsonNode issued = data(issue(owner, sharedAutoVersionId));
+		for (int index = 0; index < 31; index++) {
+			jdbcTemplate.update("UPDATE workspace_document SET seq = seq + 1 WHERE project_id = ?", projectId);
+			versionService.save(projectId, owner.getId(), null);
+		}
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM layout_version WHERE id = ?",
+			Integer.class, sharedAutoVersionId)).isEqualTo(1);
+		mockMvc.perform(get("/api/public/layout-shares/{token}", issued.get("token").asString()))
+			.andExpect(status().isOk());
+	}
+
 	private void prepareLayout() {
 		JsonNode opened = documentService.open(projectId, owner.getId()).pages().get(0);
 		String pageId = opened.get("id").asString();
@@ -175,9 +190,13 @@ class LayoutShareIntegrationTest {
 	}
 
 	private ResultActions issue(AppUser user) throws Exception {
+		return issue(user, versionId);
+	}
+
+	private ResultActions issue(AppUser user, Long targetVersionId) throws Exception {
 		return mockMvc.perform(post("/api/projects/{id}/layout-shares", projectId).with(login(user)).with(csrf())
 			.contentType(MediaType.APPLICATION_JSON)
-			.content("{\"versionId\":" + versionId + ",\"expiresInDays\":7}"));
+			.content("{\"versionId\":" + targetVersionId + ",\"expiresInDays\":7}"));
 	}
 
 	private JsonNode data(ResultActions result) throws Exception {

@@ -55,6 +55,10 @@ public interface LayoutVersionRepository {
 	@Select("""
 		SELECT version_no FROM layout_version
 		WHERE project_id = #{projectId} AND name IS NULL
+		  AND NOT EXISTS (
+			SELECT 1 FROM share_link s
+			WHERE s.project_id = layout_version.project_id AND s.version_id = layout_version.id
+		  )
 		ORDER BY version_no DESC
 		LIMIT 1 OFFSET #{offset}
 		""")
@@ -63,6 +67,10 @@ public interface LayoutVersionRepository {
 	@Delete("""
 		DELETE FROM layout_version
 		WHERE project_id = #{projectId} AND name IS NULL AND version_no < #{versionNo}
+		  AND NOT EXISTS (
+			SELECT 1 FROM share_link s
+			WHERE s.project_id = layout_version.project_id AND s.version_id = layout_version.id
+		  )
 		""")
 	int deleteAutoBefore(@Param("projectId") Long projectId, @Param("versionNo") int versionNo);
 
