@@ -104,6 +104,9 @@ public interface MoveProjectRepository {
 		""")
 	Optional<ProjectDetails> findProject(@Param("projectId") Long projectId);
 
+	@Select("SELECT id FROM move_project WHERE id = #{projectId} AND deleted_at IS NULL FOR UPDATE")
+	Optional<Long> lockActiveProject(@Param("projectId") Long projectId);
+
 	@Update("""
 		UPDATE move_project
 		SET name = #{name}, move_date = #{moveDate}, address = #{address}, updated_at = #{updatedAt}

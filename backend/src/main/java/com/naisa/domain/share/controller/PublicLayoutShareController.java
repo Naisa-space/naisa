@@ -72,7 +72,8 @@ public class PublicLayoutShareController {
 			page.get("furniture").forEach(item -> furniture.add(PublicFurniture.from(item)));
 			JsonNode plan = page.get("floorPlan");
 			return new PublicPage(text(page, "id"), text(page, "name"), text(page, "wallpaper"),
-				plan == null ? null : new PublicFloorPlan(decimal(plan, "width"), decimal(plan, "depth")),
+				plan == null || plan.isNull()
+					? null : new PublicFloorPlan(decimal(plan, "width"), decimal(plan, "depth")),
 				rooms, furniture);
 		}
 	}

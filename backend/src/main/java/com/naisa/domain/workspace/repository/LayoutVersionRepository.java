@@ -36,6 +36,19 @@ public interface LayoutVersionRepository {
 	@Select("SELECT pages FROM layout_version WHERE project_id = #{projectId} AND id = #{id}")
 	Optional<String> findPages(@Param("projectId") Long projectId, @Param("id") Long id);
 
+	@Select(SUMMARY + """
+		JOIN move_project p ON p.id = v.project_id
+		WHERE v.project_id = #{projectId} AND v.id = #{id} AND p.deleted_at IS NULL
+		""")
+	Optional<LayoutVersion> findShareVersion(@Param("projectId") Long projectId, @Param("id") Long id);
+
+	@Select("""
+		SELECT v.pages FROM layout_version v
+		JOIN move_project p ON p.id = v.project_id
+		WHERE v.project_id = #{projectId} AND v.id = #{id} AND p.deleted_at IS NULL
+		""")
+	Optional<String> findSharePages(@Param("projectId") Long projectId, @Param("id") Long id);
+
 	@Select("SELECT COALESCE(MAX(version_no), 0) FROM layout_version WHERE project_id = #{projectId}")
 	int findLastNo(@Param("projectId") Long projectId);
 

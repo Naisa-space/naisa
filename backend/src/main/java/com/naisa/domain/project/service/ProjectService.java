@@ -41,6 +41,13 @@ public class ProjectService {
 		return requireAccessible(projectId, userId);
 	}
 
+	/** 공유 링크 발급처럼 프로젝트별 직렬화가 필요한 작업에서 활성 프로젝트 행을 잠근다. */
+	@Transactional
+	public void lockActiveProject(Long projectId) {
+		moveProjectRepository.lockActiveProject(projectId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+	}
+
 	@Transactional
 	public ProjectDetails updateProject(Long projectId, Long userId, String name, LocalDate moveDate, String address) {
 		ProjectDetails project = requireOwner(projectId, userId);
