@@ -79,6 +79,23 @@ public class LayoutShareService {
 		return shareRepository.findLatest(projectId).map(this::statusOf).orElse(null);
 	}
 
+	/** 공개 경계에서 토큰 형식·존재·폐기·만료를 모두 확인한다. */
+	@Transactional(readOnly = true)
+	public LayoutShare requireValid(String token) {
+		if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) {
+			throw new BusinessException(ErrorCode.SHARE_NOT_FOUND);
+		}
+		LayoutShare share = shareRepository.findByTokenHash(hash(token))
+			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		if (share.revoked()) {
+			throw new BusinessException(ErrorCode.SHARE_REVOKED);
+		}
+		if (share.expiredAt(now())) {
+			throw new BusinessException(ErrorCode.SHARE_EXPIRED);
+		}
+		return share;
+	}
+
 	private ProjectDetails requireOwner(Long projectId, Long userId) {
 		ProjectDetails project = projectService.getProject(projectId, userId);
 		if (project.role() != ProjectRole.OWNER) {

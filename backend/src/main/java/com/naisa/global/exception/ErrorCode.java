@@ -43,6 +43,9 @@ public enum ErrorCode {
 	VERSION_LIMIT(HttpStatus.CONFLICT, "VERSION_409", "이름 붙인 버전을 더 저장할 수 없습니다."),
 	SHARE_INVALID_EXPIRY(HttpStatus.BAD_REQUEST, "SHARE_400", "공유 링크 유효기간이 올바르지 않습니다."),
 	SHARE_ALREADY_ACTIVE(HttpStatus.CONFLICT, "SHARE_409", "이미 사용 중인 공유 링크가 있습니다."),
+	SHARE_NOT_FOUND(HttpStatus.NOT_FOUND, "SHARE_404", "공유 링크를 찾을 수 없습니다."),
+	SHARE_EXPIRED(HttpStatus.GONE, "SHARE_EXPIRED", "공유 링크가 만료되었습니다."),
+	SHARE_REVOKED(HttpStatus.GONE, "SHARE_REVOKED", "공유 링크가 폐기되었습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 
