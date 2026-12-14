@@ -96,6 +96,28 @@ public class LayoutShareService {
 		return share;
 	}
 
+	@Transactional
+	public void revoke(Long projectId, Long shareId, Long userId) {
+		requireOwner(projectId, userId);
+		LayoutShare share = shareRepository.find(projectId, shareId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		if (share.revoked() || shareRepository.revoke(projectId, shareId, now()) != 1) {
+			throw new BusinessException(ErrorCode.SHARE_REVOKED);
+		}
+	}
+
+	/** 구 링크 폐기와 새 링크 저장을 같은 트랜잭션에서 끝낸다. */
+	@Transactional
+	public IssuedShare reissue(Long projectId, Long shareId, Long userId, Duration requestedTtl) {
+		requireOwner(projectId, userId);
+		LayoutShare previous = shareRepository.find(projectId, shareId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		if (previous.revoked() || shareRepository.revoke(projectId, shareId, now()) != 1) {
+			throw new BusinessException(ErrorCode.SHARE_REVOKED);
+		}
+		return issue(projectId, previous.versionId(), userId, requestedTtl);
+	}
+
 	private ProjectDetails requireOwner(Long projectId, Long userId) {
 		ProjectDetails project = projectService.getProject(projectId, userId);
 		if (project.role() != ProjectRole.OWNER) {
