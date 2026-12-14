@@ -19,21 +19,19 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 
-import com.naisa.domain.chat.service.ChatTool;
-import com.naisa.domain.chat.service.ChatToolRegistry;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository;
 import com.naisa.global.exception.BusinessException;
 
-/** 남이사 AI의 공간·배치 Tool이 저장된 워크스페이스를 어떻게 넘기는지 확인한다. */
+/** 남이사 AI에 넘길 공간·배치 정보를 저장된 워크스페이스에서 어떻게 만드는지 확인한다. */
 @SpringBootTest
 @ActiveProfiles("test")
 class WorkspaceAiQueryIntegrationTest {
 
 	@Autowired
-	private ChatToolRegistry toolRegistry;
+	private WorkspaceAiQueryService queryService;
 	@Autowired
 	private ProjectService projectService;
 	@Autowired
@@ -66,10 +64,9 @@ class WorkspaceAiQueryIntegrationTest {
 		storeExample("방 사이에 걸치면 어느 방에도 속하지 않는다");
 		storeExample("남쪽 문이 열리는 자리를 막으면 알린다");
 
-		JsonNode result = tool("get_space_dimensions");
+		JsonNode result = queryService.findSpaces(projectId, owner.getId());
 
 		assertThat(result.get("unit").asString()).isEqualTo("mm");
-		assertThat(result.get("coordinateSystem").asString()).contains("가구 x·z는 가구 중심점");
 		assertThat(result.get("notAvailable").booleanValue()).isFalse();
 		JsonNode bedroom = result.get("pages").get(0).get("rooms").get(1);
 		assertThat(bedroom.get("name").asString()).isEqualTo("침실");
@@ -88,10 +85,9 @@ class WorkspaceAiQueryIntegrationTest {
 		storeExample("방 사이에 걸치면 어느 방에도 속하지 않는다");
 		storeExample("남쪽 문이 열리는 자리를 막으면 알린다");
 
-		JsonNode result = tool("get_furniture_layout");
+		JsonNode result = queryService.findLayout(projectId, owner.getId());
 
 		assertThat(result.get("notAvailable").booleanValue()).isFalse();
-		assertThat(result.get("guide").asString()).contains("편집 화면과 같은 규칙");
 		JsonNode first = result.get("pages").get(0).get("furniture");
 		assertThat(first.get(0).get("room").isNull()).isTrue();
 		assertThat(first.get(0).get("issues").get(0).get("type").asString()).isEqualTo("collision");
@@ -110,20 +106,15 @@ class WorkspaceAiQueryIntegrationTest {
 
 	@Test
 	void emptyWorkspaceIsNotAvailable() {
-		assertThat(tool("get_space_dimensions").get("notAvailable").booleanValue()).isTrue();
-		assertThat(tool("get_furniture_layout").get("notAvailable").booleanValue()).isTrue();
+		assertThat(queryService.findSpaces(projectId, owner.getId()).get("notAvailable").booleanValue()).isTrue();
+		assertThat(queryService.findLayout(projectId, owner.getId()).get("notAvailable").booleanValue()).isTrue();
 	}
 
 	@Test
 	void outsiderCannotRead() {
 		AppUser outsider = completedUser("모르는 사람");
-		assertThatThrownBy(() -> toolRegistry.execute("get_furniture_layout", "{}",
-			new ChatTool.Context(projectId, outsider.getId())))
+		assertThatThrownBy(() -> queryService.findLayout(projectId, outsider.getId()))
 			.isInstanceOf(BusinessException.class);
-	}
-
-	private JsonNode tool(String name) {
-		return toolRegistry.execute(name, "{}", new ChatTool.Context(projectId, owner.getId()));
 	}
 
 	/** 화면과 서버가 함께 쓰는 간섭 예시를 페이지 하나로 저장한다. */

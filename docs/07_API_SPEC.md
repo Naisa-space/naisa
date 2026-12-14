@@ -629,13 +629,14 @@ data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 �
 커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
 추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.
 
-공간·가구 Tool은 워크스페이스 도메인(`WorkspaceAiQueryService`)이 만든다. 두 결과 모두 `coordinateSystem`에 좌표 기준을
-문장으로 담는다(x는 오른쪽, z는 아래쪽이 +, 방 x·z는 안쪽 왼쪽 위 모서리, 가구 x·z는 중심점, 회전은 위에서 본 시계 방향).
+워크스페이스 도메인(`WorkspaceAiQueryService`)은 AI에 넘길 공간·배치 정보를 다음 읽기 전용 조회로 제공한다. 현재
+`get_space_dimensions`·`get_furniture_layout` Tool은 `findPages`를 쓰며, 아래 조회로 바꿀지는 chat 도메인 담당과 합의한다.
+좌표는 x가 오른쪽, z가 아래쪽으로 커지고, 방 x·z는 안쪽 왼쪽 위 모서리, 가구 x·z는 중심점, 회전은 위에서 본 시계 방향이다.
 
-| Tool | 페이지별 내용 |
+| 조회 | 페이지별 내용 |
 | --- | --- |
-| `get_space_dimensions` | 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`) |
-| `get_furniture_layout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
+| `findSpaces` | 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`) |
+| `findLayout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
 넣지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
