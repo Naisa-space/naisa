@@ -17,3 +17,4 @@
 | #39 평면도 이미지 서버 저장 | [39-floor-plan-upload.md](39-floor-plan-upload.md) |
 | #40 MIBT Flyway 점검·복구 | [41-mibt-flyway-recovery.md](41-mibt-flyway-recovery.md) |
 | #47 가구 100개 편집 성능 | [47-furniture-performance.md](47-furniture-performance.md) |
+| #55 챗봇에 넘길 공간·배치 데이터 | [55-ai-space-data.md](55-ai-space-data.md) |
