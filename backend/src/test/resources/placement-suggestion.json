@@ -1,0 +1,107 @@
+{
+  "page": {
+    "id": "page-1",
+    "name": "페이지 1",
+    "wallpaper": "ivory",
+    "rooms": [
+      {
+        "id": "living",
+        "name": "거실",
+        "x": 0,
+        "z": 0,
+        "width": 4000,
+        "depth": 3000,
+        "height": 2300,
+        "openings": [{ "type": "door", "wall": "south", "offset": 1500, "width": 900 }]
+      }
+    ],
+    "furniture": [
+      { "id": "sofa", "number": 1, "kind": "sofa", "name": "소파", "status": "OWNED", "width": 2000, "depth": 900, "height": 800, "x": 2000, "z": 2500, "rotation": 0 },
+      { "id": "table", "number": 2, "kind": "table", "name": "테이블", "status": "OWNED", "width": 1200, "depth": 700, "height": 450, "x": 2000, "z": 1600, "rotation": 0 },
+      { "id": "tv", "number": 3, "kind": "tv", "name": "TV", "status": "OWNED", "width": 1200, "depth": 400, "height": 1200, "x": 3700, "z": 1500, "rotation": 270 }
+    ]
+  },
+  "issuesBefore": { "sofa": ["거실 문이 열리는 자리예요"] },
+  "cases": [
+    {
+      "name": "문을 막던 소파를 북쪽 벽으로 옮기면 간섭이 사라진다",
+      "suggestion": {
+        "pageId": "page-1",
+        "summary": "소파를 북쪽 벽에 붙여 문 앞을 비워요",
+        "moves": [{ "furnitureId": "sofa", "x": 2000, "z": 600, "rotation": 180, "reason": "문이 열리는 자리를 비워요" }]
+      },
+      "moved": ["sofa"],
+      "missing": [],
+      "issues": {}
+    },
+    {
+      "name": "추천대로 두면 겹치는 곳도 양쪽에 보여 준다",
+      "suggestion": {
+        "pageId": "page-1",
+        "summary": "소파를 창가 쪽으로 돌려요",
+        "moves": [{ "furnitureId": "sofa", "x": 3500, "z": 1500, "rotation": 270 }]
+      },
+      "moved": ["sofa"],
+      "missing": [],
+      "issues": { "sofa": ["03 TV 자리와 겹쳐요"], "tv": ["01 소파 자리와 겹쳐요"] }
+    },
+    {
+      "name": "없는 가구는 빼고 보여 준다",
+      "suggestion": {
+        "pageId": "page-1",
+        "summary": "테이블을 옮기고 의자를 놓아요",
+        "moves": [
+          { "furnitureId": "table", "x": 1000, "z": 1200, "rotation": 90 },
+          { "furnitureId": "chair", "x": 500, "z": 500, "rotation": 0 }
+        ]
+      },
+      "moved": ["table"],
+      "missing": ["chair"],
+      "issues": { "sofa": ["거실 문이 열리는 자리예요"] }
+    },
+    {
+      "name": "좌표는 mm 정수로 맞춘다",
+      "suggestion": {
+        "pageId": "page-1",
+        "summary": "",
+        "moves": [{ "furnitureId": "table", "x": 1999.6, "z": 1000.4, "rotation": 0 }]
+      },
+      "moved": ["table"],
+      "missing": [],
+      "issues": { "sofa": ["거실 문이 열리는 자리예요"] },
+      "positions": { "table": { "x": 2000, "z": 1000, "rotation": 0 } }
+    },
+    {
+      "name": "회전이 90도 단위가 아니면 읽지 않는다",
+      "suggestion": { "pageId": "page-1", "summary": "", "moves": [{ "furnitureId": "sofa", "x": 2000, "z": 600, "rotation": 45 }] },
+      "error": "1번째 가구의 회전은 0·90·180·270 중 하나여야 해요."
+    },
+    {
+      "name": "같은 가구를 두 번 옮기면 읽지 않는다",
+      "suggestion": {
+        "pageId": "page-1",
+        "summary": "",
+        "moves": [
+          { "furnitureId": "sofa", "x": 2000, "z": 600, "rotation": 0 },
+          { "furnitureId": "sofa", "x": 1000, "z": 600, "rotation": 0 }
+        ]
+      },
+      "error": "2번째 가구는 앞에서 이미 옮겼어요."
+    },
+    {
+      "name": "위치가 숫자가 아니면 읽지 않는다",
+      "suggestion": { "pageId": "page-1", "summary": "", "moves": [{ "furnitureId": "sofa", "x": "2000", "z": 600, "rotation": 0 }] },
+      "error": "1번째 가구의 위치가 숫자가 아니에요."
+    },
+    {
+      "name": "옮길 가구가 없으면 읽지 않는다",
+      "suggestion": { "pageId": "page-1", "summary": "그대로 두세요", "moves": [] },
+      "error": "옮길 가구가 없어요."
+    },
+    {
+      "name": "페이지가 없으면 읽지 않는다",
+      "suggestion": { "summary": "", "moves": [{ "furnitureId": "sofa", "x": 2000, "z": 600, "rotation": 0 }] },
+      "error": "어느 페이지의 추천인지 알 수 없어요."
+    }
+  ]
+}

@@ -646,3 +646,31 @@ data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 �
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
 넣지 않는다. 편집 화면처럼 방이 없는 페이지는 간섭을 계산하지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
+
+#### AI 배치 추천 형식(제안, #61)
+
+편집 화면은 AI 배치 추천을 아래 형식으로 받아 미리보기·간섭 검사·적용을 한다(`showSuggestion`). 추천을 만드는 쪽(챗봇,
+B 담당)이 이 형식을 돌려주는 방법은 합의 전이다. 좌표와 회전은 `findLayout`과 같다.
+
+```json
+{
+  "pageId": "page-1",
+  "summary": "소파를 북쪽 벽에 붙여 문 앞을 비워요",
+  "moves": [
+    { "furnitureId": "sofa", "x": 2000, "z": 600, "rotation": 180, "reason": "문이 열리는 자리를 비워요" }
+  ]
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `pageId` | 추천한 페이지. 없으면 열지 않는다 |
+| `summary` | 한 줄 요약, 200자 이하. 없으면 빈 글 |
+| `moves[]` | 1~200개. 같은 가구를 두 번 넣을 수 없다 |
+| `moves[].furnitureId` | 기존 가구 ID. 지금 페이지에 없는 가구는 빼고 보여 주며 개수를 알린다 |
+| `moves[].x`, `z` | 가구 중심(mm), 절댓값 100,000 이하. mm 정수로 반올림한다 |
+| `moves[].rotation` | 0·90·180·270 |
+| `moves[].reason` | 선택. 옮기는 이유 한 문장 |
+
+하나라도 규칙에 맞지 않으면 일부만 보여 주지 않고 열지 않는다. 미리보는 동안 배치는 바뀌지 않고, 적용하면 추천대로 옮긴
+결과를 편집 하나로 저장해 실행 취소 한 번으로 되돌린다. 예시와 기댓값은 `backend/src/test/resources/placement-suggestion.json`에 있다.

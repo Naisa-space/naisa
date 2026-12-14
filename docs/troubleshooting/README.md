@@ -20,3 +20,4 @@
 | #55 챗봇에 넘길 공간·배치 데이터 | [55-ai-space-data.md](55-ai-space-data.md) |
 | #57 쓰지 않는 평면도 이미지 정리 | [57-floor-plan-cleanup.md](57-floor-plan-cleanup.md) |
 | #59 워크스페이스 이름 변경 실시간 반영 | [59-workspace-rename-broadcast.md](59-workspace-rename-broadcast.md) |
+| #61 AI 배치 추천 미리보기 | [61-ai-placement-preview.md](61-ai-placement-preview.md) |

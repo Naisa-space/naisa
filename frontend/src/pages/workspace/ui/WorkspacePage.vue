@@ -18,7 +18,7 @@ import {
   useWorkspaceStore,
 } from '@/entities/workspace'
 import { takeFloorPlan } from '@/features/create-project'
-import { useLayoutEditorStore } from '@/features/edit-layout'
+import { SuggestionBar, useLayoutEditorStore } from '@/features/edit-layout'
 import { InviteModal } from '@/features/invite-members'
 import { FloorPlanModal } from '@/features/register-floor-plan'
 import { ShareWorkspaceModal } from '@/features/share-workspace'
@@ -277,6 +277,13 @@ onBeforeUnmount(() => {
         <UiButton size="sm" variant="dangerline" @click="editor.rejected = false">닫기</UiButton>
       </template>
     </UiAlert>
+    <SuggestionBar
+      v-if="editor.suggestionReport"
+      :report="editor.suggestionReport"
+      :can-apply="!editor.isViewer && !editor.locked"
+      @apply="editor.applySuggestion"
+      @cancel="editor.cancelSuggestion"
+    />
     <main
       class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
     >

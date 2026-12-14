@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -5,6 +7,7 @@ import {
   createPage,
   createSamplePlan,
   FURNITURE_CATALOG,
+  type Page,
   type SharedWorkspace,
   useVersionStore,
   useWorkspaceStore,
@@ -29,7 +32,9 @@ vi.mock('@/entities/workspace/api/versionRepository', () => ({
 const server = vi.hoisted(() => ({ names: [] as string[] }))
 vi.mock('@/entities/workspace/api/versionApi', () => ({
   fetchServerVersions: async () => [],
-  fetchServerVersion: async () => undefined,
+  fetchServerVersion: async (_: string, id: string) => {
+    if (id === 'missing') throw new Error('버전을 받지 못했습니다.')
+  },
   saveServerVersion: async (workspaceId: string, name = '') => {
     server.names.push(name)
     return { id: String(server.names.length), workspaceId, name, createdAt: '', pageCount: 1 }
@@ -736,5 +741,203 @@ describe('함께 편집', () => {
     await vi.advanceTimersByTimeAsync(100)
     const [edit] = socket.sent.filter((message) => message.type === 'edit')
     expect(edit!.operations.map(({ type }) => type)).toEqual(['insert', 'remove'])
+  })
+
+  it('AI 추천을 보는 동안 다른 사람의 변경도 보이고, 적용하면 옮긴 가구만 보낸다', async () => {
+    const editor = await join()
+    const [first, second] = home.furniture
+    editor.showSuggestion({
+      pageId: home.id,
+      moves: [
+        { furnitureId: first!.id, x: first!.x + 300, z: first!.z, rotation: first!.rotation },
+      ],
+    })
+    socket.handlers!.message({
+      type: 'edit',
+      seq: 1,
+      eventId: 'other',
+      operations: [
+        { type: 'set', target: 'furniture', pageId: home.id, id: second!.id, value: { x: 1 } },
+      ],
+    })
+    expect(editor.furniture[0]!.x).toBe(first!.x + 300)
+    expect(editor.furniture[1]!.x).toBe(1)
+
+    socket.sent = []
+    editor.applySuggestion()
+    await vi.advanceTimersByTimeAsync(100)
+    const [edit] = socket.sent.filter((message) => message.type === 'edit')
+    expect(edit!.operations).toEqual([
+      {
+        type: 'set',
+        target: 'furniture',
+        pageId: home.id,
+        id: first!.id,
+        value: { x: first!.x + 300 },
+      },
+    ])
+  })
+
+  it('보기 권한이면 AI 추천을 미리보기만 한다', async () => {
+    const editor = await join('VIEWER')
+    const [first] = home.furniture
+    editor.showSuggestion({
+      pageId: home.id,
+      moves: [
+        { furnitureId: first!.id, x: first!.x + 300, z: first!.z, rotation: first!.rotation },
+      ],
+    })
+    editor.applySuggestion()
+    expect(editor.suggestion).toBeDefined()
+    expect(editor.workspace!.pages[0]!.furniture[0]!.x).toBe(first!.x)
+  })
+})
+
+describe('AI 배치 추천 미리보기', () => {
+  const example = JSON.parse(
+    readFileSync(
+      new URL(
+        '../../../../../backend/src/test/resources/placement-suggestion.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ) as { page: Page; cases: { name: string; suggestion: unknown }[] }
+  const suggestionOf = (name: string) =>
+    example.cases.find((item) => item.name === name)!.suggestion
+  const clearDoor = suggestionOf('문을 막던 소파를 북쪽 벽으로 옮기면 간섭이 사라진다')
+  const overlap = suggestionOf('추천대로 두면 겹치는 곳도 양쪽에 보여 준다')
+  const sofaOf = (pages: readonly Page[]) => pages[0]!.furniture.find(({ id }) => id === 'sofa')!
+
+  function openExample() {
+    const editor = useLayoutEditorStore()
+    editor.open({
+      id: 'home',
+      name: '우리 집',
+      createdAt: '2026-12-14T00:00:00Z',
+      updatedAt: '2026-12-14T00:00:00Z',
+      pages: [structuredClone(example.page)],
+    })
+    return editor
+  }
+
+  it('추천대로 옮긴 배치를 보여 주고 적용하기 전에는 바꾸지 않는다', async () => {
+    const editor = openExample()
+
+    expect(editor.showSuggestion(clearDoor)).toBeUndefined()
+
+    expect(sofaOf(editor.pages)).toMatchObject({ x: 2000, z: 600, rotation: 180 })
+    expect(sofaOf(editor.workspace!.pages)).toMatchObject({ x: 2000, z: 2500, rotation: 0 })
+    expect(editor.suggestionReport).toEqual({
+      summary: '소파를 북쪽 벽에 붙여 문 앞을 비워요',
+      moved: 1,
+      missing: 0,
+      issuesBefore: 1,
+      issuesAfter: 0,
+    })
+    expect(editor.issues.size).toBe(0)
+    expect(editor.readOnly).toBe(true)
+    editor.setWallpaper('sky')
+    expect(editor.page!.wallpaper).toBe('ivory')
+
+    editor.cancelSuggestion()
+    expect(sofaOf(editor.pages)).toMatchObject({ x: 2000, z: 2500 })
+    expect(editor.issues.size).toBe(1)
+    await vi.runAllTimersAsync()
+    expect(editor.saveState).toBe('saved')
+  })
+
+  it('추천대로 두면 생기는 간섭도 보여 준다', () => {
+    const editor = openExample()
+    editor.showSuggestion(overlap)
+    expect(editor.suggestionReport).toMatchObject({ issuesBefore: 1, issuesAfter: 2 })
+    expect([...editor.issues.keys()].sort()).toEqual(['sofa', 'tv'])
+  })
+
+  it('적용하면 저장하고 한 번의 실행 취소로 돌아간다', async () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+
+    editor.applySuggestion()
+
+    expect(editor.suggestion).toBeUndefined()
+    expect(sofaOf(editor.workspace!.pages)).toMatchObject({ x: 2000, z: 600, rotation: 180 })
+    expect(editor.saveState).toBe('saving')
+    await vi.runAllTimersAsync()
+    expect(editor.saveState).toBe('saved')
+    editor.undo()
+    expect(sofaOf(editor.pages)).toMatchObject({ x: 2000, z: 2500, rotation: 0 })
+  })
+
+  it('읽을 수 없는 추천은 열지 않고 이유를 알린다', () => {
+    const editor = openExample()
+    expect(editor.showSuggestion({ pageId: 'page-1', moves: [] })).toBe('옮길 가구가 없어요.')
+    expect(editor.showSuggestion({ ...(clearDoor as object), pageId: 'gone' })).toBe(
+      '추천한 페이지가 없어요.',
+    )
+    expect(editor.suggestion).toBeUndefined()
+  })
+
+  it('옮길 가구가 없는 추천을 적용하면 닫기만 하고 다시 실행 기록을 남긴다', () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    editor.applySuggestion()
+    editor.undo()
+    expect(editor.canRedo).toBe(true)
+
+    editor.showSuggestion({
+      pageId: 'page-1',
+      moves: [{ furnitureId: 'sofa', x: 2000, z: 2500, rotation: 0 }],
+    })
+    expect(editor.suggestionReport?.moved).toBe(0)
+    editor.applySuggestion()
+    expect(editor.suggestion).toBeUndefined()
+    expect(editor.canRedo).toBe(true)
+  })
+
+  it('추천을 보다가 다른 페이지로 가면 추천을 닫는다', () => {
+    const editor = openExample()
+    editor.addPage()
+    const other = editor.page!.id
+    editor.showSuggestion(clearDoor)
+    editor.openPage('page-1')
+    expect(editor.suggestion).toBeDefined()
+    editor.openPage(other)
+    expect(editor.suggestion).toBeUndefined()
+  })
+
+  it('패널을 바꾸며 버전 보기를 닫아도 추천은 그대로 둔다', async () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    await editor.showVersion(undefined)
+    expect(editor.suggestion).toBeDefined()
+  })
+
+  it('서버 버전을 받지 못하면 보던 추천을 그대로 둔다', async () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    await expect(
+      editor.showVersion({
+        id: 'missing',
+        workspaceId: 'home',
+        createdAt: '',
+        pageCount: 1,
+      } as WorkspaceVersion),
+    ).rejects.toThrow()
+    expect(editor.suggestion).toBeDefined()
+  })
+
+  it('지난 버전을 보면 추천을 닫는다', () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    void editor.showVersion({
+      id: 'v1',
+      workspaceId: 'home',
+      createdAt: '2026-12-13T00:00:00Z',
+      pageCount: 1,
+      pages: [structuredClone(example.page)],
+    } as WorkspaceVersion)
+    expect(editor.suggestion).toBeUndefined()
+    expect(editor.preview).toBeDefined()
   })
 })
