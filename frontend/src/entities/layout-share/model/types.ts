@@ -16,3 +16,67 @@ export interface IssuedLayoutShare extends LayoutShareStatus {
   token: string
   url: string
 }
+
+export interface PublicLayoutShare {
+  version: { id: number; versionNo: number; createdAt: string }
+  expiresAt: string
+  coordinateSystem: {
+    origin: 'TOP_LEFT'
+    positiveX: 'RIGHT'
+    positiveZ: 'DOWN'
+    unit: 'MM'
+    rotation: 'CLOCKWISE'
+  }
+  pages: PublicLayoutPage[]
+  guides: PublicPageGuide[]
+}
+
+export interface PublicLayoutPage {
+  id: string
+  name: string
+  wallpaper: string
+  floorPlan: { width: number; depth: number } | null
+  rooms: Array<{
+    id: string
+    name: string
+    width: number
+    depth: number
+    height: number
+    x: number
+    z: number
+    openings: Array<{ type: string; wall: string; offset: number; width: number }>
+  }>
+  furniture: Array<{
+    id: string
+    number: number
+    kind: string
+    name: string
+    status: string
+    width: number
+    depth: number
+    height: number
+    x: number
+    z: number
+    rotation: number
+  }>
+}
+
+export interface PublicPageGuide {
+  pageId: string
+  pageName: string
+  rooms: Array<{
+    roomId: string | null
+    roomName: string
+    furniture: Array<{
+      id: string
+      number: number
+      name: string
+      x: number
+      z: number
+      offsetFromLeft: number | null
+      offsetFromTop: number | null
+      rotationDegrees: number
+      facing: string
+    }>
+  }>
+}

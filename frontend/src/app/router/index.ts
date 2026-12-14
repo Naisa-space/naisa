@@ -35,6 +35,13 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/shared/layouts/:token',
+      name: 'shared-layout',
+      component: () => import('@/pages/shared-layout').then((m) => m.SharedLayoutPage),
+      props: true,
+      meta: { anonymous: true, layout: 'shared' },
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('@/pages/login').then((m) => m.LoginPage),
@@ -84,6 +91,7 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (to.meta.anonymous) return true
   const auth = useAuthStore()
   const status = await auth.checkAuth(Boolean(to.meta.requiresAuth))
   if (status === 'authenticated') {

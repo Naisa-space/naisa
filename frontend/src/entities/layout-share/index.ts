@@ -1,5 +1,6 @@
 export {
   fetchLatestLayoutShare,
+  fetchPublicLayoutShare,
   issueLayoutShare,
   reissueLayoutShare,
   revokeLayoutShare,
@@ -8,4 +9,7 @@ export type {
   IssuedLayoutShare,
   LayoutShareState,
   LayoutShareStatus,
+  PublicLayoutPage,
+  PublicLayoutShare,
+  PublicPageGuide,
 } from './model/types'

@@ -1,6 +1,9 @@
-import { apiClient, getCsrfToken, type ApiSuccessResponse } from '@/shared/api'
+import axios from 'axios'
 
-import type { IssuedLayoutShare, LayoutShareStatus } from '../model/types'
+import { apiClient, ApiClientError, getCsrfToken, type ApiFailureResponse, type ApiSuccessResponse } from '@/shared/api'
+import { env } from '@/shared/config'
+
+import type { IssuedLayoutShare, LayoutShareStatus, PublicLayoutShare } from '../model/types'
 
 const csrf = async () => ({ headers: { 'X-XSRF-TOKEN': await getCsrfToken() } })
 
@@ -39,4 +42,28 @@ export async function reissueLayoutShare(
     await csrf(),
   )
   return data.data
+}
+
+const publicClient = axios.create({
+  baseURL: env.apiBaseUrl,
+  timeout: 10_000,
+  withCredentials: false,
+})
+
+export async function fetchPublicLayoutShare(token: string): Promise<PublicLayoutShare> {
+  try {
+    const { data } = await publicClient.get<ApiSuccessResponse<PublicLayoutShare>>(
+      `/public/layout-shares/${encodeURIComponent(token)}`,
+    )
+    return data.data
+  } catch (error) {
+    if (!axios.isAxiosError<ApiFailureResponse>(error)) {
+      throw new ApiClientError('NETWORK_ERROR', '서버와 통신할 수 없습니다.')
+    }
+    const body = error.response?.data
+    if (body?.success === false) {
+      throw new ApiClientError(body.error.code, body.error.message, error.response?.status)
+    }
+    throw new ApiClientError('NETWORK_ERROR', '서버와 통신할 수 없습니다.', error.response?.status)
+  }
 }
