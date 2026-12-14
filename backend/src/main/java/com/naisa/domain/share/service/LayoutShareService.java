@@ -57,12 +57,14 @@ public class LayoutShareService {
 
 	@Transactional
 	public IssuedShare issue(Long projectId, Long versionId, Long userId, Duration requestedTtl) {
-		requireOwner(projectId, userId);
-		projectService.lockActiveProject(projectId);
+		requireLockedOwner(projectId, userId);
+		return issueLocked(projectId, versionId, userId, requestedTtl);
+	}
+
+	private IssuedShare issueLocked(Long projectId, Long versionId, Long userId, Duration requestedTtl) {
 		snapshotService.requireSavedVersion(projectId, versionId);
 		LocalDateTime now = now();
-		LayoutShare latest = shareRepository.findLatest(projectId).orElse(null);
-		if (latest != null && !latest.revoked() && !latest.expiredAt(now)) {
+		if (shareRepository.findActive(projectId, now).isPresent()) {
 			throw new BusinessException(ErrorCode.SHARE_ALREADY_ACTIVE);
 		}
 		Duration ttl = requestedTtl == null ? defaultTtl : requestedTtl;
@@ -90,6 +92,9 @@ public class LayoutShareService {
 		}
 		LayoutShare share = shareRepository.findByTokenHash(hash(token))
 			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+		if (!projectService.isActiveProject(share.projectId())) {
+			throw new BusinessException(ErrorCode.SHARE_NOT_FOUND);
+		}
 		if (share.revoked()) {
 			throw new BusinessException(ErrorCode.SHARE_REVOKED);
 		}
@@ -108,24 +113,37 @@ public class LayoutShareService {
 
 	@Transactional
 	public void revoke(Long projectId, Long shareId, Long userId) {
-		requireOwner(projectId, userId);
+		requireLockedOwner(projectId, userId);
 		LayoutShare share = shareRepository.find(projectId, shareId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
-		if (share.revoked() || shareRepository.revoke(projectId, shareId, now()) != 1) {
+		if (share.revoked()) {
 			throw new BusinessException(ErrorCode.SHARE_REVOKED);
 		}
+		shareRepository.revokeAll(projectId, now());
 	}
 
 	/** 구 링크 폐기와 새 링크 저장을 같은 트랜잭션에서 끝낸다. */
 	@Transactional
 	public IssuedShare reissue(Long projectId, Long shareId, Long userId, Duration requestedTtl) {
-		requireOwner(projectId, userId);
+		requireLockedOwner(projectId, userId);
 		LayoutShare previous = shareRepository.find(projectId, shareId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
-		if (!previous.revoked() && shareRepository.revoke(projectId, shareId, now()) != 1) {
-			throw new BusinessException(ErrorCode.SHARE_REVOKED);
+		shareRepository.revokeAll(projectId, now());
+		return issueLocked(projectId, previous.versionId(), userId, requestedTtl);
+	}
+
+	/** ProjectDeletionService가 프로젝트 행을 잠근 뒤 호출한다. 복구되더라도 기존 링크는 다시 살아나지 않는다. */
+	@Transactional
+	public void revokeAllForProject(Long projectId) {
+		shareRepository.revokeAll(projectId, now());
+	}
+
+	private ProjectDetails requireLockedOwner(Long projectId, Long userId) {
+		ProjectDetails project = projectService.lockOwnedActiveProject(projectId, userId);
+		if (project.role() != ProjectRole.OWNER) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "공유 링크는 워크스페이스 소유자만 관리할 수 있습니다.");
 		}
-		return issue(projectId, previous.versionId(), userId, requestedTtl);
+		return project;
 	}
 
 	private ProjectDetails requireOwner(Long projectId, Long userId) {

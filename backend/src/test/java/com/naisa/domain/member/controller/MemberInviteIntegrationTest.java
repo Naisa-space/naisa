@@ -41,6 +41,7 @@ import com.naisa.domain.member.service.InviteService;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectMemberRepository;
 import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.project.service.ProjectDeletionService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.global.exception.BusinessException;
@@ -57,6 +58,8 @@ class MemberInviteIntegrationTest {
 	private ObjectMapper objectMapper;
 	@Autowired
 	private ProjectService projectService;
+	@Autowired
+	private ProjectDeletionService projectDeletionService;
 	@Autowired
 	private InviteService inviteService;
 	@Autowired
@@ -258,7 +261,7 @@ class MemberInviteIntegrationTest {
 		mockMvc.perform(get("/api/invites/{code}", "not-a-code").with(login(guest)))
 			.andExpect(status().isNotFound());
 
-		projectService.deleteProject(projectId, owner.getId());
+		projectDeletionService.deleteProject(projectId, owner.getId());
 
 		mockMvc.perform(get("/api/invites/{code}", code).with(login(guest))).andExpect(status().isNotFound());
 		join(guest, code, null).andExpect(status().isNotFound());

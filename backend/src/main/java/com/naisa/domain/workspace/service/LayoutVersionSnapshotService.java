@@ -20,9 +20,9 @@ public class LayoutVersionSnapshotService {
 
 	private final LayoutVersionRepository versionRepository;
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public void requireSavedVersion(Long projectId, Long versionId) {
-		versionRepository.find(projectId, versionId)
+		versionRepository.lockForSharing(projectId, versionId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.VERSION_NOT_FOUND));
 	}
 

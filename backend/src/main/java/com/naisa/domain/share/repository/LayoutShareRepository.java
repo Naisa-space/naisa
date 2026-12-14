@@ -43,12 +43,19 @@ public interface LayoutShareRepository {
 		""")
 	Optional<LayoutShare> findLatest(@Param("projectId") Long projectId);
 
+	@Select("""
+		SELECT id, project_id, version_id, created_by, token_hash, expires_at, revoked_at, created_at
+		FROM share_link
+		WHERE project_id = #{projectId} AND revoked_at IS NULL AND expires_at > #{now}
+		ORDER BY id DESC LIMIT 1
+		""")
+	Optional<LayoutShare> findActive(@Param("projectId") Long projectId, @Param("now") LocalDateTime now);
+
 	@Update("""
 		UPDATE share_link SET revoked_at = #{revokedAt}
-		WHERE id = #{id} AND project_id = #{projectId} AND revoked_at IS NULL
+		WHERE project_id = #{projectId} AND revoked_at IS NULL
 		""")
-	int revoke(@Param("projectId") Long projectId, @Param("id") Long id,
-		@Param("revokedAt") LocalDateTime revokedAt);
+	int revokeAll(@Param("projectId") Long projectId, @Param("revokedAt") LocalDateTime revokedAt);
 
 	class NewShare {
 		public Long id;
