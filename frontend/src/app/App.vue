@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-
-import { useAuthStore } from '@/entities/user'
 import { AppHeader } from '@/widgets/app-header'
-
-const auth = useAuthStore()
-const route = useRoute()
-onMounted(() => {
-  if (!route.meta.anonymous) void auth.checkAuth()
-})
 </script>
 
 <template>

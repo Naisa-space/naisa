@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiButton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
 import type { PublicPageGuide } from '@/entities/layout-share'
@@ -41,28 +42,22 @@ const furnitureNumber = (value: number) => String(value).padStart(2, '0')
     <div
       v-if="guide.rooms.length"
       class="mt-4 flex gap-2 overflow-x-auto pb-2"
-      role="tablist"
       aria-label="방 선택"
     >
-      <button
+      <UiButton
         v-for="(room, index) in guide.rooms"
         :key="roomKey(room, index)"
-        type="button"
-        role="tab"
-        :aria-selected="selectedRoomKey === roomKey(room, index)"
-        class="shrink-0 rounded-full border px-3 py-2 text-sm font-semibold transition-colors"
-        :class="
-          selectedRoomKey === roomKey(room, index)
-            ? 'border-evergreen bg-evergreen text-white'
-            : 'border-gray200 bg-white text-gray700 hover:bg-gray100'
-        "
+        size="sm"
+        :variant="selectedRoomKey === roomKey(room, index) ? 'primary' : 'outline'"
+        class="shrink-0 rounded-full"
+        :aria-pressed="selectedRoomKey === roomKey(room, index)"
         @click="selectedRoomKey = roomKey(room, index)"
       >
         {{ room.roomName }} · {{ room.furniture.length }}
-      </button>
+      </UiButton>
     </div>
 
-    <div v-if="selectedRoom" class="mt-3 space-y-3" role="tabpanel">
+    <div v-if="selectedRoom" class="mt-3 space-y-3" aria-live="polite">
       <article
         v-for="item in selectedRoom.furniture"
         :key="item.id"

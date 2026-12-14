@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '@/shared/api'
 
 import {
   fetchLatestLayoutShare,
+  fetchPublicLayoutShare,
   issueLayoutShare,
   reissueLayoutShare,
   revokeLayoutShare,
@@ -19,6 +20,7 @@ const respond = (data?: unknown) => ({ data: { success: true, data } }) as never
 const csrf = { headers: { 'X-XSRF-TOKEN': 'csrf-token' } }
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.unstubAllGlobals())
 
 describe('배치도 공유 API', () => {
   it('최신 상태와 발급 계약을 사용한다', async () => {
@@ -33,6 +35,63 @@ describe('배치도 공유 API', () => {
       { versionId: 12, expiresInDays: 7 },
       csrf,
     )
+  })
+
+  it('공개 조회는 쿠키와 인증 헤더 없이 요청한다', async () => {
+    const payload = {
+      version: { id: 1, versionNo: 2, createdAt: '2026-12-14T00:00:00' },
+      expiresAt: '2026-12-21T00:00:00',
+      coordinateSystem: {
+        origin: 'TOP_LEFT',
+        positiveX: 'RIGHT',
+        positiveZ: 'DOWN',
+        unit: 'MM',
+        rotation: 'CLOCKWISE',
+      },
+      pages: [],
+      guides: [],
+    }
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: payload }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(fetchPublicLayoutShare('token/value')).resolves.toEqual(payload)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/public/layout-shares/token%2Fvalue',
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        headers: { Accept: 'application/json' },
+      }),
+    )
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).not.toHaveProperty('Authorization')
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).not.toHaveProperty('Cookie')
+  })
+
+  it('공개 조회 오류 계약을 ApiClientError로 유지한다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            success: false,
+            error: { code: 'SHARE_REVOKED', message: '공유 링크가 폐기되었습니다.' },
+          }),
+          { status: 410, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    )
+
+    await expect(fetchPublicLayoutShare('revoked')).rejects.toMatchObject({
+      code: 'SHARE_REVOKED',
+      status: 410,
+    })
   })
 
   it('폐기와 재발급에 CSRF를 보낸다', async () => {

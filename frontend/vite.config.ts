@@ -18,6 +18,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    headers: {
+      'Referrer-Policy': 'no-referrer',
+    },
     // /api 요청은 로컬 백엔드(Spring Boot)로 넘겨요 → CORS 신경 안 써도 됨
     proxy: {
       '/api': { target: 'http://localhost:8080', ws: true },

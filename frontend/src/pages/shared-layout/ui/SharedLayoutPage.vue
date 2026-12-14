@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { fetchPublicLayoutShare, type PublicLayoutShare } from '@/entities/layout-share'
 import { ApiClientError } from '@/shared/api'
@@ -22,16 +22,19 @@ const selectedGuide = computed(() =>
 )
 watch(selectedPageId, () => (viewerFailed.value = false))
 
-let referrerMeta: HTMLMetaElement | null = null
-let previousReferrer: string | null = null
+let loadGeneration = 0
 
 async function load() {
+  const generation = ++loadGeneration
   state.value = 'loading'
   try {
-    layout.value = await fetchPublicLayoutShare(token)
+    const loaded = await fetchPublicLayoutShare(token)
+    if (generation !== loadGeneration) return
+    layout.value = loaded
     selectedPageId.value = layout.value.pages[0]?.id ?? ''
     state.value = 'ready'
   } catch (error) {
+    if (generation !== loadGeneration) return
     if (!(error instanceof ApiClientError)) {
       state.value = 'error'
       return
@@ -43,23 +46,7 @@ async function load() {
   }
 }
 
-onMounted(() => {
-  referrerMeta = document.querySelector('meta[name="referrer"]')
-  if (referrerMeta) previousReferrer = referrerMeta.getAttribute('content')
-  else {
-    referrerMeta = document.createElement('meta')
-    referrerMeta.name = 'referrer'
-    document.head.append(referrerMeta)
-  }
-  referrerMeta.content = 'no-referrer'
-  void load()
-})
-
-onBeforeUnmount(() => {
-  if (!referrerMeta) return
-  if (previousReferrer === null) referrerMeta.remove()
-  else referrerMeta.content = previousReferrer
-})
+watch(() => token, () => void load(), { immediate: true })
 </script>
 
 <template>
