@@ -10,6 +10,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import com.naisa.domain.floorplan.domain.StoredPlanImage;
 
@@ -51,8 +52,23 @@ public interface FloorPlanImageRepository {
 		""")
 	List<CleanupCandidate> findCreatedBefore(@Param("cutoff") LocalDateTime cutoff);
 
-	@Delete("DELETE FROM floor_plan_image WHERE project_id = #{projectId} AND image_id = #{imageId}")
-	int deleteImage(@Param("projectId") Long projectId, @Param("imageId") String imageId);
+	/** 같은 이미지를 다시 올리면 정리 유예를 다시 센다. 그사이 정리됐으면 0이다. */
+	@Update("""
+		UPDATE floor_plan_image SET created_at = #{now}
+		WHERE project_id = #{projectId} AND image_id = #{imageId}
+		""")
+	int touch(@Param("projectId") Long projectId, @Param("imageId") String imageId, @Param("now") LocalDateTime now);
+
+	/**
+	 * 후보로 고른 그 행만 지운다. 고른 뒤에 다시 올렸거나(created_at) 지우고 같은 ID로 새로 올린(file_asset_id)
+	 * 이미지는 지우지 않는다.
+	 */
+	@Delete("""
+		DELETE FROM floor_plan_image
+		WHERE project_id = #{image.projectId} AND image_id = #{image.imageId}
+			AND file_asset_id = #{image.fileAssetId} AND created_at < #{cutoff}
+		""")
+	int deleteImage(@Param("image") CleanupCandidate image, @Param("cutoff") LocalDateTime cutoff);
 
 	@Delete("DELETE FROM file_asset WHERE id = #{id}")
 	int deleteFile(@Param("id") Long id);

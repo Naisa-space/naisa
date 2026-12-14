@@ -53,11 +53,13 @@ public class FloorPlanCleanupService {
 
 	/** @return 지운 이미지 수 */
 	public int cleanUp(LocalDateTime now) {
-		Map<Long, List<CleanupCandidate>> byProject = imageRepository.findCreatedBefore(now.minus(GRACE)).stream()
+		LocalDateTime cutoff = now.minus(GRACE);
+		Map<Long, List<CleanupCandidate>> byProject = imageRepository.findCreatedBefore(cutoff).stream()
 			.collect(Collectors.groupingBy(CleanupCandidate::projectId));
 		int deleted = 0;
 		for (Map.Entry<Long, List<CleanupCandidate>> entry : byProject.entrySet()) {
-			List<CleanupCandidate> removed = transaction.execute(status -> deleteRows(entry.getKey(), entry.getValue()));
+			List<CleanupCandidate> removed = transaction.execute(
+				status -> deleteRows(entry.getKey(), entry.getValue(), cutoff));
 			for (CleanupCandidate image : removed) {
 				deleteFile(image);
 			}
@@ -67,7 +69,7 @@ public class FloorPlanCleanupService {
 	}
 
 	/** 잠금을 잡은 트랜잭션 안에서 부른다. 잠금은 트랜잭션이 끝날 때 풀린다. */
-	private List<CleanupCandidate> deleteRows(Long projectId, List<CleanupCandidate> candidates) {
+	private List<CleanupCandidate> deleteRows(Long projectId, List<CleanupCandidate> candidates, LocalDateTime cutoff) {
 		Set<String> referenced = referenceService.lockAndFindReferencedImageIds(projectId);
 		List<CleanupCandidate> removed = new ArrayList<>();
 		for (CleanupCandidate image : candidates) {
@@ -79,8 +81,8 @@ public class FloorPlanCleanupService {
 					image.projectId(), image.imageId(), image.storageType());
 				continue;
 			}
-			// 0이면 그사이 다른 정리 작업이 지웠다.
-			if (imageRepository.deleteImage(image.projectId(), image.imageId()) > 0) {
+			// 0이면 그사이 다른 정리 작업이 지웠거나, 다시 올렸거나, 지운 뒤 같은 ID로 새로 올렸다.
+			if (imageRepository.deleteImage(image, cutoff) > 0) {
 				imageRepository.deleteFile(image.fileAssetId());
 				removed.add(image);
 			}

@@ -29,6 +29,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.naisa.domain.floorplan.repository.FloorPlanImageRepository;
+import com.naisa.domain.floorplan.repository.FloorPlanImageRepository.CleanupCandidate;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
@@ -52,6 +54,8 @@ class FloorPlanCleanupIntegrationTest {
 	private JdbcTemplate jdbcTemplate;
 	@Autowired
 	private TransactionTemplate transaction;
+	@Autowired
+	private FloorPlanImageRepository imageRepository;
 	@Value("${naisa.storage.local-dir}")
 	private String storageDirectory;
 
@@ -111,8 +115,9 @@ class FloorPlanCleanupIntegrationTest {
 		try {
 			assertThat(editing.await(5, TimeUnit.SECONDS)).isTrue();
 			cleanup = CompletableFuture.supplyAsync(() -> cleanupService.cleanUp(now().plusHours(25)));
-			Thread.sleep(300);
-			assertThat(cleanup).as("편집이 끝날 때까지 기다린다").isNotDone();
+			// 정리가 편집의 잠금을 기다리는 상태가 될 때까지 본다. 잠금 없이 지나가면 여기서 실패한다.
+			assertThat(waitUntilBlocked()).as("정리가 편집의 잠금을 기다린다").isTrue();
+			assertThat(cleanup).isNotDone();
 		}
 		finally {
 			// 실패해도 잠금을 풀어야 다음 테스트가 멈추지 않는다.
@@ -146,6 +151,43 @@ class FloorPlanCleanupIntegrationTest {
 		assertThat(cleanupService.cleanUp(now().plusHours(25))).isEqualTo(1);
 		assertThat(count("floor_plan_image")).isZero();
 		assertThat(count("file_asset")).isZero();
+	}
+
+	@Test
+	void uploadingTheSameImageAgainRestartsTheGracePeriod() throws Exception {
+		String id = upload(1);
+		jdbcTemplate.update("UPDATE floor_plan_image SET created_at = ? WHERE image_id = ?", now().minusHours(25), id);
+
+		// 페이지 저장이 실패해 같은 이미지를 다시 올렸다.
+		imageService.upload(projectId, owner.getId(), id, image(1));
+
+		assertThat(cleanupService.cleanUp(now())).isZero();
+		assertThat(imageIds()).containsExactly(id);
+	}
+
+	@Test
+	void deletesOnlyTheRowItChoseEvenIfTheIdWasUploadedAgain() throws Exception {
+		String id = upload(1);
+		CleanupCandidate chosen = imageRepository.findCreatedBefore(now().plusHours(25)).getFirst();
+		// 고른 뒤 다른 정리가 지우고 같은 ID로 새 이미지가 올라왔다.
+		jdbcTemplate.update("DELETE FROM floor_plan_image");
+		imageService.upload(projectId, owner.getId(), id, image(2));
+
+		assertThat(imageRepository.deleteImage(chosen, now().plusHours(1))).isZero();
+		assertThat(imageIds()).containsExactly(id);
+	}
+
+	/** 다른 트랜잭션의 잠금을 기다리는 세션이 생기면 true. H2의 세션 정보로 확인한다. */
+	private boolean waitUntilBlocked() throws InterruptedException {
+		for (int i = 0; i < 100; i++) {
+			Integer blocked = jdbcTemplate.queryForObject(
+				"SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS WHERE BLOCKER_ID IS NOT NULL", Integer.class);
+			if (blocked != null && blocked > 0) {
+				return true;
+			}
+			Thread.sleep(50);
+		}
+		return false;
 	}
 
 	private static void await(CountDownLatch latch) {
