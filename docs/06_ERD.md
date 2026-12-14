@@ -201,7 +201,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `mime_type` | `VARCHAR(100)` | NOT NULL | — | 파일 내용으로 판단한 형식 |
 | `size_bytes` | `BIGINT UNSIGNED` | NOT NULL | — | 바이트 수 |
 | `file_hash` | `BINARY(32)` | NOT NULL | — | SHA-256. 같은 ID로 다시 올린 내용 비교와 `ETag`에 쓴다 |
-| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC). 같은 이미지를 다시 올리면 그 시각으로 바꿔 정리 유예를 새로 센다 |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC) |
 
 제약: `UK(storage_type, object_key)`. 원문과 같다.
 
@@ -217,7 +217,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `width` | `INT UNSIGNED` | NOT NULL | — | 이미지 가로(px) |
 | `height` | `INT UNSIGNED` | NOT NULL | — | 이미지 세로(px) |
 | `uploaded_by` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 올린 사람 |
-| `created_at` | `DATETIME(3)` | NOT NULL | — | 저장 시각(UTC) |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 올린 시각(UTC). 같은 이미지를 다시 올리면 그 시각으로 바꿔 정리 유예를 새로 센다 |
 
 제약: `PK(project_id, image_id)`, `UK(file_asset_id)`.
 

@@ -43,6 +43,19 @@ export async function copyFloorPlanImages(from: string, to: string) {
   }
 }
 
+/**
+ * 이 브라우저에 둔 이미지를 서버에 다시 올린다. 이 브라우저에만 남은 버전을 복원하기 전에 쓴다.
+ * 서버는 페이지와 서버 버전이 가리키지 않는 이미지를 하루 뒤 지우므로, 그 버전의 이미지가 서버에 없을 수 있다.
+ * 서버에 이미 있으면 다시 올려도 바뀌지 않는다. 이 브라우저에도 없는 이미지는 건너뛴다.
+ */
+export async function reuploadFloorPlanImages(workspaceId: string, imageIds: Iterable<string>) {
+  if (!isSharedId(workspaceId)) return
+  for (const imageId of new Set(imageIds)) {
+    const image = await fetchLocal(workspaceId, imageId).catch(() => undefined)
+    if (image) await uploadFloorPlanImage(workspaceId, imageId, image)
+  }
+}
+
 /** 이 브라우저에 둔 이미지를 모두 지운다. 서버의 이미지는 지우지 않는다. */
 export const deleteFloorPlanImages = (workspaceId: string) =>
   runInStore(STORE, 'readwrite', (store) => store.delete(workspaceRange(workspaceId)))

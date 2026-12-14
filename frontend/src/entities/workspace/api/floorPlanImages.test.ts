@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { downloadFloorPlanImage, uploadFloorPlanImage } from './floorPlanImageApi'
-import { copyFloorPlanImages, fetchFloorPlanImage, saveFloorPlanImage } from './floorPlanImages'
+import {
+  copyFloorPlanImages,
+  fetchFloorPlanImage,
+  reuploadFloorPlanImages,
+  saveFloorPlanImage,
+} from './floorPlanImages'
 
 /** IndexedDB 대신 쓰는 저장소. 키는 [워크스페이스 ID, 이미지 ID]다. */
 const local = vi.hoisted(() => ({ items: new Map<string, Blob>(), broken: false }))
@@ -41,6 +46,17 @@ beforeEach(() => {
 })
 
 describe('평면도 이미지', () => {
+  it('이 브라우저에 있는 이미지만 서버에 다시 올린다', async () => {
+    local.items.set('7/a', image)
+
+    await reuploadFloorPlanImages('7', ['a', 'a', 'gone'])
+
+    expect(uploadFloorPlanImage).toHaveBeenCalledOnce()
+    expect(uploadFloorPlanImage).toHaveBeenCalledWith('7', 'a', image)
+    await reuploadFloorPlanImages(LOCAL_ID, ['a'])
+    expect(uploadFloorPlanImage).toHaveBeenCalledOnce()
+  })
+
   it('이 브라우저에만 있는 워크스페이스는 서버에 올리지 않는다', async () => {
     await saveFloorPlanImage(LOCAL_ID, 'a', image)
     expect(uploadFloorPlanImage).not.toHaveBeenCalled()

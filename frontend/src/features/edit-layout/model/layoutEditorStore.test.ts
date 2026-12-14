@@ -47,6 +47,16 @@ vi.mock('@/entities/workspace/api/workspaceSocket', () => ({
   },
 }))
 
+const images = vi.hoisted(() => ({
+  reupload: vi.fn<(workspaceId: string, imageIds: string[]) => Promise<void>>(
+    async () => undefined,
+  ),
+}))
+vi.mock('@/entities/workspace', async (original) => ({
+  ...(await original<typeof import('@/entities/workspace')>()),
+  reuploadFloorPlanImages: images.reupload,
+}))
+
 const livingRoom: RoomInput = {
   name: '거실',
   width: 4000,
@@ -598,6 +608,31 @@ describe('함께 편집', () => {
     expect(editor.furniture.map(({ id }) => id)).toEqual(before)
     // 복원하기 전 작업은 서버에 자동 버전으로 남긴다.
     expect(server.names).toEqual([''])
+  })
+
+  it('이 브라우저에만 남은 버전을 복원하면 그 평면도를 서버에 다시 올린 뒤 복원한다', async () => {
+    const editor = await join()
+    images.reupload.mockClear()
+    const floorPlan = { imageId: 'old-plan', width: 8000, depth: 6000 }
+    const version = {
+      id: 'local-1',
+      workspaceId: '7',
+      name: '옮기기 전',
+      createdAt: '',
+      local: true,
+      pages: [{ ...home, floorPlan }],
+    } as never
+    editor.showVersion(version)
+    await editor.restoreVersion(version)
+    expect(images.reupload).toHaveBeenCalledWith('7', ['old-plan'])
+    expect(editor.page!.floorPlan).toEqual(floorPlan)
+
+    // 다시 올리지 못하면 복원하지 않는다. 다른 참여자가 이미지를 받지 못하기 때문이다.
+    images.reupload.mockRejectedValueOnce(new Error('offline'))
+    const other = { ...(version as object), id: 'local-2', pages: [home] } as never
+    editor.showVersion(other)
+    await expect(editor.restoreVersion(other)).rejects.toThrow('offline')
+    expect(editor.workspace!.pages[0]!.floorPlan).toEqual(floorPlan)
   })
 
   it('서버에 이미 배치가 있으면 이 브라우저의 페이지로 덮지 않는다', async () => {
