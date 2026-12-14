@@ -45,7 +45,7 @@ function createServer(initial: Page[]) {
       setTimeout(() => {
         if (!server.up) return drop(1006)
         clients.set(connectionId, { deliver, drop })
-        deliver({ type: 'init', connectionId, seq, role: server.role, pages })
+        deliver({ type: 'init', connectionId, seq, role: server.role, pages, name: '성수동 집' })
       }, 10)
       const receive = (message: ClientMessage) => {
         if (message.type !== 'edit') return
@@ -92,6 +92,7 @@ function join(server: ReturnType<typeof createServer>) {
       remote: (operations) => client.remote.push(...operations),
       state: (state) => client.states.push(state),
       role: () => undefined,
+      name: () => undefined,
       participants: () => undefined,
       pending: (pending) => (client.pending = pending),
       rejected: () => client.rejected++,
@@ -109,6 +110,68 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('공동 편집', () => {
+  it('이름은 연결할 때와 알림을 받을 때 맞추고, 바꾼 이름은 서버가 알릴 때까지 다시 연결할 때마다 알린다', async () => {
+    const socketHandlers: Parameters<OpenSocket>[1][] = []
+    const sent: ClientMessage[] = []
+    const names: string[] = []
+    const session = createSyncSession(
+      '1',
+      {
+        pages: () => undefined,
+        remote: () => undefined,
+        state: () => undefined,
+        role: () => undefined,
+        name: (name) => names.push(name),
+        participants: () => undefined,
+        pending: () => undefined,
+        rejected: () => undefined,
+      },
+      (_, handlers) => {
+        socketHandlers.push(handlers)
+        return { send: (message) => sent.push(message), close: () => undefined }
+      },
+    )
+    const init = (index: number, name: string) => {
+      socketHandlers[index]!.authenticated('account-a')
+      socketHandlers[index]!.message({
+        type: 'init',
+        connectionId: String(index),
+        seq: 0,
+        role: 'OWNER',
+        pages: [],
+        name,
+      })
+    }
+    init(0, '성수동 집')
+    socketHandlers[0]!.message({ type: 'project', name: '망원동 집' })
+    expect(names).toEqual(['성수동 집', '망원동 집'])
+
+    const notices = () => sent.filter(({ type }) => type === 'renamed').length
+
+    // 끊긴 동안 바꾼 이름은 다시 연결한 뒤 알린다.
+    socketHandlers[0]!.closed(1006)
+    session.renamed('합정동 집')
+    expect(notices()).toBe(0)
+    await vi.advanceTimersByTimeAsync(20_000)
+    init(1, '합정동 집')
+    expect(names.at(-1)).toBe('합정동 집')
+    expect(notices()).toBe(1)
+
+    // 보낸 알림이 끊기며 사라졌으면 서버의 project를 받지 못했으니 다시 알린다.
+    socketHandlers[1]!.closed(1006)
+    await vi.advanceTimersByTimeAsync(20_000)
+    init(2, '합정동 집')
+    expect(notices()).toBe(2)
+
+    // 서버가 그 이름을 알리면 더는 다시 보내지 않는다.
+    socketHandlers[2]!.message({ type: 'project', name: '합정동 집' })
+    socketHandlers[2]!.closed(1006)
+    await vi.advanceTimersByTimeAsync(20_000)
+    init(3, '합정동 집')
+    expect(notices()).toBe(2)
+    session.close()
+  })
+
   it('다른 계정으로 재연결하기 전에 이전 계정의 편집을 버린다', async () => {
     const page = createPage('account-a')
     const socketHandlers: Parameters<OpenSocket>[1][] = []
@@ -122,6 +185,7 @@ describe('공동 편집', () => {
         remote: () => undefined,
         state: () => undefined,
         role: () => undefined,
+        name: () => undefined,
         participants: () => undefined,
         pending: () => undefined,
         rejected: () => rejected++,
@@ -134,6 +198,7 @@ describe('공동 편집', () => {
     socketHandlers[0]!.authenticated('account-a')
     socketHandlers[0]!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'a',
       seq: 0,
       role: 'OWNER',
@@ -151,6 +216,7 @@ describe('공동 편집', () => {
 
     socketHandlers[1]!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'b',
       seq: 0,
       role: 'EDITOR',
@@ -398,6 +464,7 @@ describe('공동 편집', () => {
           session.push(diffPages(server.pages, next))
         },
         role: () => undefined,
+        name: () => undefined,
         participants: () => undefined,
         pending: () => undefined,
         rejected: () => undefined,

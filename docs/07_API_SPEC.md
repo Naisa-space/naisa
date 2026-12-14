@@ -324,18 +324,23 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | --- | --- | --- |
 | `edit` | `eventId`(UUID), `operations`(1~2,000개) | 편집. 모두 반영되거나 모두 거절된다 |
 | `look` | `pageId` | 지금 보고 있는 페이지 |
+| `renamed` | 없음 | `PUT /api/projects/{projectId}`로 이름을 바꿔 저장했음. 소유자가 보낸 것만 처리하고 다른 필드는 무시한다 |
 | `ping` | 없음 | 20초마다 보내는 연결 확인 |
 
 ### 서버 → 화면
 
 | `type` | 필드 | 뜻 |
 | --- | --- | --- |
-| `init` | `connectionId`, `seq`, `role`, `pages` | 연결 직후의 전체 상태 |
+| `init` | `connectionId`, `seq`, `role`, `pages`, `name` | 연결 직후의 전체 상태. `name`은 워크스페이스(프로젝트) 이름 |
 | `edit` | `seq`, `eventId`, `operations` | 저장된 편집. 보낸 사람을 포함한 모두가 같은 순서로 받는다 |
 | `ack` | `eventId` | 이미 저장한 편집을 다시 받음 |
 | `reject` | `eventId`, `message` | 저장할 수 없는 편집. 보낸 사람만 받는다 |
 | `participants` | `participants[{connectionId, userId, displayName, pageId}]` | 접속자 전체. 바뀔 때마다 보낸다 |
+| `project` | `name` | 워크스페이스 이름이 바뀜. `renamed`를 받으면 저장된 이름을 읽어 보낸 사람을 포함한 모두에게 보낸다 |
 | `pong` | 없음 | `ping`의 응답 |
+
+이름은 배치 문서가 아니라 프로젝트 정보라 `edit`로 전하지 않는다. 서버는 화면이 보낸 이름을 믿지 않고 저장된 이름만 알리며,
+`renamed`를 보낸 사람이 더는 열 수 없으면 `4403`으로 닫는다. 끊긴 동안 바뀐 이름은 다시 연결할 때 `init`의 `name`으로 맞춘다.
 
 ### 편집(`operations`)
 

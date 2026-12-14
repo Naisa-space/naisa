@@ -27,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.member.domain.MemberAccessChanged;
 import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.repository.ProjectDetails;
 import com.naisa.domain.workspace.domain.EditOperation;
 import com.naisa.domain.workspace.domain.InvalidEditException;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
@@ -60,6 +61,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 
 	/** 프로젝트별 연결. 저장과 전달 순서가 같도록 프로젝트의 잠금 안에서만 바꾸고 읽는다. */
 	private final Map<Long, Map<String, WorkspaceConnection>> rooms = new ConcurrentHashMap<>();
+	/** 방마다 마지막으로 보낸 이름(init 포함). 바뀌지 않은 이름은 다시 보내지 않는다. 방 잠금 안에서만 쓴다. */
+	private final Map<Long, String> names = new ConcurrentHashMap<>();
+	/** 이름 조회부터 전송까지를 프로젝트별로 한 줄로 세운다. 방 잠금과 따로 둬 편집이 조회를 기다리지 않는다. */
+	private final List<Lock> renameLocks = Stream.generate(() -> (Lock) new ReentrantLock()).limit(64).toList();
 	private final List<Lock> locks = Stream.generate(() -> (Lock) new ReentrantLock()).limit(64).toList();
 
 	@Override
@@ -73,6 +78,11 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			return;
 		}
 		inRoom(visitor.projectId(), () -> {
+			// 잠금을 기다리는 동안 만료됐으면 이름과 배치를 보내지 않는다.
+			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
 			Snapshot snapshot;
 			try {
 				snapshot = documentService.open(visitor.projectId(), visitor.userId());
@@ -81,10 +91,17 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 				closeQuietly(session, ACCESS_LOST);
 				return;
 			}
+			// 문서를 읽는 동안 만료됐을 수도 있다.
+			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
+			names.put(visitor.projectId(), snapshot.name());
 			WorkspaceConnection connection = new WorkspaceConnection(session, visitor, snapshot.role());
 			rooms.computeIfAbsent(visitor.projectId(), id -> new LinkedHashMap<>())
 				.put(connection.id(), connection);
-			connection.send(message(new Init(connection.id(), snapshot.seq(), snapshot.role(), snapshot.pages())));
+			connection.send(message(new Init(connection.id(), snapshot.seq(), snapshot.role(), snapshot.pages(),
+				snapshot.name())));
 			sendParticipants(visitor.projectId());
 		});
 	}
@@ -101,6 +118,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			connection.stop();
 			if (room.isEmpty()) {
 				rooms.remove(projectId);
+				names.remove(projectId);
 			}
 			else {
 				sendParticipants(projectId);
@@ -123,6 +141,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			return;
 		}
 		Visitor visitor = visitorOf(session);
+		if (request.type() == RequestType.renamed) {
+			renamed(session, visitor);
+			return;
+		}
 		inRoom(visitor.projectId(), () -> {
 			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
 				closeQuietly(session, ACCESS_LOST);
@@ -136,6 +158,9 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			switch (request.type()) {
 				case edit -> edit(connection, request, room.values());
 				case look -> look(connection, request);
+				case renamed -> {
+					// 잠금 밖에서 처리한다.
+				}
 				case ping -> connection.send(message(new Pong()));
 			}
 		});
@@ -170,6 +195,52 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			// 화면이 편집을 보관했다가 다시 연결한 뒤 보낸다.
 			log.error("워크스페이스 편집을 저장하지 못했습니다. projectId={}", visitor.projectId(), exception);
 			sender.close(CloseStatus.SERVER_ERROR);
+		}
+	}
+
+	/**
+	 * 이름은 프로젝트 수정 API로 바꾸고, 바꾼 화면이 성공한 뒤 이것을 보낸다. 다른 사람 화면에 바로 반영하려고
+	 * 저장된 이름을 읽어 모두에게 알린다. 화면이 보낸 이름은 받지 않아 저장되지 않은 이름이 퍼지지 않는다.
+	 *
+	 * <p>이름은 소유자만 바꿀 수 있어 소유자의 알림만 처리한다. 프로젝트 조회는 방 잠금 밖에서 해, 같은 잠금을 쓰는
+	 * 다른 프로젝트의 편집이 이 조회를 기다리지 않게 한다.
+	 */
+	private void renamed(WebSocketSession session, Visitor visitor) {
+		Long projectId = visitor.projectId();
+		// 저장은 알림보다 먼저 끝나므로, 알림을 차례로 처리하면 마지막 알림이 마지막으로 저장된 이름을 읽는다.
+		Lock order = renameLocks.get(Math.floorMod(projectId.hashCode(), renameLocks.size()));
+		order.lock();
+		try {
+			ProjectDetails project;
+			try {
+				project = documentService.findProject(projectId, visitor.userId());
+			}
+			catch (BusinessException exception) {
+				closeQuietly(session, ACCESS_LOST);
+				return;
+			}
+			if (project.role() != ProjectRole.OWNER) {
+				return;
+			}
+			inRoom(projectId, () -> {
+				Map<String, WorkspaceConnection> room = rooms.get(projectId);
+				if (room == null || !room.containsKey(session.getId())) {
+					return;
+				}
+				if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+					closeQuietly(session, ACCESS_LOST);
+					return;
+				}
+				if (project.name().equals(names.get(projectId))) {
+					return;
+				}
+				names.put(projectId, project.name());
+				TextMessage notice = message(new Project(project.name()));
+				room.values().forEach(connection -> connection.send(notice));
+			});
+		}
+		finally {
+			order.unlock();
 		}
 	}
 
@@ -262,7 +333,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	}
 
 	enum RequestType {
-		edit, look, ping
+		edit, look, ping, renamed
 	}
 
 	record Request(RequestType type, UUID eventId, List<EditOperation> operations, String pageId) {
@@ -274,10 +345,18 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		}
 	}
 
-	record Init(String type, String connectionId, long seq, ProjectRole role, Object pages) {
+	record Init(String type, String connectionId, long seq, ProjectRole role, Object pages, String name) {
 
-		Init(String connectionId, long seq, ProjectRole role, Object pages) {
-			this("init", connectionId, seq, role, pages);
+		Init(String connectionId, long seq, ProjectRole role, Object pages, String name) {
+			this("init", connectionId, seq, role, pages, name);
+		}
+	}
+
+	/** 워크스페이스(프로젝트) 정보가 바뀌었다. 지금은 이름만 알린다. */
+	record Project(String type, String name) {
+
+		Project(String name) {
+			this("project", name);
 		}
 	}
 
