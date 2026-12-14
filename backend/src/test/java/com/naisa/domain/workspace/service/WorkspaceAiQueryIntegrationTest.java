@@ -105,6 +105,19 @@ class WorkspaceAiQueryIntegrationTest {
 	}
 
 	@Test
+	void pageWithoutRoomsHasNoIssues() throws Exception {
+		storeExample("벽을 넘으면 알린다", false);
+
+		JsonNode furniture = queryService.findLayout(projectId, owner.getId()).get("pages").get(0).get("furniture");
+
+		assertThat(furniture).isNotEmpty();
+		furniture.forEach(item -> {
+			assertThat(item.get("room").isNull()).isTrue();
+			assertThat(item.has("issues")).isFalse();
+		});
+	}
+
+	@Test
 	void emptyWorkspaceIsNotAvailable() {
 		assertThat(queryService.findSpaces(projectId, owner.getId()).get("notAvailable").booleanValue()).isTrue();
 		assertThat(queryService.findLayout(projectId, owner.getId()).get("notAvailable").booleanValue()).isTrue();
@@ -119,6 +132,11 @@ class WorkspaceAiQueryIntegrationTest {
 
 	/** 화면과 서버가 함께 쓰는 간섭 예시를 페이지 하나로 저장한다. */
 	private void storeExample(String name) throws Exception {
+		storeExample(name, true);
+	}
+
+	/** 방을 빼고 저장하면 방을 모두 지운 뒤 가구만 남은 페이지가 된다. */
+	private void storeExample(String name, boolean withRooms) throws Exception {
 		JsonNode examples = objectMapper.readTree(getClass().getResourceAsStream("/placement-issues.json"));
 		JsonNode example = examples.valueStream()
 			.filter(each -> each.get("name").asString().equals(name))
@@ -131,7 +149,7 @@ class WorkspaceAiQueryIntegrationTest {
 			.put("id", UUID.randomUUID().toString())
 			.put("name", "페이지 " + (pages.size() + 1))
 			.put("wallpaper", "ivory")
-			.set("rooms", example.get("page").get("rooms").deepCopy())
+			.set("rooms", withRooms ? example.get("page").get("rooms").deepCopy() : objectMapper.createArrayNode())
 			.set("furniture", example.get("page").get("furniture").deepCopy());
 		if (documentRepository.update(projectId, 1, pages.toString(), LocalDateTime.now()) == 0) {
 			documentRepository.insertIfAbsent(projectId, pages.toString(), LocalDateTime.now());

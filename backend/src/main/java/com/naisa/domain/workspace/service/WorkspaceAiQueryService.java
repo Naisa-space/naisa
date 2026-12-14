@@ -98,7 +98,10 @@ public class WorkspaceAiQueryService {
 					roomNames.put(id.stringValue(), name.stringValue());
 				}
 			}
-			Map<String, List<PlacementRules.Issue>> issues = PlacementRules.findIssues(page);
+			// 편집 화면처럼 방이 하나도 없으면 간섭을 따지지 않는다. 방을 지우고 남은 가구가 모두 벽 문제로 보이지 않게 한다.
+			Map<String, List<PlacementRules.Issue>> issues = !array(page.get("rooms")).iterator().hasNext()
+				? Map.of()
+				: PlacementRules.findIssues(page);
 			ArrayNode furnitureOutput = pageOutput.putArray("furniture");
 			for (JsonNode item : array(page.get("furniture"))) {
 				hasFurniture = true;

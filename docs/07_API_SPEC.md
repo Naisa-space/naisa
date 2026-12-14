@@ -635,8 +635,8 @@ data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 �
 
 | 조회 | 페이지별 내용 |
 | --- | --- |
-| `findSpaces` | 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`) |
+| `findSpaces` | 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`). `offset`은 북·남쪽 벽이면 방 왼쪽 끝, 동·서쪽 벽이면 방 위쪽 끝에서 잰 mm |
 | `findLayout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
-넣지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
+넣지 않는다. 편집 화면처럼 방이 없는 페이지는 간섭을 계산하지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
