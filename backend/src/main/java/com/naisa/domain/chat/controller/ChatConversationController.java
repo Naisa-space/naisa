@@ -70,10 +70,12 @@ public class ChatConversationController {
 		}
 	}
 
-	public record MessageResponse(Long id, ChatRole role, ChatMessageStatus status, String content,
+	public record MessageResponse(Long id, ChatRole role, ChatMessageStatus status, String requestId,
+		Long replyToMessageId, String content,
 		Integer inputTokens, Integer outputTokens, LocalDateTime createdAt) {
 		static MessageResponse from(ChatMessage message) {
-			return new MessageResponse(message.getId(), message.getRole(), message.getStatus(), message.getContent(),
+			return new MessageResponse(message.getId(), message.getRole(), message.getStatus(), message.getRequestId(),
+				message.getReplyToMessageId(), message.getContent(),
 				message.getInputTokens(), message.getOutputTokens(), message.getCreatedAt());
 		}
 	}

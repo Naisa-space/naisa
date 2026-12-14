@@ -183,9 +183,13 @@ CREATE TABLE IF NOT EXISTS ai_message (
     conversation_id BIGINT NOT NULL,
     role VARCHAR(12) NOT NULL,
     status VARCHAR(12) NOT NULL,
+    request_id CHAR(36),
+    reply_to_message_id BIGINT,
     content CLOB NOT NULL,
     input_tokens INT,
     output_tokens INT,
     created_at TIMESTAMP(3) NOT NULL,
-    CONSTRAINT fk_ai_message_conversation FOREIGN KEY (conversation_id) REFERENCES ai_conversation (id)
+    CONSTRAINT uk_ai_message_request_role UNIQUE (conversation_id, request_id, role),
+    CONSTRAINT fk_ai_message_conversation FOREIGN KEY (conversation_id) REFERENCES ai_conversation (id),
+    CONSTRAINT fk_ai_message_reply FOREIGN KEY (reply_to_message_id) REFERENCES ai_message (id)
 );

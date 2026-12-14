@@ -5,11 +5,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.JsonNode;
@@ -35,15 +39,26 @@ public class GmsResponsesClient implements AiModelClient {
 	private final ObjectMapper objectMapper;
 	private final HttpClient httpClient;
 
+	@Autowired
 	public GmsResponsesClient(AiProperties properties, ChatToolRegistry toolRegistry,
 		ChatToolAccessService toolAccessService,
 		InteriorSystemPrompt systemPrompt, ObjectMapper objectMapper) {
+		this(properties, toolRegistry, toolAccessService, systemPrompt, objectMapper,
+			HttpClient.newBuilder()
+				.connectTimeout(properties.getConnectTimeout())
+				.followRedirects(HttpClient.Redirect.NEVER)
+				.build());
+	}
+
+	GmsResponsesClient(AiProperties properties, ChatToolRegistry toolRegistry,
+		ChatToolAccessService toolAccessService, InteriorSystemPrompt systemPrompt,
+		ObjectMapper objectMapper, HttpClient httpClient) {
 		this.properties = properties;
 		this.toolRegistry = toolRegistry;
 		this.toolAccessService = toolAccessService;
 		this.systemPrompt = systemPrompt;
 		this.objectMapper = objectMapper;
-		this.httpClient = HttpClient.newBuilder().connectTimeout(properties.getConnectTimeout()).build();
+		this.httpClient = httpClient;
 	}
 
 	@Override
@@ -51,16 +66,17 @@ public class GmsResponsesClient implements AiModelClient {
 		if (!properties.enabled()) {
 			throw new BusinessException(ErrorCode.AI_PROVIDER_ERROR, "AI API 키가 설정되지 않았습니다.");
 		}
-		String previousResponseId = null;
 		ArrayNode input = history(request.history());
 		int inputTokens = 0;
 		int outputTokens = 0;
 		int toolCalls = 0;
+		Set<String> executedCalls = new HashSet<>();
 		StringBuilder answer = new StringBuilder();
 		ChatTool.Context toolContext = toolAccessService.authorizedContext(request.projectId(), request.userId());
+		long deadline = System.nanoTime() + properties.getAgentTimeout().toNanos();
 
 		while (true) {
-			StreamResult result = send(input, previousResponseId, onDelta, answer);
+			StreamResult result = send(input, onDelta, answer, deadline);
 			inputTokens += result.inputTokens();
 			outputTokens += result.outputTokens();
 			if (result.calls().isEmpty()) {
@@ -71,10 +87,19 @@ public class GmsResponsesClient implements AiModelClient {
 				throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "한 답변의 Tool 호출 한도를 초과했습니다.");
 			}
 			toolCalls += result.calls().size();
-			previousResponseId = result.responseId();
-			input = objectMapper.createArrayNode();
 			for (ToolCall call : result.calls()) {
+				String signature = call.name() + "\n" + call.arguments();
+				if (!executedCalls.add(signature)) {
+					throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "동일한 Tool 호출이 반복되었습니다.");
+				}
+				if (System.nanoTime() >= deadline) throw new BusinessException(ErrorCode.AI_TIMEOUT);
 				JsonNode output = toolRegistry.execute(call.name(), call.arguments(), toolContext);
+				if (System.nanoTime() >= deadline) throw new BusinessException(ErrorCode.AI_TIMEOUT);
+				ObjectNode functionCall = input.addObject();
+				functionCall.put("type", "function_call");
+				functionCall.put("call_id", call.callId());
+				functionCall.put("name", call.name());
+				functionCall.put("arguments", call.arguments());
 				ObjectNode item = input.addObject();
 				item.put("type", "function_call_output");
 				item.put("call_id", call.callId());
@@ -83,8 +108,7 @@ public class GmsResponsesClient implements AiModelClient {
 		}
 	}
 
-	private StreamResult send(ArrayNode input, String previousResponseId, Consumer<String> onDelta,
-		StringBuilder answer) {
+	private StreamResult send(ArrayNode input, Consumer<String> onDelta, StringBuilder answer, long deadline) {
 		ObjectNode body = objectMapper.createObjectNode();
 		body.put("model", properties.getModel());
 		body.put("instructions", systemPrompt.text());
@@ -92,11 +116,13 @@ public class GmsResponsesClient implements AiModelClient {
 		body.set("tools", toolRegistry.definitions());
 		body.put("max_output_tokens", properties.getMaxOutputTokens());
 		body.put("stream", true);
-		body.put("store", true);
-		if (previousResponseId != null) body.put("previous_response_id", previousResponseId);
+		body.put("store", properties.isStore());
+		Duration remaining = remaining(deadline);
+		Duration requestTimeout = properties.getResponseTimeout().compareTo(remaining) < 0
+			? properties.getResponseTimeout() : remaining;
 
 		HttpRequest httpRequest = HttpRequest.newBuilder(responsesUri())
-			.timeout(properties.getResponseTimeout())
+			.timeout(requestTimeout)
 			.header("Content-Type", "application/json")
 			.header("Accept", "text/event-stream")
 			.header("Authorization", "Bearer " + properties.getApiKey())
@@ -104,8 +130,10 @@ public class GmsResponsesClient implements AiModelClient {
 			.build();
 		try {
 			HttpResponse<Stream<String>> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofLines());
-			if (response.statusCode() < 200 || response.statusCode() >= 300) throw providerError();
-			return readEvents(response.body(), onDelta, answer);
+			try (Stream<String> lines = response.body()) {
+				if (response.statusCode() < 200 || response.statusCode() >= 300) throw providerError();
+				return readEvents(lines, onDelta, answer);
+			}
 		}
 		catch (java.net.http.HttpTimeoutException exception) {
 			throw new BusinessException(ErrorCode.AI_TIMEOUT);
@@ -125,8 +153,7 @@ public class GmsResponsesClient implements AiModelClient {
 		String responseId = null;
 		int inputTokens = 0;
 		int outputTokens = 0;
-		try (lines) {
-			for (String line : (Iterable<String>) lines::iterator) {
+		for (String line : (Iterable<String>) lines::iterator) {
 				if (!line.startsWith("data:")) continue;
 				String data = line.substring(5).trim();
 				if (data.isEmpty() || data.equals("[DONE]")) continue;
@@ -150,7 +177,6 @@ public class GmsResponsesClient implements AiModelClient {
 					outputTokens = integer(usage, "output_tokens");
 				}
 				else if ("error".equals(type) || "response.failed".equals(type)) throw providerError();
-			}
 		}
 		if (responseId == null) throw providerError();
 		return new StreamResult(responseId, calls, inputTokens, outputTokens);
@@ -178,6 +204,12 @@ public class GmsResponsesClient implements AiModelClient {
 	private URI responsesUri() {
 		String base = properties.getBaseUrl().toString().replaceAll("/+$", "");
 		return URI.create(base + "/responses");
+	}
+
+	private static Duration remaining(long deadline) {
+		long nanos = deadline - System.nanoTime();
+		if (nanos <= 0) throw new BusinessException(ErrorCode.AI_TIMEOUT);
+		return Duration.ofNanos(nanos);
 	}
 
 	private static String text(JsonNode node, String field) {

@@ -33,6 +33,15 @@ public interface ChatConversationRepository {
 	@Select("""
 		SELECT id, project_id, user_id, title, created_at, updated_at
 		FROM ai_conversation
+		WHERE id = #{id} AND project_id = #{projectId} AND user_id = #{userId}
+		FOR UPDATE
+		""")
+	Optional<ChatConversation> lockOwned(@Param("id") Long id, @Param("projectId") Long projectId,
+		@Param("userId") Long userId);
+
+	@Select("""
+		SELECT id, project_id, user_id, title, created_at, updated_at
+		FROM ai_conversation
 		WHERE project_id = #{projectId} AND user_id = #{userId}
 		ORDER BY updated_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}
 		""")

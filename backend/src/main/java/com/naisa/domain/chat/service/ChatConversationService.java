@@ -1,5 +1,6 @@
 package com.naisa.domain.chat.service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -24,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class ChatConversationService {
 	private static final String DEFAULT_TITLE = "새 대화";
 	private static final int HISTORY_LIMIT = 30;
+	private static final Duration STALE_REQUEST_AFTER = Duration.ofMinutes(2);
 
 	private final ProjectService projectService;
 	private final ChatConversationRepository conversationRepository;
@@ -58,32 +60,63 @@ public class ChatConversationService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<ChatMessage> getRecentHistory(Long projectId, Long conversationId, Long userId) {
+	public List<ChatMessage> getRecentHistory(Long projectId, Long conversationId, Long userId, Long throughMessageId) {
 		ChatConversation conversation = requireOwned(projectId, conversationId, userId);
-		return messageRepository.findRecentCompleted(conversation.getId(), HISTORY_LIMIT);
+		return messageRepository.findRecentThrough(conversation.getId(), throughMessageId, HISTORY_LIMIT);
 	}
 
 	@Transactional
-	public ChatMessage saveUserMessage(Long projectId, Long conversationId, Long userId, String content) {
-		ChatConversation conversation = requireOwned(projectId, conversationId, userId);
+	public RequestStart beginRequest(Long projectId, Long conversationId, Long userId, String requestId,
+		String content) {
+		projectService.getProject(projectId, userId);
+		ChatConversation conversation = conversationRepository.lockOwned(conversationId, projectId, userId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.AI_CONVERSATION_FORBIDDEN));
+		messageRepository.failStaleProcessing(conversationId, now().minus(STALE_REQUEST_AFTER));
+		ChatMessage existing = messageRepository.findByRequest(conversationId, requestId, "USER").orElse(null);
+		if (existing != null) {
+			if (existing.getStatus() == ChatMessageStatus.PROCESSING) {
+				throw new BusinessException(ErrorCode.AI_REQUEST_IN_PROGRESS);
+			}
+			if (existing.getStatus() == ChatMessageStatus.COMPLETED) {
+				ChatMessage answer = messageRepository.findByRequest(conversationId, requestId, "ASSISTANT")
+					.orElseThrow(() -> new BusinessException(ErrorCode.INTERNAL_ERROR));
+				return new RequestStart(existing, answer);
+			}
+			if (messageRepository.countProcessing(conversationId) > 0
+				|| messageRepository.changeStatus(existing.getId(), "FAILED", "PROCESSING") != 1) {
+				throw new BusinessException(ErrorCode.AI_REQUEST_IN_PROGRESS);
+			}
+			return new RequestStart(existing, null);
+		}
+		if (messageRepository.countProcessing(conversationId) > 0) {
+			throw new BusinessException(ErrorCode.AI_REQUEST_IN_PROGRESS);
+		}
 		LocalDateTime now = now();
-		ChatMessage message = new ChatMessage(conversation.getId(), ChatRole.USER, ChatMessageStatus.COMPLETED,
-			content, null, null, now);
+		ChatMessage message = new ChatMessage(conversation.getId(), ChatRole.USER, ChatMessageStatus.PROCESSING,
+			requestId, null, content, null, null, now);
 		messageRepository.insert(message);
 		conversationRepository.touch(conversationId, projectId, userId, title(content), now);
-		return message;
+		return new RequestStart(message, null);
 	}
 
 	@Transactional
-	public ChatMessage saveAssistantMessage(Long projectId, Long conversationId, Long userId, String content,
-		int inputTokens, int outputTokens) {
+	public ChatMessage completeRequest(Long projectId, Long conversationId, Long userId, ChatMessage question,
+		String content, int inputTokens, int outputTokens) {
 		ChatConversation conversation = requireOwned(projectId, conversationId, userId);
 		LocalDateTime now = now();
 		ChatMessage message = new ChatMessage(conversation.getId(), ChatRole.ASSISTANT, ChatMessageStatus.COMPLETED,
-			content, inputTokens, outputTokens, now);
+			question.getRequestId(), question.getId(), content, inputTokens, outputTokens, now);
 		messageRepository.insert(message);
+		if (messageRepository.changeStatus(question.getId(), "PROCESSING", "COMPLETED") != 1) {
+			throw new BusinessException(ErrorCode.AI_REQUEST_IN_PROGRESS);
+		}
 		conversationRepository.touch(conversationId, projectId, userId, DEFAULT_TITLE, now);
 		return message;
+	}
+
+	@Transactional
+	public void failRequest(ChatMessage question) {
+		messageRepository.changeStatus(question.getId(), "PROCESSING", "FAILED");
 	}
 
 	@Transactional(readOnly = true)
@@ -109,4 +142,5 @@ public class ChatConversationService {
 		long totalPages) { }
 	public record MessagePage(List<ChatMessage> content, int page, int size, long totalElements,
 		long totalPages) { }
+	public record RequestStart(ChatMessage question, ChatMessage completedAnswer) { }
 }
