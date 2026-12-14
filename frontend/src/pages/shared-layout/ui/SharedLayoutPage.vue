@@ -6,6 +6,7 @@ import { fetchPublicLayoutShare, type PublicLayoutShare } from '@/entities/layou
 import { ApiClientError } from '@/shared/api'
 import { BrandLogo } from '@/shared/ui'
 import { ReadOnlyLayoutViewer } from '@/widgets/layout-canvas'
+import { MobilePlacementGuide } from '@/widgets/placement-guide'
 
 const { token } = defineProps<{ token: string }>()
 const state = ref<'loading' | 'ready' | 'expired' | 'revoked' | 'invalid' | 'error'>('loading')
@@ -15,6 +16,9 @@ const viewerFailed = ref(false)
 
 const selectedPage = computed(() =>
   layout.value?.pages.find((page) => page.id === selectedPageId.value),
+)
+const selectedGuide = computed(() =>
+  layout.value?.guides.find((guide) => guide.pageId === selectedPageId.value),
 )
 watch(selectedPageId, () => (viewerFailed.value = false))
 
@@ -99,17 +103,20 @@ onBeforeUnmount(() => {
           </label>
         </div>
 
-        <section v-if="selectedPage" class="rounded-card border border-gray200 bg-white p-3 sm:p-5">
-          <h2 class="mb-3 font-semibold">{{ selectedPage.name }}</h2>
-          <ReadOnlyLayoutViewer
-            :key="selectedPage.id"
-            :page="selectedPage"
-            @failed="viewerFailed = true"
-          />
-          <p v-if="!viewerFailed" class="mt-3 text-xs text-gray700-sub">
-            마우스나 손가락으로 회전하고 확대해 볼 수 있어요. 이 화면에서는 배치를 수정할 수 없습니다.
-          </p>
-        </section>
+        <div v-if="selectedPage" class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
+          <section class="min-w-0 rounded-card border border-gray200 bg-white p-3 sm:p-5">
+            <h2 class="mb-3 font-semibold">{{ selectedPage.name }} 3D 배치도</h2>
+            <ReadOnlyLayoutViewer
+              :key="selectedPage.id"
+              :page="selectedPage"
+              @failed="viewerFailed = true"
+            />
+            <p v-if="!viewerFailed" class="mt-3 text-xs text-gray700-sub">
+              마우스나 손가락으로 회전하고 확대해 볼 수 있어요. 이 화면에서는 배치를 수정할 수 없습니다.
+            </p>
+          </section>
+          <MobilePlacementGuide v-if="selectedGuide" :guide="selectedGuide" />
+        </div>
       </template>
     </main>
   </div>
