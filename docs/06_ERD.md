@@ -410,12 +410,13 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 공유 링크 ID |
 | `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, 복합 FK·INDEX 구성 | 대상 프로젝트 |
 | `version_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | 복합 FK → `layout_version(project_id, id)` | 공개할 저장본 |
-| `token_hash` | `BINARY(32)` | NOT NULL | 입력 | UK | 공유 토큰 해시 |
+| `created_by` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id` | 발급한 워크스페이스 소유자 |
+| `token_hash` | `CHAR(64)` ASCII·binary collation | NOT NULL | 입력 | UK | 공유 토큰 원문이 아닌 SHA-256 16진 해시 |
 | `expires_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 만료 시각 |
 | `revoked_at` | `DATETIME(3)` | NULL | `NULL` | INDEX 구성 | 회수 시각 |
 | `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
 
-제약: `FK(project_id, version_id) → layout_version(project_id, id)`, `INDEX(project_id, revoked_at)`.
+제약: `FK(project_id, version_id) → layout_version(project_id, id)`, `FK(created_by) → app_user(id)`, `UK(token_hash)`, `INDEX(project_id, revoked_at)`. 실행 마이그레이션은 `V14__layout_share.sql`이다. 공유 링크가 한 번이라도 가리킨 자동 버전은 링크가 폐기·만료된 뒤에도 무결성과 감사 이력을 위해 자동 버전 30개 정리 대상에서 제외한다.
 
 ### 4.4 업체 견적과 매칭 (확장)
 
