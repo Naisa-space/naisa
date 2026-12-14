@@ -33,6 +33,7 @@ import {
 } from '@/entities/workspace'
 
 import { arrangeRooms, followRooms, type RoomInput, toRoom } from '../lib/rooms'
+import { type PlacementSuggestion, placeSuggestion, readSuggestion } from '../lib/suggestion'
 
 /** 내가 한 작업 하나. 함께 편집할 때 다른 사람의 변경은 남도록 바뀐 부분만 되돌린다. */
 interface Step {
@@ -54,6 +55,7 @@ const SENT_TIMEOUT = 5000
 /**
  * 열려 있는 워크스페이스의 편집 상태. 패널이나 2D·3D를 바꿔도 유지된다.
  * 지난 버전을 보는 동안(preview)에는 그 버전의 페이지가 보이고 아무것도 바뀌지 않는다.
+ * AI 배치 추천을 보는 동안(suggestion)에는 추천대로 옮긴 페이지가 보이고, 적용하기 전에는 아무것도 바뀌지 않는다.
  * 함께 편집하는 워크스페이스(shared)는 이 브라우저 대신 서버에 저장하고 다른 사람의 변경을 받는다.
  */
 export const useLayoutEditorStore = defineStore('layout-editor', () => {
@@ -63,6 +65,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const workspace = shallowRef<Workspace>()
   const pageId = ref('')
   const preview = shallowRef<LoadedVersion>()
+  const suggestion = shallowRef<PlacementSuggestion>()
   /** 페이지를 받아 오는 중인 서버 버전 */
   const opening = ref<string>()
   const selectedId = ref<string>()
@@ -93,7 +96,18 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   /** 버전을 여는 동안 다른 버전을 고르거나 작업을 바꾸면 늦게 온 응답을 버린다. */
   let showing = 0
 
-  const pages = computed(() => (preview.value ?? workspace.value)?.pages ?? [])
+  /** 지금 배치에 추천을 얹은 결과. 보는 동안 다른 사람이 바꾼 가구도 반영된다. */
+  const suggested = computed(() => {
+    const target = suggestion.value
+    const current = workspace.value?.pages.find(({ id }) => id === target?.pageId)
+    return target && current ? { before: current, ...placeSuggestion(current, target) } : undefined
+  })
+  const pages = computed(() => {
+    if (preview.value) return preview.value.pages
+    const current = workspace.value?.pages ?? []
+    const shown = suggested.value
+    return shown ? current.map((item) => (item.id === shown.page.id ? shown.page : item)) : current
+  })
   const page = computed(() => pages.value.find(({ id }) => id === pageId.value) ?? pages.value[0])
   const rooms = computed(() => page.value?.rooms ?? [])
   /** 내가 보는 페이지를 다른 사람에게 알린다. 지난 버전을 보는 동안에는 바꾸지 않는다. */
@@ -109,7 +123,29 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       : new Map<string, never>(),
   )
   const isViewer = computed(() => shared.value?.role === 'VIEWER')
-  const readOnly = computed(() => !!preview.value || isViewer.value || locked.value)
+  const readOnly = computed(
+    () => !!preview.value || !!suggestion.value || isViewer.value || locked.value,
+  )
+  /** 추천을 보기 전과 후에 간섭이 있는 가구 수. 방이 없으면 편집 화면처럼 따지지 않는다. */
+  const suggestionReport = computed(() => {
+    const shown = suggested.value
+    if (!shown || !suggestion.value) return undefined
+    const count = (target: Page) => (target.rooms.length ? findPlacementIssues(target).size : 0)
+    return {
+      summary: suggestion.value.summary,
+      moved: shown.moved.length,
+      missing: shown.missing.length,
+      issuesBefore: count(shown.before),
+      issuesAfter: count(shown.page),
+    }
+  })
+  // 보던 추천의 페이지를 다른 사람이 지우면 추천을 닫는다.
+  watch(
+    () => !!suggestion.value && !suggested.value,
+    (gone) => {
+      if (gone) suggestion.value = undefined
+    },
+  )
   const canUndo = computed(() => !readOnly.value && past.value.some(({ undo }) => undo.length))
   const canRedo = computed(() => !readOnly.value && future.value.some(({ redo }) => redo.length))
 
@@ -120,6 +156,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     locked.value = false
     workspace.value = next
     preview.value = undefined
+    suggestion.value = undefined
     opening.value = undefined
     showing++
     pageId.value = next.pages[0]?.id ?? ''
@@ -445,6 +482,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
    */
   async function showVersion(version?: WorkspaceVersion) {
     const current = ++showing
+    suggestion.value = undefined
     opening.value = undefined
     if (version && !version.pages) {
       opening.value = version.id
@@ -515,6 +553,37 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     change(version.pages)
     dropMissing()
   }
+
+  /**
+   * AI가 돌려준 배치 추천을 미리본다. 지난 버전을 보던 중이면 지금 작업으로 돌아온다.
+   * @returns 읽을 수 없으면 사용자에게 보여 줄 이유
+   */
+  function showSuggestion(value: unknown): string | undefined {
+    if (!workspace.value) return '열려 있는 작업이 없어요.'
+    const read = readSuggestion(value)
+    if (read.error !== undefined) return read.error
+    const target = read.suggestion.pageId
+    if (!workspace.value.pages.some(({ id }) => id === target)) return '추천한 페이지가 없어요.'
+    showing++
+    opening.value = undefined
+    preview.value = undefined
+    suggestion.value = read.suggestion
+    pageId.value = target
+    selectedId.value = undefined
+    dropMissing()
+    return undefined
+  }
+
+  /** 보던 추천을 그대로 저장한다. 한 번의 실행 취소로 되돌린다. */
+  function applySuggestion() {
+    const shown = suggested.value
+    if (!shown || isViewer.value || locked.value) return
+    suggestion.value = undefined
+    checkpoint()
+    replacePage(shown.page.id, { furniture: shown.page.furniture })
+  }
+
+  const cancelSuggestion = () => (suggestion.value = undefined)
 
   function saveRoom(input: RoomInput, id?: string) {
     const previous = rooms.value.find((room) => room.id === id)
@@ -615,6 +684,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     pages,
     page,
     preview,
+    suggestion,
+    suggestionReport,
     opening,
     rooms,
     furniture,
@@ -656,6 +727,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     showVersion,
     saveVersion,
     restoreVersion,
+    showSuggestion,
+    applySuggestion,
+    cancelSuggestion,
     saveRoom,
     removeRoom,
     startWithSample,

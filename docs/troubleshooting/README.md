@@ -18,3 +18,4 @@
 | #40 MIBT Flyway 점검·복구 | [41-mibt-flyway-recovery.md](41-mibt-flyway-recovery.md) |
 | #47 가구 100개 편집 성능 | [47-furniture-performance.md](47-furniture-performance.md) |
 | #55 챗봇에 넘길 공간·배치 데이터 | [55-ai-space-data.md](55-ai-space-data.md) |
+| #61 AI 배치 추천 미리보기 | [61-ai-placement-preview.md](61-ai-placement-preview.md) |
