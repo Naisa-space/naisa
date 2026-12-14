@@ -15,6 +15,18 @@ spring:
     baseline-version: 1
 
 naisa:
+  ai:
+    provider: ${AI_PROVIDER:gms}
+    base-url: ${AI_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+    api-key: ${GMS_KEY:}
+    model: ${AI_MODEL:gpt-6.1-sol}
+    connect-timeout: ${AI_CONNECT_TIMEOUT:5s}
+    response-timeout: ${AI_RESPONSE_TIMEOUT:45s}
+    max-input-chars: ${AI_MAX_INPUT_CHARS:2000}
+    max-input-tokens: ${AI_MAX_INPUT_TOKENS:8000}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1200}
+    max-tool-calls: ${AI_MAX_TOOL_CALLS:4}
+    requests-per-minute: ${AI_REQUESTS_PER_MINUTE:10}
   storage:
     # 업로드한 파일을 두는 서버 디렉터리. 컨테이너에서는 볼륨을 연결한다.
     local-dir: ${FILE_STORAGE_DIR:data/files}
