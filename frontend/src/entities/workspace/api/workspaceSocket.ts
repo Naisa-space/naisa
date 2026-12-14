@@ -19,15 +19,28 @@ export interface EditEvent {
   operations: EditOperation[]
 }
 
+/** renamed: 이름을 바꿔 저장했다. 서버가 저장된 이름을 읽어 모두에게 project로 알린다. */
 export type ClientMessage =
-  ({ type: 'edit' } & EditEvent) | { type: 'look'; pageId: string } | { type: 'ping' }
+  | ({ type: 'edit' } & EditEvent)
+  | { type: 'look'; pageId: string }
+  | { type: 'renamed' }
+  | { type: 'ping' }
 
 export type ServerMessage =
-  | { type: 'init'; connectionId: string; seq: number; role: WorkspaceRole; pages: Page[] }
+  | {
+      type: 'init'
+      connectionId: string
+      seq: number
+      role: WorkspaceRole
+      pages: Page[]
+      /** 워크스페이스 이름. 끊긴 동안 바뀌었어도 다시 연결하면 맞춘다. */
+      name: string
+    }
   | ({ type: 'edit'; seq: number } & EditEvent)
   | { type: 'ack'; eventId: string }
   | { type: 'reject'; eventId: string; message: string }
   | { type: 'participants'; participants: Participant[] }
+  | { type: 'project'; name: string }
   | { type: 'pong' }
 
 export interface SocketHandlers {

@@ -22,6 +22,8 @@ export interface SyncHandlers {
   remote(operations: readonly EditOperation[]): void
   state(state: ConnectionState): void
   role(role: WorkspaceRole): void
+  /** 저장된 워크스페이스 이름. 연결할 때와 누군가 이름을 바꿨을 때 알린다. */
+  name(name: string): void
   participants(participants: Participant[], connectionId: string): void
   /** 서버에 저장되지 않은 편집이 있는지 */
   pending(pending: boolean): void
@@ -74,6 +76,8 @@ export function createSyncSession(
   let confirmed: Page[] = []
   let connectionId = ''
   let lookingAt = ''
+  /** 연결이 끊긴 동안 이름을 바꿨으면 다시 연결한 뒤 알린다. */
+  let renamed = false
   let queue: EditOperation[] = []
   /** 보냈지만 확인받지 못한 편집. 다시 연결하면 같은 ID로 다시 보내 한 번만 반영된다. */
   let sent: EditEvent[] = []
@@ -193,6 +197,7 @@ export function createSyncSession(
         online = true
         failures = 0
         handlers.role(message.role)
+        handlers.name(message.name)
         show()
         if (dropped) {
           handlers.rejected()
@@ -204,6 +209,7 @@ export function createSyncSession(
         sendQueue()
         handlers.state('online')
         if (lookingAt) socket?.send({ type: 'look', pageId: lookingAt })
+        if (renamed) announceRename()
         break
       }
       case 'edit': {
@@ -238,7 +244,15 @@ export function createSyncSession(
       case 'participants':
         handlers.participants(message.participants, connectionId)
         break
+      case 'project':
+        handlers.name(message.name)
+        break
     }
+  }
+
+  function announceRename() {
+    renamed = !online
+    if (online) socket?.send({ type: 'renamed' })
   }
 
   function stop(state: 'login' | 'denied') {
@@ -333,6 +347,8 @@ export function createSyncSession(
       lookingAt = pageId
       if (online) socket?.send({ type: 'look', pageId })
     },
+    /** 이름을 바꿔 저장했다고 알린다. 다른 사람 화면의 이름도 서버에 저장된 이름으로 바뀐다. */
+    renamed: announceRename,
     /** 기다리던 편집을 바로 보낸다. */
     flush: () => sendQueue(true),
     /** 기다리지 않고 지금 다시 연결한다. */

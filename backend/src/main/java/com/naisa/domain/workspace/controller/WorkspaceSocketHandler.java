@@ -84,7 +84,8 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			WorkspaceConnection connection = new WorkspaceConnection(session, visitor, snapshot.role());
 			rooms.computeIfAbsent(visitor.projectId(), id -> new LinkedHashMap<>())
 				.put(connection.id(), connection);
-			connection.send(message(new Init(connection.id(), snapshot.seq(), snapshot.role(), snapshot.pages())));
+			connection.send(message(new Init(connection.id(), snapshot.seq(), snapshot.role(), snapshot.pages(),
+				snapshot.name())));
 			sendParticipants(visitor.projectId());
 		});
 	}
@@ -136,6 +137,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			switch (request.type()) {
 				case edit -> edit(connection, request, room.values());
 				case look -> look(connection, request);
+				case renamed -> renamed(connection, room.values());
 				case ping -> connection.send(message(new Pong()));
 			}
 		});
@@ -171,6 +173,24 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			log.error("워크스페이스 편집을 저장하지 못했습니다. projectId={}", visitor.projectId(), exception);
 			sender.close(CloseStatus.SERVER_ERROR);
 		}
+	}
+
+	/**
+	 * 이름은 프로젝트 수정 API로 바꾸고, 바꾼 화면이 성공한 뒤 이것을 보낸다. 다른 사람 화면에 바로 반영하려고
+	 * 저장된 이름을 읽어 모두에게 알린다. 화면이 보낸 이름은 받지 않아 저장되지 않은 이름이 퍼지지 않는다.
+	 */
+	private void renamed(WorkspaceConnection sender, Collection<WorkspaceConnection> everyone) {
+		Visitor visitor = sender.visitor();
+		String name;
+		try {
+			name = documentService.findName(visitor.projectId(), visitor.userId());
+		}
+		catch (BusinessException exception) {
+			sender.close(ACCESS_LOST);
+			return;
+		}
+		TextMessage project = message(new Project(name));
+		everyone.forEach(connection -> connection.send(project));
 	}
 
 	private void look(WorkspaceConnection connection, Request request) {
@@ -262,7 +282,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	}
 
 	enum RequestType {
-		edit, look, ping
+		edit, look, ping, renamed
 	}
 
 	record Request(RequestType type, UUID eventId, List<EditOperation> operations, String pageId) {
@@ -274,10 +294,18 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		}
 	}
 
-	record Init(String type, String connectionId, long seq, ProjectRole role, Object pages) {
+	record Init(String type, String connectionId, long seq, ProjectRole role, Object pages, String name) {
 
-		Init(String connectionId, long seq, ProjectRole role, Object pages) {
-			this("init", connectionId, seq, role, pages);
+		Init(String connectionId, long seq, ProjectRole role, Object pages, String name) {
+			this("init", connectionId, seq, role, pages, name);
+		}
+	}
+
+	/** 워크스페이스(프로젝트) 정보가 바뀌었다. 지금은 이름만 알린다. */
+	record Project(String type, String name) {
+
+		Project(String name) {
+			this("project", name);
 		}
 	}
 

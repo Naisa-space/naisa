@@ -47,6 +47,11 @@ vi.mock('@/entities/workspace/api/workspaceSocket', () => ({
   },
 }))
 
+vi.mock('@/entities/workspace/api/sharedWorkspaceApi', async (original) => ({
+  ...(await original<typeof import('@/entities/workspace/api/sharedWorkspaceApi')>()),
+  renameSharedWorkspace: async (target: SharedWorkspace, name: string) => ({ ...target, name }),
+}))
+
 const livingRoom: RoomInput = {
   name: '거실',
   width: 4000,
@@ -315,7 +320,14 @@ describe('함께 편집', () => {
   async function join(role: SharedWorkspace['role'] = 'EDITOR') {
     const editor = useLayoutEditorStore()
     const opened = editor.openShared({ ...project, role })
-    socket.handlers!.message({ type: 'init', connectionId: 'me', seq: 0, role, pages: [home] })
+    socket.handlers!.message({
+      type: 'init',
+      connectionId: 'me',
+      seq: 0,
+      role,
+      pages: [home],
+      name: project.name,
+    })
     await opened
     return editor
   }
@@ -417,6 +429,7 @@ describe('함께 편집', () => {
     editor.addPage()
     socket.handlers!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'me',
       seq: 0,
       role: 'OWNER',
@@ -508,6 +521,24 @@ describe('함께 편집', () => {
     expect(saved).toEqual([])
   })
 
+  it('이름을 바꿔 저장하면 함께 보는 사람에게 알린다', async () => {
+    const editor = await join('OWNER')
+
+    await editor.rename('망원동 집')
+
+    expect(editor.workspace!.name).toBe('망원동 집')
+    expect(socket.sent).toContainEqual({ type: 'renamed' })
+  })
+
+  it('다른 사람이 이름을 바꾸면 내 화면의 이름도 바뀐다', async () => {
+    const editor = await join()
+
+    socket.handlers!.message({ type: 'project', name: '망원동 집' })
+
+    expect(editor.workspace!.name).toBe('망원동 집')
+    expect(editor.shared!.name).toBe('망원동 집')
+  })
+
   it('보기 권한이면 아무것도 바꿀 수 없다', async () => {
     const editor = await join('VIEWER')
     editor.setWallpaper('sand')
@@ -540,6 +571,7 @@ describe('함께 편집', () => {
     const opened = editor.openShared(project, [home], uploaded)
     socket.handlers!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'me',
       seq: 0,
       role: 'OWNER',
@@ -557,6 +589,7 @@ describe('함께 편집', () => {
     const opened = editor.openShared(project, [home], uploaded)
     socket.handlers!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'me',
       seq: 0,
       role: 'OWNER',
@@ -606,6 +639,7 @@ describe('함께 편집', () => {
     const opened = editor.openShared(project, [createPage('페이지 1')], uploaded)
     socket.handlers!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'me',
       seq: 3,
       role: 'OWNER',
@@ -625,6 +659,7 @@ describe('함께 편집', () => {
     const empty = createPage('페이지 1')
     socket.handlers!.message({
       type: 'init',
+      name: '성수동 집',
       connectionId: 'me',
       seq: 0,
       role: 'OWNER',

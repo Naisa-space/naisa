@@ -197,6 +197,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         role(role) {
           if (shared.value) shared.value = { ...shared.value, role }
         },
+        name(name) {
+          if (shared.value && shared.value.name !== name) shared.value = { ...shared.value, name }
+          if (workspace.value && workspace.value.name !== name)
+            workspace.value = { ...workspace.value, name }
+        },
         participants(everyone, connectionId) {
           others.value = everyone.filter((item) => item.connectionId !== connectionId)
         },
@@ -397,6 +402,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (shared.value?.id !== id || !workspace.value) return
     shared.value = { ...shared.value, name: renamed.name }
     workspace.value = { ...workspace.value, name: renamed.name }
+    session?.renamed()
   }
   const select = (id?: string) => (selectedId.value = id)
 

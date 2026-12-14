@@ -241,6 +241,36 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
+	void tellsEveryoneTheSavedNameAfterRename() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
+		Client renamer = connect(owner);
+		Client watcher = connect(member);
+		assertThat(watcher.init.get("name").stringValue()).isEqualTo("성수동 집");
+
+		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
+		// 화면이 보낸 이름은 받지 않는다. 저장된 이름만 알린다.
+		renamer.send("{\"type\":\"renamed\",\"name\":\"저장 안 된 이름\"}");
+
+		for (Client client : List.of(renamer, watcher)) {
+			assertThat(client.next("project").get("name").stringValue()).isEqualTo("망원동 집");
+		}
+		assertThat(connect(member).init.get("name").stringValue()).isEqualTo("망원동 집");
+	}
+
+	@Test
+	void disconnectsRenameNoticeFromSomeoneWhoLostAccess() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.EDITOR);
+		Client stranger = connect(member);
+		Client owners = connect(owner);
+		projectMemberRepository.deleteAll();
+
+		stranger.send("{\"type\":\"renamed\"}");
+
+		assertThat(stranger.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(owners.messages.stream().noneMatch(message -> message.contains("\"project\""))).isTrue();
+	}
+
+	@Test
 	void viewerCannotEdit() throws Exception {
 		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
 		Client viewer = connect(member);
