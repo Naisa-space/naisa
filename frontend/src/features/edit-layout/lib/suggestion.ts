@@ -74,18 +74,17 @@ export function readSuggestion(value: unknown): ReadResult {
   return { suggestion: { pageId, summary, moves: read } }
 }
 
-/** 추천대로 옮긴 페이지. 페이지에 없는 가구는 missing으로 알린다. */
+/** 추천대로 옮긴 페이지. moved는 실제로 위치나 회전이 바뀐 가구, missing은 페이지에 없는 가구다. */
 export function placeSuggestion(page: Page, suggestion: PlacementSuggestion) {
   const moves = new Map(suggestion.moves.map((move) => [move.furnitureId, move]))
   const moved: string[] = []
   const furniture = page.furniture.map((item) => {
     const move = moves.get(item.id)
     if (!move) return item
-    moved.push(item.id)
     const { x, z, rotation } = move
-    return item.x === x && item.z === z && item.rotation === rotation
-      ? item
-      : { ...item, x, z, rotation }
+    if (item.x === x && item.z === z && item.rotation === rotation) return item
+    moved.push(item.id)
+    return { ...item, x, z, rotation }
   })
   const present = new Set(page.furniture.map(({ id }) => id))
   const missing = suggestion.moves

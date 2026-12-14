@@ -96,6 +96,6 @@ describe('AI 배치 추천 읽기', () => {
       moves: [{ furnitureId: sofa.id, x: sofa.x, z: sofa.z, rotation: sofa.rotation }],
     })
     expect(page.furniture[0]).toBe(sofa)
-    expect(moved).toEqual([sofa.id])
+    expect(moved).toEqual([])
   })
 })

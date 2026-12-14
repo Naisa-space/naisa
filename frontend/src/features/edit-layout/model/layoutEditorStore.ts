@@ -437,7 +437,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   }
   const select = (id?: string) => (selectedId.value = id)
 
+  /** 추천을 보다가 다른 페이지로 가면 추천을 닫는다. 보이지 않는 페이지에 적용하지 않기 위해서다. */
   function openPage(id: string) {
+    if (suggestion.value && suggestion.value.pageId !== id) suggestion.value = undefined
     pageId.value = id
     dropMissing()
   }
@@ -482,7 +484,6 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
    */
   async function showVersion(version?: WorkspaceVersion) {
     const current = ++showing
-    suggestion.value = undefined
     opening.value = undefined
     if (version && !version.pages) {
       opening.value = version.id
@@ -494,6 +495,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         if (current === showing) opening.value = undefined
       }
     } else preview.value = version as LoadedVersion | undefined
+    // 버전을 받은 뒤에 닫아야 받지 못했을 때 보던 추천이 남는다.
+    suggestion.value = undefined
     dropMissing()
   }
 
@@ -579,6 +582,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const shown = suggested.value
     if (!shown || isViewer.value || locked.value) return
     suggestion.value = undefined
+    // 바뀌는 가구가 없으면 실행 취소 지점을 만들지 않는다. 만들면 다시 실행 기록이 지워진다.
+    if (!shown.moved.length) return
     checkpoint()
     replacePage(shown.page.id, { furniture: shown.page.furniture })
   }

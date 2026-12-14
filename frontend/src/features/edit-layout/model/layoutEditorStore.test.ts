@@ -32,7 +32,9 @@ vi.mock('@/entities/workspace/api/versionRepository', () => ({
 const server = vi.hoisted(() => ({ names: [] as string[] }))
 vi.mock('@/entities/workspace/api/versionApi', () => ({
   fetchServerVersions: async () => [],
-  fetchServerVersion: async () => undefined,
+  fetchServerVersion: async (_: string, id: string) => {
+    if (id === 'missing') throw new Error('버전을 받지 못했습니다.')
+  },
   saveServerVersion: async (workspaceId: string, name = '') => {
     server.names.push(name)
     return { id: String(server.names.length), workspaceId, name, createdAt: '', pageCount: 1 }
@@ -773,6 +775,48 @@ describe('AI 배치 추천 미리보기', () => {
       '추천한 페이지가 없어요.',
     )
     expect(editor.suggestion).toBeUndefined()
+  })
+
+  it('옮길 가구가 없는 추천을 적용하면 닫기만 하고 다시 실행 기록을 남긴다', () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    editor.applySuggestion()
+    editor.undo()
+    expect(editor.canRedo).toBe(true)
+
+    editor.showSuggestion({
+      pageId: 'page-1',
+      moves: [{ furnitureId: 'sofa', x: 2000, z: 2500, rotation: 0 }],
+    })
+    expect(editor.suggestionReport?.moved).toBe(0)
+    editor.applySuggestion()
+    expect(editor.suggestion).toBeUndefined()
+    expect(editor.canRedo).toBe(true)
+  })
+
+  it('추천을 보다가 다른 페이지로 가면 추천을 닫는다', () => {
+    const editor = openExample()
+    editor.addPage()
+    const other = editor.page!.id
+    editor.showSuggestion(clearDoor)
+    editor.openPage('page-1')
+    expect(editor.suggestion).toBeDefined()
+    editor.openPage(other)
+    expect(editor.suggestion).toBeUndefined()
+  })
+
+  it('서버 버전을 받지 못하면 보던 추천을 그대로 둔다', async () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    await expect(
+      editor.showVersion({
+        id: 'missing',
+        workspaceId: 'home',
+        createdAt: '',
+        pageCount: 1,
+      } as WorkspaceVersion),
+    ).rejects.toThrow()
+    expect(editor.suggestion).toBeDefined()
   })
 
   it('지난 버전을 보면 추천을 닫는다', () => {
