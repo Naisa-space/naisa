@@ -402,7 +402,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (shared.value?.id !== id || !workspace.value) return
     shared.value = { ...shared.value, name: renamed.name }
     workspace.value = { ...workspace.value, name: renamed.name }
-    session?.renamed()
+    session?.renamed(renamed.name)
   }
   const select = (id?: string) => (selectedId.value = id)
 

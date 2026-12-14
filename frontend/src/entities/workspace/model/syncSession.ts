@@ -76,8 +76,11 @@ export function createSyncSession(
   let confirmed: Page[] = []
   let connectionId = ''
   let lookingAt = ''
-  /** 연결이 끊긴 동안 이름을 바꿨으면 다시 연결한 뒤 알린다. */
-  let renamed = false
+  /**
+   * 바꿔 저장한 이름. 서버가 이 이름을 모두에게 알렸다는 project를 받을 때까지 남겨,
+   * 끊긴 동안 바꿨거나 보낸 알림이 끊기며 사라졌으면 다시 연결한 뒤 다시 알린다.
+   */
+  let renamedTo: string | undefined
   let queue: EditOperation[] = []
   /** 보냈지만 확인받지 못한 편집. 다시 연결하면 같은 ID로 다시 보내 한 번만 반영된다. */
   let sent: EditEvent[] = []
@@ -209,7 +212,7 @@ export function createSyncSession(
         sendQueue()
         handlers.state('online')
         if (lookingAt) socket?.send({ type: 'look', pageId: lookingAt })
-        if (renamed) announceRename()
+        if (renamedTo !== undefined) socket?.send({ type: 'renamed' })
         break
       }
       case 'edit': {
@@ -245,13 +248,15 @@ export function createSyncSession(
         handlers.participants(message.participants, connectionId)
         break
       case 'project':
+        if (message.name === renamedTo) renamedTo = undefined
         handlers.name(message.name)
         break
     }
   }
 
-  function announceRename() {
-    renamed = !online
+  /** 서버는 저장된 이름을 읽어 알리므로 여러 번 보내도 이름이 바뀌지 않는다. */
+  function announceRename(name: string) {
+    renamedTo = name
     if (online) socket?.send({ type: 'renamed' })
   }
 

@@ -47,8 +47,8 @@ vi.mock('@/entities/workspace/api/workspaceSocket', () => ({
   },
 }))
 
-vi.mock('@/entities/workspace/api/sharedWorkspaceApi', async (original) => ({
-  ...(await original<typeof import('@/entities/workspace/api/sharedWorkspaceApi')>()),
+vi.mock('@/entities/workspace', async (original) => ({
+  ...(await original<typeof import('@/entities/workspace')>()),
   renameSharedWorkspace: async (target: SharedWorkspace, name: string) => ({ ...target, name }),
 }))
 

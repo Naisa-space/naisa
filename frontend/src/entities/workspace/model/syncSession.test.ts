@@ -110,7 +110,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('공동 편집', () => {
-  it('이름은 연결할 때와 바뀌었다는 알림을 받을 때 맞추고, 끊긴 동안 바꾼 이름은 다시 연결한 뒤 알린다', async () => {
+  it('이름은 연결할 때와 알림을 받을 때 맞추고, 바꾼 이름은 서버가 알릴 때까지 다시 연결할 때마다 알린다', async () => {
     const socketHandlers: Parameters<OpenSocket>[1][] = []
     const sent: ClientMessage[] = []
     const names: string[] = []
@@ -146,16 +146,29 @@ describe('공동 편집', () => {
     socketHandlers[0]!.message({ type: 'project', name: '망원동 집' })
     expect(names).toEqual(['성수동 집', '망원동 집'])
 
+    const notices = () => sent.filter(({ type }) => type === 'renamed').length
+
+    // 끊긴 동안 바꾼 이름은 다시 연결한 뒤 알린다.
     socketHandlers[0]!.closed(1006)
-    session.renamed()
-    expect(sent.filter(({ type }) => type === 'renamed')).toHaveLength(0)
+    session.renamed('합정동 집')
+    expect(notices()).toBe(0)
     await vi.advanceTimersByTimeAsync(20_000)
     init(1, '합정동 집')
-
     expect(names.at(-1)).toBe('합정동 집')
-    expect(sent.filter(({ type }) => type === 'renamed')).toHaveLength(1)
-    session.renamed()
-    expect(sent.filter(({ type }) => type === 'renamed')).toHaveLength(2)
+    expect(notices()).toBe(1)
+
+    // 보낸 알림이 끊기며 사라졌으면 서버의 project를 받지 못했으니 다시 알린다.
+    socketHandlers[1]!.closed(1006)
+    await vi.advanceTimersByTimeAsync(20_000)
+    init(2, '합정동 집')
+    expect(notices()).toBe(2)
+
+    // 서버가 그 이름을 알리면 더는 다시 보내지 않는다.
+    socketHandlers[2]!.message({ type: 'project', name: '합정동 집' })
+    socketHandlers[2]!.closed(1006)
+    await vi.advanceTimersByTimeAsync(20_000)
+    init(3, '합정동 집')
+    expect(notices()).toBe(2)
     session.close()
   })
 
