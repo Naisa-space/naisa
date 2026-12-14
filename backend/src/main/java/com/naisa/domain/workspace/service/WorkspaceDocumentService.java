@@ -52,7 +52,7 @@ public class WorkspaceDocumentService {
 			return load(projectId);
 		});
 		return new Snapshot(document.seq(), WorkspaceDocument.parse(document.pages()).pages(), project.role(),
-			project.name(), project.updatedAt());
+			project.name());
 	}
 
 	/** 화면이 보낸 이름은 믿지 않고 저장된 이름과 역할을 읽는다. 열 권한이 없으면 예외가 난다. */
@@ -101,8 +101,7 @@ public class WorkspaceDocumentService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
 	}
 
-	/** @param projectUpdatedAt 이름을 읽은 프로젝트 정보의 저장 시각 */
-	public record Snapshot(long seq, JsonNode pages, ProjectRole role, String name, LocalDateTime projectUpdatedAt) {
+	public record Snapshot(long seq, JsonNode pages, ProjectRole role, String name) {
 	}
 
 	public record EditResult(long seq, boolean applied) {

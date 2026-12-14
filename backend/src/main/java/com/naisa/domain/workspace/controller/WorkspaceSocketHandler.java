@@ -2,7 +2,6 @@ package com.naisa.domain.workspace.controller;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,8 +61,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 
 	/** 프로젝트별 연결. 저장과 전달 순서가 같도록 프로젝트의 잠금 안에서만 바꾸고 읽는다. */
 	private final Map<Long, Map<String, WorkspaceConnection>> rooms = new ConcurrentHashMap<>();
-	/** 방마다 마지막으로 알린 프로젝트 정보의 저장 시각. 늦게 도착한 이전 이름 알림을 버린다. 방 잠금 안에서만 쓴다. */
-	private final Map<Long, LocalDateTime> namedAt = new ConcurrentHashMap<>();
+	/** 방마다 마지막으로 보낸 이름(init 포함). 바뀌지 않은 이름은 다시 보내지 않는다. 방 잠금 안에서만 쓴다. */
+	private final Map<Long, String> names = new ConcurrentHashMap<>();
+	/** 이름 조회부터 전송까지를 프로젝트별로 한 줄로 세운다. 방 잠금과 따로 둬 편집이 조회를 기다리지 않는다. */
+	private final List<Lock> renameLocks = Stream.generate(() -> (Lock) new ReentrantLock()).limit(64).toList();
 	private final List<Lock> locks = Stream.generate(() -> (Lock) new ReentrantLock()).limit(64).toList();
 
 	@Override
@@ -95,7 +96,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 				closeQuietly(session, ACCESS_LOST);
 				return;
 			}
-			namedAt.merge(visitor.projectId(), snapshot.projectUpdatedAt(), WorkspaceSocketHandler::later);
+			names.put(visitor.projectId(), snapshot.name());
 			WorkspaceConnection connection = new WorkspaceConnection(session, visitor, snapshot.role());
 			rooms.computeIfAbsent(visitor.projectId(), id -> new LinkedHashMap<>())
 				.put(connection.id(), connection);
@@ -117,7 +118,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			connection.stop();
 			if (room.isEmpty()) {
 				rooms.remove(projectId);
-				namedAt.remove(projectId);
+				names.remove(projectId);
 			}
 			else {
 				sendParticipants(projectId);
@@ -205,35 +206,42 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	 * 다른 프로젝트의 편집이 이 조회를 기다리지 않게 한다.
 	 */
 	private void renamed(WebSocketSession session, Visitor visitor) {
-		ProjectDetails project;
+		Long projectId = visitor.projectId();
+		// 저장은 알림보다 먼저 끝나므로, 알림을 차례로 처리하면 마지막 알림이 마지막으로 저장된 이름을 읽는다.
+		Lock order = renameLocks.get(Math.floorMod(projectId.hashCode(), renameLocks.size()));
+		order.lock();
 		try {
-			project = documentService.findProject(visitor.projectId(), visitor.userId());
-		}
-		catch (BusinessException exception) {
-			closeQuietly(session, ACCESS_LOST);
-			return;
-		}
-		if (project.role() != ProjectRole.OWNER) {
-			return;
-		}
-		TextMessage notice = message(new Project(project.name()));
-		inRoom(visitor.projectId(), () -> {
-			Map<String, WorkspaceConnection> room = rooms.get(visitor.projectId());
-			if (room == null || !room.containsKey(session.getId())) {
-				return;
+			ProjectDetails project;
+			try {
+				project = documentService.findProject(projectId, visitor.userId());
 			}
-			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+			catch (BusinessException exception) {
 				closeQuietly(session, ACCESS_LOST);
 				return;
 			}
-			// 두 탭에서 연이어 바꾸면 먼저 읽은 이름이 나중에 잠금을 얻을 수 있다. 이미 알린 것보다 오래된 이름은 버린다.
-			LocalDateTime known = namedAt.get(visitor.projectId());
-			if (known != null && project.updatedAt().isBefore(known)) {
+			if (project.role() != ProjectRole.OWNER) {
 				return;
 			}
-			namedAt.put(visitor.projectId(), project.updatedAt());
-			room.values().forEach(connection -> connection.send(notice));
-		});
+			inRoom(projectId, () -> {
+				Map<String, WorkspaceConnection> room = rooms.get(projectId);
+				if (room == null || !room.containsKey(session.getId())) {
+					return;
+				}
+				if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+					closeQuietly(session, ACCESS_LOST);
+					return;
+				}
+				if (project.name().equals(names.get(projectId))) {
+					return;
+				}
+				names.put(projectId, project.name());
+				TextMessage notice = message(new Project(project.name()));
+				room.values().forEach(connection -> connection.send(notice));
+			});
+		}
+		finally {
+			order.unlock();
+		}
 	}
 
 	private void look(WorkspaceConnection connection, Request request) {
@@ -301,10 +309,6 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		finally {
 			lock.unlock();
 		}
-	}
-
-	private static LocalDateTime later(LocalDateTime a, LocalDateTime b) {
-		return a.isAfter(b) ? a : b;
 	}
 
 	Lock roomLock(Long projectId) {

@@ -258,18 +258,24 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	@Test
-	void dropsANoticeThatReadAnOlderNameThanOneAlreadySent() throws Exception {
+	void doesNotResendANameThatHasNotChanged() throws Exception {
+		projectMemberRepository.insert(projectId, member.getId(), ProjectRole.VIEWER);
 		Client renamer = connect(owner);
-		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
-		renamer.send("{\"type\":\"renamed\"}");
-		assertThat(renamer.next("project").get("name").stringValue()).isEqualTo("망원동 집");
+		Client watcher = connect(member);
 
-		// 다른 탭의 알림이 먼저 저장된 이름을 읽은 채 늦게 도착한 상황을 저장 시각으로 만든다.
-		jdbcTemplate.update("UPDATE move_project SET name = ?, updated_at = ? WHERE id = ?",
-			"성수동 집", LocalDateTime.of(2000, 1, 1, 0, 0), projectId);
+		// 저장하지 않고 알리기만 하면 보낼 것이 없다.
+		renamer.send("{\"type\":\"renamed\"}");
 		renamer.send("{\"type\":\"renamed\"}");
 
 		assertThat(renamer.untilPong()).noneMatch(message -> message.contains("\"project\""));
+		assertThat(watcher.untilPong()).noneMatch(message -> message.contains("\"project\""));
+
+		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
+		renamer.send("{\"type\":\"renamed\"}");
+		renamer.send("{\"type\":\"renamed\"}");
+		// 보낸 사람의 pong까지 받아야 두 알림이 모두 처리된 뒤다.
+		assertThat(renamer.untilPong()).filteredOn(message -> message.contains("\"project\"")).hasSize(1);
+		assertThat(watcher.untilPong()).filteredOn(message -> message.contains("\"project\"")).hasSize(1);
 	}
 
 	@Test
