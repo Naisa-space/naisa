@@ -41,6 +41,8 @@ public enum ErrorCode {
 	MEMBER_OWNER_FIXED(HttpStatus.CONFLICT, "MEMBER_409", "소유자의 역할은 바꾸거나 내보낼 수 없습니다."),
 	VERSION_NOT_FOUND(HttpStatus.NOT_FOUND, "VERSION_404", "버전을 찾을 수 없습니다. 오래된 자동 버전은 지워집니다."),
 	VERSION_LIMIT(HttpStatus.CONFLICT, "VERSION_409", "이름 붙인 버전을 더 저장할 수 없습니다."),
+	SHARE_INVALID_EXPIRY(HttpStatus.BAD_REQUEST, "SHARE_400", "공유 링크 유효기간이 올바르지 않습니다."),
+	SHARE_ALREADY_ACTIVE(HttpStatus.CONFLICT, "SHARE_409", "이미 사용 중인 공유 링크가 있습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 
