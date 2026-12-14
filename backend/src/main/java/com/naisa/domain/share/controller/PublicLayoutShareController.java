@@ -41,7 +41,7 @@ public class PublicLayoutShareController {
 	}
 
 	public record PublicLayoutResponse(PublicVersion version, LocalDateTime expiresAt,
-		CoordinateSystem coordinateSystem, List<PublicPage> pages) {
+		CoordinateSystem coordinateSystem, List<PublicPage> pages, List<PageGuide> guides) {
 
 		static PublicLayoutResponse from(PublicLayout layout) {
 			List<PublicPage> pages = new ArrayList<>();
@@ -50,7 +50,8 @@ public class PublicLayoutShareController {
 			}
 			return new PublicLayoutResponse(
 				new PublicVersion(layout.version().id(), layout.version().versionNo(), layout.version().createdAt()),
-				layout.expiresAt(), new CoordinateSystem("TOP_LEFT", "RIGHT", "DOWN", "MM", "CLOCKWISE"), pages);
+				layout.expiresAt(), new CoordinateSystem("TOP_LEFT", "RIGHT", "DOWN", "MM", "CLOCKWISE"), pages,
+				pages.stream().map(PageGuide::from).toList());
 		}
 	}
 
@@ -106,6 +107,55 @@ public class PublicLayoutShareController {
 				text(item, "name"), text(item, "status"), decimal(item, "width"), decimal(item, "depth"),
 				decimal(item, "height"), decimal(item, "x"), decimal(item, "z"), item.get("rotation").intValue());
 		}
+	}
+
+	public record PageGuide(String pageId, String pageName, List<RoomGuide> rooms) {
+
+		static PageGuide from(PublicPage page) {
+			List<RoomGuide> guides = page.rooms().stream()
+				.map(room -> RoomGuide.from(room, page.furniture().stream().filter(item -> contains(room, item)).toList()))
+				.collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+			List<PublicFurniture> unassigned = page.furniture().stream()
+				.filter(item -> page.rooms().stream().noneMatch(room -> contains(room, item)))
+				.toList();
+			if (!unassigned.isEmpty()) {
+				guides.add(RoomGuide.from(null, unassigned));
+			}
+			return new PageGuide(page.id(), page.name(), guides);
+		}
+	}
+
+	public record RoomGuide(String roomId, String roomName, List<FurnitureGuide> furniture) {
+
+		static RoomGuide from(PublicRoom room, List<PublicFurniture> items) {
+			return new RoomGuide(room == null ? null : room.id(), room == null ? "방 미지정" : room.name(),
+				items.stream().map(item -> FurnitureGuide.from(room, item)).toList());
+		}
+	}
+
+	public record FurnitureGuide(String id, int number, String name, double x, double z,
+		Double offsetFromLeft, Double offsetFromTop, int rotationDegrees, String facing) {
+
+		static FurnitureGuide from(PublicRoom room, PublicFurniture item) {
+			return new FurnitureGuide(item.id(), item.number(), item.name(), item.x(), item.z(),
+				room == null ? null : item.x() - room.x(), room == null ? null : item.z() - room.z(),
+				item.rotation(), facingLabel(item.rotation()));
+		}
+	}
+
+	private static boolean contains(PublicRoom room, PublicFurniture item) {
+		return item.x() >= room.x() && item.x() <= room.x() + room.width()
+			&& item.z() >= room.z() && item.z() <= room.z() + room.depth();
+	}
+
+	private static String facingLabel(int rotation) {
+		return switch (rotation) {
+			case 0 -> "아래쪽(+Z)";
+			case 90 -> "왼쪽(-X)";
+			case 180 -> "위쪽(-Z)";
+			case 270 -> "오른쪽(+X)";
+			default -> "없음";
+		};
 	}
 
 	private static String text(JsonNode node, String field) {
