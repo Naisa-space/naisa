@@ -23,6 +23,7 @@ import com.naisa.domain.user.domain.OAuthIdentity;
 import com.naisa.domain.user.domain.OAuthProvider;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.user.repository.OAuthIdentityRepository;
+import com.naisa.domain.user.repository.RefreshTokenRepository;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -37,8 +38,12 @@ class SocialLoginServiceTest {
 	@Autowired
 	private OAuthIdentityRepository oAuthIdentityRepository;
 
+	@Autowired
+	private RefreshTokenRepository refreshTokenRepository;
+
 	@BeforeEach
 	void cleanUp() {
+		refreshTokenRepository.deleteAll();
 		oAuthIdentityRepository.deleteAll();
 		appUserRepository.deleteAll();
 	}

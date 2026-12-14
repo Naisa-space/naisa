@@ -13,7 +13,7 @@ const failed = ref(false)
 
 async function confirmLogin(): Promise<void> {
   failed.value = false
-  const status = await auth.checkAuth(true)
+  const status = await auth.completeLogin()
   if (status === 'authenticated') {
     const next = consumeLoginReturnPath()
     await router.replace(auth.user?.signupCompleted

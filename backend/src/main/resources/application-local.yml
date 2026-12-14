@@ -24,3 +24,5 @@ spring:
 
 naisa:
   frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  auth:
+    allow-ephemeral-secret: ${JWT_ALLOW_EPHEMERAL_SECRET:true}

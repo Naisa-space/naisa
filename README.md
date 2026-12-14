@@ -95,8 +95,20 @@ macOS/Linux에서는 `./gradlew`를 사용합니다.
 ## Docker 통합 실행
 
 저장소 루트의 `compose.yaml`은 Frontend, Backend, MySQL을 함께 빌드하고 실행합니다. 기본 포트는 각각 `5173`, `8080`, `3306`입니다.
+Backend는 재시작 후에도 기존 Refresh Token을 검증할 수 있도록 UTF-8 기준 32바이트 이상의 영속
+`JWT_SECRET`을 요구합니다. 최초 실행 전에 `.env.example`을 복사하고 안전한 난수 값을 `.env`에 한 번
+저장하세요. 아래 명령은 값을 화면에 출력하지 않습니다. 운영 환경에서는 Compose 파일이나 저장소가
+아닌 배포 환경의 Secret 관리 기능에 같은 값을 보관합니다.
 
 ```powershell
+Copy-Item .env.example .env -ErrorAction Stop
+$jwtBytes = New-Object byte[] 48
+$jwtRandom = [Security.Cryptography.RandomNumberGenerator]::Create()
+$jwtRandom.GetBytes($jwtBytes)
+$jwtRandom.Dispose()
+$jwtSecret = [Convert]::ToBase64String($jwtBytes)
+(Get-Content .env) -replace '^JWT_SECRET=.*$', "JWT_SECRET=$jwtSecret" | Set-Content .env
+
 docker compose up --build --detach --wait
 Invoke-WebRequest -UseBasicParsing http://localhost:5173/
 Invoke-WebRequest -UseBasicParsing http://localhost:8080/v3/api-docs
@@ -104,7 +116,7 @@ Invoke-WebRequest -UseBasicParsing http://localhost:8080/swagger-ui.html
 docker compose down
 ```
 
-필요하면 루트 `.env.example`을 `.env`로 복사해 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` 기본값을 바꿀 수 있습니다. `.env`는 커밋하지 않습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
+필요하면 `.env`에서 `FRONTEND_PORT`, `BACKEND_PORT`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` 기본값을 바꿀 수 있습니다. `.env`와 실제 `JWT_SECRET`은 커밋하지 않습니다. 개발 DB 데이터는 `mysql-data` 볼륨에 유지됩니다.
 
 ## 공통 검증
 

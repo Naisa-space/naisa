@@ -73,7 +73,7 @@
 | 프로젝트 수정 | `PUT /api/projects/{projectId}` | OWNER | `200`, 수정된 프로젝트 |
 | 프로젝트 삭제 | `DELETE /api/projects/{projectId}` | OWNER | `200`, `data` 없음 |
 
-모든 API는 Spring Security 세션을 사용한다. 상태 변경 요청은 `X-XSRF-TOKEN` 헤더가 필요하다. 요청 본문으로 `ownerId`, `creatorId`, `workspaceId`를 받지 않는다.
+모든 보호 API는 Bearer Access Token을 사용한다. 상태 변경 요청은 `X-XSRF-TOKEN` 헤더가 필요하다. 요청 본문으로 `ownerId`, `creatorId`, `workspaceId`를 받지 않는다.
 
 ### 생성·수정 요청
 
@@ -115,7 +115,7 @@
 | HTTP | 코드 | 조건 |
 | --- | --- | --- |
 | `400` | `COMMON_400` | 유효하지 않은 이름·날짜·UUID·페이징 값 |
-| `401` | `COMMON_401` | 비로그인·만료 세션 |
+| `401` | `COMMON_401` | 비로그인·만료 또는 유효하지 않은 Access Token |
 | `403` | `USER_403` | 가입 미완료 회원 |
 | `403` | `PROJECT_403` | 비참여자 조회 또는 OWNER가 아닌 수정·삭제 |
 | `404` | `PROJECT_404` | 없거나 삭제된 프로젝트 |
@@ -309,7 +309,8 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | 항목 | 내용 |
 | --- | --- |
 | 경로 | `GET /api/workspaces/{projectId}/socket` (WebSocket 업그레이드) |
-| 인증 | `NAISA_SESSION` 쿠키. 가입을 마친 회원만 연결한다 |
+| 인증 | `Sec-WebSocket-Protocol: naisa, naisa.jwt.{Access Token}`. 가입을 마친 회원만 연결한다 |
+| JWT 만료 | 업그레이드 필터에서 검증하고 만료·역할 변경 시 `4403`으로 닫는다. 만료 후 메시지는 저장하지 않는다 |
 | 권한 | OWNER·EDITOR는 편집, VIEWER는 받기만 한다 |
 | Origin | `naisa.frontend-base-url`과 같아야 한다 |
 | 연결 거절 | `401` 비로그인, `403` 가입 미완료·비참여자·다른 Origin, `404` 없거나 삭제된 프로젝트 |
@@ -388,15 +389,17 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 
 권한은 편집할 때마다, 참여자 화면에서 역할을 바꾸거나 내보낼 때마다, 그리고 서버가 20초마다 모든 연결에 대해 확인한다. 참여자 API를 거치지 않은 권한 변경은 편집하지 않는 사람에게 최대 약 20초 뒤에 적용된다. 60초 동안 아무 메시지도 없으면 서버가 연결을 닫는다.
 
-## 2단계 회원·카카오 인증 계약
+## 회원·카카오 JWT 인증 계약
 
 ### 적용 결정
 
 - 제공자는 카카오 하나이며 카카오 회원번호(`id`)를 `oauth_identity(provider, subject)`로 저장한다.
 - 카카오 동의항목은 `profile_nickname`, `account_email`만 요청한다. 닉네임과 이메일은 최초 입력 기본값이며, 이메일로 회원을 식별·병합하지 않는다.
 - 신규 계정은 `signup_completed=false`로 생성한다. 표시 이름 확인을 마쳐야 일반 서비스 API를 사용할 수 있다. 기존 회원도 미완료 상태면 동일하게 입력 화면으로 보낸다. 전화번호·생일·성별 등은 수집하지 않는다.
-- 나이사 인증은 Spring Security 서버 세션과 `HttpOnly` `NAISA_SESSION` 쿠키를 사용한다.
-- 세션 유효 시간은 마지막 요청 기준 30분이다. 만료·무효 세션으로 보호 API를 호출하면 `401 COMMON_401`을 반환한다.
+- OAuth2 인가 요청 동안만 서버 세션을 사용하고 로그인 성공 직후 폐기한다. 성공 응답은 토큰을 URL에 넣지 않는다.
+- Access Token은 Bearer JWT이며 정확히 180초 동안 유효하다. FE 메모리에만 저장하고 서명·만료·`token_type=access`를 검증한다.
+- Refresh Token은 `HttpOnly`, `SameSite=Lax`, `/api/auth` 경로 쿠키다. 유효 시간은 `JWT_REFRESH_TOKEN_TTL` 설정(기본 14일)이며 갱신할 때마다 이전 토큰을 폐기한다.
+- 보호 API에 비로그인·만료·유효하지 않은 Access Token을 보내면 `401 COMMON_401`을 반환한다.
 - 상태 변경 요청은 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더를 사용한다. 개발 FE Origin은 `http://localhost:5173`이며 자격 증명 요청을 허용한다.
 
 ### API 목록
@@ -406,10 +409,24 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | 카카오 로그인 시작 | `GET /oauth2/authorization/kakao` | 공개 | 카카오 인가 화면으로 `302` |
 | 카카오 서버 콜백 | `GET /login/oauth2/code/kakao` | 공개, 카카오 호출 | 성공 시 FE `/auth/callback?status=success`, 실패·취소 시 FE `/login?error=oauth_failed`로 `302` |
 | CSRF 토큰 | `GET /api/auth/csrf` | 공개 | `200`, 토큰 응답과 `XSRF-TOKEN` 쿠키 |
-| 로그아웃 | `POST /api/auth/logout` | 세션, CSRF | `200`, 세션·인증·쿠키 무효화 |
-| 내 정보 조회 | `GET /api/users/me` | 세션 | `200`, 현재 사용자 |
-| 내 정보 수정 | `PUT /api/users/me` | 세션, CSRF | `200`, 수정된 현재 사용자 |
-| 가입 완료 | `POST /api/users/me/signup` | 세션, CSRF, 미완료 회원 | `200`, 완료된 현재 사용자 |
+| 로그인 토큰 교환 | `POST /api/auth/exchange` | OAuth 성공 전달 쿠키, CSRF | `200`, Access Token; 전달 쿠키 삭제 |
+| 토큰 갱신 | `POST /api/auth/refresh` | Refresh 쿠키, CSRF | `200`, Access Token과 회전된 Refresh 쿠키 |
+| 로그아웃 | `POST /api/auth/logout` | Refresh 쿠키, CSRF | `200`, Refresh 폐기와 인증 쿠키 삭제 |
+| 내 정보 조회 | `GET /api/users/me` | Bearer Access Token | `200`, 현재 사용자 |
+| 내 정보 수정 | `PUT /api/users/me` | Bearer Access Token, CSRF | `200`, 수정된 현재 사용자 |
+| 가입 완료 | `POST /api/users/me/signup` | Bearer Access Token, CSRF, 미완료 회원 | `200`, 완료된 현재 사용자 |
+
+교환·갱신 성공 응답의 `data`는 다음 형식이며 Refresh Token은 응답 본문에 포함하지 않는다.
+
+```json
+{ "accessToken": "<redacted>", "tokenType": "Bearer", "expiresIn": 180 }
+```
+
+`expiresIn`은 초 단위다. 새로 발급한 Access Token은 180이며, OAuth 교환이 늦어진 경우에는 JWT의
+실제 만료 시각까지 남은 초를 반환하므로 180보다 작을 수 있다. Refresh Token 회전은 같은 로그인
+세션 계보를 유지하며, 로그아웃은 해당 계보 전체를 폐기한다. 다른 기기의 로그인 계보는 폐기하지 않는다.
+회전 트랜잭션이 커밋된 뒤 응답이 유실되면 이전 Refresh Token은 재사용하지 않고 다시 로그인하는
+fail-closed 정책을 사용한다.
 
 카카오 앱에는 `KAKAO_REDIRECT_URI`와 완전히 같은 Redirect URI를 등록한다. 기본 로컬 값은
 `http://localhost:8080/login/oauth2/code/kakao`다. `KAKAO_LOGIN_KEY`에는 REST API 키를 설정하고,
@@ -458,7 +475,7 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
 인증은 되었지만 권한이 없으면 HTTP `403`과 `COMMON_403`을 사용한다. 입력 검증 실패는 HTTP `400`과
 `COMMON_400`을 사용한다. 로그인 실패·취소의 외부 오류 상세는 URL에 노출하지 않고 고정 코드
 `oauth_failed`만 FE에 전달한다.
-세션이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요한 보호 API를 호출해도 `401 COMMON_401`을
+Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요한 보호 API를 호출해도 `401 COMMON_401`을
 반환한다. 인증된 사용자가 CSRF 토큰 없이 변경을 요청하면 `403 COMMON_403`을 반환한다.
 
 ## 7단계 MIBT 인테리어 선호도 검사 계약

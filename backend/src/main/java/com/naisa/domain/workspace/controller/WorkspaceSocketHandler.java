@@ -1,6 +1,7 @@
 package com.naisa.domain.workspace.controller;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.SubProtocolCapable;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
@@ -44,7 +46,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class WorkspaceSocketHandler extends TextWebSocketHandler {
+public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubProtocolCapable {
 
 	static final CloseStatus ACCESS_LOST = new CloseStatus(4403, "access lost");
 	private static final int MAX_OPERATIONS = 2_000;
@@ -54,6 +56,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 
 	private final WorkspaceDocumentService documentService;
 	private final ObjectMapper objectMapper;
+	private final Clock clock;
 
 	/** 프로젝트별 연결. 저장과 전달 순서가 같도록 프로젝트의 잠금 안에서만 바꾸고 읽는다. */
 	private final Map<Long, Map<String, WorkspaceConnection>> rooms = new ConcurrentHashMap<>();
@@ -65,6 +68,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 			wrapper.getNativeSession(Session.class).setMaxIdleTimeout(IDLE_TIMEOUT_MS);
 		}
 		Visitor visitor = visitorOf(session);
+		if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
+			closeQuietly(session, ACCESS_LOST);
+			return;
+		}
 		inRoom(visitor.projectId(), () -> {
 			Snapshot snapshot;
 			try {
@@ -103,6 +110,10 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		if (!visitorOf(session).accessExpiresAt().isAfter(clock.instant())) {
+			closeQuietly(session, ACCESS_LOST);
+			return;
+		}
 		Request request;
 		try {
 			request = objectMapper.readValue(message.getPayload(), Request.class);
@@ -192,11 +203,17 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler {
 	private boolean hasSameRole(WorkspaceConnection connection) {
 		Visitor visitor = connection.visitor();
 		try {
-			return documentService.requireAccess(visitor.projectId(), visitor.userId()) == connection.role();
+			return visitor.accessExpiresAt().isAfter(clock.instant())
+				&& documentService.requireAccess(visitor.projectId(), visitor.userId()) == connection.role();
 		}
 		catch (BusinessException exception) {
 			return false;
 		}
+	}
+
+	@Override
+	public List<String> getSubProtocols() {
+		return List.of("naisa");
 	}
 
 	private void sendParticipants(Long projectId) {

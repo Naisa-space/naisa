@@ -16,6 +16,17 @@ function Invoke-DockerCompose {
 
 Push-Location $repoRoot
 try {
+	if ([string]::IsNullOrWhiteSpace($env:JWT_SECRET)) {
+		$bytes = [byte[]]::new(32)
+		$generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+		try {
+			$generator.GetBytes($bytes)
+		}
+		finally {
+			$generator.Dispose()
+		}
+		$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+	}
     & docker info *> $null
     if ($LASTEXITCODE -ne 0) {
         throw 'Docker daemon is not running.'

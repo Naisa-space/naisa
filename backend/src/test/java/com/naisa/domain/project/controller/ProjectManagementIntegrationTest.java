@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,6 +43,8 @@ import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.domain.user.repository.OAuthIdentityRepository;
+import com.naisa.domain.user.repository.RefreshTokenRepository;
+import com.naisa.domain.user.service.TokenService;
 import com.naisa.global.security.NaisaOAuth2User;
 
 @SpringBootTest
@@ -69,6 +72,12 @@ class ProjectManagementIntegrationTest {
 
 	@Autowired
 	private OAuthIdentityRepository oAuthIdentityRepository;
+
+	@Autowired
+	private RefreshTokenRepository refreshTokenRepository;
+
+	@Autowired
+	private TokenService tokenService;
 
 	private AppUser owner;
 	private AppUser editor;
@@ -177,6 +186,28 @@ class ProjectManagementIntegrationTest {
 			.andExpect(jsonPath("$.data.content.length()").value(2))
 			.andExpect(jsonPath("$.data.content[*].role")
 				.value(containsInAnyOrder("OWNER", "EDITOR")));
+	}
+
+	@Test
+	void jwtPrincipalCanOnlyListAndOpenAccessibleWorkspaces() throws Exception {
+		var project = projectService.createProject(owner.getId(), "권한 프로젝트",
+			LocalDate.of(2027, 1, 1), UUID.randomUUID().toString());
+		projectMemberRepository.insert(project.id(), editor.getId(), ProjectRole.VIEWER);
+		String ownerAccess = tokenService.issue(owner.getId()).accessToken();
+		String editorAccess = tokenService.issue(editor.getId()).accessToken();
+		String outsiderAccess = tokenService.issue(outsider.getId()).accessToken();
+
+		mockMvc.perform(get("/api/projects").header(HttpHeaders.AUTHORIZATION, "Bearer " + outsiderAccess))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(0));
+		mockMvc.perform(get("/api/projects/{id}", project.id())
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + outsiderAccess))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("PROJECT_403"));
+		mockMvc.perform(get("/api/projects/{id}", project.id())
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerAccess))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value("OWNER"));
+		mockMvc.perform(get("/api/projects/{id}", project.id())
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + editorAccess))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.role").value("VIEWER"));
 	}
 
 	@Test
@@ -354,6 +385,7 @@ class ProjectManagementIntegrationTest {
 	}
 
 	private void cleanDatabase() {
+		refreshTokenRepository.deleteAll();
 		projectMemberRepository.deleteAll();
 		moveProjectRepository.deleteAll();
 		oAuthIdentityRepository.deleteAll();

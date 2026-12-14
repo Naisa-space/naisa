@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.user.service.UserService;
+import com.naisa.global.security.JwtTokenService;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,19 +27,35 @@ class TestSupportController {
 
 	private final UserService userService;
 	private final JdbcTemplate jdbcTemplate;
+	private final JwtTokenService jwtTokenService;
 
-	TestSupportController(UserService userService, JdbcTemplate jdbcTemplate) {
+	TestSupportController(UserService userService, JdbcTemplate jdbcTemplate, JwtTokenService jwtTokenService) {
 		this.userService = userService;
 		this.jdbcTemplate = jdbcTemplate;
+		this.jwtTokenService = jwtTokenService;
 	}
 
 	@GetMapping("/test/login/{userId}")
 	void login(@PathVariable Long userId, HttpServletRequest request) {
+		storeLogin(userId, request, true);
+	}
+
+	@GetMapping("/test/login-session-only/{userId}")
+	void loginWithoutJwtDetails(@PathVariable Long userId, HttpServletRequest request) {
+		storeLogin(userId, request, false);
+	}
+
+	private void storeLogin(Long userId, HttpServletRequest request, boolean attachJwtDetails) {
 		List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
 		NaisaOAuth2User user = new NaisaOAuth2User(userId, userService.getUser(userId).getDisplayName(),
 			Map.of("id", userId.toString()), authorities);
+		OAuth2AuthenticationToken authentication = new OAuth2AuthenticationToken(user, authorities, "kakao");
+		if (attachJwtDetails) {
+			String accessToken = jwtTokenService.issueAccessToken(userId).value();
+			authentication.setDetails(jwtTokenService.verifyAccessToken(accessToken));
+		}
 		SecurityContext context = SecurityContextHolder.createEmptyContext();
-		context.setAuthentication(new OAuth2AuthenticationToken(user, authorities, "kakao"));
+		context.setAuthentication(authentication);
 		request.getSession(true)
 			.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
 	}
