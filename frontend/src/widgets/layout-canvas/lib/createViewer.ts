@@ -50,6 +50,8 @@ interface ViewerEvents {
   labels: (labels: ViewerLabel[]) => void
   /** 사용자가 시점을 돌리거나 당기는 동안 true */
   moving: (moving: boolean) => void
+  /** true이면 카메라 조작만 허용하고 가구 선택과 이동을 막는다. */
+  readOnly?: boolean
 }
 
 const INITIAL_DIRECTION = new Vector3(0.75, 0.95, 1.15).normalize()
@@ -275,7 +277,7 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
   let pressed: { x: number; y: number } | undefined
 
   const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0 || !plan) return
+    if (events.readOnly || event.button !== 0 || !plan) return
     pressed = { x: event.clientX, y: event.clientY }
     aim(event)
     const hit = raycaster.intersectObjects([...plan.furniture.values()], true)[0]

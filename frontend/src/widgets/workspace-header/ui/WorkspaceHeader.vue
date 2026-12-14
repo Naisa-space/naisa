@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { ParticipantAvatar, ROLE_LABEL } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 
-const emit = defineEmits<{ share: []; invite: [] }>()
+const emit = defineEmits<{ share: []; invite: []; layoutShare: [] }>()
 const editor = useLayoutEditorStore()
 const renameFailed = ref(false)
 
@@ -112,9 +112,12 @@ async function rename(event: Event) {
       <span v-else title="함께 작업을 눌러 서버로 옮기면 초대할 수 있어요" class="max-lg:hidden">
         <UiButton size="sm" variant="outline" disabled>초대</UiButton>
       </span>
-      <span title="준비 중이에요" class="max-lg:hidden">
-        <UiButton size="sm" variant="outline" disabled>공유</UiButton>
-      </span>
+      <UiButton
+        v-if="editor.shared && role === 'OWNER'"
+        size="sm"
+        variant="outline"
+        @click="emit('layoutShare')"
+      >공유</UiButton>
       <RouterLink to="/work-spaces" aria-label="work-spaces" class="group rounded-card">
         <UiIconNav :src="workspacesIcon" label="work-spaces" />
       </RouterLink>
