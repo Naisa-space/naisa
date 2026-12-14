@@ -1,6 +1,7 @@
 package com.naisa.domain.floorplan.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Delete;
@@ -40,11 +41,30 @@ public interface FloorPlanImageRepository {
 		@Param("width") int width, @Param("height") int height, @Param("uploadedBy") Long uploadedBy,
 		@Param("createdAt") LocalDateTime createdAt);
 
+	/** 정리 후보: 이 시각보다 먼저 올린 이미지 */
+	@Select("""
+		SELECT i.project_id, i.image_id, i.file_asset_id, f.storage_type, f.object_key
+		FROM floor_plan_image i
+		JOIN file_asset f ON f.id = i.file_asset_id
+		WHERE i.created_at < #{cutoff}
+		ORDER BY i.project_id
+		""")
+	List<CleanupCandidate> findCreatedBefore(@Param("cutoff") LocalDateTime cutoff);
+
+	@Delete("DELETE FROM floor_plan_image WHERE project_id = #{projectId} AND image_id = #{imageId}")
+	int deleteImage(@Param("projectId") Long projectId, @Param("imageId") String imageId);
+
+	@Delete("DELETE FROM file_asset WHERE id = #{id}")
+	int deleteFile(@Param("id") Long id);
+
 	@Delete("DELETE FROM floor_plan_image")
 	int deleteAllImages();
 
 	@Delete("DELETE FROM file_asset")
 	int deleteAllFiles();
+
+	record CleanupCandidate(Long projectId, String imageId, Long fileAssetId, String storageType, String objectKey) {
+	}
 
 	/** 새 파일 정보. 넣은 뒤 {@code id}가 채워진다. */
 	class NewFile {
