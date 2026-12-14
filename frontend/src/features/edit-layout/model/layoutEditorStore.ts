@@ -495,8 +495,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
         if (current === showing) opening.value = undefined
       }
     } else preview.value = version as LoadedVersion | undefined
-    // 버전을 받은 뒤에 닫아야 받지 못했을 때 보던 추천이 남는다.
-    suggestion.value = undefined
+    // 버전을 받은 뒤에 닫아야 받지 못했을 때 보던 추천이 남는다. 버전을 닫는 것(undefined)은 추천과 상관없다.
+    if (version) suggestion.value = undefined
     dropMissing()
   }
 

@@ -805,6 +805,13 @@ describe('AI 배치 추천 미리보기', () => {
     expect(editor.suggestion).toBeUndefined()
   })
 
+  it('패널을 바꾸며 버전 보기를 닫아도 추천은 그대로 둔다', async () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    await editor.showVersion(undefined)
+    expect(editor.suggestion).toBeDefined()
+  })
+
   it('서버 버전을 받지 못하면 보던 추천을 그대로 둔다', async () => {
     const editor = openExample()
     editor.showSuggestion(clearDoor)
