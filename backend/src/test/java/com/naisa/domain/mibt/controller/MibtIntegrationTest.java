@@ -76,6 +76,18 @@ class MibtIntegrationTest {
 	}
 
 	@Test
+	void detailedThirtyQuestionResultIsPersistedAndBecomesLatest() {
+		var submission = resultService.submit(
+			user.getId(), MibtMode.DETAILED, "detailed-v1", answers(MibtMode.DETAILED, 0));
+
+		assertThat(submission.result().getMode()).isEqualTo(MibtMode.DETAILED);
+		assertThat(resultService.getLatest(user.getId()).getId()).isEqualTo(submission.result().getId());
+		assertThat(resultService.getHistory(user.getId())).singleElement()
+			.extracting(result -> result.getQuestionVersion())
+			.isEqualTo("detailed-v1");
+	}
+
+	@Test
 	void invalidOrMissingQuestionModeReturnsCommonBadRequest() throws Exception {
 		mockMvc.perform(get("/api/mibt/questions").param("mode", "UNKNOWN")
 				.with(oauth2Login().oauth2User(principal(user))))
@@ -254,7 +266,11 @@ class MibtIntegrationTest {
 	}
 
 	private List<MibtScoringService.Answer> answers(int optionIndex) {
-		return catalog.questions(MibtMode.QUICK).stream()
+		return answers(MibtMode.QUICK, optionIndex);
+	}
+
+	private List<MibtScoringService.Answer> answers(MibtMode mode, int optionIndex) {
+		return catalog.questions(mode).stream()
 			.map(question -> new MibtScoringService.Answer(question.id(), question.options().get(optionIndex).id()))
 			.toList();
 	}
