@@ -28,6 +28,8 @@ naisa/
 ## 프론트엔드
 
 Windows PowerShell에서는 실행 정책의 영향을 피하도록 `pnpm.cmd`를 사용할 수 있습니다.
+PATH에 pnpm shim이 없지만 Corepack이 설치되어 있으면 아래 명령의 `pnpm.cmd`를
+`corepack pnpm`으로 바꿔 실행할 수 있습니다.
 
 ```powershell
 Set-Location frontend
@@ -121,6 +123,44 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-docker.ps1
 - 백엔드: Gradle Wrapper `clean test build`
 - Docker: 두 이미지 내부 빌드·테스트 → MySQL 연동 기동 → Frontend/OpenAPI/Swagger UI HTTP 200 확인
 - 자세한 사용법: [scripts/README.md](scripts/README.md)
+
+## MVP 브라우저 E2E
+
+카카오와 LLM의 실제 키를 쓰지 않고도 실제 JWT·Refresh Token·CSRF·SSE·WebSocket 계약을 통과하는
+테스트 프로필 흐름을 실행할 수 있습니다. Chrome이 필요하며 터미널 세 개를 사용합니다.
+
+```powershell
+# 터미널 1
+Set-Location backend
+.\gradlew.bat bootTestRun --args="--spring.profiles.active=test --naisa.frontend-base-url=http://localhost:4173 --spring.sql.init.data-locations=classpath:collaboration-users.sql --naisa.test-ai.enabled=true --naisa.ai.api-key=test-key"
+
+# 터미널 2
+Set-Location frontend
+corepack pnpm dev --host 127.0.0.1 --port 4173
+
+# 터미널 3
+Set-Location frontend
+node tools/e2e/mvp.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
+node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080 20
+```
+
+첫 명령의 `/test/**` 경로와 AI 대역은 `backend/src/test`에만 있어 운영 산출물에는 포함되지 않습니다.
+E2E는 프로젝트·워크스페이스·배치 저장·외부 모바일 공유와 MIBT·남이사 SSE·대화 재조회를 검증합니다.
+실제 카카오·GMS 연동은 `.env`에 키를 설정한 별도 테스트 환경에서 확인해야 합니다.
+
+주요 API 성능 기준은 같은 테스트 서버를 켠 뒤 다음 명령으로 재현합니다.
+
+```powershell
+Set-Location frontend
+node tools/measure/api.mjs http://127.0.0.1:8080 100 50 10
+```
+
+## 배포 상태
+
+현재 저장소에서 확인된 배포 경로는 루트 `compose.yaml`로 Frontend·Backend·MySQL 이미지를 빌드하고
+기동하는 단계까지입니다. CI는 PR과 `main` push에서 FE·BE·Docker 검증을 실행하지만, 원격 호스팅에
+배포하는 CD 워크플로와 운영 인프라 정의는 아직 없습니다. 운영 배포 전에는 HTTPS 도메인, 영속 볼륨,
+백업, 비밀 저장소, `AUTH_COOKIE_SECURE=true`, 카카오 운영 Redirect URI와 실제 `JWT_SECRET`을 준비해야 합니다.
 
 ## 문서
 
