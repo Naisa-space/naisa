@@ -82,4 +82,5 @@ MyBatis 호출 경로상 목록은 `COUNT + 목록` 2문장, 상세는 1문장�
 - 실제 카카오 최초 동의·취소·재로그인: 카카오 테스트 앱 키와 등록된 Redirect URI가 필요하다.
 - 실제 GMS 모델 품질·Tool 호출 선택: `GMS_KEY`가 있는 테스트 환경과 응답 평가 기준이 필요하다.
 - MySQL 운영 규모 성능: Docker MySQL 또는 스테이징 데이터에서 같은 도구를 다시 실행해야 한다.
+- Docker Compose smoke test: `powershell -ExecutionPolicy Bypass -File scripts/verify-docker.ps1`를 실행했으나 Docker Desktop Linux 엔진이 꺼져 이미지 빌드 전에 중단됐다. 엔진을 시작한 뒤 같은 명령으로 재실행해야 한다.
 - 서버 가구 원장과 배치 인스턴스의 참조·삭제 정책: 현재 구현에 별도 원장이 없어 제품 구현 뒤 통합 검증해야 한다.
