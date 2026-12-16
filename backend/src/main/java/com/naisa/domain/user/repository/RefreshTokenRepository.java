@@ -23,11 +23,12 @@ public interface RefreshTokenRepository {
 	@Select("""
 		SELECT session_id FROM auth_refresh_token
 		WHERE user_id = #{userId} AND token_hash = #{tokenHash}
+		FOR UPDATE
 		""")
-	String findSessionId(@Param("userId") Long userId, @Param("tokenHash") String tokenHash);
+	String findSessionIdForUpdate(@Param("userId") Long userId, @Param("tokenHash") String tokenHash);
 
-	@Select("SELECT session_id FROM auth_refresh_token WHERE token_hash = #{tokenHash}")
-	String findSessionIdByHash(@Param("tokenHash") String tokenHash);
+	@Select("SELECT session_id FROM auth_refresh_token WHERE token_hash = #{tokenHash} FOR UPDATE")
+	String findSessionIdByHashForUpdate(@Param("tokenHash") String tokenHash);
 
 	@Select("""
 		SELECT COUNT(*) FROM auth_refresh_token
