@@ -51,7 +51,8 @@ public class TokenService {
 		}
 		String hash = hash(rawRefreshToken);
 		LocalDateTime now = now();
-		String sessionId = refreshTokenRepository.findSessionId(verified.userId(), hash);
+		// 갱신과 로그아웃이 같은 조상 토큰으로 겹쳐도 자식 토큰이 폐기 뒤에 생기지 않게 직렬화한다.
+		String sessionId = refreshTokenRepository.findSessionIdForUpdate(verified.userId(), hash);
 		if (sessionId == null || !refreshTokenRepository.isActive(verified.userId(), hash, now)
 			|| refreshTokenRepository.revokeActive(verified.userId(), hash, now) != 1) {
 			throw new BusinessException(ErrorCode.UNAUTHORIZED);
@@ -62,7 +63,7 @@ public class TokenService {
 	@Transactional
 	public void revoke(String rawRefreshToken) {
 		if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-			String sessionId = refreshTokenRepository.findSessionIdByHash(hash(rawRefreshToken));
+			String sessionId = refreshTokenRepository.findSessionIdByHashForUpdate(hash(rawRefreshToken));
 			if (sessionId != null) refreshTokenRepository.revokeSession(sessionId, now());
 		}
 	}

@@ -47,6 +47,10 @@ import com.naisa.domain.chat.service.ChatTool;
 import com.naisa.domain.chat.service.ChatToolRegistry;
 import com.naisa.domain.chat.service.ChatConversationService;
 import com.naisa.domain.chat.service.MyMibtTool;
+import com.naisa.domain.mibt.domain.MibtCatalog;
+import com.naisa.domain.mibt.domain.MibtMode;
+import com.naisa.domain.mibt.service.MibtResultService;
+import com.naisa.domain.mibt.service.MibtScoringService;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectMemberRepository;
 import com.naisa.domain.project.service.ProjectService;
@@ -75,6 +79,8 @@ class ChatIntegrationTest {
 	@Autowired FakeAiModelClient fakeAi;
 	@Autowired ChatToolRegistry toolRegistry;
 	@Autowired MyMibtTool mibtTool;
+	@Autowired MibtResultService mibtResultService;
+	@Autowired MibtCatalog mibtCatalog;
 	@Autowired ChatConversationService conversationService;
 
 	private AppUser owner;
@@ -267,6 +273,19 @@ class ChatIntegrationTest {
 		assertThat(result.get("available").booleanValue()).isFalse();
 	}
 
+	@Test
+	void mibtToolUsesOnlyTheAuthenticatedUsersLatestCompletedResult() {
+		var ownerResult = mibtResultService.submit(owner.getId(), MibtMode.QUICK, "quick-v1", mibtAnswers(0));
+		mibtResultService.submit(member.getId(), MibtMode.QUICK, "quick-v1", mibtAnswers(1));
+
+		JsonNode result = mibtTool.execute(new ChatTool.Context(projectId, owner.getId()));
+
+		assertThat(result.get("available").booleanValue()).isTrue();
+		assertThat(result.get("resultType").textValue()).isEqualTo(ownerResult.result().getResultType());
+		assertThat(result.get("name").textValue()).isNotBlank();
+		assertThat(result.get("keywords").isArray()).isTrue();
+	}
+
 	private Long createConversation(AppUser user) throws Exception {
 		MvcResult result = mockMvc.perform(post("/api/projects/{projectId}/ai/conversations", projectId)
 				.with(oauth2Login().oauth2User(principal(user))).with(csrf()))
@@ -293,6 +312,13 @@ class ChatIntegrationTest {
 		user.completeSignup(name);
 		userRepository.completeSignup(user);
 		return user;
+	}
+
+	private List<MibtScoringService.Answer> mibtAnswers(int optionIndex) {
+		return mibtCatalog.questions(MibtMode.QUICK).stream()
+			.map(question -> new MibtScoringService.Answer(
+				question.id(), question.options().get(optionIndex).id()))
+			.toList();
 	}
 
 	private NaisaOAuth2User principal(AppUser user) {

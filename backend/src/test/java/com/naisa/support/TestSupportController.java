@@ -15,10 +15,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.user.service.UserService;
+import com.naisa.domain.user.service.TokenService;
+import com.naisa.domain.user.service.TokenService.TokenPair;
+import com.naisa.global.security.AuthCookieService;
 import com.naisa.global.security.JwtTokenService;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 /** 카카오 로그인과 초대 없이 공동 편집을 시험할 수 있게 한다. 테스트 소스에만 있어 배포되지 않는다. */
 @RestController
@@ -28,16 +32,25 @@ class TestSupportController {
 	private final UserService userService;
 	private final JdbcTemplate jdbcTemplate;
 	private final JwtTokenService jwtTokenService;
+	private final TokenService tokenService;
+	private final AuthCookieService cookieService;
 
-	TestSupportController(UserService userService, JdbcTemplate jdbcTemplate, JwtTokenService jwtTokenService) {
+	TestSupportController(UserService userService, JdbcTemplate jdbcTemplate, JwtTokenService jwtTokenService,
+		TokenService tokenService, AuthCookieService cookieService) {
 		this.userService = userService;
 		this.jdbcTemplate = jdbcTemplate;
 		this.jwtTokenService = jwtTokenService;
+		this.tokenService = tokenService;
+		this.cookieService = cookieService;
 	}
 
 	@GetMapping("/test/login/{userId}")
-	void login(@PathVariable Long userId, HttpServletRequest request) {
+	TestLoginResponse login(@PathVariable Long userId, HttpServletRequest request, HttpServletResponse response) {
 		storeLogin(userId, request, true);
+		TokenPair pair = tokenService.issue(userId);
+		java.time.Duration maxAge = java.time.Duration.between(java.time.Instant.now(), pair.refreshExpiresAt());
+		cookieService.writeRefresh(response, pair.refreshToken(), maxAge);
+		return new TestLoginResponse(pair.accessToken(), pair.accessExpiresIn());
 	}
 
 	@GetMapping("/test/login-session-only/{userId}")
@@ -68,5 +81,8 @@ class TestSupportController {
 			jdbcTemplate.update("INSERT INTO project_member (project_id, user_id, role, joined_at) "
 				+ "VALUES (?, ?, ?, CURRENT_TIMESTAMP)", projectId, userId, role);
 		}
+	}
+
+	record TestLoginResponse(String accessToken, long expiresIn) {
 	}
 }
