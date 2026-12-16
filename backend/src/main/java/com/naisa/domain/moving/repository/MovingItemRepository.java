@@ -41,4 +41,21 @@ public interface MovingItemRepository {
 		""")
 	int updateIncluded(@Param("projectId") Long projectId, @Param("itemId") Long itemId,
 		@Param("included") boolean included, @Param("now") LocalDateTime now);
+
+	@Insert("""
+		INSERT INTO moving_item (
+			project_id, source_type, source_furniture_id, source_furniture_kind, item_kind,
+			name, room_id, room_name, quantity, width_mm, depth_mm, height_mm, included,
+			created_by, created_at, updated_at
+		) VALUES (
+			#{projectId}, 'MANUAL', NULL, NULL, #{kind},
+			#{name}, #{roomId}, #{roomName}, #{quantity}, #{widthMm}, #{depthMm}, #{heightMm}, TRUE,
+			#{createdBy}, #{now}, #{now}
+		)
+		""")
+	int insertManual(@Param("projectId") Long projectId, @Param("kind") String kind,
+		@Param("name") String name, @Param("roomId") String roomId, @Param("roomName") String roomName,
+		@Param("quantity") int quantity, @Param("widthMm") BigDecimal widthMm,
+		@Param("depthMm") BigDecimal depthMm, @Param("heightMm") BigDecimal heightMm,
+		@Param("createdBy") Long createdBy, @Param("now") LocalDateTime now);
 }
