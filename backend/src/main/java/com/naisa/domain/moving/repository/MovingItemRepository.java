@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface MovingItemRepository {
@@ -32,4 +33,12 @@ public interface MovingItemRepository {
 		@Param("heightMm") BigDecimal heightMm,
 		@Param("createdBy") Long createdBy,
 		@Param("now") LocalDateTime now);
+
+	@Update("""
+		UPDATE moving_item
+		SET included = #{included}, updated_at = #{now}
+		WHERE id = #{itemId} AND project_id = #{projectId} AND deleted_at IS NULL
+		""")
+	int updateIncluded(@Param("projectId") Long projectId, @Param("itemId") Long itemId,
+		@Param("included") boolean included, @Param("now") LocalDateTime now);
 }

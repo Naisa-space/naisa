@@ -37,6 +37,15 @@ public class MovingInventoryService {
 		return created;
 	}
 
+	@Transactional
+	public void setIncluded(Long projectId, Long itemId, Long userId, boolean included) {
+		requireEditable(projectId, userId);
+		if (movingItemRepository.updateIncluded(projectId, itemId, included,
+			LocalDateTime.now(ZoneOffset.UTC)) != 1) {
+			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
+		}
+	}
+
 	private void requireEditable(Long projectId, Long userId) {
 		if (projectService.getProject(projectId, userId).role() == ProjectRole.VIEWER) {
 			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "보기 권한으로는 이삿짐을 바꿀 수 없습니다.");
