@@ -28,6 +28,47 @@ export const router = createRouter({
       meta: { layout: 'workspace', requiresAuth: true },
     },
     {
+      // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
+      path: '/partner',
+      name: 'partner-entry',
+      component: () => import('@/pages/partner-entry').then((m) => m.PartnerEntryPage),
+    },
+    {
+      path: '/partner/apply',
+      name: 'partner-apply',
+      component: () => import('@/pages/partner-apply').then((m) => m.PartnerApplyPage),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/partner/status',
+      name: 'partner-status',
+      component: () => import('@/pages/partner-status').then((m) => m.PartnerStatusPage),
+      meta: { requiresAuth: true },
+    },
+    {
+      // 승인된 이사업체 전용. 하위 화면도 같은 역할이 필요하다(meta는 합쳐진다).
+      path: '/partner/console',
+      component: () => import('@/pages/partner-console').then((m) => m.PartnerConsolePage),
+      meta: { requiresAuth: true, requiresRole: 'PARTNER' },
+      children: [
+        {
+          path: '',
+          name: 'partner-home',
+          component: () => import('@/pages/partner-home').then((m) => m.PartnerHomePage),
+        },
+        {
+          path: 'profile',
+          name: 'partner-profile',
+          component: () => import('@/pages/partner-profile').then((m) => m.PartnerProfilePage),
+        },
+        {
+          path: 'settings',
+          name: 'partner-settings',
+          component: () => import('@/pages/partner-settings').then((m) => m.PartnerSettingsPage),
+        },
+      ],
+    },
+    {
       // 워크스페이스(=프로젝트)의 이삿짐 목록. 서버 프로젝트 ID만 사용한다.
       path: '/work-spaces/:id(\\d+)/moving-items',
       name: 'moving-inventory',

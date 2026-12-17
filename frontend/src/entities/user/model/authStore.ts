@@ -56,6 +56,22 @@ export const useAuthStore = defineStore('auth', () => {
     return pendingCheck
   }
 
+  /**
+   * 서버에서 역할이 바뀐 뒤(예: 이사업체 승인) 기존 갱신 흐름으로 새 Access Token을 받고 /me를 다시 읽는다.
+   * 실패하면 지금 상태를 그대로 둔다.
+   */
+  async function refreshUser(): Promise<CurrentUser | null> {
+    if (pendingCheck) await pendingCheck
+    try {
+      await ensureAccessToken(true)
+      const currentUser = await getCurrentUser()
+      setUser(currentUser)
+      return currentUser
+    } catch {
+      return user.value
+    }
+  }
+
   function setUser(currentUser: CurrentUser): void {
     user.value = currentUser
     status.value = 'authenticated'
@@ -67,5 +83,5 @@ export const useAuthStore = defineStore('auth', () => {
     status.value = 'anonymous'
   }
 
-  return { status, user, checkAuth, completeLogin, setUser, clearAuth }
+  return { status, user, checkAuth, completeLogin, refreshUser, setUser, clearAuth }
 })
