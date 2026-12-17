@@ -3,9 +3,17 @@ import { ArrowLeft, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { type MovingItem, useMovingInventoryStore } from '@/entities/moving-inventory'
 import { fetchSharedWorkspace, isSharedId } from '@/entities/workspace'
+import {
+  filterFromQuery,
+  filterItems,
+  isFiltered,
+  type MovingFilter,
+  MovingItemFilter,
+} from '@/features/filter-moving-items'
 import { ImportOwnedFurnitureButton } from '@/features/import-owned-furniture'
 import { DeleteMovingItemModal, MovingItemFormModal } from '@/features/manage-moving-item'
 import { InclusionToggle } from '@/features/toggle-moving-inclusion'
@@ -32,6 +40,23 @@ function reload() {
 }
 const succeed = (message: string) => (notice.value = { variant: 'success', message })
 const fail = (message: string) => (notice.value = { variant: 'danger', message })
+
+/** 필터는 주소(`?room=&kind=`)에 두어 새로고침·뒤로 가기 후에도 유지한다. */
+const route = useRoute()
+const router = useRouter()
+const filter = computed<MovingFilter>({
+  get: () => filterFromQuery(route.query.room, route.query.kind),
+  set: (next) => {
+    void router.replace({
+      query: {
+        ...route.query,
+        room: next.roomKey === 'ALL' ? undefined : next.roomKey,
+        kind: next.kind === 'ALL' ? undefined : next.kind,
+      },
+    })
+  },
+})
+const visibleItems = computed(() => (inventory.value ? filterItems(inventory.value.items, filter.value) : []))
 
 const formOpen = ref(false)
 const formItem = ref<MovingItem | null>(null)
@@ -145,7 +170,29 @@ watch(
         </UiEmptyState>
       </div>
 
-      <MovingItemList v-else class="mt-6" :rooms="inventory.rooms" :items="inventory.items">
+      <MovingItemFilter v-if="inventory.items.length > 0" v-model="filter" class="mt-6" :rooms="inventory.rooms" />
+
+      <div
+        v-if="inventory.items.length > 0 && visibleItems.length === 0"
+        class="card-white-base mt-4 px-6 py-10 text-center"
+      >
+        <p class="text-black-h4">조건에 맞는 이삿짐이 없어요</p>
+        <p class="mt-1 text-gray700-psm">다른 방이나 종류를 고르거나 필터를 초기화해 보세요.</p>
+        <UiButton
+          v-if="isFiltered(filter)"
+          class="mt-4"
+          size="sm"
+          variant="outline"
+          @click="filter = { roomKey: 'ALL', kind: 'ALL' }"
+        >필터 초기화</UiButton>
+      </div>
+
+      <MovingItemList
+        v-if="visibleItems.length > 0"
+        class="mt-4"
+        :rooms="inventory.rooms"
+        :items="visibleItems"
+      >
         <template v-if="inventory.editable" #actions="{ item }">
           <InclusionToggle :project-id="projectId" :item="item" @failed="fail" />
           <UiButton size="sm" variant="ghost" :aria-label="`${item.name} 수정`" @click="openForm(item)">
