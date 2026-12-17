@@ -2,11 +2,14 @@ package com.naisa.domain.user.service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.user.domain.AppUser;
+import com.naisa.domain.user.domain.UserAccess;
+import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.repository.AppUserRepository;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
@@ -33,6 +36,21 @@ public class UserService {
 		user.updateProfile(displayName);
 		appUserRepository.updateProfile(user);
 		return user;
+	}
+
+	/** 요청마다 확인하는 가입 완료 여부와 서비스 역할. 회원이 없으면 비어 있다. */
+	@Transactional(readOnly = true)
+	public Optional<UserAccess> findAccess(Long userId) {
+		return appUserRepository.findAccess(userId);
+	}
+
+	/**
+	 * 역할을 바꾼다. 현재 역할이 {@code expected}일 때만 바꾸고, 바뀌었으면 true다.
+	 * 업체 승인처럼 다른 도메인의 트랜잭션 안에서 호출해 상태 변경과 함께 커밋되게 한다.
+	 */
+	@Transactional
+	public boolean changeRole(Long userId, UserRole expected, UserRole role) {
+		return appUserRepository.changeRole(userId, expected, role, LocalDateTime.now(ZoneOffset.UTC)) == 1;
 	}
 
 	@Transactional(readOnly = true)

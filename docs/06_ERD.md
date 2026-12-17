@@ -36,7 +36,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
-| 견적·매칭 | `moving_company`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
+| 견적·매칭 | `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -51,6 +51,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `email` | `VARCHAR(254)` | NULL | `NULL` | — | 현재는 필수 동의로 요청. 기존 NULL 레코드 호환을 위해 nullable이며 식별·병합에 사용하지 않음 |
 | `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
 | `signup_completed` | `BOOLEAN` | NOT NULL | `FALSE` | — | 추가 표시 이름 확인 완료 여부. 기존 회원은 마이그레이션에서 `TRUE`로 처리 |
+| `role` | `VARCHAR(16)` | NOT NULL | `USER` | CHECK | 서비스 계정 역할 `USER`·`PARTNER`·`ADMIN`(V16). 기존 회원은 `USER`. `PARTNER`는 업체 가입 승인 트랜잭션에서만, `ADMIN`은 운영자가 DB에서만 지정. 워크스페이스 역할과 별개 |
 | `mibt_onboarding_status` | `VARCHAR(16)` | NOT NULL | `PENDING` | — | 신규 회원 MIBT 온보딩 상태: `PENDING`, `COMPLETED`, `SKIPPED`. 기존 회원은 마이그레이션에서 `SKIPPED` |
 | `latest_mibt_result_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `mibt_result.id` | 가장 최근에 정상 완료한 검사 결과. 건너뛰기·중간 이탈 시 유지 |
 | `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 카카오 단일 로그인 단계에서는 항상 NULL |
@@ -301,6 +302,28 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 ### 4.3 이삿짐·편집·공유
 
+#### `moving_item` — 프로젝트 이삿짐 목록 (12단계 확장)
+
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `project_id` | `move_project.id` FK |
+| `source_type` | `OWNED_FURNITURE / MANUAL` |
+| `source_furniture_id` | 자동 품목의 워크스페이스 가구 ID, 프로젝트 안에서 UNIQUE. 수동 품목은 NULL |
+| `source_furniture_kind` | 자동 품목의 원본 가구 종류 |
+| `item_kind` | `FURNITURE / BOX / OTHER` |
+| `name` | 표시 이름, 1~100자 |
+| `room_id`, `room_name` | 방 스냅샷. 방을 확인할 수 없으면 NULL(미분류) |
+| `quantity` | 양의 정수 |
+| `width_mm`, `depth_mm`, `height_mm` | 선택 치수, 양수 DECIMAL(12,3), 단위 mm |
+| `included` | 이사 대상 포함 여부 |
+| `created_by` | 생성 사용자 FK |
+| `created_at`, `updated_at` | UTC 시각 |
+| `deleted_at` | 삭제 시각. 자동 품목의 재생성 방지 tombstone 포함 |
+
+- 현재 구현에는 별도 `furniture_item` 원장이 없으므로 `workspace_document.pages[].furniture[]`의 가구 ID를 보유 실물 ID로 사용한다. 같은 ID가 여러 페이지에 있으면 한 번만 가져오고, 같은 모델이라도 ID가 다르면 각각 가져온다.
+- 자동 품목을 삭제하면 행을 tombstone으로 남긴다. 이후 가져오기를 다시 실행해도 같은 원본 ID는 복원하지 않는다.
+
 #### `manual_cargo` — 직접 입력 이삿짐 (원문 M, 현재 확장)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
@@ -420,14 +443,46 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 ### 4.4 업체 견적과 매칭 (확장)
 
-#### `moving_company` — 이사업체
+#### `moving_company` — 이사업체와 가입 신청 (13단계 구현, V17)
+
+원문은 `manager_id`, `name`, `active`만 둔다. 가입 신청·심사와 상태 분리를 위해 아래처럼 늘렸다. `active`는 `service_status`로 대체했다.
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 업체 ID |
-| `manager_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | UK, FK → `app_user.id` | 업체 관리자 |
+| `manager_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | UK, FK → `app_user.id` | 업체를 관리하는 회원. 회원당 신청·업체 1건 |
 | `name` | `VARCHAR(100)` | NOT NULL | 입력 | — | 업체명 |
-| `active` | `BOOLEAN` | NOT NULL | `TRUE` | — | 운영 여부 |
+| `business_number` | `CHAR(10)` | NULL | `NULL` | UK | 사업자등록번호 숫자 10자리(검증번호 확인). 전체 업체에서 유일 |
+| `representative_name` | `VARCHAR(50)` | NULL | `NULL` | — | 대표자명 |
+| `phone` | `VARCHAR(20)` | NULL | `NULL` | — | 업체 연락처(숫자·하이픈) |
+| `business_address` | `VARCHAR(255)` | NULL | `NULL` | — | 사업장 주소 |
+| `introduction` | `VARCHAR(1000)` | NULL | `NULL` | — | 업체 소개 |
+| `approval_status` | `VARCHAR(16)` | NOT NULL | `DRAFT` | CHECK, INDEX 구성 | `DRAFT`·`PENDING`·`APPROVED`·`REJECTED` |
+| `business_status` | `VARCHAR(16)` | NOT NULL | `OPEN` | CHECK | 업체가 바꾸는 영업 상태 `OPEN`·`PAUSED` |
+| `service_status` | `VARCHAR(16)` | NOT NULL | `ACTIVE` | CHECK | 관리자가 바꾸는 서비스 이용 상태 `ACTIVE`·`SUSPENDED`(원문 업체 가입 상태 `SUSPENDED`) |
+| `rejection_reason` | `VARCHAR(500)` | NULL | `NULL` | — | 마지막 반려 사유. 승인하면 비움 |
+| `service_status_reason` | `VARCHAR(500)` | NULL | `NULL` | — | 이용 정지 사유 |
+| `submitted_at` | `DATETIME(3)` | NULL | `NULL` | INDEX 구성 | 마지막 제출 시각(UTC) |
+| `reviewed_at`, `reviewed_by` | `DATETIME(3)`, `BIGINT UNSIGNED` | NULL | `NULL` | FK → `app_user.id` | 마지막 심사 시각·관리자 |
+| `created_at`, `updated_at` | `DATETIME(3)` | NOT NULL | 입력 | — | UTC |
+
+제약: `UK(manager_id)`, `UK(business_number)`, `INDEX(approval_status, submitted_at, id)`.
+
+#### `partner_document` — 업체 증빙 파일 (13단계 구현)
+
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `company_id` | FK → `moving_company.id` |
+| `document_type` | `BUSINESS_REGISTRATION`(사업자등록증)·`OTHER` |
+| `file_asset_id` | FK → `file_asset.id`, UNIQUE. 저장 위치 `partner-documents/{업체 ID}/{UUID}.{pdf|jpg|png}` |
+| `original_name` | 업로드한 파일 이름(경로 제거, 255자) |
+| `uploaded_by` | FK → `app_user.id` |
+| `created_at`, `deleted_at` | 삭제는 소프트 삭제. 파일 내용은 감사용으로 남긴다 |
+
+#### `moving_company_region`, `moving_company_service` — 서비스 지역·제공 서비스 (13단계 구현)
+
+`PK(company_id, region_code)`, `PK(company_id, service_code)`. 지역 코드는 시·도 17곳(`SEOUL`…`JEJU`), 서비스 코드는 이사 유형 `HOME`·`ONE_ROOM`·`OFFICE`·`STORAGE`·`LONG_DISTANCE`와 부가 서비스 `FULL_PACKING`·`SEMI_PACKING`·`GENERAL`·`FURNITURE_ASSEMBLY`·`APPLIANCE_INSTALL`·`LADDER_TRUCK`·`CLEANING`·`WASTE_DISPOSAL`이다. 값 목록은 서버 enum이 기준이다.
 
 #### `move_condition` — 이사 조건
 
