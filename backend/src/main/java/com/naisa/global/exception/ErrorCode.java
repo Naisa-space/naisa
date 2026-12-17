@@ -48,6 +48,18 @@ public enum ErrorCode {
 	SHARE_NOT_FOUND(HttpStatus.NOT_FOUND, "SHARE_404", "공유 링크를 찾을 수 없습니다."),
 	SHARE_EXPIRED(HttpStatus.GONE, "SHARE_EXPIRED", "공유 링크가 만료되었습니다."),
 	SHARE_REVOKED(HttpStatus.GONE, "SHARE_REVOKED", "공유 링크가 폐기되었습니다."),
+	PARTNER_APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "PARTNER_404", "업체 가입 신청을 찾을 수 없습니다."),
+	PARTNER_NOT_APPLICABLE(HttpStatus.CONFLICT, "PARTNER_ROLE_409", "일반 회원만 업체 가입을 신청할 수 있습니다."),
+	PARTNER_APPLICATION_LOCKED(HttpStatus.CONFLICT, "PARTNER_409", "심사 중이거나 승인된 신청은 고칠 수 없습니다."),
+	PARTNER_BUSINESS_NUMBER_DUPLICATE(HttpStatus.CONFLICT, "PARTNER_BN_409", "이미 등록된 사업자등록번호입니다."),
+	PARTNER_SUBMIT_INCOMPLETE(HttpStatus.BAD_REQUEST, "PARTNER_SUBMIT_400", "사업자 정보와 사업자등록증을 모두 등록해야 제출할 수 있습니다."),
+	PARTNER_DOCUMENT_INVALID(HttpStatus.BAD_REQUEST, "PARTNER_DOC_400", "PDF, JPG, PNG 파일만 올릴 수 있습니다."),
+	PARTNER_DOCUMENT_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "PARTNER_DOC_413", "증빙 파일은 10MB 이하여야 합니다."),
+	PARTNER_DOCUMENT_LIMIT(HttpStatus.CONFLICT, "PARTNER_DOC_409", "증빙 파일은 5개까지 올릴 수 있습니다."),
+	PARTNER_DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "PARTNER_DOC_404", "증빙 파일을 찾을 수 없습니다."),
+	PARTNER_REVIEW_CONFLICT(HttpStatus.CONFLICT, "PARTNER_REVIEW_409", "이미 다른 결과로 처리된 신청입니다."),
+	PARTNER_SUSPENDED(HttpStatus.FORBIDDEN, "PARTNER_SUSPENDED", "서비스 이용이 정지된 업체입니다. 운영팀에 문의해 주세요."),
+	PARTNER_NOT_FOUND(HttpStatus.NOT_FOUND, "PARTNER_COMPANY_404", "업체를 찾을 수 없습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 
