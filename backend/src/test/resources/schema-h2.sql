@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     display_name VARCHAR(60) NOT NULL,
     signup_completed BOOLEAN NOT NULL DEFAULT FALSE,
     mibt_onboarding_status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    role VARCHAR(16) NOT NULL DEFAULT 'USER',
     latest_mibt_result_id BIGINT,
     password_hash VARCHAR(255),
     created_at TIMESTAMP(3) NOT NULL,

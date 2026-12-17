@@ -51,6 +51,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | `email` | `VARCHAR(254)` | NULL | `NULL` | — | 현재는 필수 동의로 요청. 기존 NULL 레코드 호환을 위해 nullable이며 식별·병합에 사용하지 않음 |
 | `display_name` | `VARCHAR(60)` | NOT NULL | 입력 | — | 참여자 표시명 |
 | `signup_completed` | `BOOLEAN` | NOT NULL | `FALSE` | — | 추가 표시 이름 확인 완료 여부. 기존 회원은 마이그레이션에서 `TRUE`로 처리 |
+| `role` | `VARCHAR(16)` | NOT NULL | `USER` | CHECK | 서비스 계정 역할 `USER`·`PARTNER`·`ADMIN`(V16). 기존 회원은 `USER`. `PARTNER`는 업체 가입 승인 트랜잭션에서만, `ADMIN`은 운영자가 DB에서만 지정. 워크스페이스 역할과 별개 |
 | `mibt_onboarding_status` | `VARCHAR(16)` | NOT NULL | `PENDING` | — | 신규 회원 MIBT 온보딩 상태: `PENDING`, `COMPLETED`, `SKIPPED`. 기존 회원은 마이그레이션에서 `SKIPPED` |
 | `latest_mibt_result_id` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `mibt_result.id` | 가장 최근에 정상 완료한 검사 결과. 건너뛰기·중간 이탈 시 유지 |
 | `password_hash` | `VARCHAR(255)` | NULL | `NULL` | — | 카카오 단일 로그인 단계에서는 항상 NULL |

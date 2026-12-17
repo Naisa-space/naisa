@@ -14,10 +14,10 @@ import com.naisa.domain.user.domain.AppUser;
 @Mapper
 public interface AppUserRepository {
 
-	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
+	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
 	Optional<AppUser> findById(Long id);
 
-	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
+	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
 	Optional<AppUser> findByIdForUpdate(Long id);
 
 	@Insert("""
