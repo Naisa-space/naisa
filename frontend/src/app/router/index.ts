@@ -84,6 +84,12 @@ export const router = createRouter({
           name: 'admin-applications',
           component: () => import('@/pages/admin-applications').then((m) => m.AdminApplicationsPage),
         },
+        {
+          path: 'applications/:companyId(\\d+)',
+          name: 'admin-application',
+          component: () => import('@/pages/admin-application').then((m) => m.AdminApplicationPage),
+          props: true,
+        },
       ],
     },
     {
