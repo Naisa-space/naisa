@@ -302,6 +302,28 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 ### 4.3 이삿짐·편집·공유
 
+#### `moving_item` — 프로젝트 이삿짐 목록 (12단계 확장)
+
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `project_id` | `move_project.id` FK |
+| `source_type` | `OWNED_FURNITURE / MANUAL` |
+| `source_furniture_id` | 자동 품목의 워크스페이스 가구 ID, 프로젝트 안에서 UNIQUE. 수동 품목은 NULL |
+| `source_furniture_kind` | 자동 품목의 원본 가구 종류 |
+| `item_kind` | `FURNITURE / BOX / OTHER` |
+| `name` | 표시 이름, 1~100자 |
+| `room_id`, `room_name` | 방 스냅샷. 방을 확인할 수 없으면 NULL(미분류) |
+| `quantity` | 양의 정수 |
+| `width_mm`, `depth_mm`, `height_mm` | 선택 치수, 양수 DECIMAL(12,3), 단위 mm |
+| `included` | 이사 대상 포함 여부 |
+| `created_by` | 생성 사용자 FK |
+| `created_at`, `updated_at` | UTC 시각 |
+| `deleted_at` | 삭제 시각. 자동 품목의 재생성 방지 tombstone 포함 |
+
+- 현재 구현에는 별도 `furniture_item` 원장이 없으므로 `workspace_document.pages[].furniture[]`의 가구 ID를 보유 실물 ID로 사용한다. 같은 ID가 여러 페이지에 있으면 한 번만 가져오고, 같은 모델이라도 ID가 다르면 각각 가져온다.
+- 자동 품목을 삭제하면 행을 tombstone으로 남긴다. 이후 가져오기를 다시 실행해도 같은 원본 ID는 복원하지 않는다.
+
 #### `manual_cargo` — 직접 입력 이삿짐 (원문 M, 현재 확장)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |

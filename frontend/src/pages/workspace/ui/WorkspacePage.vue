@@ -293,7 +293,12 @@ onBeforeUnmount(() => {
     <main
       class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
     >
-      <WorkspaceMenu v-model="panel" class="max-lg:order-3" @click="panelOpen = true" />
+      <WorkspaceMenu
+        v-model="panel"
+        class="max-lg:order-3"
+        :moving-inventory-to="isSharedId(id) ? { name: 'moving-inventory', params: { id } } : undefined"
+        @click="panelOpen = true"
+      />
       <!-- 넓은 화면에서는 페이지 목록이 왼쪽, 좁으면 위에 놓인다. -->
       <div class="flex min-h-0 min-w-0 max-xl:flex-col">
         <PageList />

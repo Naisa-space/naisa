@@ -141,6 +141,7 @@ corepack pnpm dev --host 127.0.0.1 --port 4173
 # 터미널 3
 Set-Location frontend
 node tools/e2e/mvp.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
+node tools/e2e/moving.mjs http://127.0.0.1:4173 http://127.0.0.1:8080   # 12단계 이삿짐 목록 흐름
 node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080 20
 ```
 
