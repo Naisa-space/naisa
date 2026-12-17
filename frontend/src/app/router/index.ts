@@ -69,6 +69,19 @@ export const router = createRouter({
       ],
     },
     {
+      // 서비스 역할 ADMIN 전용. 화면 진입만 막고, API는 서버가 따로 확인한다.
+      path: '/admin',
+      component: () => import('@/pages/admin-console').then((m) => m.AdminConsolePage),
+      meta: { requiresAuth: true, requiresRole: 'ADMIN' },
+      children: [
+        {
+          path: '',
+          name: 'admin-dashboard',
+          component: () => import('@/pages/admin-dashboard').then((m) => m.AdminDashboardPage),
+        },
+      ],
+    },
+    {
       // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.
       path: '/invite/:code',
       name: 'invite',

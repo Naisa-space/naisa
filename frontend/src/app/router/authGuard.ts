@@ -33,6 +33,11 @@ export function createAuthGuard(
       if (to.meta.requiresRole === 'PARTNER' && user?.role !== 'PARTNER') {
         return partnerRedirect(auth, loadApplication)
       }
+      if (to.meta.requiresRole === 'ADMIN' && user?.role !== 'ADMIN') {
+        // 화면에 남은 역할이 오래됐을 수 있어 한 번 갱신해 본다. 그래도 아니면 홈으로 보낸다.
+        const refreshed = await auth.refreshUser()
+        return refreshed?.role === 'ADMIN' ? true : { name: 'home' }
+      }
       return true
     }
 
