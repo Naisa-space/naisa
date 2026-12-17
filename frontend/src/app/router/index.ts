@@ -28,6 +28,14 @@ export const router = createRouter({
       meta: { layout: 'workspace', requiresAuth: true },
     },
     {
+      // 워크스페이스(=프로젝트)의 이삿짐 목록. 서버 프로젝트 ID만 사용한다.
+      path: '/work-spaces/:id(\\d+)/moving-items',
+      name: 'moving-inventory',
+      component: () => import('@/pages/moving-inventory').then((m) => m.MovingInventoryPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
