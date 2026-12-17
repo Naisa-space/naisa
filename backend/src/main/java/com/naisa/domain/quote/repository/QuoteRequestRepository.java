@@ -14,6 +14,7 @@ import org.apache.ibatis.annotations.Update;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteSchedule;
+import com.naisa.domain.quote.service.QuoteSiteCondition;
 
 /** 이사 견적 요청. 항상 프로젝트 ID를 조건에 넣어 다른 프로젝트 요청에 닿지 않게 한다. */
 @Mapper
@@ -63,6 +64,22 @@ public interface QuoteRequestRepository {
 		WHERE id = #{id} AND status = 'DRAFT'
 		""")
 	int updateSchedule(@Param("id") Long id, @Param("s") QuoteSchedule schedule, @Param("now") LocalDateTime now);
+
+	@Update("""
+		UPDATE quote_request SET from_floor = #{c.floor}, from_elevator = #{c.elevator}, from_parking = #{c.parking},
+		    updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int updateOriginCondition(@Param("id") Long id, @Param("c") QuoteSiteCondition condition,
+		@Param("now") LocalDateTime now);
+
+	@Update("""
+		UPDATE quote_request SET to_floor = #{c.floor}, to_elevator = #{c.elevator}, to_parking = #{c.parking},
+		    updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int updateDestinationCondition(@Param("id") Long id, @Param("c") QuoteSiteCondition condition,
+		@Param("now") LocalDateTime now);
 
 	final class NewRequest {
 		public Long id;

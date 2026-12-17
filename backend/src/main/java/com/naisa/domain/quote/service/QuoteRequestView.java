@@ -2,6 +2,7 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
 
+import com.naisa.domain.quote.domain.ParkingCondition;
 import com.naisa.domain.quote.domain.PreferredTime;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
@@ -15,6 +16,8 @@ public record QuoteRequestView(
 	Long previousRequestId,
 	QuoteLocation origin,
 	QuoteLocation destination,
+	QuoteSiteCondition originCondition,
+	QuoteSiteCondition destinationCondition,
 	QuoteSchedule schedule,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
@@ -26,8 +29,14 @@ public record QuoteRequestView(
 				request.getFromRegion()),
 			new QuoteLocation(request.getToPostalCode(), request.getToAddress(), request.getToAddressDetail(),
 				request.getToRegion()),
+			new QuoteSiteCondition(request.getFromFloor(), request.getFromElevator(), parking(request.getFromParking())),
+			new QuoteSiteCondition(request.getToFloor(), request.getToElevator(), parking(request.getToParking())),
 			new QuoteSchedule(request.getMoveDate(), request.getPreferredTime() == null ? null
 				: PreferredTime.valueOf(request.getPreferredTime())),
 			request.getCreatedAt(), request.getUpdatedAt());
+	}
+
+	private static ParkingCondition parking(String value) {
+		return value == null ? null : ParkingCondition.valueOf(value);
 	}
 }

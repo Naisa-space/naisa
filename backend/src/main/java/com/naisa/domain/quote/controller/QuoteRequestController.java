@@ -12,9 +12,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.quote.domain.ParkingCondition;
 import com.naisa.domain.quote.domain.PreferredTime;
 import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteSchedule;
+import com.naisa.domain.quote.service.QuoteSiteCondition;
 import com.naisa.domain.quote.service.QuoteRequestService;
 import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
 import com.naisa.domain.quote.service.QuoteRequestView;
@@ -69,12 +71,21 @@ public class QuoteRequestController {
 	public record ScheduleRequest(LocalDate moveDate, PreferredTime preferredTime) {
 	}
 
+	public record ConditionRequest(Integer floor, Boolean elevator, ParkingCondition parking) {
+
+		QuoteSiteCondition toCondition() {
+			return new QuoteSiteCondition(floor, elevator, parking);
+		}
+	}
+
 	public record DraftRequest(@Valid LocationRequest origin, @Valid LocationRequest destination,
-		ScheduleRequest schedule) {
+		ConditionRequest originCondition, ConditionRequest destinationCondition, ScheduleRequest schedule) {
 
 		QuoteDraft toDraft() {
 			return new QuoteDraft(origin == null ? null : origin.toLocation(),
 				destination == null ? null : destination.toLocation(),
+				originCondition == null ? null : originCondition.toCondition(),
+				destinationCondition == null ? null : destinationCondition.toCondition(),
 				schedule == null ? null : new QuoteSchedule(schedule.moveDate(), schedule.preferredTime()));
 		}
 	}
