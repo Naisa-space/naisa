@@ -1,6 +1,7 @@
 package com.naisa.domain.quote.controller;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -16,6 +17,7 @@ import com.naisa.domain.quote.domain.ParkingCondition;
 import com.naisa.domain.quote.domain.PreferredTime;
 import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteSchedule;
+import com.naisa.domain.quote.service.QuoteServiceSelection;
 import com.naisa.domain.quote.service.QuoteSiteCondition;
 import com.naisa.domain.quote.service.QuoteRequestService;
 import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
@@ -78,15 +80,21 @@ public class QuoteRequestController {
 		}
 	}
 
+	/** 코드는 GET /api/partner-options의 moveTypes·serviceOptions */
+	public record ServicesRequest(@Size(max = 32) String moveType, @Size(max = 20) List<String> serviceOptions) {
+	}
+
 	public record DraftRequest(@Valid LocationRequest origin, @Valid LocationRequest destination,
-		ConditionRequest originCondition, ConditionRequest destinationCondition, ScheduleRequest schedule) {
+		ConditionRequest originCondition, ConditionRequest destinationCondition, ScheduleRequest schedule,
+		@Valid ServicesRequest services, @Size(max = 1000) String memo) {
 
 		QuoteDraft toDraft() {
 			return new QuoteDraft(origin == null ? null : origin.toLocation(),
 				destination == null ? null : destination.toLocation(),
 				originCondition == null ? null : originCondition.toCondition(),
 				destinationCondition == null ? null : destinationCondition.toCondition(),
-				schedule == null ? null : new QuoteSchedule(schedule.moveDate(), schedule.preferredTime()));
+				schedule == null ? null : new QuoteSchedule(schedule.moveDate(), schedule.preferredTime()),
+				services == null ? null : new QuoteServiceSelection(services.moveType(), services.serviceOptions()), memo);
 		}
 	}
 

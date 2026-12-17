@@ -2,7 +2,6 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -43,21 +42,21 @@ public class QuoteRequestService {
 		projectService.lockActiveProject(projectId);
 		var existing = requestRepository.findByCreateKey(projectId, key);
 		if (existing.isPresent()) {
-			return QuoteRequestView.of(existing.get());
+			return view(existing.get());
 		}
 		for (QuoteRequest active : requestRepository.findActive(projectId)) {
-			if (active.getStatus() == QuoteRequestStatus.DRAFT) return QuoteRequestView.of(active);
+			if (active.getStatus() == QuoteRequestStatus.DRAFT) return view(active);
 			throw new BusinessException(ErrorCode.QUOTE_ACTIVE_EXISTS);
 		}
 		NewRequest row = new NewRequest(projectId, userId, key, null, now());
 		requestRepository.insertDraft(row);
-		return QuoteRequestView.of(requestRepository.find(projectId, row.id).orElseThrow());
+		return view(requestRepository.find(projectId, row.id).orElseThrow());
 	}
 
 	@Transactional(readOnly = true)
 	public QuoteRequestView get(Long projectId, Long requestId, Long userId) {
 		projectService.getProject(projectId, userId);
-		return QuoteRequestView.of(find(projectId, requestId));
+		return view(find(projectId, requestId));
 	}
 
 	/**
@@ -84,12 +83,26 @@ public class QuoteRequestService {
 			requestRepository.updateDestinationCondition(requestId, draft.destinationCondition().validated(), now);
 		}
 		if (draft.schedule() != null) requestRepository.updateSchedule(requestId, draft.schedule().validated(), now);
-		return QuoteRequestView.of(find(projectId, requestId));
+		if (draft.services() != null) {
+			QuoteServiceSelection services = draft.services().validated();
+			requestRepository.updateMoveType(requestId, services.moveType(), now);
+			requestRepository.deleteServices(requestId);
+			if (!services.serviceOptions().isEmpty()) requestRepository.insertServices(requestId, services.serviceOptions());
+		}
+		if (draft.memo() != null) {
+			requestRepository.updateMemo(requestId, QuoteInput.optionalText(draft.memo(), 1000, "요청 사항"), now);
+		}
+		return view(find(projectId, requestId));
 	}
 
 	/** 임시 저장 입력. null인 항목은 그대로 둔다. */
 	public record QuoteDraft(QuoteLocation origin, QuoteLocation destination, QuoteSiteCondition originCondition,
-		QuoteSiteCondition destinationCondition, QuoteSchedule schedule) {
+		QuoteSiteCondition destinationCondition, QuoteSchedule schedule, QuoteServiceSelection services,
+		String memo) {
+	}
+
+	QuoteRequestView view(QuoteRequest request) {
+		return QuoteRequestView.of(request, requestRepository.findServices(request.getId()));
 	}
 
 	QuoteRequest find(Long projectId, Long requestId) {
@@ -124,9 +137,5 @@ public class QuoteRequestService {
 
 	static LocalDateTime now() {
 		return LocalDateTime.now(ZoneOffset.UTC);
-	}
-
-	static <T> List<T> listOf(List<T> values) {
-		return values == null ? List.of() : values;
 	}
 }

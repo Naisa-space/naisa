@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -80,6 +81,26 @@ public interface QuoteRequestRepository {
 		""")
 	int updateDestinationCondition(@Param("id") Long id, @Param("c") QuoteSiteCondition condition,
 		@Param("now") LocalDateTime now);
+
+	@Update("UPDATE quote_request SET move_type = #{moveType}, updated_at = #{now} WHERE id = #{id} AND status = 'DRAFT'")
+	int updateMoveType(@Param("id") Long id, @Param("moveType") String moveType, @Param("now") LocalDateTime now);
+
+	@Update("UPDATE quote_request SET memo = #{memo}, updated_at = #{now} WHERE id = #{id} AND status = 'DRAFT'")
+	int updateMemo(@Param("id") Long id, @Param("memo") String memo, @Param("now") LocalDateTime now);
+
+	@Select("SELECT service_code FROM quote_request_service WHERE request_id = #{id} ORDER BY service_code")
+	List<String> findServices(Long id);
+
+	@Delete("DELETE FROM quote_request_service WHERE request_id = #{id}")
+	int deleteServices(Long id);
+
+	@Insert("""
+		<script>
+		INSERT INTO quote_request_service (request_id, service_code) VALUES
+		<foreach collection="codes" item="code" separator=",">(#{id}, #{code})</foreach>
+		</script>
+		""")
+	int insertServices(@Param("id") Long id, @Param("codes") List<String> codes);
 
 	final class NewRequest {
 		public Long id;

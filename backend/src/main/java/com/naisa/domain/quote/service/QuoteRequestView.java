@@ -1,6 +1,7 @@
 package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.naisa.domain.quote.domain.ParkingCondition;
 import com.naisa.domain.quote.domain.PreferredTime;
@@ -19,10 +20,12 @@ public record QuoteRequestView(
 	QuoteSiteCondition originCondition,
 	QuoteSiteCondition destinationCondition,
 	QuoteSchedule schedule,
+	QuoteServiceSelection services,
+	String memo,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
 
-	static QuoteRequestView of(QuoteRequest request) {
+	static QuoteRequestView of(QuoteRequest request, List<String> serviceOptions) {
 		return new QuoteRequestView(request.getId(), request.getProjectId(), request.getCreatedBy(),
 			request.getStatus(), request.getPreviousRequestId(),
 			new QuoteLocation(request.getFromPostalCode(), request.getFromAddress(), request.getFromAddressDetail(),
@@ -33,6 +36,7 @@ public record QuoteRequestView(
 			new QuoteSiteCondition(request.getToFloor(), request.getToElevator(), parking(request.getToParking())),
 			new QuoteSchedule(request.getMoveDate(), request.getPreferredTime() == null ? null
 				: PreferredTime.valueOf(request.getPreferredTime())),
+			new QuoteServiceSelection(request.getMoveType(), serviceOptions), request.getMemo(),
 			request.getCreatedAt(), request.getUpdatedAt());
 	}
 
