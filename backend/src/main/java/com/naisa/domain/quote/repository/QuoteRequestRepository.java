@@ -9,8 +9,10 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import com.naisa.domain.quote.domain.QuoteRequest;
+import com.naisa.domain.quote.service.QuoteLocation;
 
 /** 이사 견적 요청. 항상 프로젝트 ID를 조건에 넣어 다른 프로젝트 요청에 닿지 않게 한다. */
 @Mapper
@@ -37,6 +39,23 @@ public interface QuoteRequestRepository {
 	/** 진행 중(DRAFT·OPEN) 요청. 프로젝트마다 하나만 둔다. */
 	@Select(SELECT + "WHERE project_id = #{projectId} AND status IN ('DRAFT', 'OPEN') ORDER BY id DESC")
 	List<QuoteRequest> findActive(Long projectId);
+
+	/** 작성 중(DRAFT)인 요청만 고친다. 게시 뒤에는 0행이다. */
+	@Update("""
+		UPDATE quote_request
+		SET from_postal_code = #{from.postalCode}, from_address = #{from.address},
+		    from_address_detail = #{from.addressDetail}, from_region = #{from.regionCode}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int updateOrigin(@Param("id") Long id, @Param("from") QuoteLocation from, @Param("now") LocalDateTime now);
+
+	@Update("""
+		UPDATE quote_request
+		SET to_postal_code = #{to.postalCode}, to_address = #{to.address},
+		    to_address_detail = #{to.addressDetail}, to_region = #{to.regionCode}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int updateDestination(@Param("id") Long id, @Param("to") QuoteLocation to, @Param("now") LocalDateTime now);
 
 	final class NewRequest {
 		public Long id;

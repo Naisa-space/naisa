@@ -60,6 +60,30 @@ public class QuoteRequestService {
 		return QuoteRequestView.of(find(projectId, requestId));
 	}
 
+	/**
+	 * 작성 중 요청을 저장한다(임시 저장). 보낸 항목만 바꾸고, 항목 안에서는 보낸 값으로 덮어쓴다(비운 칸은 지움).
+	 * 게시·종료된 요청은 고칠 수 없다.
+	 */
+	@Transactional
+	public QuoteRequestView saveDraft(Long projectId, Long requestId, Long userId, QuoteDraft draft) {
+		requireEditor(projectId, userId);
+		QuoteRequest request = requestRepository.lock(projectId, requestId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+		if (request.getStatus() != QuoteRequestStatus.DRAFT) {
+			throw new BusinessException(ErrorCode.QUOTE_NOT_EDITABLE);
+		}
+		LocalDateTime now = now();
+		if (draft.origin() != null) requestRepository.updateOrigin(requestId, draft.origin().normalized(), now);
+		if (draft.destination() != null) {
+			requestRepository.updateDestination(requestId, draft.destination().normalized(), now);
+		}
+		return QuoteRequestView.of(find(projectId, requestId));
+	}
+
+	/** 임시 저장 입력. null인 항목은 그대로 둔다. */
+	public record QuoteDraft(QuoteLocation origin, QuoteLocation destination) {
+	}
+
 	QuoteRequest find(Long projectId, Long requestId) {
 		return requestRepository.find(projectId, requestId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));

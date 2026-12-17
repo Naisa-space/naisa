@@ -12,11 +12,18 @@ public record QuoteRequestView(
 	Long createdBy,
 	QuoteRequestStatus status,
 	Long previousRequestId,
+	QuoteLocation origin,
+	QuoteLocation destination,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
 
 	static QuoteRequestView of(QuoteRequest request) {
 		return new QuoteRequestView(request.getId(), request.getProjectId(), request.getCreatedBy(),
-			request.getStatus(), request.getPreviousRequestId(), request.getCreatedAt(), request.getUpdatedAt());
+			request.getStatus(), request.getPreviousRequestId(),
+			new QuoteLocation(request.getFromPostalCode(), request.getFromAddress(), request.getFromAddressDetail(),
+				request.getFromRegion()),
+			new QuoteLocation(request.getToPostalCode(), request.getToAddress(), request.getToAddressDetail(),
+				request.getToRegion()),
+			request.getCreatedAt(), request.getUpdatedAt());
 	}
 }

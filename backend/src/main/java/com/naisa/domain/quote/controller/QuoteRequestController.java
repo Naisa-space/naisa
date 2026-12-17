@@ -5,11 +5,14 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteRequestService;
+import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
 import com.naisa.domain.quote.service.QuoteRequestView;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
@@ -17,6 +20,7 @@ import com.naisa.global.security.NaisaOAuth2User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /** 프로젝트의 이사 견적 요청 */
@@ -39,6 +43,30 @@ public class QuoteRequestController {
 	public ApiResponse<QuoteRequestView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(requestService.get(projectId, requestId, principal.userId()));
+	}
+
+	/** 임시 저장. 보낸 항목만 바꾼다. */
+	@PutMapping("/{requestId}")
+	public ApiResponse<QuoteRequestView> saveDraft(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@Valid @RequestBody DraftRequest request) {
+		return ApiResponse.ok(requestService.saveDraft(projectId, requestId, principal.userId(), request.toDraft()));
+	}
+
+	public record LocationRequest(@Size(max = 5) String postalCode, @Size(max = 255) String address,
+		@Size(max = 100) String addressDetail, @Size(max = 16) String regionCode) {
+
+		QuoteLocation toLocation() {
+			return new QuoteLocation(postalCode, address, addressDetail, regionCode);
+		}
+	}
+
+	public record DraftRequest(@Valid LocationRequest origin, @Valid LocationRequest destination) {
+
+		QuoteDraft toDraft() {
+			return new QuoteDraft(origin == null ? null : origin.toLocation(),
+				destination == null ? null : destination.toLocation());
+		}
 	}
 
 	public record CreateRequest(@NotBlank String createKey) {
