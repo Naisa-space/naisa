@@ -24,6 +24,7 @@ public record QuoteRequestView(
 	String memo,
 	boolean includeInventory,
 	boolean attachLayout,
+	Long layoutVersionId,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
 
@@ -39,7 +40,7 @@ public record QuoteRequestView(
 			new QuoteSchedule(request.getMoveDate(), request.getPreferredTime() == null ? null
 				: PreferredTime.valueOf(request.getPreferredTime())),
 			new QuoteServiceSelection(request.getMoveType(), serviceOptions), request.getMemo(),
-			request.isIncludeInventory(), request.isAttachLayout(),
+			request.isIncludeInventory(), request.isAttachLayout(), request.getLayoutVersionId(),
 			request.getCreatedAt(), request.getUpdatedAt());
 	}
 

@@ -17,6 +17,7 @@ import com.naisa.domain.quote.domain.ParkingCondition;
 import com.naisa.domain.quote.domain.PreferredTime;
 import com.naisa.domain.quote.service.QuoteAttachmentService;
 import com.naisa.domain.quote.service.QuoteInventory;
+import com.naisa.domain.quote.service.QuoteLayout;
 import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteSchedule;
 import com.naisa.domain.quote.service.QuoteServiceSelection;
@@ -62,6 +63,13 @@ public class QuoteRequestController {
 	public ApiResponse<QuoteInventory> inventory(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(attachmentService.inventory(projectId, requestId, principal.userId()));
+	}
+
+	/** 첨부할 배치도. 작성 중이면 지금 배치, 게시 뒤에는 고정한 저장 버전. 첨부하지 않으면 data: null */
+	@GetMapping("/{requestId}/layout")
+	public ApiResponse<QuoteLayout> layout(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(attachmentService.layout(projectId, requestId, principal.userId()));
 	}
 
 	/** 임시 저장. 보낸 항목만 바꾼다. */
