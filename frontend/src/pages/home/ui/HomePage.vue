@@ -40,6 +40,10 @@ const steps = [
       <RouterLink to="/mibt" class="btn btn-lg btn-green50-secondary mt-3 sm:ml-3 sm:mt-8">
         MIBT 검사
       </RouterLink>
+      <p class="mt-6 text-gray700-psm">
+        이사업체이신가요?
+        <RouterLink to="/partner" class="text-evergreen-a">업체 서비스 시작하기</RouterLink>
+      </p>
     </div>
     <img
       :src="heroRoom"

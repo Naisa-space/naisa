@@ -38,3 +38,32 @@ describe('authStore OAuth callback', () => {
     await expect(useAuthStore().completeLogin()).resolves.toBe('anonymous')
   })
 })
+
+describe('authStore role refresh', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  it('forces a token refresh and reloads the user to pick up a new role', async () => {
+    authApi.ensureAccessToken.mockResolvedValue('token')
+    getCurrentUser.mockResolvedValueOnce({ id: 1, role: 'USER' }).mockResolvedValueOnce({ id: 1, role: 'PARTNER' })
+    const auth = useAuthStore()
+    await auth.checkAuth()
+
+    await expect(auth.refreshUser()).resolves.toMatchObject({ role: 'PARTNER' })
+    expect(authApi.ensureAccessToken).toHaveBeenLastCalledWith(true)
+    expect(auth.user?.role).toBe('PARTNER')
+  })
+
+  it('keeps the current user when the refresh fails', async () => {
+    authApi.ensureAccessToken.mockResolvedValueOnce('token')
+    getCurrentUser.mockResolvedValueOnce({ id: 1, role: 'USER' })
+    const auth = useAuthStore()
+    await auth.checkAuth()
+    authApi.ensureAccessToken.mockRejectedValueOnce(new ApiClientError('NETWORK_ERROR', 'offline'))
+
+    await expect(auth.refreshUser()).resolves.toMatchObject({ role: 'USER' })
+    expect(auth.status).toBe('authenticated')
+  })
+})

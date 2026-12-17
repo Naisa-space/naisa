@@ -28,6 +28,12 @@ export const router = createRouter({
       meta: { layout: 'workspace', requiresAuth: true },
     },
     {
+      // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
+      path: '/partner',
+      name: 'partner-entry',
+      component: () => import('@/pages/partner-entry').then((m) => m.PartnerEntryPage),
+    },
+    {
       // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.
       path: '/invite/:code',
       name: 'invite',
