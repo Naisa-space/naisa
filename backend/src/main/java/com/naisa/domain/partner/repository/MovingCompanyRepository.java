@@ -101,35 +101,27 @@ public interface MovingCompanyRepository {
 	@Select("SELECT COUNT(*) FROM moving_company WHERE approval_status = 'APPROVED' AND service_status = #{status}")
 	long countByServiceStatus(PartnerServiceStatus status);
 
-	/** 관리자 목록. 상태를 비우면 작성 중(DRAFT)을 뺀 전체다. 오래 기다린 신청부터 보여 준다. */
-	@Select("""
-		<script>
-		SELECT
-		""" + COLUMNS + """
-		FROM moving_company
+	/** 관리자 목록 조건. 상태를 비우면 작성 중(DRAFT)을 뺀 전체, 검색어는 업체명·사업자등록번호 부분 일치 */
+	String REVIEW_WHERE = """
 		<where>
 		  <choose>
 		    <when test="status != null">approval_status = #{status}</when>
 		    <otherwise>approval_status &lt;&gt; 'DRAFT'</otherwise>
 		  </choose>
+		  <if test="q != null">AND (name LIKE CONCAT('%', #{q}, '%') OR business_number LIKE CONCAT('%', #{q}, '%'))</if>
 		</where>
-		ORDER BY submitted_at, id
-		LIMIT #{size} OFFSET #{offset}
-		</script>
-		""")
-	List<MovingCompany> findForReview(@Param("status") PartnerApprovalStatus status, @Param("size") int size,
-		@Param("offset") long offset);
+		""";
 
-	@Select("""
-		<script>
-		SELECT COUNT(*) FROM moving_company
-		<where>
-		  <choose>
-		    <when test="status != null">approval_status = #{status}</when>
-		    <otherwise>approval_status &lt;&gt; 'DRAFT'</otherwise>
-		  </choose>
-		</where>
-		</script>
-		""")
-	long countForReview(@Param("status") PartnerApprovalStatus status);
+	/** 오래 기다린 신청부터 보여 준다. */
+	@Select("<script>SELECT " + COLUMNS + " FROM moving_company " + REVIEW_WHERE
+		+ " ORDER BY submitted_at, id LIMIT #{size} OFFSET #{offset}</script>")
+	List<MovingCompany> findForReview(@Param("status") PartnerApprovalStatus status, @Param("q") String q,
+		@Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) FROM moving_company " + REVIEW_WHERE + "</script>")
+	long countForReview(@Param("status") PartnerApprovalStatus status, @Param("q") String q);
+
+	default long countForReview(PartnerApprovalStatus status) {
+		return countForReview(status, null);
+	}
 }

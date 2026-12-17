@@ -43,14 +43,17 @@ public class PartnerReviewService {
 	}
 
 	@Transactional(readOnly = true)
-	public ReviewPage list(Long adminId, PartnerApprovalStatus status, int page, int size) {
+	/** 상태 필터·검색어(업체명·사업자등록번호)·페이지. 검색어의 하이픈은 지워 번호와 맞춘다. */
+	public ReviewPage list(Long adminId, PartnerApprovalStatus status, String keyword, int page, int size) {
 		userService.requireRole(adminId, UserRole.ADMIN);
 		if (status == PartnerApprovalStatus.DRAFT) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "작성 중인 신청은 심사 목록에 없습니다.");
 		}
-		List<ReviewSummary> content = companyRepository.findForReview(status, size, (long) page * size).stream()
+		String q = keyword == null || keyword.isBlank() ? null
+			: keyword.strip().matches("[\\d\\s-]+") ? keyword.replaceAll("[\\s-]", "") : keyword.strip();
+		List<ReviewSummary> content = companyRepository.findForReview(status, q, size, (long) page * size).stream()
 			.map(ReviewSummary::from).toList();
-		long total = companyRepository.countForReview(status);
+		long total = companyRepository.countForReview(status, q);
 		return new ReviewPage(content, page, size, total, (int) ((total + size - 1) / size));
 	}
 
