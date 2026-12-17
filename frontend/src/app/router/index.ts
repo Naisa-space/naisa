@@ -79,6 +79,11 @@ export const router = createRouter({
           name: 'admin-dashboard',
           component: () => import('@/pages/admin-dashboard').then((m) => m.AdminDashboardPage),
         },
+        {
+          path: 'applications',
+          name: 'admin-applications',
+          component: () => import('@/pages/admin-applications').then((m) => m.AdminApplicationsPage),
+        },
       ],
     },
     {

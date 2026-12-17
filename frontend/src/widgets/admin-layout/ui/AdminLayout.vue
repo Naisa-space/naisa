@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LayoutDashboard } from '@lucide/vue'
+import { ClipboardCheck, LayoutDashboard } from '@lucide/vue'
 import { UiBadge } from '@naisa/ui'
 import type { Component } from 'vue'
 
@@ -9,6 +9,7 @@ import { useAuthStore } from '@/entities/user'
 const auth = useAuthStore()
 const links: { to: { name: string }; label: string; icon: Component }[] = [
   { to: { name: 'admin-dashboard' }, label: '대시보드', icon: LayoutDashboard },
+  { to: { name: 'admin-applications' }, label: '가입 신청', icon: ClipboardCheck },
 ]
 </script>
 
@@ -26,7 +27,7 @@ const links: { to: { name: string }; label: string; icon: Component }[] = [
           :key="link.label"
           :to="link.to"
           class="flex items-center gap-2 rounded-input px-3 py-2 text-sm font-medium whitespace-nowrap text-gray700 hover:bg-gray100"
-          active-class="bg-green50 font-bold text-evergreen"
+          exact-active-class="bg-green50 font-bold text-evergreen"
         >
           <component :is="link.icon" class="size-4" aria-hidden="true" />
           {{ link.label }}
