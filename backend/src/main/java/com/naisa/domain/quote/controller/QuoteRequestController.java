@@ -1,0 +1,46 @@
+package com.naisa.domain.quote.controller;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.naisa.domain.quote.service.QuoteRequestService;
+import com.naisa.domain.quote.service.QuoteRequestView;
+import com.naisa.global.response.ApiResponse;
+import com.naisa.global.security.NaisaOAuth2User;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+import lombok.RequiredArgsConstructor;
+
+/** 프로젝트의 이사 견적 요청 */
+@RestController
+@RequestMapping("/api/projects/{projectId}/quote-requests")
+@RequiredArgsConstructor
+@Validated
+public class QuoteRequestController {
+
+	private final QuoteRequestService requestService;
+
+	/** 작성 시작. 같은 createKey 재시도·작성 중 요청이 있으면 기존 요청을 돌려준다. */
+	@PostMapping
+	public ApiResponse<QuoteRequestView> create(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @Valid @RequestBody CreateRequest request) {
+		return ApiResponse.ok(requestService.create(projectId, principal.userId(), request.createKey()));
+	}
+
+	@GetMapping("/{requestId}")
+	public ApiResponse<QuoteRequestView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(requestService.get(projectId, requestId, principal.userId()));
+	}
+
+	public record CreateRequest(@NotBlank String createKey) {
+	}
+}

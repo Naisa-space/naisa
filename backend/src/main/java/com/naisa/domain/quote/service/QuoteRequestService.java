@@ -1,0 +1,100 @@
+package com.naisa.domain.quote.service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.quote.domain.QuoteRequest;
+import com.naisa.domain.quote.domain.QuoteRequestStatus;
+import com.naisa.domain.quote.repository.QuoteRequestRepository;
+import com.naisa.domain.quote.repository.QuoteRequestRepository.NewRequest;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 프로젝트의 이사 견적 요청. 권한은 프로젝트 권한을 따른다.
+ * 조회는 참여자 모두, 작성·임시 저장은 OWNER·EDITOR, 게시·취소·재요청은 OWNER만 한다.
+ * 요청은 항상 경로의 프로젝트에서 찾으므로 다른 프로젝트 요청에는 닿지 않는다.
+ */
+@Service
+@RequiredArgsConstructor
+public class QuoteRequestService {
+
+	private final ProjectService projectService;
+	private final QuoteRequestRepository requestRepository;
+
+	/**
+	 * 작성을 시작한다. 같은 createKey로 다시 보내면 처음 만든 요청을 돌려준다.
+	 * 프로젝트 행을 잠가 진행 중 요청을 하나로 유지한다. 작성 중 요청이 있으면 그것을 이어서 쓰고,
+	 * 게시된 요청이 있으면 409다.
+	 */
+	@Transactional
+	public QuoteRequestView create(Long projectId, Long userId, String createKey) {
+		requireEditor(projectId, userId);
+		String key = normalizeKey(createKey);
+		projectService.lockActiveProject(projectId);
+		var existing = requestRepository.findByCreateKey(projectId, key);
+		if (existing.isPresent()) {
+			return QuoteRequestView.of(existing.get());
+		}
+		for (QuoteRequest active : requestRepository.findActive(projectId)) {
+			if (active.getStatus() == QuoteRequestStatus.DRAFT) return QuoteRequestView.of(active);
+			throw new BusinessException(ErrorCode.QUOTE_ACTIVE_EXISTS);
+		}
+		NewRequest row = new NewRequest(projectId, userId, key, null, now());
+		requestRepository.insertDraft(row);
+		return QuoteRequestView.of(requestRepository.find(projectId, row.id).orElseThrow());
+	}
+
+	@Transactional(readOnly = true)
+	public QuoteRequestView get(Long projectId, Long requestId, Long userId) {
+		projectService.getProject(projectId, userId);
+		return QuoteRequestView.of(find(projectId, requestId));
+	}
+
+	QuoteRequest find(Long projectId, Long requestId) {
+		return requestRepository.find(projectId, requestId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+	}
+
+	/** 작성·임시 저장 권한: OWNER·EDITOR */
+	ProjectRole requireEditor(Long projectId, Long userId) {
+		ProjectRole role = projectService.getProject(projectId, userId).role();
+		if (role == ProjectRole.VIEWER) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "보기 권한으로는 견적 요청을 작성할 수 없습니다.");
+		}
+		return role;
+	}
+
+	/** 게시·취소·재요청 권한: OWNER */
+	void requireOwner(Long projectId, Long userId) {
+		if (projectService.getProject(projectId, userId).role() != ProjectRole.OWNER) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "프로젝트 소유자만 견적 요청을 게시·취소할 수 있습니다.");
+		}
+	}
+
+	private static String normalizeKey(String createKey) {
+		try {
+			return UUID.fromString(createKey).toString();
+		}
+		catch (IllegalArgumentException | NullPointerException exception) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "createKey는 UUID여야 합니다.");
+		}
+	}
+
+	static LocalDateTime now() {
+		return LocalDateTime.now(ZoneOffset.UTC);
+	}
+
+	static <T> List<T> listOf(List<T> values) {
+		return values == null ? List.of() : values;
+	}
+}
