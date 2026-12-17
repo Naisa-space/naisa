@@ -2,6 +2,7 @@ package com.naisa.domain.moving.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Insert;
@@ -71,6 +72,16 @@ public interface MovingItemRepository {
 		WHERE id = #{itemId} AND project_id = #{projectId} AND deleted_at IS NULL
 		""")
 	Optional<MovingItem> find(@Param("projectId") Long projectId, @Param("itemId") Long itemId);
+
+	@Select("""
+		SELECT id, project_id, source_type AS source, source_furniture_id, source_furniture_kind,
+		       item_kind AS kind, name, room_id, room_name, quantity,
+		       width_mm, depth_mm, height_mm, included, created_by, created_at, updated_at
+		FROM moving_item
+		WHERE project_id = #{projectId} AND deleted_at IS NULL
+		ORDER BY id
+		""")
+	List<MovingItem> findAll(@Param("projectId") Long projectId);
 
 	@Update("""
 		UPDATE moving_item

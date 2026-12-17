@@ -29,8 +29,14 @@ public class MovingInventoryService {
 	private final WorkspaceRoomQueryService workspaceRoomQueryService;
 	private final MovingItemRepository movingItemRepository;
 
+	@Transactional(readOnly = true)
+	public MovingInventory getInventory(Long projectId, Long userId) {
+		boolean editable = projectService.getProject(projectId, userId).role() != ProjectRole.VIEWER;
+		return snapshot(projectId, editable);
+	}
+
 	@Transactional
-	public int importOwnedFurniture(Long projectId, Long userId) {
+	public ImportResult importOwnedFurniture(Long projectId, Long userId) {
 		requireEditable(projectId, userId);
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 		int created = 0;
@@ -40,29 +46,28 @@ public class MovingInventoryService {
 				furniture.furnitureKind(), furniture.name(), furniture.roomId(), furniture.roomName(),
 				furniture.widthMm(), furniture.depthMm(), furniture.heightMm(), userId, now);
 		}
-		return created;
+		return new ImportResult(created, snapshot(projectId, true));
 	}
 
 	@Transactional
-	public void setIncluded(Long projectId, Long itemId, Long userId, boolean included) {
+	public MovingInventory setIncluded(Long projectId, Long itemId, Long userId, boolean included) {
 		requireEditable(projectId, userId);
 		if (movingItemRepository.updateIncluded(projectId, itemId, included,
 			LocalDateTime.now(ZoneOffset.UTC)) != 1) {
 			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
 		}
+		return snapshot(projectId, true);
 	}
 
 	@Transactional
-	public void createManual(Long projectId, Long userId, MovingItemKind kind, String name, String roomId,
+	public MovingInventory createManual(Long projectId, Long userId, MovingItemKind kind, String name, String roomId,
 		int quantity, BigDecimal widthMm, BigDecimal depthMm, BigDecimal heightMm) {
 		requireEditable(projectId, userId);
 		if (kind != MovingItemKind.BOX && kind != MovingItemKind.OTHER) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "수동 품목 종류는 BOX 또는 OTHER여야 합니다.");
 		}
 		String normalizedName = normalizeName(name);
-		if (quantity <= 0) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "수량은 1 이상이어야 합니다.");
-		}
+		validateQuantity(quantity);
 		validateDimension(widthMm);
 		validateDimension(depthMm);
 		validateDimension(heightMm);
@@ -73,11 +78,12 @@ public class MovingInventoryService {
 		movingItemRepository.insertManual(projectId, kind.name(), normalizedName,
 			room == null ? null : room.id(), room == null ? null : room.name(), quantity,
 			widthMm, depthMm, heightMm, userId, now);
+		return snapshot(projectId, true);
 	}
 
 	@Transactional
-	public void update(Long projectId, Long itemId, Long userId, MovingItemKind kind, String name, String roomId,
-		int quantity, BigDecimal widthMm, BigDecimal depthMm, BigDecimal heightMm) {
+	public MovingInventory update(Long projectId, Long itemId, Long userId, MovingItemKind kind, String name,
+		String roomId, int quantity, BigDecimal widthMm, BigDecimal depthMm, BigDecimal heightMm) {
 		requireEditable(projectId, userId);
 		MovingItem item = movingItemRepository.find(projectId, itemId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND));
@@ -87,9 +93,7 @@ public class MovingInventoryService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "품목 출처에 맞지 않는 종류입니다.");
 		}
 		String normalizedName = normalizeName(name);
-		if (quantity <= 0) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "수량은 1 이상이어야 합니다.");
-		}
+		validateQuantity(quantity);
 		validateDimension(widthMm);
 		validateDimension(depthMm);
 		validateDimension(heightMm);
@@ -103,14 +107,20 @@ public class MovingInventoryService {
 			widthMm, depthMm, heightMm, LocalDateTime.now(ZoneOffset.UTC)) != 1) {
 			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
 		}
+		return snapshot(projectId, true);
 	}
 
 	@Transactional
-	public void delete(Long projectId, Long itemId, Long userId) {
+	public MovingInventory delete(Long projectId, Long itemId, Long userId) {
 		requireEditable(projectId, userId);
 		if (movingItemRepository.softDelete(projectId, itemId, LocalDateTime.now(ZoneOffset.UTC)) != 1) {
 			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
 		}
+		return snapshot(projectId, true);
+	}
+
+	private MovingInventory snapshot(Long projectId, boolean editable) {
+		return MovingInventory.of(projectId, editable, movingItemRepository.findAll(projectId));
 	}
 
 	private static String normalizeName(String name) {
@@ -119,6 +129,12 @@ public class MovingInventoryService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "품목 이름은 1~100자여야 합니다.");
 		}
 		return normalized;
+	}
+
+	private static void validateQuantity(int quantity) {
+		if (quantity <= 0 || quantity > MAX_QUANTITY) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "수량은 1~9,999 사이여야 합니다.");
+		}
 	}
 
 	private static void validateDimension(BigDecimal dimension) {
@@ -133,5 +149,10 @@ public class MovingInventoryService {
 		if (projectService.getProject(projectId, userId).role() == ProjectRole.VIEWER) {
 			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "보기 권한으로는 이삿짐을 바꿀 수 없습니다.");
 		}
+	}
+
+	public static final int MAX_QUANTITY = 9_999;
+
+	public record ImportResult(int createdCount, MovingInventory inventory) {
 	}
 }
