@@ -25,7 +25,13 @@ public final class MovingVolume {
 			return Optional.empty();
 		}
 		BigDecimal cubicMillimeters = widthMm.multiply(depthMm).multiply(heightMm).multiply(BigDecimal.valueOf(quantity));
-		return Optional.of(cubicMillimeters.movePointLeft(MM3_TO_M3_SHIFT).stripTrailingZeros());
+		return Optional.of(plain(cubicMillimeters.movePointLeft(MM3_TO_M3_SHIFT)));
+	}
+
+	/** 정밀도는 그대로 두고 끝의 0만 지운다. 10처럼 정수인 값이 1E+1로 직렬화되지 않게 scale을 0 이상으로 둔다. */
+	public static BigDecimal plain(BigDecimal value) {
+		BigDecimal stripped = value.stripTrailingZeros();
+		return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
 	}
 
 	public static Optional<BigDecimal> cubicMeters(MovingItem item) {

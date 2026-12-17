@@ -3,6 +3,7 @@ package com.naisa.domain.moving.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +33,7 @@ public class MovingInventoryService {
 	@Transactional(readOnly = true)
 	public MovingInventory getInventory(Long projectId, Long userId) {
 		boolean editable = projectService.getProject(projectId, userId).role() != ProjectRole.VIEWER;
-		return snapshot(projectId, editable);
+		return snapshot(projectId, userId, editable);
 	}
 
 	@Transactional
@@ -46,7 +47,7 @@ public class MovingInventoryService {
 				furniture.furnitureKind(), furniture.name(), furniture.roomId(), furniture.roomName(),
 				furniture.widthMm(), furniture.depthMm(), furniture.heightMm(), userId, now);
 		}
-		return new ImportResult(created, snapshot(projectId, true));
+		return new ImportResult(created, snapshot(projectId, userId, true));
 	}
 
 	@Transactional
@@ -56,7 +57,7 @@ public class MovingInventoryService {
 			LocalDateTime.now(ZoneOffset.UTC)) != 1) {
 			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
 		}
-		return snapshot(projectId, true);
+		return snapshot(projectId, userId, true);
 	}
 
 	@Transactional
@@ -78,7 +79,7 @@ public class MovingInventoryService {
 		movingItemRepository.insertManual(projectId, kind.name(), normalizedName,
 			room == null ? null : room.id(), room == null ? null : room.name(), quantity,
 			widthMm, depthMm, heightMm, userId, now);
-		return snapshot(projectId, true);
+		return snapshot(projectId, userId, true);
 	}
 
 	@Transactional
@@ -107,7 +108,7 @@ public class MovingInventoryService {
 			widthMm, depthMm, heightMm, LocalDateTime.now(ZoneOffset.UTC)) != 1) {
 			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
 		}
-		return snapshot(projectId, true);
+		return snapshot(projectId, userId, true);
 	}
 
 	@Transactional
@@ -116,11 +117,14 @@ public class MovingInventoryService {
 		if (movingItemRepository.softDelete(projectId, itemId, LocalDateTime.now(ZoneOffset.UTC)) != 1) {
 			throw new BusinessException(ErrorCode.MOVING_ITEM_NOT_FOUND);
 		}
-		return snapshot(projectId, true);
+		return snapshot(projectId, userId, true);
 	}
 
-	private MovingInventory snapshot(Long projectId, boolean editable) {
-		return MovingInventory.of(projectId, editable, movingItemRepository.findAll(projectId));
+	private MovingInventory snapshot(Long projectId, Long userId, boolean editable) {
+		List<MovingInventory.Room> rooms = workspaceRoomQueryService.findAll(projectId, userId).stream()
+			.map(room -> new MovingInventory.Room(room.id(), room.name()))
+			.toList();
+		return MovingInventory.of(projectId, editable, movingItemRepository.findAll(projectId), rooms);
 	}
 
 	private static String normalizeName(String name) {
