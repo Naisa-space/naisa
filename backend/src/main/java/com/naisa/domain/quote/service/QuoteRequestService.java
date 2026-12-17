@@ -89,6 +89,10 @@ public class QuoteRequestService {
 			requestRepository.deleteServices(requestId);
 			if (!services.serviceOptions().isEmpty()) requestRepository.insertServices(requestId, services.serviceOptions());
 		}
+		if (draft.attachments() != null) {
+			requestRepository.updateAttachments(requestId, draft.attachments().includeInventory(),
+				draft.attachments().attachLayout(), now);
+		}
 		if (draft.memo() != null) {
 			requestRepository.updateMemo(requestId, QuoteInput.optionalText(draft.memo(), 1000, "요청 사항"), now);
 		}
@@ -98,11 +102,21 @@ public class QuoteRequestService {
 	/** 임시 저장 입력. null인 항목은 그대로 둔다. */
 	public record QuoteDraft(QuoteLocation origin, QuoteLocation destination, QuoteSiteCondition originCondition,
 		QuoteSiteCondition destinationCondition, QuoteSchedule schedule, QuoteServiceSelection services,
-		String memo) {
+		String memo, Attachments attachments) {
+	}
+
+	/** 첨부 여부. 이삿짐 목록·배치도는 게시할 때 그 시점 값으로 고정한다. */
+	public record Attachments(boolean includeInventory, boolean attachLayout) {
 	}
 
 	QuoteRequestView view(QuoteRequest request) {
 		return QuoteRequestView.of(request, requestRepository.findServices(request.getId()));
+	}
+
+	/** 참여자만 본다. 다른 프로젝트 요청은 없는 것으로 본다. */
+	QuoteRequest findVisible(Long projectId, Long requestId, Long userId) {
+		projectService.getProject(projectId, userId);
+		return find(projectId, requestId);
 	}
 
 	QuoteRequest find(Long projectId, Long requestId) {

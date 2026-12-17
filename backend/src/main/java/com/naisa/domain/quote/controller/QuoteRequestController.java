@@ -15,11 +15,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.quote.domain.ParkingCondition;
 import com.naisa.domain.quote.domain.PreferredTime;
+import com.naisa.domain.quote.service.QuoteAttachmentService;
+import com.naisa.domain.quote.service.QuoteInventory;
 import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteSchedule;
 import com.naisa.domain.quote.service.QuoteServiceSelection;
 import com.naisa.domain.quote.service.QuoteSiteCondition;
 import com.naisa.domain.quote.service.QuoteRequestService;
+import com.naisa.domain.quote.service.QuoteRequestService.Attachments;
 import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
 import com.naisa.domain.quote.service.QuoteRequestView;
 import com.naisa.global.response.ApiResponse;
@@ -39,6 +42,7 @@ import lombok.RequiredArgsConstructor;
 public class QuoteRequestController {
 
 	private final QuoteRequestService requestService;
+	private final QuoteAttachmentService attachmentService;
 
 	/** 작성 시작. 같은 createKey 재시도·작성 중 요청이 있으면 기존 요청을 돌려준다. */
 	@PostMapping
@@ -51,6 +55,13 @@ public class QuoteRequestController {
 	public ApiResponse<QuoteRequestView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(requestService.get(projectId, requestId, principal.userId()));
+	}
+
+	/** 첨부할 이삿짐. 작성 중이면 지금 목록, 게시 뒤에는 고정본. 첨부하지 않으면 data: null */
+	@GetMapping("/{requestId}/inventory")
+	public ApiResponse<QuoteInventory> inventory(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(attachmentService.inventory(projectId, requestId, principal.userId()));
 	}
 
 	/** 임시 저장. 보낸 항목만 바꾼다. */
@@ -84,9 +95,12 @@ public class QuoteRequestController {
 	public record ServicesRequest(@Size(max = 32) String moveType, @Size(max = 20) List<String> serviceOptions) {
 	}
 
+	public record AttachmentsRequest(boolean includeInventory, boolean attachLayout) {
+	}
+
 	public record DraftRequest(@Valid LocationRequest origin, @Valid LocationRequest destination,
 		ConditionRequest originCondition, ConditionRequest destinationCondition, ScheduleRequest schedule,
-		@Valid ServicesRequest services, @Size(max = 1000) String memo) {
+		@Valid ServicesRequest services, @Size(max = 1000) String memo, AttachmentsRequest attachments) {
 
 		QuoteDraft toDraft() {
 			return new QuoteDraft(origin == null ? null : origin.toLocation(),
@@ -94,7 +108,8 @@ public class QuoteRequestController {
 				originCondition == null ? null : originCondition.toCondition(),
 				destinationCondition == null ? null : destinationCondition.toCondition(),
 				schedule == null ? null : new QuoteSchedule(schedule.moveDate(), schedule.preferredTime()),
-				services == null ? null : new QuoteServiceSelection(services.moveType(), services.serviceOptions()), memo);
+				services == null ? null : new QuoteServiceSelection(services.moveType(), services.serviceOptions()), memo,
+				attachments == null ? null : new Attachments(attachments.includeInventory(), attachments.attachLayout()));
 		}
 	}
 

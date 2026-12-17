@@ -102,6 +102,13 @@ public interface QuoteRequestRepository {
 		""")
 	int insertServices(@Param("id") Long id, @Param("codes") List<String> codes);
 
+	@Update("""
+		UPDATE quote_request SET include_inventory = #{includeInventory}, attach_layout = #{attachLayout}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int updateAttachments(@Param("id") Long id, @Param("includeInventory") boolean includeInventory,
+		@Param("attachLayout") boolean attachLayout, @Param("now") LocalDateTime now);
+
 	final class NewRequest {
 		public Long id;
 		public final Long projectId;
