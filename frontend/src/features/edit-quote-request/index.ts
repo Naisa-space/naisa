@@ -9,3 +9,4 @@ export {
 export { default as QuoteStepper } from './ui/QuoteStepper.vue'
 export { default as AddressStep } from './ui/AddressStep.vue'
 export { default as ScheduleStep } from './ui/ScheduleStep.vue'
+export { default as ConditionStep } from './ui/ConditionStep.vue'
