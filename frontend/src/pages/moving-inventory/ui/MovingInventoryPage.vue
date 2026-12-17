@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ArrowLeft } from '@lucide/vue'
+import { ArrowLeft, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
 import { computed, ref, watch } from 'vue'
 
-import { useMovingInventoryStore } from '@/entities/moving-inventory'
+import { type MovingItem, useMovingInventoryStore } from '@/entities/moving-inventory'
 import { fetchSharedWorkspace, isSharedId } from '@/entities/workspace'
 import { ImportOwnedFurnitureButton } from '@/features/import-owned-furniture'
+import { DeleteMovingItemModal, MovingItemFormModal } from '@/features/manage-moving-item'
 import { InclusionToggle } from '@/features/toggle-moving-inclusion'
 import { MovingItemList } from '@/widgets/moving-item-list'
 
@@ -31,6 +32,22 @@ function reload() {
 }
 const succeed = (message: string) => (notice.value = { variant: 'success', message })
 const fail = (message: string) => (notice.value = { variant: 'danger', message })
+
+const formOpen = ref(false)
+const formItem = ref<MovingItem | null>(null)
+const formFocus = ref<'dimensions' | undefined>()
+const deleteOpen = ref(false)
+const deleteItem = ref<MovingItem | null>(null)
+
+function openForm(item: MovingItem | null = null, focus?: 'dimensions') {
+  formItem.value = item
+  formFocus.value = focus
+  formOpen.value = true
+}
+function confirmDelete(item: MovingItem) {
+  deleteItem.value = item
+  deleteOpen.value = true
+}
 
 watch(
   () => id,
@@ -71,6 +88,10 @@ watch(
       </div>
       <div v-if="inventory?.editable && inventory.items.length > 0" class="flex flex-wrap gap-2">
         <ImportOwnedFurnitureButton :project-id="projectId" variant="outline" @done="succeed" @failed="fail" />
+        <UiButton @click="openForm()">
+          <Plus class="size-4" aria-hidden="true" />
+          박스·기타 추가
+        </UiButton>
       </div>
     </header>
 
@@ -116,6 +137,10 @@ watch(
         >
           <div v-if="inventory.editable" class="flex flex-wrap justify-center gap-2">
             <ImportOwnedFurnitureButton :project-id="projectId" @done="succeed" @failed="fail" />
+            <UiButton variant="outline" @click="openForm()">
+              <Plus class="size-4" aria-hidden="true" />
+              박스·기타 추가
+            </UiButton>
           </div>
         </UiEmptyState>
       </div>
@@ -123,8 +148,33 @@ watch(
       <MovingItemList v-else class="mt-6" :rooms="inventory.rooms" :items="inventory.items">
         <template v-if="inventory.editable" #actions="{ item }">
           <InclusionToggle :project-id="projectId" :item="item" @failed="fail" />
+          <UiButton size="sm" variant="ghost" :aria-label="`${item.name} 수정`" @click="openForm(item)">
+            <Pencil class="size-4" aria-hidden="true" />
+          </UiButton>
+          <UiButton size="sm" variant="ghost" :aria-label="`${item.name} 삭제`" @click="confirmDelete(item)">
+            <Trash2 class="size-4" aria-hidden="true" />
+          </UiButton>
         </template>
       </MovingItemList>
+
+      <template v-if="inventory.editable">
+        <MovingItemFormModal
+          v-model:open="formOpen"
+          :project-id="projectId"
+          :rooms="inventory.rooms"
+          :item="formItem"
+          :focus="formFocus"
+          @done="succeed"
+          @failed="fail"
+        />
+        <DeleteMovingItemModal
+          v-model:open="deleteOpen"
+          :project-id="projectId"
+          :item="deleteItem"
+          @done="succeed"
+          @failed="fail"
+        />
+      </template>
     </template>
   </section>
 </template>

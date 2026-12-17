@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/shared/api'
 
 import {
+  createMovingItem,
+  deleteMovingItem,
   fetchMovingInventory,
   importOwnedFurniture,
   setMovingItemIncluded,
+  updateMovingItem,
 } from './movingInventoryApi'
 
 vi.mock('@/shared/api', async (original) => ({
@@ -34,5 +37,25 @@ describe('이삿짐 API', () => {
     vi.mocked(apiClient.patch).mockResolvedValue(respond({ projectId: 7 }))
     await setMovingItemIncluded(7, 41, false)
     expect(apiClient.patch).toHaveBeenCalledWith('/projects/7/moving-items/41/inclusion', { included: false }, csrf)
+  })
+})
+
+describe('이삿짐 품목 변경 API', () => {
+  const request = {
+    kind: 'BOX' as const, name: '책 박스', roomId: null, quantity: 3, widthMm: 400.5, depthMm: null, heightMm: null,
+  }
+
+  it('추가·수정·삭제는 최신 목록을 돌려받는다', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue(respond({ projectId: 7 }))
+    await createMovingItem(7, request)
+    expect(apiClient.post).toHaveBeenCalledWith('/projects/7/moving-items', request, csrf)
+
+    vi.mocked(apiClient.put).mockResolvedValue(respond({ projectId: 7 }))
+    await updateMovingItem(7, 41, request)
+    expect(apiClient.put).toHaveBeenCalledWith('/projects/7/moving-items/41', request, csrf)
+
+    vi.mocked(apiClient.delete).mockResolvedValue(respond({ projectId: 7 }))
+    await expect(deleteMovingItem(7, 41)).resolves.toEqual({ projectId: 7 })
+    expect(apiClient.delete).toHaveBeenCalledWith('/projects/7/moving-items/41', csrf)
   })
 })
