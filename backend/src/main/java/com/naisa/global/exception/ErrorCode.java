@@ -17,6 +17,8 @@ public enum ErrorCode {
 	FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON_403", "권한이 없습니다."),
 	SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "USER_403", "가입 정보를 입력해 주세요."),
 	SIGNUP_ALREADY_COMPLETED(HttpStatus.CONFLICT, "USER_409", "이미 가입을 완료했습니다."),
+	PARTNER_ROLE_REQUIRED(HttpStatus.FORBIDDEN, "AUTH_PARTNER_403", "승인된 이사업체 회원만 사용할 수 있습니다."),
+	ADMIN_ROLE_REQUIRED(HttpStatus.FORBIDDEN, "AUTH_ADMIN_403", "관리자만 사용할 수 있습니다."),
 	MIBT_INVALID_RESPONSE(HttpStatus.BAD_REQUEST, "MIBT_400", "검사 응답이 올바르지 않습니다."),
 	MIBT_RESULT_FORBIDDEN(HttpStatus.FORBIDDEN, "MIBT_403", "검사 결과에 접근할 권한이 없습니다."),
 	MIBT_RESULT_NOT_FOUND(HttpStatus.NOT_FOUND, "MIBT_404", "검사 결과를 찾을 수 없습니다."),
