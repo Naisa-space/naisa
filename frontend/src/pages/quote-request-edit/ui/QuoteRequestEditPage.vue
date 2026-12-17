@@ -13,6 +13,7 @@ import {
 } from '@/entities/quote-request'
 import {
   AddressStep,
+  AttachmentsStep,
   ConditionStep,
   draftInputOf,
   isQuoteStep,
@@ -111,6 +112,13 @@ async function go(next: QuoteStep): Promise<void> {
         <ScheduleStep v-else-if="step === 'schedule'" v-model="form" />
         <ConditionStep v-else-if="step === 'condition'" v-model="form" />
         <ServicesStep v-else-if="step === 'services'" v-model="form" />
+        <AttachmentsStep
+          v-else-if="step === 'attachments'"
+          v-model="form"
+          :project-id="projectId"
+          :request-id="Number(requestId)"
+          :save="save"
+        />
         <p v-else class="text-gray700-psm">‘{{ QUOTE_STEPS[stepIndex]?.label }}’ 단계를 입력해 주세요.</p>
       </div>
       <div class="mt-4 flex justify-between gap-2">
