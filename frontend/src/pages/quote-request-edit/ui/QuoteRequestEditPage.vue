@@ -12,6 +12,7 @@ import {
   saveQuoteDraft,
 } from '@/entities/quote-request'
 import {
+  AddressStep,
   draftInputOf,
   isQuoteStep,
   QUOTE_STEPS,
@@ -103,7 +104,8 @@ async function go(next: QuoteStep): Promise<void> {
       <QuoteStepper class="mt-6" :current="step" @go="go" />
       <UiAlert v-if="saveError" variant="danger" class="mt-4">{{ saveError }}</UiAlert>
       <div class="card-white-base mt-4 p-6">
-        <p class="text-gray700-psm">‘{{ QUOTE_STEPS[stepIndex]?.label }}’ 단계를 입력해 주세요.</p>
+        <AddressStep v-if="step === 'address'" v-model="form" />
+        <p v-else class="text-gray700-psm">‘{{ QUOTE_STEPS[stepIndex]?.label }}’ 단계를 입력해 주세요.</p>
       </div>
       <div class="mt-4 flex justify-between gap-2">
         <UiButton variant="ghost" :disabled="stepIndex === 0 || saving" @click="go(QUOTE_STEPS[stepIndex - 1]!.key)">이전</UiButton>

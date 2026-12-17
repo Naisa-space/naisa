@@ -7,3 +7,4 @@ export {
   type QuoteStep,
 } from './model/quoteForm'
 export { default as QuoteStepper } from './ui/QuoteStepper.vue'
+export { default as AddressStep } from './ui/AddressStep.vue'
