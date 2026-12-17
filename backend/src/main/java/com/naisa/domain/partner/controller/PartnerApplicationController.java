@@ -1,6 +1,13 @@
 package com.naisa.domain.partner.controller;
 
+import java.io.IOException;
+
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -8,13 +15,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.partner.domain.PartnerDocumentType;
 import com.naisa.domain.partner.service.PartnerApplicationService;
+import com.naisa.domain.partner.service.PartnerDocumentService;
 import com.naisa.domain.partner.service.PartnerApplicationView;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
@@ -22,9 +33,11 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/partner-applications/me")
 @RequiredArgsConstructor
+@Validated
 public class PartnerApplicationController {
 
 	private final PartnerApplicationService applicationService;
+	private final PartnerDocumentService documentService;
 
 	/** 신청이 없으면 {@code data: null} */
 	@GetMapping
@@ -45,6 +58,30 @@ public class PartnerApplicationController {
 		return ApiResponse.ok(applicationService.updateBusinessInfo(principal.userId(),
 			new PartnerApplicationService.BusinessInfo(request.name(), request.businessNumber(),
 				request.representativeName(), request.phone(), request.businessAddress(), request.introduction())));
+	}
+
+	/**
+	 * 증빙 파일 업로드. 본문은 파일 그대로(멀티파트 아님)이고 PDF·JPG·PNG, 10MB 이하다.
+	 * 형식은 파일 내용으로 판단하며 Content-Type은 믿지 않는다.
+	 */
+	@PostMapping("/documents")
+	public ApiResponse<PartnerApplicationView> uploadDocument(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@RequestParam PartnerDocumentType type, @RequestParam(required = false) @Size(max = 255) String fileName,
+		HttpServletRequest request) throws IOException {
+		byte[] content = PartnerDocumentResponses.readAtMost(request.getInputStream(), request.getContentLengthLong());
+		return ApiResponse.ok(documentService.upload(principal.userId(), type, fileName, content));
+	}
+
+	@GetMapping("/documents/{documentId}")
+	public ResponseEntity<byte[]> downloadDocument(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long documentId) {
+		return PartnerDocumentResponses.download(documentService.downloadMine(principal.userId(), documentId));
+	}
+
+	@DeleteMapping("/documents/{documentId}")
+	public ApiResponse<PartnerApplicationView> deleteDocument(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long documentId) {
+		return ApiResponse.ok(documentService.deleteMine(principal.userId(), documentId));
 	}
 
 	public record BusinessInfoRequest(
