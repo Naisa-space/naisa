@@ -131,6 +131,9 @@ public class PartnerReviewService {
 		}
 		companyRepository.review(companyId, PartnerApprovalStatus.REJECTED, normalized, adminId,
 			PartnerApplicationService.now());
+		// 반려 사유는 업체 행(마지막 결과)과 이력(모든 결과)에 함께 남긴다. 재신청해도 이력의 사유는 지워지지 않는다.
+		eventRepository.insert(companyId, PartnerReviewEvent.Type.REJECTED, adminId, normalized,
+			PartnerApplicationService.now());
 		return applicationService.view(companyRepository.findById(companyId).orElseThrow());
 	}
 
