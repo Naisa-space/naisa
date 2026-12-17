@@ -79,6 +79,13 @@ public class QuoteRequestController {
 		return ApiResponse.ok(attachmentService.layout(projectId, requestId, principal.userId()));
 	}
 
+	/** 게시(OWNER). 이미 게시됐으면 그대로 돌려준다. */
+	@PostMapping("/{requestId}/publish")
+	public ApiResponse<QuoteRequestView> publish(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(requestService.publish(projectId, requestId, principal.userId()));
+	}
+
 	/** 임시 저장. 보낸 항목만 바꾼다. */
 	@PutMapping("/{requestId}")
 	public ApiResponse<QuoteRequestView> saveDraft(@AuthenticationPrincipal NaisaOAuth2User principal,

@@ -26,6 +26,8 @@ public record QuoteRequestView(
 	boolean includeInventory,
 	boolean attachLayout,
 	Long layoutVersionId,
+	LocalDateTime publishedAt,
+	LocalDateTime closesAt,
 	List<String> missing,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
@@ -43,6 +45,7 @@ public record QuoteRequestView(
 				: PreferredTime.valueOf(request.getPreferredTime())),
 			new QuoteServiceSelection(request.getMoveType(), serviceOptions), request.getMemo(),
 			request.isIncludeInventory(), request.isAttachLayout(), request.getLayoutVersionId(),
+			request.getPublishedAt(), request.getClosesAt(),
 			missing(request, serviceOptions),
 			request.getCreatedAt(), request.getUpdatedAt());
 	}

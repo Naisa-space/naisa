@@ -109,6 +109,16 @@ public interface QuoteRequestRepository {
 	int updateAttachments(@Param("id") Long id, @Param("includeInventory") boolean includeInventory,
 		@Param("attachLayout") boolean attachLayout, @Param("now") LocalDateTime now);
 
+	/** 게시: 고정본·배치 버전·마감과 상태를 한 번에 바꾼다. 작성 중일 때만 1행이다. */
+	@Update("""
+		UPDATE quote_request
+		SET status = 'OPEN', inventory_snapshot = #{snapshot}, layout_version_id = #{layoutVersionId},
+		    published_at = #{now}, closes_at = #{closesAt}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int publish(@Param("id") Long id, @Param("snapshot") String snapshot, @Param("layoutVersionId") Long layoutVersionId,
+		@Param("closesAt") LocalDateTime closesAt, @Param("now") LocalDateTime now);
+
 	final class NewRequest {
 		public Long id;
 		public final Long projectId;

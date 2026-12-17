@@ -2,6 +2,7 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class QuoteRequestService {
 
 	private final ProjectService projectService;
 	private final QuoteRequestRepository requestRepository;
+	private final QuoteSnapshotService snapshotService;
 
 	/**
 	 * 작성을 시작한다. 같은 createKey로 다시 보내면 처음 만든 요청을 돌려준다.
@@ -104,6 +106,38 @@ public class QuoteRequestService {
 		}
 		if (draft.memo() != null) {
 			requestRepository.updateMemo(requestId, QuoteInput.optionalText(draft.memo(), 1000, "요청 사항"), now);
+		}
+		return view(find(projectId, requestId));
+	}
+
+	/**
+	 * 게시. 필수 항목·첨부 상태를 확인하고, 이삿짐 고정본과 배치 버전을 만든 뒤 상태를 OPEN으로 바꾼다.
+	 * 모두 한 트랜잭션이라 하나라도 실패하면 고정본·배치 버전·상태 변경이 함께 되돌려진다.
+	 * 요청 행을 잠그므로 동시에·반복해서 눌러도 한 번만 게시되고, 이미 게시됐으면 그대로 돌려준다.
+	 */
+	@Transactional
+	public QuoteRequestView publish(Long projectId, Long requestId, Long userId) {
+		requireOwner(projectId, userId);
+		QuoteRequest request = requestRepository.lock(projectId, requestId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+		if (request.getStatus() == QuoteRequestStatus.OPEN) return view(request);
+		if (request.getStatus() != QuoteRequestStatus.DRAFT) throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT);
+		List<String> missing = QuoteRequestView.missing(request, List.of());
+		if (!missing.isEmpty()) {
+			throw new BusinessException(ErrorCode.QUOTE_INCOMPLETE, "게시에 필요한 항목이 빠졌습니다: " + String.join(", ", missing));
+		}
+		LocalDateTime now = now();
+		LocalDateTime closesAt = QuoteDeadline.closesAt(now, request.getMoveDate());
+		String snapshot = null;
+		if (request.isIncludeInventory()) {
+			snapshot = snapshotService.captureInventory(projectId, userId, now);
+			if (snapshotService.readInventory(snapshot).items().isEmpty()) {
+				throw new BusinessException(ErrorCode.QUOTE_INCOMPLETE, "이사 대상 이삿짐이 없습니다. 이삿짐을 추가하거나 첨부를 끄세요.");
+			}
+		}
+		Long layoutVersionId = request.isAttachLayout() ? snapshotService.pinLayout(projectId, userId, requestId) : null;
+		if (requestRepository.publish(requestId, snapshot, layoutVersionId, closesAt, now) != 1) {
+			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT);
 		}
 		return view(find(projectId, requestId));
 	}
