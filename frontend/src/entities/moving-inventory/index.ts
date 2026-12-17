@@ -1,7 +1,13 @@
-export { fetchMovingInventory } from './api/movingInventoryApi'
+export {
+  fetchMovingInventory,
+  importOwnedFurniture,
+  setMovingItemIncluded,
+} from './api/movingInventoryApi'
+export { isStaleInventoryError, movingErrorMessage } from './lib/errorMessage'
 export { formatDimensions, formatVolume, movingKindLabels, movingSourceLabels } from './lib/format'
 export { useMovingInventoryStore } from './model/movingInventoryStore'
 export {
+  type MovingImportResult,
   type MovingInventory,
   type MovingItem,
   type MovingItemKind,

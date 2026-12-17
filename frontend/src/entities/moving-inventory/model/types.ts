@@ -70,3 +70,9 @@ export interface MovingInventory {
   kinds: MovingKindGroup[]
   items: MovingItem[]
 }
+
+export interface MovingImportResult {
+  /** 이번 요청에서 새로 만든 품목 수. 이미 있거나 삭제한 원본은 세지 않는다. */
+  createdCount: number
+  inventory: MovingInventory
+}
