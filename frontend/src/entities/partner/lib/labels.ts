@@ -53,3 +53,10 @@ export function partnerErrorMessage(error: unknown): string {
       return '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
   }
 }
+
+/** 서버의 시간대 없는 UTC 시각을 이 기기 시간으로 보여 준다. */
+export function formatDateTime(utc: string | null): string {
+  if (!utc) return ''
+  const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(utc) ? utc : `${utc}Z`)
+  return Number.isNaN(date.getTime()) ? utc : date.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+}

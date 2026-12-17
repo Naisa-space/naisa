@@ -11,6 +11,7 @@ export {
   approvalStatusLabels,
   documentTypeLabels,
   formatBusinessNumber,
+  formatDateTime,
   formatFileSize,
   missingLabels,
   partnerErrorMessage,
