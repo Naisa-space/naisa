@@ -124,4 +124,21 @@ public interface MovingCompanyRepository {
 	default long countForReview(PartnerApprovalStatus status) {
 		return countForReview(status, null);
 	}
+
+	/** 등록 업체(승인 완료) 목록. 이용 상태로 거르고 업체명·사업자등록번호로 찾는다. 최근 승인 순 */
+	String PARTNER_WHERE = """
+		<where>
+		  approval_status = 'APPROVED'
+		  <if test="status != null">AND service_status = #{status}</if>
+		  <if test="q != null">AND (name LIKE CONCAT('%', #{q}, '%') OR business_number LIKE CONCAT('%', #{q}, '%'))</if>
+		</where>
+		""";
+
+	@Select("<script>SELECT " + COLUMNS + " FROM moving_company " + PARTNER_WHERE
+		+ " ORDER BY reviewed_at DESC, id DESC LIMIT #{size} OFFSET #{offset}</script>")
+	List<MovingCompany> findPartners(@Param("status") PartnerServiceStatus status, @Param("q") String q,
+		@Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) FROM moving_company " + PARTNER_WHERE + "</script>")
+	long countPartners(@Param("status") PartnerServiceStatus status, @Param("q") String q);
 }

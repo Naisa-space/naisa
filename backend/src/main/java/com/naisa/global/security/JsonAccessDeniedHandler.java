@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import com.naisa.global.exception.ErrorCode;
 import com.naisa.global.response.ApiResponse;
+import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.service.UserService;
 
 import jakarta.servlet.ServletException;
@@ -60,7 +61,11 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
 			return ErrorCode.FORBIDDEN;
 		}
 		if (!userService.isSignupCompleted(user.userId())) return ErrorCode.SIGNUP_INCOMPLETE;
-		if (uri.startsWith("/api/partner/")) return ErrorCode.PARTNER_ROLE_REQUIRED;
+		if (uri.startsWith("/api/partner/")) {
+			// PARTNER인데 막혔다면 업체가 이용 정지 상태다.
+			return userService.findAccess(user.userId()).filter(access -> access.has(UserRole.PARTNER)).isPresent()
+				? ErrorCode.PARTNER_SUSPENDED : ErrorCode.PARTNER_ROLE_REQUIRED;
+		}
 		if (uri.startsWith("/api/admin/")) return ErrorCode.ADMIN_ROLE_REQUIRED;
 		return ErrorCode.FORBIDDEN;
 	}

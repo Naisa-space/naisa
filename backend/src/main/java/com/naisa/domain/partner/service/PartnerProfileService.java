@@ -9,6 +9,8 @@ import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
 import com.naisa.domain.partner.repository.CompanyOfferingRepository;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
+import com.naisa.domain.user.domain.UserRole;
+import com.naisa.domain.user.service.UserService;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -23,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class PartnerProfileService {
 
 	private final MovingCompanyRepository companyRepository;
+	private final UserService userService;
 	private final CompanyOfferingRepository offeringRepository;
 
 	@Transactional(readOnly = true)
@@ -58,13 +61,17 @@ public class PartnerProfileService {
 	 * 정지해도 승인 결과와 PARTNER 역할은 남아 업체는 프로필을 조회할 수 있지만 바꿀 수는 없다.
 	 */
 	@Transactional
-	public PartnerProfile updateServiceStatus(Long companyId, PartnerServiceStatus status, String reason) {
+	public PartnerProfile updateServiceStatus(Long companyId, Long adminId, PartnerServiceStatus status, String reason) {
+		userService.requireRole(adminId, UserRole.ADMIN);
 		String normalized = status == PartnerServiceStatus.SUSPENDED
 			? PartnerInput.text(reason, 500, "정지 사유") : null;
 		MovingCompany company = companyRepository.lockById(companyId)
 			.filter(found -> found.approvalStatus() == PartnerApprovalStatus.APPROVED)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_NOT_FOUND));
-		companyRepository.updateServiceStatus(company.id(), status, normalized, PartnerApplicationService.now());
+		// 같은 상태로 다시 요청하면 바꾸지 않는다(정지 사유도 처음 것을 유지).
+		if (company.serviceStatus() != status) {
+			companyRepository.updateServiceStatus(company.id(), status, normalized, PartnerApplicationService.now());
+		}
 		return getMine(company.managerId());
 	}
 

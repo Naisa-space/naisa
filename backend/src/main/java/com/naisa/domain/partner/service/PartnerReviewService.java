@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
+import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.domain.PartnerReviewEvent;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
@@ -53,8 +54,7 @@ public class PartnerReviewService {
 		if (status == PartnerApprovalStatus.DRAFT) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "작성 중인 신청은 심사 목록에 없습니다.");
 		}
-		String q = keyword == null || keyword.isBlank() ? null
-			: keyword.strip().matches("[\\d\\s-]+") ? keyword.replaceAll("[\\s-]", "") : keyword.strip();
+		String q = normalizeKeyword(keyword);
 		List<ReviewSummary> content = companyRepository.findForReview(status, q, size, (long) page * size).stream()
 			.map(ReviewSummary::from).toList();
 		long total = companyRepository.countForReview(status, q);
@@ -137,6 +137,22 @@ public class PartnerReviewService {
 		return applicationService.view(companyRepository.findById(companyId).orElseThrow());
 	}
 
+	/** 등록 업체(승인 완료) 목록. 영업·이용 상태를 함께 보여 정지·해제 대상을 고른다. */
+	@Transactional(readOnly = true)
+	public PartnerPage listPartners(Long adminId, PartnerServiceStatus status, String keyword, int page, int size) {
+		userService.requireRole(adminId, UserRole.ADMIN);
+		String q = normalizeKeyword(keyword);
+		List<PartnerSummary> content = companyRepository.findPartners(status, q, size, (long) page * size).stream()
+			.map(PartnerSummary::from).toList();
+		long total = companyRepository.countPartners(status, q);
+		return new PartnerPage(content, page, size, total, (int) ((total + size - 1) / size));
+	}
+
+	private static String normalizeKeyword(String keyword) {
+		if (keyword == null || keyword.isBlank()) return null;
+		return keyword.strip().matches("[\\d\\s-]+") ? keyword.replaceAll("[\\s-]", "") : keyword.strip();
+	}
+
 	private MovingCompany lockSubmitted(Long companyId) {
 		return companyRepository.lockById(companyId)
 			.filter(found -> found.approvalStatus() != PartnerApprovalStatus.DRAFT)
@@ -155,6 +171,20 @@ public class PartnerReviewService {
 			return new ReviewSummary(company.id(), company.managerId(), company.name(), company.businessNumber(),
 				company.representativeName(), company.approvalStatus(), company.submittedAt(), company.reviewedAt());
 		}
+	}
+
+	public record PartnerSummary(Long id, Long managerId, String name, String businessNumber,
+		PartnerBusinessStatus businessStatus, PartnerServiceStatus serviceStatus, String serviceStatusReason,
+		LocalDateTime approvedAt, LocalDateTime updatedAt) {
+
+		static PartnerSummary from(MovingCompany company) {
+			return new PartnerSummary(company.id(), company.managerId(), company.name(), company.businessNumber(),
+				company.businessStatus(), company.serviceStatus(), company.serviceStatusReason(), company.reviewedAt(),
+				company.updatedAt());
+		}
+	}
+
+	public record PartnerPage(List<PartnerSummary> content, int page, int size, long totalElements, int totalPages) {
 	}
 
 	public record ReviewPage(List<ReviewSummary> content, int page, int size, long totalElements, int totalPages) {
