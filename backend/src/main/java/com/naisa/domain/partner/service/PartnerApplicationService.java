@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.naisa.domain.partner.domain.BusinessNumber;
 import com.naisa.domain.partner.domain.MovingCompany;
+import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.domain.partner.repository.PartnerDocumentRepository;
 import com.naisa.domain.user.domain.UserRole;
@@ -85,6 +86,27 @@ public class PartnerApplicationService {
 			throw new BusinessException(ErrorCode.PARTNER_BUSINESS_NUMBER_DUPLICATE);
 		}
 		return view(companyRepository.findByManager(userId).orElseThrow());
+	}
+
+	/**
+	 * 심사를 요청한다. 사업자 정보와 사업자등록증이 있어야 하고, 작성 중·반려 상태에서만 제출한다.
+	 * 이미 심사 중이면 그대로 돌려준다(중복 클릭). 승인된 신청은 409다.
+	 */
+	@Transactional
+	public PartnerApplicationView submit(Long userId) {
+		MovingCompany company = companyRepository.lockByManager(userId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_APPLICATION_NOT_FOUND));
+		if (company.approvalStatus() == PartnerApprovalStatus.PENDING) {
+			return view(company);
+		}
+		if (!company.approvalStatus().editableByApplicant()) {
+			throw new BusinessException(ErrorCode.PARTNER_APPLICATION_LOCKED);
+		}
+		if (!view(company).missing().isEmpty()) {
+			throw new BusinessException(ErrorCode.PARTNER_SUBMIT_INCOMPLETE);
+		}
+		companyRepository.submit(company.id(), now());
+		return view(companyRepository.findById(company.id()).orElseThrow());
 	}
 
 	/** 신청자가 입력하는 사업자 정보. 역할·승인 상태는 없다. */

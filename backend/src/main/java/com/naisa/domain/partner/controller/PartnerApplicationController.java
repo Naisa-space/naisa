@@ -78,6 +78,12 @@ public class PartnerApplicationController {
 		return PartnerDocumentResponses.download(documentService.downloadMine(principal.userId(), documentId));
 	}
 
+	/** 관리자 심사 요청. 이미 심사 중이면 그대로 돌려준다. */
+	@PostMapping("/submit")
+	public ApiResponse<PartnerApplicationView> submit(@AuthenticationPrincipal NaisaOAuth2User principal) {
+		return ApiResponse.ok(applicationService.submit(principal.userId()));
+	}
+
 	@DeleteMapping("/documents/{documentId}")
 	public ApiResponse<PartnerApplicationView> deleteDocument(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long documentId) {
