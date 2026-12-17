@@ -46,6 +46,19 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 승인된 이사업체 전용. 하위 화면도 같은 역할이 필요하다(meta는 합쳐진다).
+      path: '/partner/console',
+      component: () => import('@/pages/partner-console').then((m) => m.PartnerConsolePage),
+      meta: { requiresAuth: true, requiresRole: 'PARTNER' },
+      children: [
+        {
+          path: '',
+          name: 'partner-home',
+          component: () => import('@/pages/partner-home').then((m) => m.PartnerHomePage),
+        },
+      ],
+    },
+    {
       // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.
       path: '/invite/:code',
       name: 'invite',

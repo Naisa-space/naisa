@@ -50,3 +50,43 @@ export interface BusinessInfo {
   businessAddress: string
   introduction: string | null
 }
+
+/** 승인된 업체 회원 본인의 업체. 사업자등록번호는 승인 후 바꿀 수 없다. */
+export interface PartnerProfile {
+  id: number
+  name: string
+  businessNumber: string
+  representativeName: string
+  phone: string
+  businessAddress: string
+  introduction: string | null
+  approvalStatus: PartnerApprovalStatus
+  businessStatus: PartnerBusinessStatus
+  serviceStatus: PartnerServiceStatus
+  serviceStatusReason: string | null
+  /** 서비스 이용 정지면 false. 조회만 할 수 있다. */
+  editable: boolean
+  regions: string[]
+  moveTypes: string[]
+  serviceOptions: string[]
+  updatedAt: string
+}
+
+export interface PartnerProfileInput {
+  name: string
+  representativeName: string
+  phone: string
+  businessAddress: string
+  introduction: string | null
+}
+
+export interface PartnerOption {
+  code: string
+  label: string
+}
+
+export interface PartnerOptions {
+  regions: PartnerOption[]
+  moveTypes: PartnerOption[]
+  serviceOptions: PartnerOption[]
+}

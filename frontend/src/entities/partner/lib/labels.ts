@@ -1,6 +1,12 @@
 import { ApiClientError } from '@/shared/api'
 
-import type { PartnerApprovalStatus, PartnerDocumentType, PartnerMissing } from '../model/types'
+import type {
+  PartnerApprovalStatus,
+  PartnerBusinessStatus,
+  PartnerDocumentType,
+  PartnerMissing,
+  PartnerServiceStatus,
+} from '../model/types'
 
 export const approvalStatusLabels: Record<PartnerApprovalStatus, string> = {
   DRAFT: '작성 중',
@@ -59,4 +65,14 @@ export function formatDateTime(utc: string | null): string {
   if (!utc) return ''
   const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(utc) ? utc : `${utc}Z`)
   return Number.isNaN(date.getTime()) ? utc : date.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+export const businessStatusLabels: Record<PartnerBusinessStatus, string> = {
+  OPEN: '영업 중',
+  PAUSED: '휴업',
+}
+
+export const serviceStatusLabels: Record<PartnerServiceStatus, string> = {
+  ACTIVE: '이용 중',
+  SUSPENDED: '이용 정지',
 }
