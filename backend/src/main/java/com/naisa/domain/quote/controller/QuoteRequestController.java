@@ -22,6 +22,7 @@ import com.naisa.domain.quote.service.QuoteLocation;
 import com.naisa.domain.quote.service.QuoteSchedule;
 import com.naisa.domain.quote.service.QuoteServiceSelection;
 import com.naisa.domain.quote.service.QuoteSiteCondition;
+import com.naisa.domain.quote.service.QuoteTargets;
 import com.naisa.domain.quote.service.QuoteRequestService;
 import com.naisa.domain.quote.service.QuoteRequestService.Attachments;
 import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
@@ -84,6 +85,13 @@ public class QuoteRequestController {
 	public ApiResponse<QuoteRequestView> publish(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(requestService.publish(projectId, requestId, principal.userId()));
+	}
+
+	/** 대상 업체(출발지 지역 기준). 지역 코드·이사 유형만 쓴다. */
+	@GetMapping("/{requestId}/targets")
+	public ApiResponse<QuoteTargets> targets(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(attachmentService.targets(projectId, requestId, principal.userId()));
 	}
 
 	/** 임시 저장. 보낸 항목만 바꾼다. */
