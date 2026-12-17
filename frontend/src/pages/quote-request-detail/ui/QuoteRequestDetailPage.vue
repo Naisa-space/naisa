@@ -2,6 +2,7 @@
 import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { formatVolume } from '@/entities/moving-inventory'
 import { formatDateTime } from '@/entities/partner'
@@ -17,6 +18,7 @@ import {
   quoteStatusLabels,
 } from '@/entities/quote-request'
 import { ReviewStep } from '@/features/edit-quote-request'
+import { QuoteRequestActions } from '@/features/manage-quote-request'
 
 /** 견적 요청 상세. 게시 뒤에는 고정한 이삿짐·배치도를 보여 주고 진행 상태와 마감을 알린다. */
 const props = defineProps<{ id: string; requestId: string }>()
@@ -26,6 +28,14 @@ const inventory = ref<QuoteInventory | null>(null)
 const layout = ref<QuoteLayout | null>(null)
 const targets = ref<QuoteTargets | null>(null)
 const failed = ref(false)
+const notice = ref('')
+const router = useRouter()
+
+function cancelled(): void {
+  notice.value = '견적 요청을 취소했어요. 필요하면 같은 조건으로 다시 요청할 수 있어요.'
+  void load()
+}
+const reRequested = (next: QuoteRequest) => router.push(`/work-spaces/${props.id}/quotes/${next.id}/edit`)
 
 async function load(): Promise<void> {
   failed.value = false
@@ -70,6 +80,9 @@ const badge = (status: QuoteRequest['status']) =>
         <UiBadge :variant="badge(request.status)" data-testid="quote-status">{{ quoteStatusLabels[request.status] }}</UiBadge>
         <RouterLink v-if="request.status === 'DRAFT'" :to="`/work-spaces/${id}/quotes/${request.id}/edit`" class="btn btn-sm btn-evergreen-primary">이어서 작성</RouterLink>
       </header>
+
+      <UiAlert v-if="notice" variant="success" class="mt-4">{{ notice }}</UiAlert>
+      <QuoteRequestActions :project-id="projectId" :request="request" @cancelled="cancelled" @re-requested="reRequested" />
 
       <section class="card-white-base mt-4 grid gap-1 p-5 text-gray700-psm" aria-label="진행 상태">
         <p v-if="request.publishedAt">게시 {{ formatDateTime(request.publishedAt) }}</p>
