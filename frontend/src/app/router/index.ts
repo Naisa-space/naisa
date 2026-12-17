@@ -90,6 +90,11 @@ export const router = createRouter({
           component: () => import('@/pages/admin-application').then((m) => m.AdminApplicationPage),
           props: true,
         },
+        {
+          path: 'partners',
+          name: 'admin-partners',
+          component: () => import('@/pages/admin-partners').then((m) => m.AdminPartnersPage),
+        },
       ],
     },
     {
