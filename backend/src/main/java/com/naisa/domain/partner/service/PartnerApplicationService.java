@@ -12,8 +12,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.naisa.domain.partner.domain.BusinessNumber;
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
+import com.naisa.domain.partner.domain.PartnerReviewEvent;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.domain.partner.repository.PartnerDocumentRepository;
+import com.naisa.domain.partner.repository.PartnerReviewEventRepository;
 import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.service.UserService;
 import com.naisa.global.exception.BusinessException;
@@ -29,6 +31,7 @@ public class PartnerApplicationService {
 	private final UserService userService;
 	private final MovingCompanyRepository companyRepository;
 	private final PartnerDocumentRepository documentRepository;
+	private final PartnerReviewEventRepository eventRepository;
 	private final TransactionTemplate transaction;
 
 	@Transactional(readOnly = true)
@@ -106,6 +109,8 @@ public class PartnerApplicationService {
 			throw new BusinessException(ErrorCode.PARTNER_SUBMIT_INCOMPLETE);
 		}
 		companyRepository.submit(company.id(), now());
+		// 첫 제출과 반려 후 재제출 모두 이력에 남긴다. 이전 반려 사유는 이력에 그대로 있다.
+		eventRepository.insert(company.id(), PartnerReviewEvent.Type.SUBMITTED, userId, null, now());
 		return view(companyRepository.findById(company.id()).orElseThrow());
 	}
 
@@ -115,7 +120,8 @@ public class PartnerApplicationService {
 	}
 
 	PartnerApplicationView view(MovingCompany company) {
-		return PartnerApplicationView.of(company, documentRepository.findActive(company.id()));
+		return PartnerApplicationView.of(company, documentRepository.findActive(company.id()),
+			eventRepository.findByCompany(company.id()));
 	}
 
 	static LocalDateTime now() {
