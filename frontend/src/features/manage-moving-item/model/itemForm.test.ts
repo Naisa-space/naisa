@@ -25,6 +25,11 @@ describe('이삿짐 품목 입력', () => {
     expect(toItemRequest({ ...emptyItemForm(), name: '박스', widthMm: '1000001' }).errors?.widthMm).toBeDefined()
   })
 
+  it('type="number" 입력이 숫자로 들어와도 검증한다', () => {
+    const result = toItemRequest({ ...emptyItemForm(), name: '박스', quantity: 3, widthMm: 400, depthMm: '', heightMm: 250.5 })
+    expect(result.request).toMatchObject({ quantity: 3, widthMm: 400, depthMm: null, heightMm: 250.5 })
+  })
+
   it('이름은 공백만으로 둘 수 없다', () => {
     expect(toItemRequest({ ...emptyItemForm(), name: '   ' }).errors?.name).toBeDefined()
   })

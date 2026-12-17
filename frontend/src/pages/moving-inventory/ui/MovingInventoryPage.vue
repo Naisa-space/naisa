@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ArrowLeft, Pencil, Plus, Ruler, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { type MovingItem, useMovingInventoryStore } from '@/entities/moving-inventory'
+import { formatVolume, type MovingItem, useMovingInventoryStore } from '@/entities/moving-inventory'
 import { fetchSharedWorkspace, isSharedId } from '@/entities/workspace'
 import {
   filterFromQuery,
@@ -18,6 +18,7 @@ import { ImportOwnedFurnitureButton } from '@/features/import-owned-furniture'
 import { DeleteMovingItemModal, MovingItemFormModal } from '@/features/manage-moving-item'
 import { InclusionToggle } from '@/features/toggle-moving-inclusion'
 import { MovingItemList } from '@/widgets/moving-item-list'
+import { MovingVolumeSummary } from '@/widgets/moving-volume-summary'
 
 const { id } = defineProps<{ id: string }>()
 
@@ -170,7 +171,15 @@ watch(
         </UiEmptyState>
       </div>
 
-      <MovingItemFilter v-if="inventory.items.length > 0" v-model="filter" class="mt-6" :rooms="inventory.rooms" />
+      <template v-if="inventory.items.length > 0">
+        <MovingVolumeSummary
+          class="mt-6"
+          :inventory="inventory"
+          :filter="filter"
+          @select-room="(roomKey) => (filter = { ...filter, roomKey: filter.roomKey === roomKey ? 'ALL' : roomKey })"
+        />
+        <MovingItemFilter v-model="filter" class="mt-6" :rooms="inventory.rooms" />
+      </template>
 
       <div
         v-if="inventory.items.length > 0 && visibleItems.length === 0"
@@ -193,6 +202,19 @@ watch(
         :rooms="inventory.rooms"
         :items="visibleItems"
       >
+        <template v-if="inventory.editable" #volume="{ item }">
+          <UiButton
+            v-if="item.volumeM3 === null"
+            size="sm"
+            variant="dangerline"
+            :aria-label="`${item.name} 미산정, 치수 입력`"
+            @click="openForm(item, 'dimensions')"
+          >
+            <Ruler class="size-4" aria-hidden="true" />
+            미산정 · 치수 입력
+          </UiButton>
+          <span v-else class="text-evergreen-num">{{ formatVolume(item.volumeM3) }}</span>
+        </template>
         <template v-if="inventory.editable" #actions="{ item }">
           <InclusionToggle :project-id="projectId" :item="item" @failed="fail" />
           <UiButton size="sm" variant="ghost" :aria-label="`${item.name} 수정`" @click="openForm(item)">
