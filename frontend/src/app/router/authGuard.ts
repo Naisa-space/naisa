@@ -1,14 +1,19 @@
-import type { RouteLocationNormalized } from 'vue-router'
+import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 
+import { fetchMyApplication, type PartnerApplication } from '@/entities/partner'
 import { useAuthStore } from '@/entities/user'
 
 type AuthStore = ReturnType<typeof useAuthStore>
+type LoadApplication = () => Promise<PartnerApplication | null>
 
-export function createAuthGuard(getAuth: () => AuthStore = useAuthStore) {
+export function createAuthGuard(
+  getAuth: () => AuthStore = useAuthStore,
+  loadApplication: LoadApplication = fetchMyApplication,
+) {
   return async (to: RouteLocationNormalized) => {
     if (to.meta.anonymous) return true
     const auth = getAuth()
-    const status = await auth.checkAuth(Boolean(to.meta.requiresAuth))
+    const status = await auth.checkAuth(Boolean(to.meta.requiresAuth || to.meta.requiresRole))
     if (status === 'authenticated') {
       const user = auth.user
       const completed = user?.signupCompleted
@@ -25,10 +30,13 @@ export function createAuthGuard(getAuth: () => AuthStore = useAuthStore) {
       if (completed && user?.mibtOnboardingStatus !== 'PENDING' && to.name === 'mibt-onboarding') {
         return { name: 'home' }
       }
+      if (to.meta.requiresRole === 'PARTNER' && user?.role !== 'PARTNER') {
+        return partnerRedirect(auth, loadApplication)
+      }
       return true
     }
 
-    if (!to.meta.requiresAuth) return true
+    if (!to.meta.requiresAuth && !to.meta.requiresRole) return true
 
     return {
       name: 'login',
@@ -38,4 +46,22 @@ export function createAuthGuard(getAuth: () => AuthStore = useAuthStore) {
       },
     }
   }
+}
+
+/**
+ * 업체 전용 화면에 들어갈 수 없는 회원의 안내. 승인됐는데 화면의 역할이 오래됐으면
+ * 기존 토큰 갱신 흐름으로 최신 역할을 받아 들여보낸다. 신청이 없으면 신청, 있으면 상태 화면이다.
+ */
+async function partnerRedirect(auth: AuthStore, loadApplication: LoadApplication): Promise<true | RouteLocationRaw> {
+  let application: PartnerApplication | null
+  try {
+    application = await loadApplication()
+  } catch {
+    return { name: 'partner-status' }
+  }
+  if (application?.approvalStatus === 'APPROVED') {
+    const refreshed = await auth.refreshUser()
+    if (refreshed?.role === 'PARTNER') return true
+  }
+  return application ? { name: 'partner-status' } : { name: 'partner-apply' }
 }
