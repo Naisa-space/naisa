@@ -144,6 +144,14 @@ node tools/e2e/mvp.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
 node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080 20
 ```
 
+13단계 이사업체 흐름(`tools/e2e/partner.mjs`)은 관리자 회원이 필요합니다. 아래 SQL을 파일로 저장하고 터미널 1의
+`--spring.sql.init.data-locations`에 `,file:<경로>`로 더한 뒤 `node tools/e2e/partner.mjs http://127.0.0.1:4173 http://127.0.0.1:8080 1 3`을 실행합니다.
+
+```sql
+INSERT INTO app_user (id, email, display_name, signup_completed, mibt_onboarding_status, role, created_at)
+VALUES (3, 'admin@example.com', '운영자', TRUE, 'SKIPPED', 'ADMIN', CURRENT_TIMESTAMP);
+```
+
 첫 명령의 `/test/**` 경로와 AI 대역은 `backend/src/test`에만 있어 운영 산출물에는 포함되지 않습니다.
 E2E는 프로젝트·워크스페이스·배치 저장·외부 모바일 공유와 MIBT·남이사 SSE·대화 재조회를 검증합니다.
 실제 카카오·GMS 연동은 `.env`에 키를 설정한 별도 테스트 환경에서 확인해야 합니다.
