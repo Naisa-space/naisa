@@ -98,6 +98,9 @@ public interface MovingCompanyRepository {
 	int updateServiceStatus(@Param("id") Long id, @Param("status") PartnerServiceStatus status,
 		@Param("reason") String reason, @Param("now") LocalDateTime now);
 
+	@Select("SELECT COUNT(*) FROM moving_company WHERE approval_status = 'APPROVED' AND service_status = #{status}")
+	long countByServiceStatus(PartnerServiceStatus status);
+
 	/** 관리자 목록. 상태를 비우면 작성 중(DRAFT)을 뺀 전체다. 오래 기다린 신청부터 보여 준다. */
 	@Select("""
 		<script>

@@ -39,21 +39,23 @@ public class AdminPartnerController {
 
 	/** status를 비우면 작성 중(DRAFT)을 뺀 전체. 제출 시각이 이른 순 */
 	@GetMapping
-	public ApiResponse<ReviewPage> list(@RequestParam(required = false) PartnerApprovalStatus status,
+	public ApiResponse<ReviewPage> list(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@RequestParam(required = false) PartnerApprovalStatus status,
 		@RequestParam(defaultValue = "0") @Min(0) int page,
 		@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-		return ApiResponse.ok(reviewService.list(status, page, size));
+		return ApiResponse.ok(reviewService.list(principal.userId(), status, page, size));
 	}
 
 	@GetMapping("/{companyId}")
-	public ApiResponse<PartnerApplicationView> get(@PathVariable @Positive Long companyId) {
-		return ApiResponse.ok(reviewService.get(companyId));
+	public ApiResponse<PartnerApplicationView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long companyId) {
+		return ApiResponse.ok(reviewService.get(companyId, principal.userId()));
 	}
 
 	@GetMapping("/{companyId}/documents/{documentId}")
-	public ResponseEntity<byte[]> downloadDocument(@PathVariable @Positive Long companyId,
-		@PathVariable @Positive Long documentId) {
-		reviewService.get(companyId);
+	public ResponseEntity<byte[]> downloadDocument(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long companyId, @PathVariable @Positive Long documentId) {
+		reviewService.get(companyId, principal.userId());
 		return PartnerDocumentResponses.download(documentService.downloadForReview(companyId, documentId));
 	}
 
