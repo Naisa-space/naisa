@@ -3,13 +3,13 @@ import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { approvalStatusLabels, missingLabels, usePartnerApplicationStore } from '@/entities/partner'
 import {
-  approvalStatusLabels,
-  formatBusinessNumber,
-  missingLabels,
-  usePartnerApplicationStore,
-} from '@/entities/partner'
-import { StartApplicationForm, SubmitApplicationButton } from '@/features/apply-partner'
+  BusinessInfoForm,
+  DocumentUploader,
+  StartApplicationForm,
+  SubmitApplicationButton,
+} from '@/features/apply-partner'
 
 /** 업체 가입 신청 작성·이어서 작성. 심사 중·승인된 신청은 상태 화면으로 보낸다. */
 const router = useRouter()
@@ -49,13 +49,8 @@ watch(application, (current) => {
         반려 사유: {{ application.rejectionReason }} — 내용을 고친 뒤 다시 심사를 요청해 주세요.
       </UiAlert>
 
-      <section class="card-white-base p-6" aria-labelledby="apply-info-title">
-        <h2 id="apply-info-title" class="text-black-h3">사업자 정보</h2>
-        <dl class="mt-3 grid gap-2 text-gray700-psm sm:grid-cols-2">
-          <div><dt class="text-gray500-small">업체명</dt><dd>{{ application.name }}</dd></div>
-          <div><dt class="text-gray500-small">사업자등록번호</dt><dd>{{ formatBusinessNumber(application.businessNumber) || '미입력' }}</dd></div>
-        </dl>
-      </section>
+      <BusinessInfoForm :application="application" />
+      <DocumentUploader :application="application" />
 
       <section class="card-white-base p-6" aria-labelledby="apply-submit-title">
         <h2 id="apply-submit-title" class="text-black-h3">심사 요청</h2>
