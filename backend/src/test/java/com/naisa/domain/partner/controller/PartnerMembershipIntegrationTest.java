@@ -471,6 +471,7 @@ class PartnerMembershipIntegrationTest {
 	}
 
 	private void cleanDatabase() {
+		jdbcTemplate.update("DELETE FROM partner_review_event");
 		jdbcTemplate.update("DELETE FROM moving_company_service");
 		jdbcTemplate.update("DELETE FROM moving_company_region");
 		jdbcTemplate.update("DELETE FROM partner_document");

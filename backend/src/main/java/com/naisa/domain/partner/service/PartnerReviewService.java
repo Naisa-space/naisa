@@ -8,8 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
+import com.naisa.domain.partner.domain.PartnerReviewEvent;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
+import com.naisa.domain.partner.repository.PartnerReviewEventRepository;
 import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.service.UserService;
@@ -32,6 +34,7 @@ public class PartnerReviewService {
 	private final MovingCompanyRepository companyRepository;
 	private final PartnerApplicationService applicationService;
 	private final UserService userService;
+	private final PartnerReviewEventRepository eventRepository;
 
 	/** 관리자 대시보드 집계. 업체 수는 승인된 업체를 이용 상태별로 센다. */
 	@Transactional(readOnly = true)
@@ -74,7 +77,8 @@ public class PartnerReviewService {
 		MovingCompany company = findSubmitted(companyId);
 		AppUser manager = userService.getUser(company.managerId());
 		return new ReviewDetail(applicationService.view(company),
-			new Applicant(manager.getId(), manager.getDisplayName(), manager.getEmail(), manager.getRole()));
+			new Applicant(manager.getId(), manager.getDisplayName(), manager.getEmail(), manager.getRole()),
+			eventRepository.findByCompany(companyId));
 	}
 
 	private MovingCompany findSubmitted(Long companyId) {
@@ -86,7 +90,9 @@ public class PartnerReviewService {
 	public record Applicant(Long id, String displayName, String email, UserRole role) {
 	}
 
-	public record ReviewDetail(PartnerApplicationView application, Applicant applicant) {
+	/** 관리자 상세. {@code history}는 제출·승인·반려 이력 전체(처리자 ID 포함)다. */
+	public record ReviewDetail(PartnerApplicationView application, Applicant applicant,
+		List<PartnerReviewEvent> history) {
 	}
 
 	@Transactional
@@ -105,6 +111,9 @@ public class PartnerReviewService {
 		if (!userService.changeRole(company.managerId(), UserRole.USER, UserRole.PARTNER)) {
 			throw new BusinessException(ErrorCode.PARTNER_REVIEW_CONFLICT, "일반 회원이 아니어서 업체 권한을 줄 수 없습니다.");
 		}
+		// 실제로 바뀐 경우에만 이력을 남긴다(같은 승인 반복은 위에서 그대로 돌려준다).
+		eventRepository.insert(companyId, PartnerReviewEvent.Type.APPROVED, adminId, null,
+			PartnerApplicationService.now());
 		return applicationService.view(companyRepository.findById(companyId).orElseThrow());
 	}
 
