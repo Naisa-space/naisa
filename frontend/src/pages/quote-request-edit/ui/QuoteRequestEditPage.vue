@@ -22,9 +22,11 @@ import {
   quoteFormOf,
   type QuoteStep,
   QuoteStepper,
+  ReviewStep,
   ScheduleStep,
   ServicesStep,
 } from '@/features/edit-quote-request'
+import { PublishQuoteButton } from '@/features/publish-quote-request'
 
 /**
  * 단계별 견적 요청 작성. 단계를 옮길 때와 `임시 저장`을 누를 때 서버에 저장하고, 단계는 주소에 둔다.
@@ -119,13 +121,19 @@ async function go(next: QuoteStep): Promise<void> {
           :request-id="Number(requestId)"
           :save="save"
         />
-        <p v-else class="text-gray700-psm">‘{{ QUOTE_STEPS[stepIndex]?.label }}’ 단계를 입력해 주세요.</p>
+        <ReviewStep v-else-if="request" :request="request" />
       </div>
       <div class="mt-4 flex justify-between gap-2">
         <UiButton variant="ghost" :disabled="stepIndex === 0 || saving" @click="go(QUOTE_STEPS[stepIndex - 1]!.key)">이전</UiButton>
         <UiButton v-if="stepIndex < QUOTE_STEPS.length - 1" :loading="saving" loading-text="저장 중…" @click="go(QUOTE_STEPS[stepIndex + 1]!.key)">
           저장하고 다음
         </UiButton>
+        <PublishQuoteButton
+          v-else-if="request"
+          :project-id="projectId"
+          :request="request"
+          @published="(published) => router.push(`/work-spaces/${id}/quotes/${published.id}`)"
+        />
       </div>
     </template>
   </section>
