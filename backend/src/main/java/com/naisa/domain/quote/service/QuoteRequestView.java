@@ -2,6 +2,7 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
 
+import com.naisa.domain.quote.domain.PreferredTime;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 
@@ -14,6 +15,7 @@ public record QuoteRequestView(
 	Long previousRequestId,
 	QuoteLocation origin,
 	QuoteLocation destination,
+	QuoteSchedule schedule,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
 
@@ -24,6 +26,8 @@ public record QuoteRequestView(
 				request.getFromRegion()),
 			new QuoteLocation(request.getToPostalCode(), request.getToAddress(), request.getToAddressDetail(),
 				request.getToRegion()),
+			new QuoteSchedule(request.getMoveDate(), request.getPreferredTime() == null ? null
+				: PreferredTime.valueOf(request.getPreferredTime())),
 			request.getCreatedAt(), request.getUpdatedAt());
 	}
 }

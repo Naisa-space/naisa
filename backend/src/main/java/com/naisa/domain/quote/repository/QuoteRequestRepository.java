@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Update;
 
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.service.QuoteLocation;
+import com.naisa.domain.quote.service.QuoteSchedule;
 
 /** 이사 견적 요청. 항상 프로젝트 ID를 조건에 넣어 다른 프로젝트 요청에 닿지 않게 한다. */
 @Mapper
@@ -56,6 +57,12 @@ public interface QuoteRequestRepository {
 		WHERE id = #{id} AND status = 'DRAFT'
 		""")
 	int updateDestination(@Param("id") Long id, @Param("to") QuoteLocation to, @Param("now") LocalDateTime now);
+
+	@Update("""
+		UPDATE quote_request SET move_date = #{s.moveDate}, preferred_time = #{s.preferredTime}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'DRAFT'
+		""")
+	int updateSchedule(@Param("id") Long id, @Param("s") QuoteSchedule schedule, @Param("now") LocalDateTime now);
 
 	final class NewRequest {
 		public Long id;

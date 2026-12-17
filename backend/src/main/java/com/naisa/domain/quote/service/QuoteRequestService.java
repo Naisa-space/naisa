@@ -77,11 +77,12 @@ public class QuoteRequestService {
 		if (draft.destination() != null) {
 			requestRepository.updateDestination(requestId, draft.destination().normalized(), now);
 		}
+		if (draft.schedule() != null) requestRepository.updateSchedule(requestId, draft.schedule().validated(), now);
 		return QuoteRequestView.of(find(projectId, requestId));
 	}
 
 	/** 임시 저장 입력. null인 항목은 그대로 둔다. */
-	public record QuoteDraft(QuoteLocation origin, QuoteLocation destination) {
+	public record QuoteDraft(QuoteLocation origin, QuoteLocation destination, QuoteSchedule schedule) {
 	}
 
 	QuoteRequest find(Long projectId, Long requestId) {

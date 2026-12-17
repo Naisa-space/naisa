@@ -1,5 +1,7 @@
 package com.naisa.domain.quote.controller;
 
+import java.time.LocalDate;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,7 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.quote.domain.PreferredTime;
 import com.naisa.domain.quote.service.QuoteLocation;
+import com.naisa.domain.quote.service.QuoteSchedule;
 import com.naisa.domain.quote.service.QuoteRequestService;
 import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
 import com.naisa.domain.quote.service.QuoteRequestView;
@@ -61,11 +65,17 @@ public class QuoteRequestController {
 		}
 	}
 
-	public record DraftRequest(@Valid LocationRequest origin, @Valid LocationRequest destination) {
+	/** 날짜는 yyyy-MM-dd(한국 날짜) */
+	public record ScheduleRequest(LocalDate moveDate, PreferredTime preferredTime) {
+	}
+
+	public record DraftRequest(@Valid LocationRequest origin, @Valid LocationRequest destination,
+		ScheduleRequest schedule) {
 
 		QuoteDraft toDraft() {
 			return new QuoteDraft(origin == null ? null : origin.toLocation(),
-				destination == null ? null : destination.toLocation());
+				destination == null ? null : destination.toLocation(),
+				schedule == null ? null : new QuoteSchedule(schedule.moveDate(), schedule.preferredTime()));
 		}
 	}
 
