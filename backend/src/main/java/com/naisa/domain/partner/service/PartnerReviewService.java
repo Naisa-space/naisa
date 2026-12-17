@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
+import com.naisa.domain.user.domain.UserRole;
+import com.naisa.domain.user.service.UserService;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -16,6 +18,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 관리자의 업체 가입 심사. 관리자 권한은 경로(/api/admin/**)에서 DB 역할로 확인한다.
+ * 승인하면 같은 트랜잭션에서 신청 회원의 역할을 USER에서 PARTNER로 바꾼다. 역할은 요청마다 DB에서 읽으므로
+ * 기존 Access Token으로도 다음 요청부터, 화면은 토큰 갱신·재로그인 후 /api/users/me로 최신 역할을 받는다.
  * 결정 전에 업체 행을 잠가 승인·반려가 동시에 와도 하나만 반영한다. 같은 결정을 반복하면 현재 결과를 돌려준다.
  */
 @Service
@@ -24,6 +28,7 @@ public class PartnerReviewService {
 
 	private final MovingCompanyRepository companyRepository;
 	private final PartnerApplicationService applicationService;
+	private final UserService userService;
 
 	@Transactional(readOnly = true)
 	public ReviewPage list(PartnerApprovalStatus status, int page, int size) {
@@ -55,6 +60,10 @@ public class PartnerReviewService {
 		}
 		companyRepository.review(companyId, PartnerApprovalStatus.APPROVED, null, adminId,
 			PartnerApplicationService.now());
+		// 승인과 PARTNER 부여는 같은 트랜잭션이다. 회원 역할이 그사이 바뀌었으면(예: 관리자 지정) 승인도 되돌린다.
+		if (!userService.changeRole(company.managerId(), UserRole.USER, UserRole.PARTNER)) {
+			throw new BusinessException(ErrorCode.PARTNER_REVIEW_CONFLICT, "일반 회원이 아니어서 업체 권한을 줄 수 없습니다.");
+		}
 		return applicationService.view(companyRepository.findById(companyId).orElseThrow());
 	}
 
