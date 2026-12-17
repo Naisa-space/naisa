@@ -3,6 +3,8 @@ package com.naisa.domain.partner.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.naisa.domain.admin.domain.AdminAuditLog;
+import com.naisa.domain.admin.service.AdminAuditService;
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerBusinessStatus;
@@ -26,6 +28,7 @@ public class PartnerProfileService {
 
 	private final MovingCompanyRepository companyRepository;
 	private final UserService userService;
+	private final AdminAuditService auditService;
 	private final CompanyOfferingRepository offeringRepository;
 
 	@Transactional(readOnly = true)
@@ -71,6 +74,10 @@ public class PartnerProfileService {
 		// 같은 상태로 다시 요청하면 바꾸지 않는다(정지 사유도 처음 것을 유지).
 		if (company.serviceStatus() != status) {
 			companyRepository.updateServiceStatus(company.id(), status, normalized, PartnerApplicationService.now());
+			UserRole role = userService.findAccess(company.managerId()).map(access -> access.role()).orElse(null);
+			auditService.record(adminId, status == PartnerServiceStatus.SUSPENDED ? AdminAuditLog.Action.PARTNER_SUSPEND
+				: AdminAuditLog.Action.PARTNER_RESUME, AdminAuditLog.TARGET_PARTNER, company.id(), company.managerId(),
+				company.serviceStatus().name(), status.name(), role, role, normalized);
 		}
 		return getMine(company.managerId());
 	}

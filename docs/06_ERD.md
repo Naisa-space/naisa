@@ -462,6 +462,32 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 `PK(company_id, region_code)`, `PK(company_id, service_code)`. 지역 코드는 시·도 17곳(`SEOUL`…`JEJU`), 서비스 코드는 이사 유형 `HOME`·`ONE_ROOM`·`OFFICE`·`STORAGE`·`LONG_DISTANCE`와 부가 서비스 `FULL_PACKING`·`SEMI_PACKING`·`GENERAL`·`FURNITURE_ASSEMBLY`·`APPLIANCE_INSTALL`·`LADDER_TRUCK`·`CLEANING`·`WASTE_DISPOSAL`이다. 값 목록은 서버 enum이 기준이다.
 
+#### `partner_review_event` — 업체 가입 검토 이력 (14단계 구현, V18)
+
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `company_id` | FK → `moving_company.id`, `INDEX(company_id, id)` |
+| `event_type` | `SUBMITTED`·`APPROVED`·`REJECTED` |
+| `actor_id` | FK → `app_user.id`. 제출은 신청자, 승인·반려는 관리자 |
+| `reason` | 반려 사유(500자) |
+| `created_at` | UTC. 추가만 하고 고치거나 지우지 않는다 |
+
+#### `admin_audit_log` — 관리자 작업 감사 로그 (14단계 구현, V19)
+
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `admin_id` | FK → `app_user.id`, 처리 관리자 |
+| `action` | `PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME` |
+| `target_type`, `target_id`, `target_user_id` | 대상(`PARTNER_COMPANY`, 업체 ID, 업체 관리 회원 ID) |
+| `before_state`, `after_state` | 변경 전후 승인 또는 이용 상태 |
+| `before_role`, `after_role` | 대상 회원의 변경 전후 서비스 역할 |
+| `reason` | 반려·정지 사유 |
+| `created_at` | UTC. `INDEX(target_type, target_id, id)`, `INDEX(created_at, id)` |
+
+증빙 파일 내용·저장 위치·토큰은 기록하지 않는다. 상태 변경과 같은 트랜잭션에서 추가만 한다.
+
 #### `move_condition` — 이사 조건
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |

@@ -6,6 +6,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.naisa.domain.admin.domain.AdminAuditLog;
+import com.naisa.domain.admin.service.AdminAuditService;
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerBusinessStatus;
@@ -36,6 +38,7 @@ public class PartnerReviewService {
 	private final PartnerApplicationService applicationService;
 	private final UserService userService;
 	private final PartnerReviewEventRepository eventRepository;
+	private final AdminAuditService auditService;
 
 	/** 관리자 대시보드 집계. 업체 수는 승인된 업체를 이용 상태별로 센다. */
 	@Transactional(readOnly = true)
@@ -114,6 +117,9 @@ public class PartnerReviewService {
 		// 실제로 바뀐 경우에만 이력을 남긴다(같은 승인 반복은 위에서 그대로 돌려준다).
 		eventRepository.insert(companyId, PartnerReviewEvent.Type.APPROVED, adminId, null,
 			PartnerApplicationService.now());
+		auditService.record(adminId, AdminAuditLog.Action.PARTNER_APPROVE, AdminAuditLog.TARGET_PARTNER, companyId,
+			company.managerId(), PartnerApprovalStatus.PENDING.name(), PartnerApprovalStatus.APPROVED.name(),
+			UserRole.USER, UserRole.PARTNER, null);
 		return applicationService.view(companyRepository.findById(companyId).orElseThrow());
 	}
 
@@ -134,6 +140,10 @@ public class PartnerReviewService {
 		// 반려 사유는 업체 행(마지막 결과)과 이력(모든 결과)에 함께 남긴다. 재신청해도 이력의 사유는 지워지지 않는다.
 		eventRepository.insert(companyId, PartnerReviewEvent.Type.REJECTED, adminId, normalized,
 			PartnerApplicationService.now());
+		UserRole role = userService.findAccess(company.managerId()).map(access -> access.role()).orElse(null);
+		auditService.record(adminId, AdminAuditLog.Action.PARTNER_REJECT, AdminAuditLog.TARGET_PARTNER, companyId,
+			company.managerId(), PartnerApprovalStatus.PENDING.name(), PartnerApprovalStatus.REJECTED.name(),
+			role, role, normalized);
 		return applicationService.view(companyRepository.findById(companyId).orElseThrow());
 	}
 

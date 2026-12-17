@@ -526,6 +526,69 @@
 | `409` | `PARTNER_REVIEW_409` | 이미 다른 결과로 심사됨, 작성 중 신청 심사, 승인 대상이 일반 회원이 아님 |
 | `413` | `PARTNER_DOC_413` | 증빙 10MB 초과 |
 
+## 14단계 관리자 페이지·업체 승인 계약 (확장)
+
+13단계 계약(가입 신청·승인·반려·`PARTNER` 부여·증빙 저장)을 그대로 쓰고 아래를 더하거나 바꿨다.
+
+### 적용 결정
+
+- **관리자 권한**: 서비스 역할 `ADMIN`만 쓴다. 워크스페이스 역할(`OWNER`·`EDITOR`·`VIEWER`)과 독립이다. `/api/admin/**` 경로에서 한 번, 각 관리자 유스케이스(목록·상세·승인·반려·이용 상태·감사 로그·대시보드)에서 한 번 더 DB의 현재 역할을 확인한다. 화면의 관리자 라우터 가드는 진입만 제어한다.
+- **검토 이력**: `partner_review_event`에 제출(`SUBMITTED`)·승인(`APPROVED`)·반려(`REJECTED`)를 시간순으로 모두 남긴다. `moving_company.rejection_reason`은 마지막 결과만 담는다. 신청자 응답 `reviewHistory`에는 종류·사유·시각만, 관리자 상세 `history`에는 처리자 ID까지 담는다.
+- **재신청**: 반려(`REJECTED`)된 신청은 같은 신청 행을 고쳐 다시 제출한다(`REJECTED→PENDING`). 회원당 신청은 하나이고 이전 반려 사유는 이력에 남는다.
+- **이용 정지**: `/api/partner/**`는 `PARTNER` 역할에 더해 업체가 승인·이용 중(`ACTIVE`)이어야 한다. 요청마다 DB의 현재 업체 상태를 보므로 **정지 전에 발급된 JWT로도 업체 기능을 쓸 수 없다**(`403 PARTNER_SUSPENDED`). 정지 사유를 볼 수 있게 `GET /api/partner/me`만 열어 둔다. 해제(`ACTIVE`)하면 다음 요청부터 승인 상태대로 복구된다. 정지는 승인 결과·역할·영업 상태를 바꾸지 않는다.
+- **같은 요청 반복**: 같은 승인·반려·이용 상태 요청은 현재 결과를 `200`으로 돌려주고 이력·감사 로그를 더 남기지 않는다(정지 사유도 처음 값 유지).
+- **감사 로그**: `admin_audit_log`에 처리 관리자, 작업(`PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME`), 대상(`PARTNER_COMPANY`, 업체 ID, 대상 회원 ID), 변경 전후 상태·역할, 사유, 처리 시각(UTC)을 남긴다. 상태를 바꾸는 같은 트랜잭션에서 기록해 변경이 되돌려지면 로그도 남지 않는다. 증빙 파일 내용·저장 위치·인증 토큰은 남기지 않는다.
+
+### API 목록 (추가·변경)
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 대시보드 | `GET /api/admin/dashboard` | `ADMIN` | `200`, `{ pendingApplications, rejectedApplications, activePartners, suspendedPartners }` |
+| 신청 목록 | `GET /api/admin/partner-applications?status=&q=&page=&size=` | `ADMIN` | `200`, `q`는 업체명·사업자등록번호 부분 일치(하이픈 무시) |
+| 신청 상세 | `GET /api/admin/partner-applications/{companyId}` | `ADMIN` | `200`, `{ application, applicant, history }` (13단계 응답에서 변경) |
+| 등록 업체 목록 | `GET /api/admin/partners?serviceStatus=&q=&page=&size=` | `ADMIN` | `200`, 승인 업체, 최근 승인 순 |
+| 이용 정지·해제 | `PATCH /api/admin/partners/{companyId}/service-status` | `ADMIN` | `200`, 같은 상태면 변경 없음 |
+| 감사 로그 | `GET /api/admin/audit-logs?targetType=&targetId=&page=&size=` | `ADMIN` | `200`, 최근 순 |
+| 내 신청 | `GET /api/partner-applications/me` | 가입 완료 | `reviewHistory` 추가 |
+
+### 응답
+
+```json
+// GET /api/admin/partner-applications/12
+{
+  "application": { "id": 12, "name": "튼튼이사", "approvalStatus": "PENDING", "reviewHistory": [], "...": "13단계 신청 응답" },
+  "applicant": { "id": 7, "displayName": "민지", "email": "a@example.com", "role": "USER" },
+  "history": [
+    { "id": 1, "companyId": 12, "eventType": "SUBMITTED", "actorId": 7, "reason": null, "createdAt": "2026-12-17T01:00:00" },
+    { "id": 2, "companyId": 12, "eventType": "REJECTED", "actorId": 3, "reason": "사업자등록증이 흐립니다.", "createdAt": "2026-12-17T02:00:00" }
+  ]
+}
+
+// GET /api/admin/partners  의 content[]
+{ "id": 12, "managerId": 7, "name": "튼튼이사", "businessNumber": "1248100998", "businessStatus": "OPEN",
+  "serviceStatus": "SUSPENDED", "serviceStatusReason": "민원 확인 중", "approvedAt": "2026-12-17T03:00:00",
+  "updatedAt": "2026-12-17T04:00:00" }
+
+// GET /api/admin/audit-logs  의 content[]
+{ "id": 9, "adminId": 3, "action": "PARTNER_APPROVE", "targetType": "PARTNER_COMPANY", "targetId": 12,
+  "targetUserId": 7, "beforeState": "PENDING", "afterState": "APPROVED", "beforeRole": "USER", "afterRole": "PARTNER",
+  "reason": null, "createdAt": "2026-12-17T03:00:00" }
+
+// GET /api/partner-applications/me 의 reviewHistory[] (처리자 없음)
+{ "type": "REJECTED", "reason": "사업자등록증이 흐립니다.", "createdAt": "2026-12-17T02:00:00" }
+```
+
+목록은 모두 `{ content, page, size, totalElements, totalPages }`이다.
+
+### 관리자 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `403` | `AUTH_ADMIN_403` | `ADMIN`이 아닌 회원의 관리자 API(경로·서비스 모두) |
+| `403` | `PARTNER_SUSPENDED` | 이용 정지 업체의 업체 기능 요청(정지 전 발급 토큰 포함) |
+| `404` | `PARTNER_404` / `PARTNER_COMPANY_404` | 신청·승인 업체 없음 |
+| `409` | `PARTNER_REVIEW_409` | 반대 결정, 작성 중 신청 심사 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.
