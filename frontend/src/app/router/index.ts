@@ -36,6 +36,14 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 프로젝트의 이사 견적 요청. 서버 프로젝트 ID만 쓴다.
+      path: '/work-spaces/:id(\\d+)/quotes',
+      name: 'quote-requests',
+      component: () => import('@/pages/quote-requests').then((m) => m.QuoteRequestsPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
