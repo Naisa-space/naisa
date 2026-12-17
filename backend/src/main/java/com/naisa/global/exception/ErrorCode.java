@@ -30,6 +30,8 @@ public enum ErrorCode {
 	PROJECT_CREATE_CONFLICT(HttpStatus.CONFLICT, "PROJECT_409", "이미 사용한 프로젝트 생성 키입니다."),
 	PROJECT_FORBIDDEN(HttpStatus.FORBIDDEN, "PROJECT_403", "프로젝트에 접근할 권한이 없습니다."),
 	PROJECT_NOT_FOUND(HttpStatus.NOT_FOUND, "PROJECT_404", "프로젝트를 찾을 수 없습니다."),
+	MOVING_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "MOVING_ITEM_404", "이삿짐 품목을 찾을 수 없습니다."),
+	MOVING_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "MOVING_ROOM_404", "방을 찾을 수 없습니다."),
 	FLOOR_PLAN_IMAGE_INVALID(HttpStatus.BAD_REQUEST, "FLOOR_PLAN_400", "JPG나 PNG 이미지만 올릴 수 있습니다."),
 	FLOOR_PLAN_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "FLOOR_PLAN_404", "평면도 이미지를 찾을 수 없습니다."),
 	FLOOR_PLAN_IMAGE_CONFLICT(HttpStatus.CONFLICT, "FLOOR_PLAN_409", "같은 이미지 ID에 다른 이미지가 이미 있습니다."),
