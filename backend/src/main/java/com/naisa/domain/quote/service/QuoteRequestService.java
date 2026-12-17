@@ -56,6 +56,14 @@ public class QuoteRequestService {
 		return view(requestRepository.find(projectId, row.id).orElseThrow());
 	}
 
+	/** 이 프로젝트의 견적 요청 이력(최근 순). 참여자 모두 본다. */
+	@Transactional
+	public List<QuoteRequestSummary> list(Long projectId, Long userId) {
+		projectService.getProject(projectId, userId);
+		closeExpired(projectId);
+		return requestRepository.findAll(projectId).stream().map(QuoteRequestSummary::of).toList();
+	}
+
 	/** 이어서 작성: 이 프로젝트의 작성 중 요청. 없으면 null */
 	@Transactional
 	public QuoteRequestView findDraft(Long projectId, Long userId) {

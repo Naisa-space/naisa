@@ -24,6 +24,7 @@ import com.naisa.domain.quote.service.QuoteServiceSelection;
 import com.naisa.domain.quote.service.QuoteSiteCondition;
 import com.naisa.domain.quote.service.QuoteTargets;
 import com.naisa.domain.quote.service.QuoteRequestService;
+import com.naisa.domain.quote.service.QuoteRequestSummary;
 import com.naisa.domain.quote.service.QuoteRequestService.Attachments;
 import com.naisa.domain.quote.service.QuoteRequestService.QuoteDraft;
 import com.naisa.domain.quote.service.QuoteRequestView;
@@ -51,6 +52,13 @@ public class QuoteRequestController {
 	public ApiResponse<QuoteRequestView> create(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @Valid @RequestBody CreateRequest request) {
 		return ApiResponse.ok(requestService.create(projectId, principal.userId(), request.createKey()));
+	}
+
+	/** 내 프로젝트의 견적 요청 목록(최근 순) */
+	@GetMapping
+	public ApiResponse<List<QuoteRequestSummary>> list(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId) {
+		return ApiResponse.ok(requestService.list(projectId, principal.userId()));
 	}
 
 	/** 이어서 작성할 작성 중 요청. 없으면 data: null */

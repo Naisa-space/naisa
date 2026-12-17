@@ -39,6 +39,10 @@ public interface QuoteRequestRepository {
 	@Select(SELECT + "WHERE project_id = #{projectId} AND create_key = #{createKey}")
 	Optional<QuoteRequest> findByCreateKey(@Param("projectId") Long projectId, @Param("createKey") String createKey);
 
+	/** 프로젝트의 모든 요청(최근 순) */
+	@Select(SELECT + "WHERE project_id = #{projectId} ORDER BY id DESC")
+	List<QuoteRequest> findAll(Long projectId);
+
 	/** 진행 중(DRAFT·OPEN) 요청. 프로젝트마다 하나만 둔다. */
 	@Select(SELECT + "WHERE project_id = #{projectId} AND status IN ('DRAFT', 'OPEN') ORDER BY id DESC")
 	List<QuoteRequest> findActive(Long projectId);
