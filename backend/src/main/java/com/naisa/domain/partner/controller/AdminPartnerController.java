@@ -15,6 +15,7 @@ import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.service.PartnerApplicationView;
 import com.naisa.domain.partner.service.PartnerDocumentService;
 import com.naisa.domain.partner.service.PartnerReviewService;
+import com.naisa.domain.partner.service.PartnerReviewService.ReviewDetail;
 import com.naisa.domain.partner.service.PartnerReviewService.ReviewPage;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
@@ -48,9 +49,9 @@ public class AdminPartnerController {
 	}
 
 	@GetMapping("/{companyId}")
-	public ApiResponse<PartnerApplicationView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+	public ApiResponse<ReviewDetail> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long companyId) {
-		return ApiResponse.ok(reviewService.get(companyId, principal.userId()));
+		return ApiResponse.ok(reviewService.detail(companyId, principal.userId()));
 	}
 
 	@GetMapping("/{companyId}/documents/{documentId}")

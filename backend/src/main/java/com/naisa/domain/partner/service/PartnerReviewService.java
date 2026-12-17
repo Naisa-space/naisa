@@ -10,6 +10,7 @@ import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
+import com.naisa.domain.user.domain.AppUser;
 import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.service.UserService;
 import com.naisa.global.exception.BusinessException;
@@ -60,10 +61,32 @@ public class PartnerReviewService {
 	@Transactional(readOnly = true)
 	public PartnerApplicationView get(Long companyId, Long adminId) {
 		userService.requireRole(adminId, UserRole.ADMIN);
-		MovingCompany company = companyRepository.findById(companyId)
+		return applicationService.view(findSubmitted(companyId));
+	}
+
+	/**
+	 * 관리자 상세. 신청 내용·증빙 목록(저장 위치 제외)과 신청 회원을 함께 준다.
+	 * 증빙 내용은 별도 경로에서 관리자 권한을 다시 확인한 뒤 내려준다.
+	 */
+	@Transactional(readOnly = true)
+	public ReviewDetail detail(Long companyId, Long adminId) {
+		userService.requireRole(adminId, UserRole.ADMIN);
+		MovingCompany company = findSubmitted(companyId);
+		AppUser manager = userService.getUser(company.managerId());
+		return new ReviewDetail(applicationService.view(company),
+			new Applicant(manager.getId(), manager.getDisplayName(), manager.getEmail(), manager.getRole()));
+	}
+
+	private MovingCompany findSubmitted(Long companyId) {
+		return companyRepository.findById(companyId)
 			.filter(found -> found.approvalStatus() != PartnerApprovalStatus.DRAFT)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_APPLICATION_NOT_FOUND));
-		return applicationService.view(company);
+	}
+
+	public record Applicant(Long id, String displayName, String email, UserRole role) {
+	}
+
+	public record ReviewDetail(PartnerApplicationView application, Applicant applicant) {
 	}
 
 	@Transactional
