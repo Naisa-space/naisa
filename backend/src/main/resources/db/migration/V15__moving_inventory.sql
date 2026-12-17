@@ -1,0 +1,31 @@
+CREATE TABLE moving_item (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    project_id BIGINT UNSIGNED NOT NULL,
+    source_type VARCHAR(20) NOT NULL,
+    source_furniture_id VARCHAR(64) NULL,
+    source_furniture_kind VARCHAR(32) NULL,
+    item_kind VARCHAR(16) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    room_id VARCHAR(64) NULL,
+    room_name VARCHAR(20) NULL,
+    quantity INT UNSIGNED NOT NULL,
+    width_mm DECIMAL(12,3) NULL,
+    depth_mm DECIMAL(12,3) NULL,
+    height_mm DECIMAL(12,3) NULL,
+    included BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME(3) NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    deleted_at DATETIME(3) NULL,
+    CONSTRAINT uk_moving_item_project_source UNIQUE (project_id, source_furniture_id),
+    CONSTRAINT chk_moving_item_source CHECK (source_type IN ('OWNED_FURNITURE', 'MANUAL')),
+    CONSTRAINT chk_moving_item_kind CHECK (item_kind IN ('FURNITURE', 'BOX', 'OTHER')),
+    CONSTRAINT chk_moving_item_quantity CHECK (quantity > 0),
+    CONSTRAINT chk_moving_item_width CHECK (width_mm IS NULL OR width_mm > 0),
+    CONSTRAINT chk_moving_item_depth CHECK (depth_mm IS NULL OR depth_mm > 0),
+    CONSTRAINT chk_moving_item_height CHECK (height_mm IS NULL OR height_mm > 0),
+    CONSTRAINT fk_moving_item_project FOREIGN KEY (project_id) REFERENCES move_project (id),
+    CONSTRAINT fk_moving_item_creator FOREIGN KEY (created_by) REFERENCES app_user (id)
+) DEFAULT CHARACTER SET utf8mb4;
+
+CREATE INDEX idx_moving_item_project_active ON moving_item (project_id, deleted_at, id);
