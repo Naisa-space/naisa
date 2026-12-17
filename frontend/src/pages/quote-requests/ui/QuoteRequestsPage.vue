@@ -5,7 +5,13 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { formatDateTime } from '@/entities/partner'
-import { fetchQuoteDraft, type QuoteRequest } from '@/entities/quote-request'
+import {
+  fetchQuoteDraft,
+  fetchQuoteRequests,
+  type QuoteRequest,
+  type QuoteRequestSummary,
+  quoteStatusLabels,
+} from '@/entities/quote-request'
 import { StartQuoteButton } from '@/features/start-quote-request'
 
 /** 프로젝트의 이사 견적 요청. 작성 중 요청이 있으면 이어서 쓰고, 없으면 새로 시작한다. */
@@ -13,12 +19,16 @@ const { id } = defineProps<{ id: string }>()
 const router = useRouter()
 const projectId = computed(() => Number(id))
 const draft = ref<QuoteRequest | null>(null)
+const requests = ref<QuoteRequestSummary[]>([])
 const status = ref<'loading' | 'ready' | 'error'>('loading')
 
 async function load(): Promise<void> {
   status.value = 'loading'
   try {
-    draft.value = await fetchQuoteDraft(projectId.value)
+    ;[draft.value, requests.value] = await Promise.all([
+      fetchQuoteDraft(projectId.value),
+      fetchQuoteRequests(projectId.value),
+    ])
     status.value = 'ready'
   } catch {
     status.value = 'error'
@@ -26,6 +36,8 @@ async function load(): Promise<void> {
 }
 watch(projectId, load, { immediate: true })
 
+const linkOf = (request: QuoteRequestSummary) =>
+  request.status === 'DRAFT' ? `/work-spaces/${id}/quotes/${request.id}/edit` : `/work-spaces/${id}/quotes/${request.id}`
 const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/${request.id}/edit`)
 </script>
 
@@ -54,6 +66,21 @@ const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/$
         <p class="text-gray700-psm">주소·일정·작업 환경을 입력하고 이삿짐과 배치도를 첨부해요. 작성 중에는 언제든 저장해 두고 이어서 쓸 수 있어요.</p>
         <StartQuoteButton class="justify-self-start" :project-id="projectId" @started="edit" />
       </template>
+    </section>
+
+    <section v-if="requests.length > 0" class="card-white-base mt-4 p-6" aria-labelledby="quote-history-title">
+      <h2 id="quote-history-title" class="text-black-h3">내 견적 요청</h2>
+      <ul class="mt-3 divide-y divide-gray200">
+        <li v-for="item in requests" :key="item.id" class="flex flex-wrap items-center gap-3 py-3">
+          <RouterLink :to="linkOf(item)" class="text-evergreen-a font-medium">요청 #{{ item.id }}</RouterLink>
+          <UiBadge :variant="item.status === 'OPEN' ? 'confirmed' : item.status === 'CANCELLED' ? 'danger' : 'neutral'">
+            {{ quoteStatusLabels[item.status] }}
+          </UiBadge>
+          <span class="text-gray700-psm">{{ item.moveDate ?? '날짜 미정' }} · {{ item.fromRegion ?? '-' }} → {{ item.toRegion ?? '-' }}</span>
+          <span v-if="item.closesAt" class="text-gray500-small">마감 {{ formatDateTime(item.closesAt) }}</span>
+          <span v-if="item.previousRequestId" class="text-gray500-small">#{{ item.previousRequestId }} 재요청</span>
+        </li>
+      </ul>
     </section>
   </section>
 </template>

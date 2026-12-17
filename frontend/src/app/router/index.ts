@@ -51,6 +51,13 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)',
+      name: 'quote-request-detail',
+      component: () => import('@/pages/quote-request-detail').then((m) => m.QuoteRequestDetailPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
