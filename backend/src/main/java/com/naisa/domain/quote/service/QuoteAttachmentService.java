@@ -6,8 +6,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.moving.service.MovingInventoryService;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
-import com.naisa.global.exception.BusinessException;
-import com.naisa.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -18,8 +16,9 @@ public class QuoteAttachmentService {
 
 	private final QuoteRequestService requestService;
 	private final MovingInventoryService inventoryService;
+	private final QuoteSnapshotService snapshotService;
 
-	/** 작성 중이면 지금 이삿짐을, 첨부하지 않기로 했으면 null을 돌려준다. */
+	/** 작성 중이면 지금 이삿짐, 게시 뒤에는 고정본, 첨부하지 않기로 했으면 null */
 	@Transactional(readOnly = true)
 	public QuoteInventory inventory(Long projectId, Long requestId, Long userId) {
 		QuoteRequest request = requestService.findVisible(projectId, requestId, userId);
@@ -27,6 +26,7 @@ public class QuoteAttachmentService {
 		if (request.getStatus() == QuoteRequestStatus.DRAFT) {
 			return QuoteInventory.from(inventoryService.getInventory(projectId, userId), true, null);
 		}
-		throw new BusinessException(ErrorCode.QUOTE_NOT_FOUND, "게시된 요청의 이삿짐 스냅샷이 없습니다.");
+		// 게시 뒤에는 그 시점 고정본만 보여 준다. 원본 목록이 바뀌어도 같다.
+		return snapshotService.readInventory(request.getInventorySnapshot());
 	}
 }
