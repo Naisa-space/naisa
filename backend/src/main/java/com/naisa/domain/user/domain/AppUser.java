@@ -20,6 +20,7 @@ public class AppUser {
 	private String displayName;
 	private boolean signupCompleted;
 	private MibtOnboardingStatus mibtOnboardingStatus;
+	private UserRole role;
 	private Long latestMibtResultId;
 
 	private String passwordHash;
@@ -31,6 +32,7 @@ public class AppUser {
 		this.email = normalizeEmail(email);
 		this.signupCompleted = false;
 		this.mibtOnboardingStatus = MibtOnboardingStatus.PENDING;
+		this.role = UserRole.USER;
 		this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
 		this.updatedAt = createdAt;
 	}

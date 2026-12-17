@@ -1,23 +1,36 @@
 package com.naisa.domain.user.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import com.naisa.domain.user.domain.AppUser;
+import com.naisa.domain.user.domain.UserAccess;
+import com.naisa.domain.user.domain.UserRole;
 
 @Mapper
 public interface AppUserRepository {
 
-	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
+	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
 	Optional<AppUser> findById(Long id);
 
-	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
+	@Select("SELECT signup_completed, role FROM app_user WHERE id = #{id}")
+	Optional<UserAccess> findAccess(Long id);
+
+	@Update("UPDATE app_user SET role = #{role}, updated_at = #{updatedAt} WHERE id = #{id} AND role = #{expected}")
+	int changeRole(@Param("id") Long id,
+		@Param("expected") UserRole expected,
+		@Param("role") UserRole role,
+		@Param("updatedAt") LocalDateTime updatedAt);
+
+	@Select("SELECT id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
 	Optional<AppUser> findByIdForUpdate(Long id);
 
 	@Insert("""
@@ -59,7 +72,7 @@ public interface AppUserRepository {
 		SET mibt_onboarding_status = 'SKIPPED', updated_at = #{updatedAt}
 		WHERE id = #{userId} AND mibt_onboarding_status = 'PENDING'
 		""")
-	int skipMibtOnboardingIfPending(Long userId, java.time.LocalDateTime updatedAt);
+	int skipMibtOnboardingIfPending(Long userId, LocalDateTime updatedAt);
 
 	@Select("SELECT COUNT(*) FROM app_user")
 	long count();

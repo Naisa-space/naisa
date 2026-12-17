@@ -1,6 +1,7 @@
 package com.naisa.global.config;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +18,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -29,6 +32,8 @@ import com.naisa.global.security.OAuth2LoginFailureHandler;
 import com.naisa.global.security.OAuth2LoginSuccessHandler;
 import com.naisa.global.security.NaisaOAuth2UserService;
 import com.naisa.global.security.NaisaOAuth2User;
+import com.naisa.domain.user.domain.UserAccess;
+import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.service.UserService;
 
 import lombok.RequiredArgsConstructor;
@@ -78,14 +83,22 @@ public class SecurityConfig {
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
 				.requestMatchers(HttpMethod.POST, "/api/users/me/signup").authenticated()
-				.requestMatchers("/api/**").access((authentication, context) -> {
-					Object principal = authentication.get().getPrincipal();
-					return new AuthorizationDecision(principal instanceof NaisaOAuth2User user
-						&& userService.isSignupCompleted(user.userId()));
-				})
+				// 서비스 역할은 토큰이 아니라 요청마다 DB의 현재 값으로 확인한다. 승인·정지가 바로 반영된다.
+				.requestMatchers("/api/admin/**").access(requireAccess(access -> access.has(UserRole.ADMIN)))
+				.requestMatchers("/api/partner/**").access(requireAccess(access -> access.has(UserRole.PARTNER)))
+				.requestMatchers("/api/**").access(requireAccess(UserAccess::signupCompleted))
 			.anyRequest().permitAll())
 			.addFilterBefore(jwtAuthenticationFilter, CsrfFilter.class);
 		return http.build();
+	}
+
+	/** 로그인 주체의 현재 가입 상태·역할이 조건을 만족할 때만 허용한다. 회원이 없으면 거부한다. */
+	private AuthorizationManager<RequestAuthorizationContext> requireAccess(Predicate<UserAccess> rule) {
+		return (authentication, context) -> {
+			Object principal = authentication.get().getPrincipal();
+			return new AuthorizationDecision(principal instanceof NaisaOAuth2User user
+				&& userService.findAccess(user.userId()).filter(rule).isPresent());
+		};
 	}
 
 	@Bean

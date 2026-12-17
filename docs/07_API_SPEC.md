@@ -392,6 +392,30 @@
 | `410` | `SHARE_EXPIRED` | 공개 링크 만료. 배치 데이터 없음 |
 | `410` | `SHARE_REVOKED` | 폐기된 공개 링크 조회 또는 활성 링크의 중복 폐기. 배치 데이터 없음 |
 
+## 13단계 이사업체 회원·권한 계약 (확장)
+
+### 적용 결정
+
+- **서비스 역할**: `app_user.role`은 `USER`(기본)·`PARTNER`·`ADMIN`이다. 워크스페이스 역할(`OWNER`·`EDITOR`·`VIEWER`)과 별개이며 기존 회원은 V16 마이그레이션으로 `USER`가 되어 지금 권한을 유지한다. `PARTNER`는 가입 승인 트랜잭션에서만, `ADMIN`은 운영자가 DB에서만 지정한다. 어떤 요청 본문으로도 역할·승인 상태를 바꿀 수 없다(알 수 없는 필드는 무시).
+- **역할 확인 시점**: JWT에는 회원 ID만 있다. 서버는 요청마다 DB의 현재 가입 완료 여부·역할을 읽어 경로 권한을 판단한다. 그래서 승인·역할 변경은 기존 Access Token에도 다음 요청부터 반영되고, 화면은 토큰 갱신(`POST /api/auth/refresh`) 또는 재로그인 뒤 `GET /api/users/me`의 `role`로 최신 역할을 받는다.
+- **경로 권한**: `/api/admin/**`은 `ADMIN`, `/api/partner/**`는 `PARTNER`, 그 밖의 `/api/**`(신청 API 포함)는 가입 완료 회원이다. 역할이 부족하면 `403 AUTH_ADMIN_403`·`AUTH_PARTNER_403`이다.
+- **소유 관계**: 신청·업체 API는 경로에 업체 ID를 받지 않고 로그인 회원(`manager_id`)으로 업체를 찾는다. 증빙 조회도 본인 업체 ID를 조건에 넣으므로 다른 업체 문서는 `404`다. 관리자 API만 업체 ID를 받는다.
+- **회원당 신청 1건**: `moving_company.manager_id` UNIQUE. 신청 시작을 반복·동시에 보내도 하나만 만들고 기존 신청을 돌려준다. `ADMIN`·`PARTNER`는 새로 신청할 수 없다(`409 PARTNER_ROLE_409`).
+- **상태 분리**(노션 24. 업체 가입 상태를 아래처럼 나눴다)
+
+| 구분 | 값 | 바꾸는 사람 | 전이 |
+| --- | --- | --- | --- |
+| 가입 승인 `approvalStatus` | `DRAFT`·`PENDING`·`APPROVED`·`REJECTED` | 신청자(제출)·관리자(승인·반려) | `DRAFT→PENDING`, `PENDING→APPROVED/REJECTED`, `REJECTED→PENDING`(수정 후 재제출) |
+| 영업 `businessStatus` | `OPEN`·`PAUSED` | 승인된 업체 | 자유 전환. 승인·이용 상태 불변 |
+| 서비스 이용 `serviceStatus` | `ACTIVE`·`SUSPENDED`(원문 `SUSPENDED`) | 관리자 | 승인된 업체만. 정지 시 사유 필수. 승인 결과·역할 유지, 업체는 조회만 가능(`403 PARTNER_SUSPENDED`) |
+
+- **심사 정합성**: 승인·반려는 업체 행을 `FOR UPDATE`로 잠근 뒤 `PENDING`일 때만 결정한다. 같은 결정을 반복하면 현재 결과를 `200`으로 돌려주고, 이미 다른 결과면 `409 PARTNER_REVIEW_409`다. 승인과 `USER→PARTNER` 변경은 한 트랜잭션이며, 회원이 `USER`가 아니면 승인도 되돌린다.
+- **반려·재신청**: 반려 사유(1~500자)는 필수이며 신청자에게 그대로 보인다. 반려된 신청은 `editable`·`resubmittable`이 `true`이고 정보·증빙을 고쳐 다시 제출할 수 있다(횟수 제한 없음). 재제출 때 이전 사유는 다음 심사 결과로 바뀐다.
+- **사업자등록번호**: 숫자 10자리와 국세청 검증번호 규칙을 확인하고 하이픈·공백은 무시해 숫자만 저장한다. 휴·폐업 조회는 관리자 심사에서 한다. **전체 업체에서 유일**하며 이미 쓰인 번호는 `409 PARTNER_BN_409`다(반려된 신청이 가진 번호도 포함, 분쟁은 운영자가 처리). 승인 후에는 바꿀 수 없다.
+- **증빙 파일**: 본문이 파일 그대로인 업로드(멀티파트 아님). PDF·JPG·PNG를 파일 앞부분으로 판별하고 10MB, 업체당 5개까지다. 기존 비공개 저장소(`FileStorage`, `partner-documents/{업체 ID}/{UUID}.{확장자}`)에 저장하며 공개 URL이 없다. 파일을 먼저 저장하고 업체 행을 잠근 트랜잭션에서 연결하며, 실패하면 저장한 파일만 지워 기존 신청·증빙 연결을 보존한다. 조회는 신청자 본인(`/api/partner-applications/me/documents/{id}`)과 관리자(`/api/admin/...`)만 가능하고 `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`로 내려준다. 저장 위치·사업자 정보는 응답(다른 업체)과 로그에 남기지 않는다.
+- **제출 조건**: 사업자 정보(업체명·사업자등록번호·대표자·연락처·주소)와 사업자등록증(`BUSINESS_REGISTRATION`) 1개 이상. 응답 `missing`에 부족한 항목(`BUSINESS_INFO`, `BUSINESS_REGISTRATION`)을 준다.
+- **서비스 지역·제공 서비스**: 저장소에 지역 모델이 없어 시·도 17개 코드를 쓴다. 이사 유형 5개·부가 서비스 8개 코드와 함께 `GET /api/partner-options`가 표시 이름을 준다. 저장은 보낸 목록으로 전체 교체(중복 제거, 빈 목록 허용)한다.
+- 견적 요청·제출·매칭과 관리자 화면은 이후 단계다. 이번 단계의 관리자 기능은 API만 제공한다.
 ## 12단계 이삿짐 목록·예상 부피 계약 (확장)
 
 ### 적용 결정
@@ -413,6 +437,26 @@
 
 | 기능 | 메서드·경로 | 권한 | 성공 |
 | --- | --- | --- | --- |
+| 내 정보(역할 포함) | `GET /api/users/me` | 로그인 | `200`, `role` 추가 |
+| 선택 항목 | `GET /api/partner-options` | 가입 완료 | `200`, 지역·이사 유형·부가 서비스 |
+| 내 신청 조회 | `GET /api/partner-applications/me` | 가입 완료 | `200`, 없으면 `data: null` |
+| 신청 시작 | `POST /api/partner-applications/me` | 가입 완료 `USER` | `200`, 있으면 기존 신청 |
+| 사업자 정보 저장 | `PUT /api/partner-applications/me` | 신청자(`DRAFT`·`REJECTED`) | `200` |
+| 증빙 업로드 | `POST /api/partner-applications/me/documents?type=&fileName=` | 신청자(`DRAFT`·`REJECTED`) | `200`, 신청 전체 |
+| 증빙 받기 | `GET /api/partner-applications/me/documents/{documentId}` | 신청자 본인 | `200`, 파일 |
+| 증빙 삭제 | `DELETE /api/partner-applications/me/documents/{documentId}` | 신청자(`DRAFT`·`REJECTED`) | `200` |
+| 제출 | `POST /api/partner-applications/me/submit` | 신청자 | `200`, `PENDING`(이미 심사 중이면 그대로) |
+| 심사 목록 | `GET /api/admin/partner-applications?status=&page=&size=` | `ADMIN` | `200`, `status` 생략 시 `DRAFT` 제외 전체 |
+| 심사 상세 | `GET /api/admin/partner-applications/{companyId}` | `ADMIN` | `200` |
+| 심사용 증빙 받기 | `GET /api/admin/partner-applications/{companyId}/documents/{documentId}` | `ADMIN` | `200`, 파일 |
+| 승인 | `POST /api/admin/partner-applications/{companyId}/approve` | `ADMIN` | `200`, 회원 역할 `PARTNER` |
+| 반려 | `POST /api/admin/partner-applications/{companyId}/reject` | `ADMIN` | `200` |
+| 서비스 이용 상태 | `PATCH /api/admin/partners/{companyId}/service-status` | `ADMIN` | `200` |
+| 내 업체 프로필 | `GET /api/partner/me` | `PARTNER` | `200` |
+| 프로필 수정 | `PUT /api/partner/me/profile` | `PARTNER`, 이용 중 | `200` |
+| 서비스 지역 | `PUT /api/partner/me/regions` | `PARTNER`, 이용 중 | `200` |
+| 제공 서비스 | `PUT /api/partner/me/services` | `PARTNER`, 이용 중 | `200` |
+| 영업 상태 | `PATCH /api/partner/me/business-status` | `PARTNER`, 이용 중 | `200` |
 | 목록·집계 조회 | `GET /api/projects/{projectId}/moving-items` | 참여자 | `200`, 목록 응답 |
 | 보유 가구 가져오기 | `POST /api/projects/{projectId}/moving-items/imports` | OWNER·EDITOR | `200`, `{ createdCount, inventory }` |
 | 박스·기타 품목 추가 | `POST /api/projects/{projectId}/moving-items` | OWNER·EDITOR | `200`, 목록 응답 |
@@ -423,6 +467,86 @@
 ### 요청
 
 ```json
+// POST /api/partner-applications/me
+{ "companyName": "튼튼이사" }
+
+// PUT /api/partner-applications/me  (introduction 선택)
+{ "name": "튼튼이사", "businessNumber": "124-81-00998", "representativeName": "김대표",
+  "phone": "010-1234-5678", "businessAddress": "서울시 강남구 테헤란로 1", "introduction": "꼼꼼한 포장이사" }
+
+// POST /api/partner-applications/me/documents?type=BUSINESS_REGISTRATION&fileName=사업자등록증.pdf
+// Content-Type: application/octet-stream, 본문 = 파일 바이트
+
+// POST /api/admin/partner-applications/12/reject
+{ "reason": "사업자등록증이 흐립니다. 다시 올려 주세요." }
+
+// PATCH /api/admin/partners/12/service-status  (SUSPENDED면 reason 필수)
+{ "status": "SUSPENDED", "reason": "민원 확인 중" }
+
+// PUT /api/partner/me/profile  (사업자등록번호·상태 필드 없음)
+{ "name": "튼튼이사 강남점", "representativeName": "김대표", "phone": "02-555-1234",
+  "businessAddress": "서울시 강남구 2", "introduction": "새 소개" }
+
+// PUT /api/partner/me/regions
+{ "regions": ["SEOUL", "GYEONGGI"] }
+
+// PUT /api/partner/me/services
+{ "moveTypes": ["HOME", "OFFICE"], "serviceOptions": ["FULL_PACKING", "CLEANING"] }
+
+// PATCH /api/partner/me/business-status
+{ "status": "PAUSED" }
+```
+
+### 응답
+
+```json
+// 신청(본인·관리자 공통). 저장 위치(objectKey)는 없다.
+{
+  "id": 12, "managerId": 7, "name": "튼튼이사", "businessNumber": "1248100998",
+  "representativeName": "김대표", "phone": "010-1234-5678", "businessAddress": "서울시 강남구 테헤란로 1",
+  "introduction": "꼼꼼한 포장이사", "approvalStatus": "REJECTED", "serviceStatus": "ACTIVE",
+  "rejectionReason": "사업자등록증이 흐립니다.", "editable": true, "resubmittable": true, "missing": [],
+  "documents": [{ "id": 31, "type": "BUSINESS_REGISTRATION", "originalName": "사업자등록증.pdf",
+                  "mimeType": "application/pdf", "sizeBytes": 183022, "createdAt": "2026-12-17T01:00:00" }],
+  "submittedAt": "2026-12-17T01:02:00", "reviewedAt": "2026-12-17T02:00:00",
+  "createdAt": "2026-12-17T00:58:00", "updatedAt": "2026-12-17T02:00:00"
+}
+
+// 업체 프로필 (GET /api/partner/me 및 업체 변경 API)
+{
+  "id": 12, "name": "튼튼이사", "businessNumber": "1248100998", "representativeName": "김대표",
+  "phone": "010-1234-5678", "businessAddress": "서울시 강남구 테헤란로 1", "introduction": "꼼꼼한 포장이사",
+  "approvalStatus": "APPROVED", "businessStatus": "OPEN", "serviceStatus": "ACTIVE", "serviceStatusReason": null,
+  "editable": true, "regions": ["GYEONGGI", "SEOUL"], "moveTypes": ["HOME"], "serviceOptions": ["FULL_PACKING"],
+  "updatedAt": "2026-12-17T03:00:00"
+}
+
+// 선택 항목 (GET /api/partner-options)
+{ "regions": [{ "code": "SEOUL", "label": "서울특별시" }],
+  "moveTypes": [{ "code": "HOME", "label": "가정 이사" }],
+  "serviceOptions": [{ "code": "FULL_PACKING", "label": "포장 이사" }] }
+```
+
+심사 목록은 `{ content: [{ id, managerId, name, businessNumber, representativeName, approvalStatus, submittedAt, reviewedAt }], page, size, totalElements, totalPages }`이며 제출 시각이 이른 순이다. 시각은 UTC다.
+
+### 이사업체 오류
+
+| HTTP | 코드 | 조건·복구 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 필수값·길이, 사업자등록번호 형식·검증번호, 연락처 형식, 알 수 없는 지역·서비스 코드, 반려·정지 사유 누락 |
+| `400` | `PARTNER_SUBMIT_400` | 사업자 정보 또는 사업자등록증 없이 제출 |
+| `400` | `PARTNER_DOC_400` | PDF·JPG·PNG가 아니거나 빈 파일 |
+| `403` | `AUTH_PARTNER_403` / `AUTH_ADMIN_403` | 역할 부족. 화면은 신청·상태 화면으로 안내 |
+| `403` | `PARTNER_SUSPENDED` | 서비스 이용 정지 업체의 변경 요청 |
+| `404` | `PARTNER_404` | 신청이 없음(관리자에게는 작성 중 신청도 없음으로 보임) |
+| `404` | `PARTNER_DOC_404` | 증빙이 없거나 다른 업체의 것 |
+| `404` | `PARTNER_COMPANY_404` | 승인된 업체가 없음 |
+| `409` | `PARTNER_ROLE_409` | `ADMIN`·`PARTNER`의 신규 신청 |
+| `409` | `PARTNER_409` | 심사 중·승인된 신청 수정·증빙 변경 |
+| `409` | `PARTNER_BN_409` | 이미 등록된 사업자등록번호 |
+| `409` | `PARTNER_DOC_409` | 증빙 5개 초과 |
+| `409` | `PARTNER_REVIEW_409` | 이미 다른 결과로 심사됨, 작성 중 신청 심사, 승인 대상이 일반 회원이 아님 |
+| `413` | `PARTNER_DOC_413` | 증빙 10MB 초과 |
 // POST /api/projects/7/moving-items — kind는 BOX 또는 OTHER, roomId·치수는 선택
 { "kind": "BOX", "name": "책 박스", "roomId": "room-bed", "quantity": 3,
   "widthMm": 400.5, "depthMm": 300, "heightMm": 250 }
@@ -637,6 +761,7 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
     "displayName": "카카오 닉네임",
     "email": "user@example.com",
     "signupCompleted": false,
+    "role": "USER",
     "provider": "KAKAO",
     "createdAt": "2026-12-10T09:30:00",
     "mibtOnboardingStatus": "PENDING",
@@ -644,6 +769,9 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
   }
 }
 ```
+
+`role`은 서비스 계정 역할(`USER`·`PARTNER`·`ADMIN`)이다. 화면 안내용이며 서버는 요청마다 DB 값으로 권한을 다시 확인한다([13단계 계약](#13단계-이사업체-회원권한-계약-확장)).
+
 
 `PUT /api/users/me` 요청은 다음과 같다. 변경 가능한 필드는 표시 이름 하나이며 공백이 아니고 60자 이하여야 한다.
 
