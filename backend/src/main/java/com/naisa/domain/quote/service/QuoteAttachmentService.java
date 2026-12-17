@@ -19,7 +19,7 @@ public class QuoteAttachmentService {
 	private final QuoteSnapshotService snapshotService;
 
 	/** 작성 중이면 지금 이삿짐, 게시 뒤에는 고정본, 첨부하지 않기로 했으면 null */
-	@Transactional(readOnly = true)
+	@Transactional
 	public QuoteInventory inventory(Long projectId, Long requestId, Long userId) {
 		QuoteRequest request = requestService.findVisible(projectId, requestId, userId);
 		if (!request.isIncludeInventory()) return null;

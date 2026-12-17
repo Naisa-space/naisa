@@ -119,6 +119,16 @@ public interface QuoteRequestRepository {
 	int publish(@Param("id") Long id, @Param("snapshot") String snapshot, @Param("layoutVersionId") Long layoutVersionId,
 		@Param("closesAt") LocalDateTime closesAt, @Param("now") LocalDateTime now);
 
+	/** 마감 시각이 지난 모집을 마감한다. projectId가 null이면 전체 */
+	@Update("""
+		<script>
+		UPDATE quote_request SET status = 'CLOSED', updated_at = #{now}
+		WHERE status = 'OPEN' AND closes_at &lt;= #{now}
+		<if test="projectId != null">AND project_id = #{projectId}</if>
+		</script>
+		""")
+	int closeExpired(@Param("projectId") Long projectId, @Param("now") LocalDateTime now);
+
 	final class NewRequest {
 		public Long id;
 		public final Long projectId;

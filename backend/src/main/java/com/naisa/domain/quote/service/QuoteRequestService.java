@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,7 +57,7 @@ public class QuoteRequestService {
 	}
 
 	/** 이어서 작성: 이 프로젝트의 작성 중 요청. 없으면 null */
-	@Transactional(readOnly = true)
+	@Transactional
 	public QuoteRequestView findDraft(Long projectId, Long userId) {
 		projectService.getProject(projectId, userId);
 		return requestRepository.findActive(projectId).stream()
@@ -64,9 +65,10 @@ public class QuoteRequestService {
 			.findFirst().map(this::view).orElse(null);
 	}
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public QuoteRequestView get(Long projectId, Long requestId, Long userId) {
 		projectService.getProject(projectId, userId);
+		closeExpired(projectId);
 		return view(find(projectId, requestId));
 	}
 
@@ -118,6 +120,7 @@ public class QuoteRequestService {
 	@Transactional
 	public QuoteRequestView publish(Long projectId, Long requestId, Long userId) {
 		requireOwner(projectId, userId);
+		closeExpired(projectId);
 		QuoteRequest request = requestRepository.lock(projectId, requestId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
 		if (request.getStatus() == QuoteRequestStatus.OPEN) return view(request);
@@ -128,6 +131,10 @@ public class QuoteRequestService {
 		}
 		LocalDateTime now = now();
 		LocalDateTime closesAt = QuoteDeadline.closesAt(now, request.getMoveDate());
+		if (closesAt.isBefore(now.plusHours(QuoteDeadline.MIN_OPEN_HOURS))) {
+			throw new BusinessException(ErrorCode.QUOTE_SCHEDULE_INVALID,
+				"이사일이 너무 가까워 견적을 모집할 시간이 없습니다. 이사 전날 18시까지 최소 12시간이 필요합니다.");
+		}
 		String snapshot = null;
 		if (request.isIncludeInventory()) {
 			snapshot = snapshotService.captureInventory(projectId, userId, now);
@@ -159,7 +166,22 @@ public class QuoteRequestService {
 	/** 참여자만 본다. 다른 프로젝트 요청은 없는 것으로 본다. */
 	QuoteRequest findVisible(Long projectId, Long requestId, Long userId) {
 		projectService.getProject(projectId, userId);
+		closeExpired(projectId);
 		return find(projectId, requestId);
+	}
+
+	/**
+	 * 마감 시각이 지난 모집(OPEN)을 CLOSED로 바꾼다. 조회할 때마다 이 프로젝트를 먼저 정리하고,
+	 * 아무도 보지 않아도 1분마다 전체를 정리한다. 마감 뒤에는 고칠 수 없고 취소·재요청만 할 수 있다.
+	 */
+	void closeExpired(Long projectId) {
+		requestRepository.closeExpired(projectId, now());
+	}
+
+	@Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+	@Transactional
+	public void closeAllExpired() {
+		requestRepository.closeExpired(null, now());
 	}
 
 	QuoteRequest find(Long projectId, Long requestId) {
