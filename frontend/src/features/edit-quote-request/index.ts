@@ -8,3 +8,4 @@ export {
 } from './model/quoteForm'
 export { default as QuoteStepper } from './ui/QuoteStepper.vue'
 export { default as AddressStep } from './ui/AddressStep.vue'
+export { default as ScheduleStep } from './ui/ScheduleStep.vue'

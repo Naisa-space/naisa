@@ -20,6 +20,7 @@ import {
   quoteFormOf,
   type QuoteStep,
   QuoteStepper,
+  ScheduleStep,
 } from '@/features/edit-quote-request'
 
 /**
@@ -105,6 +106,7 @@ async function go(next: QuoteStep): Promise<void> {
       <UiAlert v-if="saveError" variant="danger" class="mt-4">{{ saveError }}</UiAlert>
       <div class="card-white-base mt-4 p-6">
         <AddressStep v-if="step === 'address'" v-model="form" />
+        <ScheduleStep v-else-if="step === 'schedule'" v-model="form" />
         <p v-else class="text-gray700-psm">‘{{ QUOTE_STEPS[stepIndex]?.label }}’ 단계를 입력해 주세요.</p>
       </div>
       <div class="mt-4 flex justify-between gap-2">
