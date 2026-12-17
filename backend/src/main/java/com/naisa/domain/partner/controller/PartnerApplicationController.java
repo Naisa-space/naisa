@@ -3,6 +3,7 @@ package com.naisa.domain.partner.controller;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,6 +36,24 @@ public class PartnerApplicationController {
 	public ApiResponse<PartnerApplicationView> start(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody StartRequest request) {
 		return ApiResponse.ok(applicationService.start(principal.userId(), request.companyName()));
+	}
+
+	/** 사업자 정보 저장. 작성 중·반려 상태에서만 고칠 수 있다. */
+	@PutMapping
+	public ApiResponse<PartnerApplicationView> updateBusinessInfo(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@Valid @RequestBody BusinessInfoRequest request) {
+		return ApiResponse.ok(applicationService.updateBusinessInfo(principal.userId(),
+			new PartnerApplicationService.BusinessInfo(request.name(), request.businessNumber(),
+				request.representativeName(), request.phone(), request.businessAddress(), request.introduction())));
+	}
+
+	public record BusinessInfoRequest(
+		@NotBlank @Size(max = 100) String name,
+		@NotBlank @Size(max = 20) String businessNumber,
+		@NotBlank @Size(max = 50) String representativeName,
+		@NotBlank @Size(max = 20) String phone,
+		@NotBlank @Size(max = 255) String businessAddress,
+		@Size(max = 1000) String introduction) {
 	}
 
 	/** 역할·승인 상태 필드는 없다. 알 수 없는 필드는 무시한다. */

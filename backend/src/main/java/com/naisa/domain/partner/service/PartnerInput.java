@@ -17,6 +17,18 @@ final class PartnerInput {
 		return trimmed;
 	}
 
+	/** 국내 전화번호: 0으로 시작하는 숫자 9~11자리, 하이픈 허용. 하이픈을 넣어 저장한다. */
+	static String phone(String value) {
+		String digits = value == null ? "" : value.replaceAll("[\\s-]", "");
+		if (!digits.matches("0\\d{8,10}")) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT, "연락처는 0으로 시작하는 9~11자리 숫자로 입력해 주세요.");
+		}
+		if (digits.startsWith("02")) {
+			return "02-" + digits.substring(2, digits.length() - 4) + "-" + digits.substring(digits.length() - 4);
+		}
+		return digits.substring(0, 3) + "-" + digits.substring(3, digits.length() - 4) + "-" + digits.substring(digits.length() - 4);
+	}
+
 	/** 비우면 null */
 	static String optionalText(String value, int max, String field) {
 		String trimmed = value == null ? "" : value.trim();
