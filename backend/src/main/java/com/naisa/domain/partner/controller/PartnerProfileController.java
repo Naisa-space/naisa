@@ -1,5 +1,7 @@
 package com.naisa.domain.partner.controller;
 
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -8,12 +10,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.partner.service.PartnerProfile;
+import com.naisa.domain.partner.service.PartnerOfferingService;
 import com.naisa.domain.partner.service.PartnerProfileService;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class PartnerProfileController {
 
 	private final PartnerProfileService profileService;
+	private final PartnerOfferingService offeringService;
 
 	@GetMapping
 	public ApiResponse<PartnerProfile> getMine(@AuthenticationPrincipal NaisaOAuth2User principal) {
@@ -37,6 +42,16 @@ public class PartnerProfileController {
 		return ApiResponse.ok(profileService.updateProfile(principal.userId(), new PartnerProfileService.ProfileInput(
 			request.name(), request.representativeName(), request.phone(), request.businessAddress(),
 			request.introduction())));
+	}
+
+	/** 서비스 가능 지역 전체 교체. 코드는 /api/partner-options의 regions */
+	@PutMapping("/regions")
+	public ApiResponse<PartnerProfile> updateRegions(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@Valid @RequestBody RegionsRequest request) {
+		return ApiResponse.ok(offeringService.updateRegions(principal.userId(), request.regions()));
+	}
+
+	public record RegionsRequest(@NotNull @Size(max = 17) List<String> regions) {
 	}
 
 	public record ProfileRequest(

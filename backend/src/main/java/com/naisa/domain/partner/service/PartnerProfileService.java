@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
+import com.naisa.domain.partner.repository.CompanyOfferingRepository;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
@@ -21,10 +22,12 @@ import lombok.RequiredArgsConstructor;
 public class PartnerProfileService {
 
 	private final MovingCompanyRepository companyRepository;
+	private final CompanyOfferingRepository offeringRepository;
 
 	@Transactional(readOnly = true)
 	public PartnerProfile getMine(Long userId) {
-		return PartnerProfile.of(findApproved(userId));
+		MovingCompany company = findApproved(userId);
+		return PartnerProfile.of(company, offeringRepository.findRegions(company.id()));
 	}
 
 	@Transactional

@@ -1,6 +1,7 @@
 package com.naisa.domain.partner.service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
@@ -24,12 +25,13 @@ public record PartnerProfile(
 	PartnerServiceStatus serviceStatus,
 	String serviceStatusReason,
 	boolean editable,
+	List<String> regions,
 	LocalDateTime updatedAt) {
 
-	static PartnerProfile of(MovingCompany company) {
+	static PartnerProfile of(MovingCompany company, List<String> regions) {
 		return new PartnerProfile(company.id(), company.name(), company.businessNumber(),
 			company.representativeName(), company.phone(), company.businessAddress(), company.introduction(),
 			company.approvalStatus(), company.businessStatus(), company.serviceStatus(),
-			company.serviceStatusReason(), company.operable(), company.updatedAt());
+			company.serviceStatusReason(), company.operable(), regions, company.updatedAt());
 	}
 }
