@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LayoutDashboard } from '@lucide/vue'
+import { Building2, LayoutDashboard } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { onMounted } from 'vue'
 
@@ -11,6 +11,7 @@ onMounted(() => void store.load())
 
 const links = [
   { to: { name: 'partner-home' }, label: '대시보드', icon: LayoutDashboard },
+  { to: { name: 'partner-profile' }, label: '업체 프로필', icon: Building2 },
 ]
 </script>
 
