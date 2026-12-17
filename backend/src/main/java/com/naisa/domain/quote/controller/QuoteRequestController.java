@@ -102,6 +102,26 @@ public class QuoteRequestController {
 		return ApiResponse.ok(attachmentService.targets(projectId, requestId, principal.userId()));
 	}
 
+	/** 취소(OWNER). 사유는 선택 */
+	@PostMapping("/{requestId}/cancel")
+	public ApiResponse<QuoteRequestView> cancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@Valid @RequestBody(required = false) CancelRequest request) {
+		return ApiResponse.ok(requestService.cancel(projectId, requestId, principal.userId(),
+			request == null ? null : request.reason()));
+	}
+
+	/** 재요청(OWNER). 마감·취소된 요청을 바탕으로 새 작성 중 요청을 만든다. */
+	@PostMapping("/{requestId}/re-request")
+	public ApiResponse<QuoteRequestView> reRequest(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@Valid @RequestBody CreateRequest request) {
+		return ApiResponse.ok(requestService.reRequest(projectId, requestId, principal.userId(), request.createKey()));
+	}
+
+	public record CancelRequest(@Size(max = 255) String reason) {
+	}
+
 	/** 임시 저장. 보낸 항목만 바꾼다. */
 	@PutMapping("/{requestId}")
 	public ApiResponse<QuoteRequestView> saveDraft(@AuthenticationPrincipal NaisaOAuth2User principal,

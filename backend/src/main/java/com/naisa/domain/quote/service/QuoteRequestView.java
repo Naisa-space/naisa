@@ -28,6 +28,8 @@ public record QuoteRequestView(
 	Long layoutVersionId,
 	LocalDateTime publishedAt,
 	LocalDateTime closesAt,
+	LocalDateTime cancelledAt,
+	String cancelReason,
 	List<String> missing,
 	LocalDateTime createdAt,
 	LocalDateTime updatedAt) {
@@ -45,7 +47,7 @@ public record QuoteRequestView(
 				: PreferredTime.valueOf(request.getPreferredTime())),
 			new QuoteServiceSelection(request.getMoveType(), serviceOptions), request.getMemo(),
 			request.isIncludeInventory(), request.isAttachLayout(), request.getLayoutVersionId(),
-			request.getPublishedAt(), request.getClosesAt(),
+			request.getPublishedAt(), request.getClosesAt(), request.getCancelledAt(), request.getCancelReason(),
 			missing(request, serviceOptions),
 			request.getCreatedAt(), request.getUpdatedAt());
 	}

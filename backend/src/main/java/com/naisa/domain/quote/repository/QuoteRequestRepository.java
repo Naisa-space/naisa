@@ -133,6 +133,13 @@ public interface QuoteRequestRepository {
 		""")
 	int closeExpired(@Param("projectId") Long projectId, @Param("now") LocalDateTime now);
 
+	/** 취소. 작성 중·모집 중·마감 요청만 바꾼다. 고정본은 그대로 둔다. */
+	@Update("""
+		UPDATE quote_request SET status = 'CANCELLED', cancelled_at = #{now}, cancel_reason = #{reason}, updated_at = #{now}
+		WHERE id = #{id} AND status IN ('DRAFT', 'OPEN', 'CLOSED')
+		""")
+	int cancel(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
 	final class NewRequest {
 		public Long id;
 		public final Long projectId;

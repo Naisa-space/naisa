@@ -687,6 +687,106 @@
 | `404` | `PARTNER_404` / `PARTNER_COMPANY_404` | 신청·승인 업체 없음 |
 | `409` | `PARTNER_REVIEW_409` | 반대 결정, 작성 중 신청 심사 |
 
+## 15단계 사용자 이사 견적 요청 계약 (확장)
+
+### 적용 결정
+
+- **권한(프로젝트 권한 재사용)**: 조회는 프로젝트 참여자 모두, 작성 시작·임시 저장은 `OWNER`·`EDITOR`, 게시·취소·재요청은 `OWNER`만 한다(업체에 이사 조건을 보내는 결정이라 프로젝트 관리 권한과 같게 둠). 요청은 항상 경로의 프로젝트에서 찾으므로 다른 프로젝트 요청은 `404 QUOTE_404`, 비참여자는 `403 PROJECT_403`이다.
+- **상태**: `DRAFT`(작성 중) → `OPEN`(모집 중) → `CLOSED`(마감). `DRAFT`·`OPEN`·`CLOSED`에서 `CANCELLED`로 취소할 수 있다. 원문 `OPEN / CLOSED / CANCELLED`에 노션의 작성 단계 `DRAFT`를 더했고, 업체 선택·매칭(`MATCHING`·`MATCHED`)과 `EXPIRED`는 이후 단계다.
+- **진행 중 요청 1개**: 프로젝트마다 `DRAFT`·`OPEN` 요청은 하나다. 프로젝트 행을 잠근 뒤 확인하며, 작성 시작 시 작성 중 요청이 있으면 그것을 돌려주고(이어서 작성), 모집 중이면 `409 QUOTE_ACTIVE_409`다.
+- **중복 방지**: 작성 시작·재요청은 `createKey`(UUID)를 받아 `UK(project_id, create_key)`로 같은 요청을 다시 만들지 않는다(ERD 원문 정책). 게시는 요청 행을 잠그고 이미 `OPEN`이면 그대로 돌려준다.
+- **임시 저장**: `PUT`은 보낸 항목(출발지·도착지·작업 환경·일정·서비스·첨부·요청 사항)만 바꾸고, 항목 안은 보낸 값으로 덮어쓴다. 작성 중에는 비워 둘 수 있고, 값이 있으면 형식을 확인한다. 응답 `missing`이 게시에 아직 필요한 항목이다.
+- **주소·지역**: 우편번호(숫자 5자리)·도로명 기본 주소·상세 주소와 지역 코드(13단계 시·도 17개)를 받는다. 주소 검색은 화면이 카카오(다음) 우편번호 서비스로 하며 서버는 형식만 확인한다(별도 키 불필요). 업체 필터에는 지역 코드만 쓴다.
+- **일정**: 이사 예정일(KST 날짜)은 오늘 ~ 1년 안, 희망 시간대는 `MORNING`·`AFTERNOON`·`FLEXIBLE`.
+- **작업 환경**: 출발지·도착지마다 층수(-5~99, 0 제외, 지하는 음수), 엘리베이터 여부, 주차(`AVAILABLE`·`LIMITED`·`UNAVAILABLE`).
+- **이사 유형·부가 서비스**: 13단계 업체 설정과 같은 코드(`GET /api/partner-options`의 `moveTypes`·`serviceOptions`)를 분류별로 검증한다.
+- **게시 시점 고정**: 게시는 한 트랜잭션에서 ① 필수 항목 ② 첨부 상태(이삿짐 첨부 시 이사 대상 품목 1개 이상) ③ 일정(마감까지 12시간 이상)을 확인하고, 이삿짐 고정본(이사 대상 품목·치수·수량·미산정 여부·서버 집계 JSON)과 배치도 고정(지금 배치를 이름 붙인 저장 버전 `견적 요청 #{id} 첨부`로 저장, 자동 정리 대상 아님)을 만든 뒤 상태를 `OPEN`으로 바꾼다. 하나라도 실패하면 모두 되돌린다. 이후 원본 이삿짐·배치를 바꿔도 게시된 첨부는 바뀌지 않는다.
+- **마감**: `closesAt = min(게시 + 72시간, 이사 전날 18:00 KST)`(UTC로 저장). 마감까지 12시간이 안 되면 게시를 거부한다(`QUOTE_SCHEDULE_400`). 마감 시각이 지난 `OPEN`은 조회할 때마다(해당 프로젝트)와 1분마다(전체) `CLOSED`로 바뀐다. 마감 뒤에는 고칠 수 없고 취소·재요청만 할 수 있다.
+- **재요청**: `CLOSED`·`CANCELLED` 요청에서만 한다. 조건(주소·작업 환경·희망 시간·유형·서비스·첨부 여부·요청 사항)을 복사한 새 `DRAFT`를 만들고 `previousRequestId`로 이전 요청을 잇는다. 이전 요청과 고정본은 그대로 남는다. 지난 이사일은 복사하지 않고, 이삿짐·배치도는 새로 게시할 때 다시 고정한다.
+- **대상 업체**: 승인(`APPROVED`)·이용 중(`ACTIVE`)·영업 중(`OPEN`)이고 **출발지 지역 코드**를 서비스 지역에 둔 업체다(작업을 시작하는 곳 기준. 기존 명세에 기준이 없어 정했다). 이사 유형을 하나라도 설정한 업체는 요청 유형을 제공해야 하고, 유형을 설정하지 않은 업체는 지역만 본다. 업체 상태는 조회 시점 값으로 계산하므로 정지·휴업 업체는 바로 빠진다.
+- **열람 범위**: 이 단계 API는 프로젝트 참여자만 쓴다. 업체에는 이후 단계에서 지역 코드·이삿짐 고정본·고정 배치만 공개하고, 상세 주소·연락처·비공개 배치는 매칭 확정 전에는 공개하지 않는다. 기존 공개 배치도 링크(`/api/public/layout-shares`)와 견적 첨부 열람은 서로 다른 권한으로 검증한다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 목록 | `GET /api/projects/{projectId}/quote-requests` | 참여자 | `200`, 최근 순 요약 |
+| 작성 시작 | `POST /api/projects/{projectId}/quote-requests` | OWNER·EDITOR | `200`, `{ createKey }` |
+| 이어서 작성 | `GET /api/projects/{projectId}/quote-requests/draft` | 참여자 | `200`, 없으면 `data: null` |
+| 상세 | `GET /api/projects/{projectId}/quote-requests/{requestId}` | 참여자 | `200` |
+| 임시 저장 | `PUT /api/projects/{projectId}/quote-requests/{requestId}` | OWNER·EDITOR, `DRAFT` | `200` |
+| 이삿짐 첨부 | `GET .../{requestId}/inventory` | 참여자 | `200`, 작성 중이면 현재(`live: true`), 게시 뒤 고정본, 미첨부면 `null` |
+| 배치도 첨부 | `GET .../{requestId}/layout` | 참여자 | `200`, 작성 중이면 현재 배치(`pinned: false`), 게시 뒤 고정 버전 |
+| 대상 업체 | `GET .../{requestId}/targets` | 참여자 | `200` |
+| 게시 | `POST .../{requestId}/publish` | OWNER | `200`, 이미 `OPEN`이면 그대로 |
+| 취소 | `POST .../{requestId}/cancel` | OWNER | `200`, `{ reason? }` |
+| 재요청 | `POST .../{requestId}/re-request` | OWNER, `CLOSED`·`CANCELLED` | `200`, `{ createKey }`, 새 `DRAFT` |
+
+### 요청
+
+```json
+// PUT /api/projects/7/quote-requests/21  (보낸 항목만 바꿈)
+{
+  "origin": { "postalCode": "06236", "address": "서울 강남구 테헤란로 152", "addressDetail": "1201호", "regionCode": "SEOUL" },
+  "destination": { "postalCode": "13529", "address": "경기 성남시 분당구 판교역로 166", "addressDetail": null, "regionCode": "GYEONGGI" },
+  "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+  "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+  "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+  "services": { "moveType": "HOME", "serviceOptions": ["FULL_PACKING", "CLEANING"] },
+  "attachments": { "includeInventory": true, "attachLayout": true },
+  "memo": "피아노 있음"
+}
+```
+
+### 응답
+
+```json
+// 상세 (GET/PUT/publish/cancel/re-request)
+{
+  "id": 21, "projectId": 7, "createdBy": 3, "status": "OPEN", "previousRequestId": null,
+  "origin": { "postalCode": "06236", "address": "서울 강남구 테헤란로 152", "addressDetail": "1201호", "regionCode": "SEOUL" },
+  "destination": { "...": "..." },
+  "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+  "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+  "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+  "services": { "moveType": "HOME", "serviceOptions": ["CLEANING", "FULL_PACKING"] },
+  "memo": "피아노 있음", "includeInventory": true, "attachLayout": true, "layoutVersionId": 55,
+  "missing": [],
+  "publishedAt": "2026-12-18T01:00:00", "closesAt": "2026-12-21T01:00:00",
+  "cancelledAt": null, "cancelReason": null,
+  "createdAt": "2026-12-18T00:40:00", "updatedAt": "2026-12-18T01:00:00"
+}
+
+// GET .../inventory  (게시 뒤 고정본: 이사 대상 품목만, 12단계 형식)
+{ "live": false, "capturedAt": "2026-12-18T01:00:00", "units": { "dimension": "MM", "volume": "M3" },
+  "summary": { "itemCount": 2, "includedCount": 1, "excludedCount": 1, "unestimatedCount": 0, "includedQuantity": 1, "totalVolumeM3": 1.296 },
+  "rooms": [ { "roomKey": "room-living", "...": "..." } ], "items": [ { "name": "3인 소파", "volumeM3": 1.296, "...": "..." } ] }
+
+// GET .../layout
+{ "pinned": true, "versionId": 55, "versionNo": 4, "versionName": "견적 요청 #21 첨부", "pinnedAt": "2026-12-18T01:00:00",
+  "pageCount": 1, "pages": [ { "id": "page-1", "rooms": [], "furniture": [] } ] }
+
+// GET .../targets
+{ "basis": "ORIGIN_REGION", "regionCode": "SEOUL", "moveType": "HOME", "count": 2,
+  "companies": [ { "id": 12, "name": "튼튼이사" }, { "id": 15, "name": "바른이사" } ] }
+```
+
+`missing` 값: `ORIGIN_ADDRESS`, `ORIGIN_REGION`, `DESTINATION_ADDRESS`, `DESTINATION_REGION`, `ORIGIN_CONDITION`, `DESTINATION_CONDITION`, `MOVE_DATE`, `PREFERRED_TIME`, `MOVE_TYPE`. 시각은 UTC다.
+
+### 견적 요청 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 우편번호·지역·층수·주차·시간대·서비스 코드·길이·createKey 형식 |
+| `400` | `QUOTE_INCOMPLETE` | 필수 항목 누락, 이삿짐 첨부인데 이사 대상 품목 없음 |
+| `400` | `QUOTE_SCHEDULE_400` | 지난 날짜·1년 초과, 마감까지 12시간 미만 |
+| `403` | `PROJECT_403` | 비참여자, VIEWER의 작성, OWNER가 아닌 게시·취소·재요청 |
+| `404` | `QUOTE_404` | 요청이 없거나 다른 프로젝트 요청 |
+| `409` | `QUOTE_409` | 게시·종료된 요청 임시 저장 |
+| `409` | `QUOTE_ACTIVE_409` | 진행 중 요청이 있는데 새로 시작·재요청 |
+| `409` | `QUOTE_STATE_409` | 마감·취소된 요청 게시, 모집 중 요청 재요청 |
+| `409` | `VERSION_409` | 배치도 고정 실패(이름 붙인 버전 한도). 게시 전체가 되돌려짐 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.

@@ -157,6 +157,64 @@ public class QuoteRequestService {
 		return view(find(projectId, requestId));
 	}
 
+	/**
+	 * 취소(OWNER). 작성 중·모집 중·마감 요청을 취소한다. 이미 취소됐으면 그대로 돌려준다.
+	 * 게시 당시 고정본은 지우지 않고 기록으로 남긴다.
+	 */
+	@Transactional
+	public QuoteRequestView cancel(Long projectId, Long requestId, Long userId, String reason) {
+		requireOwner(projectId, userId);
+		closeExpired(projectId);
+		QuoteRequest request = requestRepository.lock(projectId, requestId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+		if (request.getStatus() != QuoteRequestStatus.CANCELLED) {
+			requestRepository.cancel(requestId, QuoteInput.optionalText(reason, 255, "취소 사유"), now());
+		}
+		return view(find(projectId, requestId));
+	}
+
+	/**
+	 * 재요청(OWNER). 마감·취소된 요청의 조건을 복사해 새 작성 중 요청을 만들고 이전 요청을 previousRequestId로 잇는다.
+	 * 이전 요청과 그 고정본은 그대로 남는다. 진행 중 요청이 있으면 409, 같은 createKey 재시도는 처음 만든 요청을 돌려준다.
+	 * 지난 이사일은 복사하지 않는다. 이삿짐·배치도는 새로 게시할 때 그 시점으로 다시 고정한다.
+	 */
+	@Transactional
+	public QuoteRequestView reRequest(Long projectId, Long requestId, Long userId, String createKey) {
+		requireOwner(projectId, userId);
+		String key = normalizeKey(createKey);
+		projectService.lockActiveProject(projectId);
+		closeExpired(projectId);
+		var existing = requestRepository.findByCreateKey(projectId, key);
+		if (existing.isPresent()) return view(existing.get());
+		QuoteRequest source = find(projectId, requestId);
+		if (source.getStatus() != QuoteRequestStatus.CLOSED && source.getStatus() != QuoteRequestStatus.CANCELLED) {
+			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "마감되거나 취소된 요청만 다시 요청할 수 있습니다.");
+		}
+		if (!requestRepository.findActive(projectId).isEmpty()) throw new BusinessException(ErrorCode.QUOTE_ACTIVE_EXISTS);
+		LocalDateTime now = now();
+		NewRequest row = new NewRequest(projectId, userId, key, requestId, now);
+		requestRepository.insertDraft(row);
+		Long id = row.id;
+		requestRepository.updateOrigin(id, new QuoteLocation(source.getFromPostalCode(), source.getFromAddress(),
+			source.getFromAddressDetail(), source.getFromRegion()), now);
+		requestRepository.updateDestination(id, new QuoteLocation(source.getToPostalCode(), source.getToAddress(),
+			source.getToAddressDetail(), source.getToRegion()), now);
+		QuoteRequestView copied = view(source);
+		requestRepository.updateOriginCondition(id, copied.originCondition(), now);
+		requestRepository.updateDestinationCondition(id, copied.destinationCondition(), now);
+		boolean dateStillValid = source.getMoveDate() != null
+			&& !source.getMoveDate().isBefore(java.time.LocalDate.now(QuoteSchedule.KST));
+		requestRepository.updateSchedule(id, new QuoteSchedule(dateStillValid ? source.getMoveDate() : null,
+			copied.schedule().preferredTime()), now);
+		requestRepository.updateMoveType(id, source.getMoveType(), now);
+		if (!copied.services().serviceOptions().isEmpty()) {
+			requestRepository.insertServices(id, copied.services().serviceOptions());
+		}
+		requestRepository.updateAttachments(id, source.isIncludeInventory(), source.isAttachLayout(), now);
+		requestRepository.updateMemo(id, source.getMemo(), now);
+		return view(find(projectId, id));
+	}
+
 	/** 임시 저장 입력. null인 항목은 그대로 둔다. */
 	public record QuoteDraft(QuoteLocation origin, QuoteLocation destination, QuoteSiteCondition originCondition,
 		QuoteSiteCondition destinationCondition, QuoteSchedule schedule, QuoteServiceSelection services,

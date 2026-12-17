@@ -36,7 +36,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
-| 견적·매칭 | `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
+| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -524,19 +524,35 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 견적 발송 직전에 주소·층·승강기·이사일을 검증한다.
 
-#### `quote_request` — 견적 요청
+#### `quote_request` — 견적 요청 (15단계 구현, V20)
 
-| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK, UK 구성 | 요청 ID |
-| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id`, UK 구성 | 대상 프로젝트 |
-| `create_key` | `CHAR(36)` | NOT NULL | 입력 | UK 구성 | 중복 생성 방지 키 |
-| `brief` | `JSON` | NOT NULL | 입력 | — | 발송 당시 조건과 이삿짐 고정본 |
-| `state` | `VARCHAR(12)` | NOT NULL | `OPEN` | — | `OPEN`, `CLOSED`, `CANCELLED` |
-| `cancel_reason` | `VARCHAR(255)` | NULL | `NULL` | — | 취소 사유 |
-| `created_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 생성 시각 |
+원문의 `brief JSON` 대신 조건을 열로 두고, 게시 시점 이삿짐은 `inventory_snapshot`(JSON), 배치도는 `layout_version_id`(고정 저장 버전)로 남긴다. 게시 뒤에는 조건·첨부를 바꾸지 않는다. 원문 `move_condition`의 주소·층·승강기는 이 표의 출발지·도착지 열로 옮겼다.
 
-제약: `UK(project_id, create_key)`, `UK(project_id, id)`. 발송 뒤 `brief`는 변경하지 않는다.
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `project_id` | FK → `move_project.id`. `UK(project_id, create_key)` |
+| `created_by` | FK → `app_user.id` |
+| `create_key` | UUID. 작성 시작·재요청 중복 방지 |
+| `status` | `DRAFT`·`OPEN`·`CLOSED`·`CANCELLED`. 프로젝트마다 `DRAFT`·`OPEN`은 하나(서비스에서 프로젝트 행 잠금) |
+| `previous_request_id` | 재요청의 이전 요청. FK → `quote_request.id` |
+| `from_*`, `to_*` | `postal_code CHAR(5)`, `address(255)`, `address_detail(100)`, `region(16, 시·도 코드)`, `floor SMALLINT(-5~99, 0 제외)`, `elevator BOOLEAN`, `parking(AVAILABLE·LIMITED·UNAVAILABLE)` |
+| `move_date` | KST 날짜 |
+| `preferred_time` | `MORNING`·`AFTERNOON`·`FLEXIBLE` |
+| `move_type` | 13단계 이사 유형 코드 |
+| `include_inventory`, `attach_layout` | 첨부 여부 |
+| `memo` | 요청 사항(1000자) |
+| `inventory_snapshot` | 게시 시점 이삿짐 고정본(이사 대상 품목·치수·수량·미산정·집계) JSON |
+| `layout_version_id` | 게시 시 만든 이름 붙인 저장 버전. FK → `layout_version.id` |
+| `published_at`, `closes_at` | 게시·마감 시각(UTC). 마감 = min(게시+72h, 이사 전날 18:00 KST) |
+| `cancelled_at`, `cancel_reason` | 취소 |
+| `created_at`, `updated_at` | UTC |
+
+인덱스: `(project_id, status, id)`, `(status, from_region, closes_at)`.
+
+#### `quote_request_service` — 요청 부가 서비스 (15단계 구현)
+
+`PK(request_id, service_code)`. 코드는 13단계 `MovingServiceType`의 `SERVICE_OPTION`.
 
 #### `quote_offer` — 업체 견적 제안
 
