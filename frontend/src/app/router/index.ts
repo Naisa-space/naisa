@@ -34,6 +34,18 @@ export const router = createRouter({
       component: () => import('@/pages/partner-entry').then((m) => m.PartnerEntryPage),
     },
     {
+      path: '/partner/apply',
+      name: 'partner-apply',
+      component: () => import('@/pages/partner-apply').then((m) => m.PartnerApplyPage),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/partner/status',
+      name: 'partner-status',
+      component: () => import('@/pages/partner-status').then((m) => m.PartnerStatusPage),
+      meta: { requiresAuth: true },
+    },
+    {
       // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.
       path: '/invite/:code',
       name: 'invite',
