@@ -51,6 +51,18 @@ public class PartnerProfileController {
 		return ApiResponse.ok(offeringService.updateRegions(principal.userId(), request.regions()));
 	}
 
+	/** 제공 이사 유형·부가 서비스 전체 교체. 코드는 /api/partner-options의 moveTypes·serviceOptions */
+	@PutMapping("/services")
+	public ApiResponse<PartnerProfile> updateServices(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@Valid @RequestBody ServicesRequest request) {
+		return ApiResponse.ok(offeringService.updateServices(principal.userId(), request.moveTypes(),
+			request.serviceOptions()));
+	}
+
+	public record ServicesRequest(@NotNull @Size(max = 20) List<String> moveTypes,
+		@NotNull @Size(max = 20) List<String> serviceOptions) {
+	}
+
 	public record RegionsRequest(@NotNull @Size(max = 17) List<String> regions) {
 	}
 

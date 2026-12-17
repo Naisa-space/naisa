@@ -1,9 +1,11 @@
 package com.naisa.domain.partner.service;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 import com.naisa.domain.partner.domain.MovingCompany;
+import com.naisa.domain.partner.domain.MovingServiceType;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
@@ -26,12 +28,21 @@ public record PartnerProfile(
 	String serviceStatusReason,
 	boolean editable,
 	List<String> regions,
+	List<String> moveTypes,
+	List<String> serviceOptions,
 	LocalDateTime updatedAt) {
 
-	static PartnerProfile of(MovingCompany company, List<String> regions) {
+	static PartnerProfile of(MovingCompany company, List<String> regions, List<String> services) {
 		return new PartnerProfile(company.id(), company.name(), company.businessNumber(),
 			company.representativeName(), company.phone(), company.businessAddress(), company.introduction(),
 			company.approvalStatus(), company.businessStatus(), company.serviceStatus(),
-			company.serviceStatusReason(), company.operable(), regions, company.updatedAt());
+			company.serviceStatusReason(), company.operable(), regions, filter(services, MovingServiceType.Category.MOVE_TYPE),
+			filter(services, MovingServiceType.Category.SERVICE_OPTION), company.updatedAt());
+	}
+
+	private static List<String> filter(List<String> codes, MovingServiceType.Category category) {
+		// 저장 뒤 enum에서 빠진 코드는 보여 주지 않는다.
+		return codes.stream().filter(code -> Arrays.stream(MovingServiceType.values())
+			.anyMatch(type -> type.name().equals(code) && type.category() == category)).toList();
 	}
 }

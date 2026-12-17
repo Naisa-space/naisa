@@ -27,7 +27,8 @@ public class PartnerProfileService {
 	@Transactional(readOnly = true)
 	public PartnerProfile getMine(Long userId) {
 		MovingCompany company = findApproved(userId);
-		return PartnerProfile.of(company, offeringRepository.findRegions(company.id()));
+		return PartnerProfile.of(company, offeringRepository.findRegions(company.id()),
+			offeringRepository.findServices(company.id()));
 	}
 
 	@Transactional
