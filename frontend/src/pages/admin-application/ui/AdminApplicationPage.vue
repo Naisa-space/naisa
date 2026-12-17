@@ -17,12 +17,20 @@ import {
   formatFileSize,
   type PartnerDocument,
 } from '@/entities/partner'
+import { ReviewActions } from '@/features/review-partner-application'
 
 /** 업체 가입 신청 상세. 증빙은 관리자 권한을 서버가 다시 확인한 뒤 받는다. */
 const props = defineProps<{ companyId: string }>()
 const detail = ref<ReviewDetail | null>(null)
 const failed = ref<'NOT_FOUND' | 'ERROR' | null>(null)
 const downloadError = ref('')
+const notice = ref('')
+
+/** 승인·반려 뒤에는 서버의 최신 상태·이력을 다시 읽는다. */
+function afterReview(message: string): void {
+  notice.value = message
+  void load()
+}
 
 async function load(): Promise<void> {
   failed.value = null
@@ -67,6 +75,16 @@ async function download(document: PartnerDocument): Promise<void> {
           {{ approvalStatusLabels[detail.application.approvalStatus] }}
         </UiBadge>
       </header>
+      <UiAlert v-if="notice" variant="success" class="mt-4">{{ notice }}</UiAlert>
+      <ReviewActions
+        v-if="detail.application.approvalStatus === 'PENDING'"
+        :company-id="detail.application.id"
+        :company-name="detail.application.name"
+        @changed="afterReview"
+      />
+      <p v-else-if="detail.application.approvalStatus === 'REJECTED'" class="mt-2 text-gray700-psm">
+        신청자가 보완해 다시 제출하면 승인 대기로 돌아와요.
+      </p>
 
       <div class="mt-6 grid gap-4 lg:grid-cols-2">
         <section class="card-white-base p-6" aria-labelledby="business-title">

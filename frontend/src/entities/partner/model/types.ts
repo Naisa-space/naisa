@@ -35,6 +35,8 @@ export interface PartnerApplication {
   resubmittable: boolean
   missing: PartnerMissing[]
   documents: PartnerDocument[]
+  /** 제출·승인·반려 이력(오래된 순). 처리한 관리자는 담지 않는다. */
+  reviewHistory: { type: 'SUBMITTED' | 'APPROVED' | 'REJECTED'; reason: string | null; createdAt: string }[]
   /** 시간대 표시 없는 UTC */
   submittedAt: string | null
   reviewedAt: string | null
