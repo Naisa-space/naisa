@@ -9,6 +9,7 @@ export {
   rejectApplication,
   updatePartnerServiceStatus,
 } from './api/adminApi'
+export { auditActionLabels, reviewEventLabels } from './lib/labels'
 export type {
   AdminDashboard,
   AuditAction,
