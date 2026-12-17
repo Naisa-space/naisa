@@ -392,6 +392,104 @@
 | `410` | `SHARE_EXPIRED` | 공개 링크 만료. 배치 데이터 없음 |
 | `410` | `SHARE_REVOKED` | 폐기된 공개 링크 조회 또는 활성 링크의 중복 폐기. 배치 데이터 없음 |
 
+## 12단계 이삿짐 목록·예상 부피 계약 (확장)
+
+### 적용 결정
+
+- 이삿짐 목록은 프로젝트(=워크스페이스)에 속한다. 조회는 OWNER·EDITOR·VIEWER 모두, 가져오기·추가·수정·포함 여부 변경·삭제는 OWNER·EDITOR만 할 수 있다. 응답의 `editable`이 이 권한을 나타낸다. 견적 요청·업체 역할은 후속 단계에서 정한다.
+- 자동 생성 출처는 `workspace_document.pages[].furniture[]` 중 `status = OWNED`인 가구다. 별도 보유 가구 원장이 없으므로 가구 `id`를 보유 실물 ID로 쓴다. 같은 ID가 여러 페이지(복제 페이지)에 있으면 첫 페이지의 배치만 한 번 가져오고, 같은 모델·이름이라도 ID가 다르면 각각 수량 1로 가져온다. 이름·모델명으로는 중복을 판단하지 않는다.
+- 방은 가져올 때의 배치에서 가구 중심점이 들어 있는 방을 스냅샷(`roomId`, `roomName`)으로 저장한다. 방 안에 없으면 `roomId: null`이며 응답에서 `roomKey: "UNCLASSIFIED"`, `roomName: "미분류"`다.
+- 가져오기는 프로젝트 행을 잠그고 `(project_id, source_furniture_id)` UNIQUE에 없는 원본만 추가한다. 반복·동시 실행해도 원본당 한 행이며, 기존 품목의 수정값·제외 상태·수동 품목은 바꾸지 않는다.
+- **삭제 후 재생성 정책**: 품목 삭제는 소프트 삭제다. 자동 생성 품목을 삭제하면 tombstone이 남아 이후 가져오기에서 같은 원본 ID를 다시 만들지 않는다. 이사에서 잠시 빼려면 삭제 대신 제외(`included: false`)를 쓴다.
+- 워크스페이스에서 가구를 지우거나 상태를 바꿔도 이미 가져온 품목은 자동으로 바뀌거나 지워지지 않는다.
+- 치수 단위는 워크스페이스 가구와 같은 mm(`가로 × 깊이 × 높이`)다. 입력 치수는 선택이며 각각 0 초과 1,000,000 이하, 소수 셋째 자리까지다. 가져온 원본 치수는 소수 셋째 자리로 반올림해 저장한다. 수량은 1~9,999 정수다.
+- 부피는 `가로 × 깊이 × 높이 × 수량`(mm³)을 1,000,000,000으로 나눈 m³다. 서버는 BigDecimal로 반올림 없이 계산해 JSON 숫자로 반환하고, 화면이 표시할 때 반올림한다.
+- 품목의 세 치수가 모두 있어야 `volumeEstimated: true`이고 `volumeM3`를 가진다. 하나라도 없으면 목록에는 남고 `volumeM3: null`이다.
+- 집계(`summary`)의 `totalVolumeM3`에는 이사 대상(`included: true`)이고 부피가 산정된 품목만 더한다. `unestimatedCount`는 이사 대상이지만 치수가 없는 품목 수다. 제외한 품목은 `excludedCount`에만 센다.
+- `rooms[]`는 현재 워크스페이스 방(`available: true`, 품목이 없어도 포함), 지금은 없는 스냅샷 방(`available: false`), `미분류` 순서이며 `미분류`는 항상 있다. 각 방은 `summary`와 종류별 `kinds[]`를 가진다. `kinds[]`는 `FURNITURE`, `BOX`, `OTHER`를 항상 모두 담는다. 화면은 필터 조합에 맞는 서버 집계를 그대로 표시한다.
+- 모든 변경 API는 같은 트랜잭션에서 계산한 최신 목록·집계를 반환한다. 품목 ID는 경로의 프로젝트에 속할 때만 찾으며, 다른 프로젝트 품목은 `404 MOVING_ITEM_404`다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 목록·집계 조회 | `GET /api/projects/{projectId}/moving-items` | 참여자 | `200`, 목록 응답 |
+| 보유 가구 가져오기 | `POST /api/projects/{projectId}/moving-items/imports` | OWNER·EDITOR | `200`, `{ createdCount, inventory }` |
+| 박스·기타 품목 추가 | `POST /api/projects/{projectId}/moving-items` | OWNER·EDITOR | `200`, 목록 응답 |
+| 품목 수정 | `PUT /api/projects/{projectId}/moving-items/{itemId}` | OWNER·EDITOR | `200`, 목록 응답 |
+| 이사 포함·제외 | `PATCH /api/projects/{projectId}/moving-items/{itemId}/inclusion` | OWNER·EDITOR | `200`, 목록 응답 |
+| 품목 삭제 | `DELETE /api/projects/{projectId}/moving-items/{itemId}` | OWNER·EDITOR | `200`, 목록 응답 |
+
+### 요청
+
+```json
+// POST /api/projects/7/moving-items — kind는 BOX 또는 OTHER, roomId·치수는 선택
+{ "kind": "BOX", "name": "책 박스", "roomId": "room-bed", "quantity": 3,
+  "widthMm": 400.5, "depthMm": 300, "heightMm": 250 }
+
+// PUT /api/projects/7/moving-items/41 — 전체 값을 보낸다. 생략한 치수·roomId는 비운다
+{ "kind": "FURNITURE", "name": "분해한 소파", "roomId": "room-living", "quantity": 1,
+  "widthMm": 1800, "depthMm": 800, "heightMm": 900 }
+
+// PATCH /api/projects/7/moving-items/41/inclusion
+{ "included": false }
+```
+
+- 이름은 앞뒤 공백을 지운 뒤 1~100자다. 가져온 품목(`OWNED_FURNITURE`)의 `kind`는 `FURNITURE`, 수동 품목(`MANUAL`)은 `BOX`·`OTHER`만 허용한다.
+- `roomId`는 현재 워크스페이스 방이어야 한다. 단, 수정 시 기존과 같은 `roomId`를 보내면 방이 워크스페이스에서 지워졌어도 스냅샷을 유지한다.
+
+### 목록 응답
+
+```json
+{
+  "projectId": 7,
+  "editable": true,
+  "units": { "dimension": "MM", "volume": "M3" },
+  "summary": {
+    "itemCount": 4, "includedCount": 3, "excludedCount": 1, "unestimatedCount": 1,
+    "includedQuantity": 5, "totalVolumeM3": 1.3861125
+  },
+  "rooms": [{
+    "roomKey": "room-living", "roomId": "room-living", "roomName": "거실",
+    "unclassified": false, "available": true,
+    "summary": { "itemCount": 2, "includedCount": 1, "excludedCount": 1, "unestimatedCount": 0,
+                 "includedQuantity": 1, "totalVolumeM3": 1.296 },
+    "kinds": [{ "kind": "FURNITURE", "summary": { "...": "..." } }, { "kind": "BOX", "summary": {} }, { "kind": "OTHER", "summary": {} }]
+  }, {
+    "roomKey": "UNCLASSIFIED", "roomId": null, "roomName": "미분류",
+    "unclassified": true, "available": false, "summary": {}, "kinds": []
+  }],
+  "kinds": [{ "kind": "FURNITURE", "summary": {} }, { "kind": "BOX", "summary": {} }, { "kind": "OTHER", "summary": {} }],
+  "items": [{
+    "id": 41, "source": "OWNED_FURNITURE", "sourceFurnitureId": "sofa-a", "sourceFurnitureKind": "sofa",
+    "kind": "FURNITURE", "name": "3인 소파",
+    "roomKey": "room-living", "roomId": "room-living", "roomName": "거실",
+    "quantity": 1, "widthMm": 1800.000, "depthMm": 800.000, "heightMm": 900.000,
+    "included": true, "volumeEstimated": true, "volumeM3": 1.296,
+    "createdAt": "2026-12-17T01:00:00", "updatedAt": "2026-12-17T01:00:00"
+  }, {
+    "id": 44, "source": "MANUAL", "sourceFurnitureId": null, "sourceFurnitureKind": null,
+    "kind": "OTHER", "name": "화분",
+    "roomKey": "UNCLASSIFIED", "roomId": null, "roomName": "미분류",
+    "quantity": 2, "widthMm": 300.000, "depthMm": null, "heightMm": null,
+    "included": true, "volumeEstimated": false, "volumeM3": null,
+    "createdAt": "2026-12-17T01:05:00", "updatedAt": "2026-12-17T01:05:00"
+  }]
+}
+```
+
+예시의 `"...": "..."`와 빈 `{}`·`[]`는 같은 형식을 줄여 쓴 것이다. 시각은 UTC다. 목록은 품목 ID 오름차순이다.
+
+### 이삿짐 오류
+
+| HTTP | 코드 | 조건·복구 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 필수값 누락, 이름 길이, 수량·치수 범위·소수 자릿수, 출처에 맞지 않는 `kind` |
+| `403` | `PROJECT_403` | 참여자가 아니거나 VIEWER가 변경을 요청함 |
+| `404` | `PROJECT_404` | 프로젝트가 없거나 삭제됨 |
+| `404` | `MOVING_ITEM_404` | 품목이 없거나 삭제됐거나 다른 프로젝트에 속함 |
+| `404` | `MOVING_ROOM_404` | 요청한 `roomId`가 현재 워크스페이스에 없음 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.
