@@ -53,6 +53,15 @@ public class QuoteRequestService {
 		return view(requestRepository.find(projectId, row.id).orElseThrow());
 	}
 
+	/** 이어서 작성: 이 프로젝트의 작성 중 요청. 없으면 null */
+	@Transactional(readOnly = true)
+	public QuoteRequestView findDraft(Long projectId, Long userId) {
+		projectService.getProject(projectId, userId);
+		return requestRepository.findActive(projectId).stream()
+			.filter(request -> request.getStatus() == QuoteRequestStatus.DRAFT)
+			.findFirst().map(this::view).orElse(null);
+	}
+
 	@Transactional(readOnly = true)
 	public QuoteRequestView get(Long projectId, Long requestId, Long userId) {
 		projectService.getProject(projectId, userId);

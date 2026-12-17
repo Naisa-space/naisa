@@ -52,6 +52,13 @@ public class QuoteRequestController {
 		return ApiResponse.ok(requestService.create(projectId, principal.userId(), request.createKey()));
 	}
 
+	/** 이어서 작성할 작성 중 요청. 없으면 data: null */
+	@GetMapping("/draft")
+	public ApiResponse<QuoteRequestView> draft(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId) {
+		return ApiResponse.ok(requestService.findDraft(projectId, principal.userId()));
+	}
+
 	@GetMapping("/{requestId}")
 	public ApiResponse<QuoteRequestView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
