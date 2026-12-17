@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
+import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
 import com.naisa.domain.partner.repository.CompanyOfferingRepository;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
@@ -42,6 +43,29 @@ public class PartnerProfileService {
 		companyRepository.updateProfile(company.id(), name, representative, phone, address, introduction,
 			PartnerApplicationService.now());
 		return getMine(userId);
+	}
+
+	/** 영업 상태는 업체가 바꾼다. 승인 결과·서비스 이용 상태는 그대로다. 이용 정지 중에는 바꿀 수 없다. */
+	@Transactional
+	public PartnerProfile updateBusinessStatus(Long userId, PartnerBusinessStatus status) {
+		MovingCompany company = lockOperable(userId);
+		companyRepository.updateBusinessStatus(company.id(), status, PartnerApplicationService.now());
+		return getMine(userId);
+	}
+
+	/**
+	 * 서비스 이용 상태는 관리자만 바꾼다(/api/admin/**). 승인된 업체에만 적용하고, 정지할 때는 사유가 필요하다.
+	 * 정지해도 승인 결과와 PARTNER 역할은 남아 업체는 프로필을 조회할 수 있지만 바꿀 수는 없다.
+	 */
+	@Transactional
+	public PartnerProfile updateServiceStatus(Long companyId, PartnerServiceStatus status, String reason) {
+		String normalized = status == PartnerServiceStatus.SUSPENDED
+			? PartnerInput.text(reason, 500, "정지 사유") : null;
+		MovingCompany company = companyRepository.lockById(companyId)
+			.filter(found -> found.approvalStatus() == PartnerApprovalStatus.APPROVED)
+			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_NOT_FOUND));
+		companyRepository.updateServiceStatus(company.id(), status, normalized, PartnerApplicationService.now());
+		return getMine(company.managerId());
 	}
 
 	/** 승인된 본인 업체. PARTNER가 아니면 경로에서 이미 막힌다. */

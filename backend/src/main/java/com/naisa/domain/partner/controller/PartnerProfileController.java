@@ -4,12 +4,14 @@ import java.util.List;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.partner.service.PartnerProfile;
+import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.service.PartnerOfferingService;
 import com.naisa.domain.partner.service.PartnerProfileService;
 import com.naisa.global.response.ApiResponse;
@@ -57,6 +59,15 @@ public class PartnerProfileController {
 		@Valid @RequestBody ServicesRequest request) {
 		return ApiResponse.ok(offeringService.updateServices(principal.userId(), request.moveTypes(),
 			request.serviceOptions()));
+	}
+
+	@PatchMapping("/business-status")
+	public ApiResponse<PartnerProfile> updateBusinessStatus(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@Valid @RequestBody BusinessStatusRequest request) {
+		return ApiResponse.ok(profileService.updateBusinessStatus(principal.userId(), request.status()));
+	}
+
+	public record BusinessStatusRequest(@NotNull PartnerBusinessStatus status) {
 	}
 
 	public record ServicesRequest(@NotNull @Size(max = 20) List<String> moveTypes,
