@@ -15,6 +15,7 @@ import com.naisa.domain.quote.repository.MovingMatchRepository.MatchRow;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.domain.quote.repository.QuoteOfferRepository;
 
+import com.naisa.domain.review.service.CompanyRatingService;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -32,11 +33,14 @@ class MatchViews {
 	private final QuoteOfferRepository offerRepository;
 	private final MovingMatchRepository matchRepository;
 	private final PartnerDirectoryService directoryService;
+	private final CompanyRatingService ratingService;
 	private final ObjectMapper objectMapper;
 
 	/** @param actor 지금 매칭을 바꿀 수 있는 당사자. 보기만 하는 참여자면 null */
 	MatchView view(MovingMatch match, MatchSide actor) {
-		String company = directoryService.findNames(List.of(match.getCompanyId())).get(match.getCompanyId());
+		Long companyId = match.getCompanyId();
+		OfferCompany company = OfferCompany.of(companyId, directoryService.findNames(List.of(companyId)).get(companyId),
+			ratingService.find(companyId));
 		MatchMove move = MatchMove.of(requestService.view(
 			requestRepository.findByIds(List.of(match.getRequestId())).getFirst()));
 		MatchOffer offer = MatchOffer.of(match, objectMapper.readValue(match.getOfferContent(), OfferContent.class));
