@@ -51,3 +51,4 @@ export type {
   VehicleSize,
 } from './model/types'
 export { default as OfferTermsList } from './ui/OfferTermsList.vue'
+export { default as ReceivedOfferCard } from './ui/ReceivedOfferCard.vue'

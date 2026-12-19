@@ -4,13 +4,11 @@ import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
 import { ref, watch } from 'vue'
 
-import { formatDateTime } from '@/entities/partner'
+import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
 import {
   fetchReceivedOffers,
   formatRemaining,
-  formatWon,
-  offerStateBadges,
-  offerStateLabels,
+  ReceivedOfferCard,
   type ReceivedOfferList,
 } from '@/entities/quote-offer'
 import { quoteStatusLabels } from '@/entities/quote-request'
@@ -19,7 +17,10 @@ import { quoteStatusLabels } from '@/entities/quote-request'
 const props = defineProps<{ id: string; requestId: string }>()
 const result = ref<ReceivedOfferList | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
+const serviceOptions = ref<PartnerOption[]>([])
 let generation = 0
+// 서비스 이름을 못 읽어도 목록은 코드로 보여 준다.
+fetchPartnerOptions().then((options) => { serviceOptions.value = options.serviceOptions }, () => undefined)
 
 async function load(): Promise<void> {
   const current = ++generation
@@ -63,9 +64,8 @@ watch(() => [props.id, props.requestId], () => {
         description="업체가 견적을 내면 여기에 보여요."
       />
       <ul v-else class="mt-6 grid gap-3" :aria-busy="status === 'loading'">
-        <li v-for="offer in result.offers" :key="offer.id" class="card-white-base flex flex-wrap items-center justify-between gap-2 p-5">
-          <span class="text-black-h4">{{ offer.company.name }} <UiBadge :variant="offerStateBadges[offer.state]">{{ offerStateLabels[offer.state] }}</UiBadge></span>
-          <strong class="text-black-h4">{{ formatWon(offer.totalWon) }}</strong>
+        <li v-for="offer in result.offers" :key="offer.id">
+          <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions" />
         </li>
       </ul>
     </template>
