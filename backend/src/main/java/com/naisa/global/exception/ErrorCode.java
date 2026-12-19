@@ -62,6 +62,12 @@ public enum ErrorCode {
 	PARTNER_REVIEW_CONFLICT(HttpStatus.CONFLICT, "PARTNER_REVIEW_409", "이미 다른 결과로 처리된 신청입니다."),
 	PARTNER_SUSPENDED(HttpStatus.FORBIDDEN, "PARTNER_SUSPENDED", "서비스 이용이 정지된 업체입니다. 운영팀에 문의해 주세요."),
 	PARTNER_NOT_FOUND(HttpStatus.NOT_FOUND, "PARTNER_COMPANY_404", "업체를 찾을 수 없습니다."),
+	QUOTE_NOT_FOUND(HttpStatus.NOT_FOUND, "QUOTE_404", "견적 요청을 찾을 수 없습니다."),
+	QUOTE_ACTIVE_EXISTS(HttpStatus.CONFLICT, "QUOTE_ACTIVE_409", "이미 진행 중인 견적 요청이 있습니다. 취소한 뒤 다시 요청해 주세요."),
+	QUOTE_NOT_EDITABLE(HttpStatus.CONFLICT, "QUOTE_409", "게시했거나 종료된 견적 요청은 고칠 수 없습니다."),
+	QUOTE_STATE_CONFLICT(HttpStatus.CONFLICT, "QUOTE_STATE_409", "지금 상태에서는 할 수 없는 작업입니다."),
+	QUOTE_INCOMPLETE(HttpStatus.BAD_REQUEST, "QUOTE_INCOMPLETE", "게시에 필요한 정보가 빠졌습니다."),
+	QUOTE_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "QUOTE_SCHEDULE_400", "이사 날짜가 견적을 받기에 너무 가깝거나 멉니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

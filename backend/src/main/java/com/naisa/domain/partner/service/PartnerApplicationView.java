@@ -8,6 +8,7 @@ import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerDocument;
 import com.naisa.domain.partner.domain.PartnerDocumentType;
+import com.naisa.domain.partner.domain.PartnerReviewEvent;
 import com.naisa.domain.partner.domain.PartnerServiceStatus;
 
 /**
@@ -30,6 +31,7 @@ public record PartnerApplicationView(
 	boolean resubmittable,
 	List<String> missing,
 	List<DocumentView> documents,
+	List<ReviewEventView> reviewHistory,
 	LocalDateTime submittedAt,
 	LocalDateTime reviewedAt,
 	LocalDateTime createdAt,
@@ -47,7 +49,16 @@ public record PartnerApplicationView(
 		}
 	}
 
-	static PartnerApplicationView of(MovingCompany company, List<PartnerDocument> documents) {
+	/** 신청자에게 보이는 검토 이력. 처리한 관리자는 드러내지 않는다. */
+	public record ReviewEventView(PartnerReviewEvent.Type type, String reason, LocalDateTime createdAt) {
+
+		static ReviewEventView from(PartnerReviewEvent event) {
+			return new ReviewEventView(event.eventType(), event.reason(), event.createdAt());
+		}
+	}
+
+	static PartnerApplicationView of(MovingCompany company, List<PartnerDocument> documents,
+		List<PartnerReviewEvent> history) {
 		List<String> missing = new ArrayList<>();
 		if (!company.businessInfoComplete()) missing.add(MISSING_BUSINESS_INFO);
 		if (documents.stream().noneMatch(d -> d.documentType() == PartnerDocumentType.BUSINESS_REGISTRATION)) {
@@ -58,7 +69,8 @@ public record PartnerApplicationView(
 			company.representativeName(), company.phone(), company.businessAddress(), company.introduction(),
 			company.approvalStatus(), company.serviceStatus(), company.rejectionReason(), editable,
 			company.approvalStatus() == PartnerApprovalStatus.REJECTED, List.copyOf(missing),
-			documents.stream().map(DocumentView::from).toList(), company.submittedAt(), company.reviewedAt(),
+			documents.stream().map(DocumentView::from).toList(),
+			history.stream().map(ReviewEventView::from).toList(), company.submittedAt(), company.reviewedAt(),
 			company.createdAt(), company.updatedAt());
 	}
 }

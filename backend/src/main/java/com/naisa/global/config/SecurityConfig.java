@@ -32,6 +32,7 @@ import com.naisa.global.security.OAuth2LoginFailureHandler;
 import com.naisa.global.security.OAuth2LoginSuccessHandler;
 import com.naisa.global.security.NaisaOAuth2UserService;
 import com.naisa.global.security.NaisaOAuth2User;
+import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.user.domain.UserAccess;
 import com.naisa.domain.user.domain.UserRole;
 import com.naisa.domain.user.service.UserService;
@@ -50,6 +51,7 @@ public class SecurityConfig {
 	private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 	private final NaisaOAuth2UserService naisaOAuth2UserService;
 	private final UserService userService;
+	private final PartnerAccessService partnerAccessService;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -85,11 +87,23 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/users/me/signup").authenticated()
 				// 서비스 역할은 토큰이 아니라 요청마다 DB의 현재 값으로 확인한다. 승인·정지가 바로 반영된다.
 				.requestMatchers("/api/admin/**").access(requireAccess(access -> access.has(UserRole.ADMIN)))
-				.requestMatchers("/api/partner/**").access(requireAccess(access -> access.has(UserRole.PARTNER)))
+				// 정지 사유를 볼 수 있게 내 업체 조회만 열어 두고, 나머지 업체 기능은 이용 중인 업체만 쓴다.
+				.requestMatchers(HttpMethod.GET, "/api/partner/me").access(requireAccess(access -> access.has(UserRole.PARTNER)))
+				.requestMatchers("/api/partner/**").access(requireOperablePartner())
 				.requestMatchers("/api/**").access(requireAccess(UserAccess::signupCompleted))
 			.anyRequest().permitAll())
 			.addFilterBefore(jwtAuthenticationFilter, CsrfFilter.class);
 		return http.build();
+	}
+
+	/** PARTNER 역할이고 업체가 승인·이용 중일 때만 허용한다. 정지 전에 발급된 토큰도 지금 상태로 판단한다. */
+	private AuthorizationManager<RequestAuthorizationContext> requireOperablePartner() {
+		AuthorizationManager<RequestAuthorizationContext> partner = requireAccess(access -> access.has(UserRole.PARTNER));
+		return (authentication, context) -> {
+			if (!partner.authorize(authentication, context).isGranted()) return new AuthorizationDecision(false);
+			return new AuthorizationDecision(authentication.get().getPrincipal() instanceof NaisaOAuth2User user
+				&& partnerAccessService.isOperable(user.userId()));
+		};
 	}
 
 	/** 로그인 주체의 현재 가입 상태·역할이 조건을 만족할 때만 허용한다. 회원이 없으면 거부한다. */
