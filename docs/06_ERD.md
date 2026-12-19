@@ -37,6 +37,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `quote_offer_favorite`(17단계 구현), `moving_match`·`moving_match_event`(18단계 구현), `move_condition` | 확장 | 업체 견적 요청·제안·매칭 |
+| 업체 리뷰 | `company_review`(20단계 구현) | 확장 | 완료한 매칭의 리뷰·평점과 업체 답변 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -618,6 +619,21 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 `id` PK, `match_id` FK → `moving_match.id`, `type`(선택·동작·자동 종료 이유), 바뀐 뒤의 `state`, `actor_side`, `actor_id` FK → `app_user.id`(자동 만료면 둘 다 NULL), `reason`, `created_at`(UTC). 추가만 하고 고치거나 지우지 않는다.
 
 V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`·`CLOSED`를 더했다.
+
+#### `company_review` — 이사업체 리뷰 (20단계 구현, V30)
+
+원문에 없는 테이블이다. 이사를 마친(`COMPLETED`) 매칭마다 한 건이며, 지우면 행을 없애 같은 매칭에 다시 쓸 수 있다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | 리뷰 ID |
+| `match_id` | `BIGINT UNSIGNED` | NOT NULL | UK, FK → `moving_match.id` | 이사를 마친 매칭. UK가 동시 작성을 하나로 만든다 |
+| `company_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `moving_company.id` | 리뷰를 받은 업체. 매칭의 업체를 옮겨 적는다(목록·집계용) |
+| `author_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 작성한 요청자(프로젝트 소유자) |
+| `content` | `VARCHAR(1000)` | NOT NULL | — | 서식 없는 본문 |
+| `created_at`·`updated_at` | `DATETIME(3)` | NOT NULL·NULL | — | 작성·마지막 수정 시각(UTC). 고친 적 없으면 NULL |
+
+제약: `UK(match_id)`, `INDEX(company_id, id)`.
 
 ### 4.5 처분과 사진 (확장)
 
