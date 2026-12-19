@@ -1,9 +1,11 @@
 export { runMatchAction } from './api/matchActionApi'
-export { fetchPartnerMatch, fetchPartnerMatches } from './api/partnerMatchApi'
+export { fetchCustomerContact, fetchMatchLayout, fetchPartnerMatch, fetchPartnerMatches } from './api/partnerMatchApi'
 export { fetchCompanyContact, fetchCurrentMatch, fetchProjectMatch, fetchProjectMatches, selectPartner } from './api/requesterMatchApi'
 export { isStaleMatchError, matchEndTexts, matchErrorMessage, matchStateBadges, matchStateLabels } from './lib/labels'
 export type {
   CompanyContact,
+  CustomerContact,
+  MatchAddress,
   MatchAction,
   MatchCloseReason,
   MatchEvent,

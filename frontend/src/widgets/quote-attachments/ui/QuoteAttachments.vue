@@ -15,7 +15,11 @@ import {
 /** 게시 시점에 고정된 이삿짐과 배치도. 요청자가 원본을 고쳐도 이 내용은 바뀌지 않는다.
  * 배치도 그림은 다른 위젯이라 페이지가 layout 슬롯으로 넣는다. */
 defineSlots<{ layout(props: { page: PublicLayoutPage }): unknown }>()
-const props = defineProps<{ requestId: number }>()
+const props = defineProps<{
+  requestId: number
+  /** 배치도를 다른 경로로 읽을 때(확정된 매칭의 현장 배치도). 없으면 요청의 첨부를 읽는다. */
+  layoutFetcher?: () => Promise<PartnerRequestLayout | null>
+}>()
 const inventory = ref<PartnerRequestInventory | null>(null)
 const layout = ref<PartnerRequestLayout | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
@@ -29,7 +33,7 @@ async function load(): Promise<void> {
   try {
     const [nextInventory, nextLayout] = await Promise.all([
       fetchPartnerRequestInventory(props.requestId),
-      fetchPartnerRequestLayout(props.requestId),
+      props.layoutFetcher?.() ?? fetchPartnerRequestLayout(props.requestId),
     ])
     if (current !== generation) return
     inventory.value = nextInventory
@@ -82,7 +86,7 @@ watch(() => props.requestId, load, { immediate: true })
 
     <section class="card-white-base p-5" aria-labelledby="attachment-layout-title">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="attachment-layout-title" class="text-black-h3">배치도</h2>
+        <h2 id="attachment-layout-title" class="text-black-h3">{{ layoutFetcher ? '현장 배치도' : '배치도' }}</h2>
         <label v-if="layout && layout.pages.length > 1" class="flex items-center gap-2 text-gray700-label">
           공간
           <select v-model="pageId" class="input-white-base">

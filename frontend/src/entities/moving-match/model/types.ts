@@ -129,3 +129,18 @@ export interface CompanyContact {
   representativeName: string | null
   phone: string | null
 }
+
+export interface MatchAddress {
+  postalCode: string | null
+  address: string | null
+  addressDetail: string | null
+  regionCode: string | null
+}
+
+/** 확정된 업체가 보는 고객 연락처와 상세 주소 */
+export interface CustomerContact {
+  name: string | null
+  phone: string | null
+  origin: MatchAddress
+  destination: MatchAddress
+}
