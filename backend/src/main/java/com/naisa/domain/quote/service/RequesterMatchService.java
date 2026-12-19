@@ -1,0 +1,119 @@
+package com.naisa.domain.quote.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.naisa.domain.partner.service.PartnerDirectoryService;
+import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.quote.domain.MatchAction;
+import com.naisa.domain.quote.domain.MatchSide;
+import com.naisa.domain.quote.domain.MatchState;
+import com.naisa.domain.quote.domain.MovingMatch;
+import com.naisa.domain.quote.domain.QuoteOffer;
+import com.naisa.domain.quote.domain.QuoteOfferState;
+import com.naisa.domain.quote.domain.QuoteRequest;
+import com.naisa.domain.quote.domain.QuoteRequestStatus;
+import com.naisa.domain.quote.repository.MovingMatchRepository;
+import com.naisa.domain.quote.repository.MovingMatchRepository.MatchRow;
+import com.naisa.domain.quote.repository.QuoteOfferRepository;
+import com.naisa.domain.quote.repository.QuoteRequestRepository;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 요청자의 업체 선택과 매칭. 조회는 프로젝트 참여자 모두, 선택·취소처럼 업체와 약속을 바꾸는 일은 OWNER만 한다.
+ * 잠금 순서는 프로젝트 → 요청이다. 업체 쪽은 업체 → 요청 순서라 서로 엇갈리지 않는다.
+ */
+@Service
+@RequiredArgsConstructor
+public class RequesterMatchService {
+
+	private final ProjectService projectService;
+	private final QuoteRequestRepository requestRepository;
+	private final QuoteOfferRepository offerRepository;
+	private final MovingMatchRepository matchRepository;
+	private final PartnerDirectoryService directoryService;
+
+	/**
+	 * 받은 견적 하나를 골라 업체의 답을 기다린다. 같은 selectKey로 다시 보내면 처음 만든 매칭을 돌려준다.
+	 * 화면에서 본 버전과 지금 버전이 다르면 조건이 바뀐 것이므로 최신 견적을 다시 확인하게 409로 막는다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public MatchView select(Long projectId, Long requestId, Long userId, MatchSelection selection) {
+		requireOwner(projectId, userId);
+		String key = QuoteRequestService.normalizeKey(selection.selectKey(), "selectKey");
+		projectService.lockActiveProject(projectId);
+		QuoteRequest request = requestRepository.lock(projectId, requestId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+		var existing = matchRepository.findByKey(requestId, key);
+		if (existing.isPresent()) return view(existing.get(), userId);
+		if (matchRepository.findOccupying(projectId).isPresent()) throw new BusinessException(ErrorCode.MATCH_ACTIVE_EXISTS);
+		LocalDateTime now = QuoteRequestService.now();
+		QuoteOffer offer = requireSelectable(request, selection, now);
+		MatchRow row = new MatchRow();
+		row.projectId = projectId;
+		row.requestId = requestId;
+		row.offerId = offer.id();
+		row.selectKey = key;
+		row.userId = userId;
+		row.now = now;
+		matchRepository.insert(row);
+		matchRepository.insertEvent(row.id, "SELECT", MatchState.PENDING, MatchSide.REQUESTER, userId, null, now);
+		return view(find(projectId, row.id), userId);
+	}
+
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public MatchView get(Long projectId, Long matchId, Long userId) {
+		projectService.getProject(projectId, userId);
+		return view(find(projectId, matchId), userId);
+	}
+
+	/** 모집 중이거나 마감된 요청이 받은 유효한 견적만 고를 수 있다. 이용이 정지된 업체는 답할 수 없어 막는다. */
+	private QuoteOffer requireSelectable(QuoteRequest request, MatchSelection selection, LocalDateTime now) {
+		if (request.getStatus() != QuoteRequestStatus.OPEN && request.getStatus() != QuoteRequestStatus.CLOSED) {
+			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "모집 중이거나 마감된 요청에서만 업체를 선택할 수 있습니다.");
+		}
+		QuoteOffer offer = offerRepository.findAllReceived(request.getId()).stream()
+			.filter(received -> received.id().equals(selection.offerId())).findFirst()
+			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
+		if (offer.revision() != selection.offerRevision()) {
+			throw new BusinessException(ErrorCode.OFFER_REVISION_CONFLICT,
+				"확인하신 뒤 견적 내용이 바뀌었습니다. 최신 견적을 다시 확인해 주세요.");
+		}
+		if (offer.stateAt(now) != QuoteOfferState.VALID) {
+			throw new BusinessException(ErrorCode.MATCH_OFFER_UNAVAILABLE, "유효기간이 지났거나 철회된 견적입니다.");
+		}
+		if (!directoryService.isOperable(offer.companyId())) {
+			throw new BusinessException(ErrorCode.MATCH_OFFER_UNAVAILABLE, "지금 서비스를 이용할 수 없는 업체입니다.");
+		}
+		return offer;
+	}
+
+	private MovingMatch find(Long projectId, Long matchId) {
+		return matchRepository.findInProject(matchId, projectId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.MATCH_NOT_FOUND));
+	}
+
+	private void requireOwner(Long projectId, Long userId) {
+		if (!isOwner(projectId, userId)) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "프로젝트 소유자만 업체를 선택하고 매칭을 바꿀 수 있습니다.");
+		}
+	}
+
+	private boolean isOwner(Long projectId, Long userId) {
+		return projectService.getProject(projectId, userId).role() == ProjectRole.OWNER;
+	}
+
+	private MatchView view(MovingMatch match, Long userId) {
+		String company = directoryService.findNames(List.of(match.getCompanyId())).get(match.getCompanyId());
+		return MatchView.of(match, company, isOwner(match.getProjectId(), userId)
+			? MatchAction.allowedFor(match, MatchSide.REQUESTER) : List.of());
+	}
+}

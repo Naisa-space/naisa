@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.MovingServiceType;
 import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.repository.CompanyOfferingRepository;
@@ -50,6 +51,12 @@ public class PartnerDirectoryService {
 	public Map<Long, String> findNames(List<Long> companyIds) {
 		return companyIds.isEmpty() ? Map.of() : directoryRepository.findNames(companyIds).stream()
 			.collect(Collectors.toMap(EligiblePartner::id, EligiblePartner::name));
+	}
+
+	/** 승인되고 이용 정지가 아닌 업체인지. 휴업 여부는 보지 않는다. */
+	@Transactional(readOnly = true)
+	public boolean isOperable(Long companyId) {
+		return companyRepository.findById(companyId).map(MovingCompany::operable).orElse(false);
 	}
 
 	/** 이 업체가 그 요청의 대상인지. 대상 업체 목록({@link #findEligible})으로 판단해 기준이 갈리지 않게 한다. */

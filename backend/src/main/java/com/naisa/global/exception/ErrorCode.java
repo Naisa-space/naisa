@@ -75,6 +75,11 @@ public enum ErrorCode {
 	OFFER_REQUEST_CLOSED(HttpStatus.CONFLICT, "OFFER_CLOSED_409", "견적 모집이 끝난 요청입니다."),
 	OFFER_TOTAL_MISMATCH(HttpStatus.BAD_REQUEST, "OFFER_TOTAL_400", "견적 총액이 비용 항목의 합과 다릅니다."),
 	OFFER_VALIDITY_INVALID(HttpStatus.BAD_REQUEST, "OFFER_VALIDITY_400", "견적 유효기간은 오늘부터 이사 예정일까지 고를 수 있습니다."),
+
+	MATCH_NOT_FOUND(HttpStatus.NOT_FOUND, "MATCH_404", "매칭을 찾을 수 없습니다."),
+	MATCH_ACTIVE_EXISTS(HttpStatus.CONFLICT, "MATCH_ACTIVE_409", "이미 선택했거나 확정한 업체가 있습니다."),
+	MATCH_STATE_CONFLICT(HttpStatus.CONFLICT, "MATCH_STATE_409", "매칭 상태가 바뀌어 처리할 수 없습니다. 최신 상태를 확인해 주세요."),
+	MATCH_OFFER_UNAVAILABLE(HttpStatus.CONFLICT, "MATCH_OFFER_409", "지금 선택할 수 없는 견적입니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

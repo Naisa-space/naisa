@@ -1,0 +1,54 @@
+package com.naisa.domain.quote.controller;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.naisa.domain.quote.service.MatchSelection;
+import com.naisa.domain.quote.service.MatchView;
+import com.naisa.domain.quote.service.RequesterMatchService;
+import com.naisa.global.response.ApiResponse;
+import com.naisa.global.security.NaisaOAuth2User;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import lombok.RequiredArgsConstructor;
+
+/** 요청자의 업체 선택과 매칭 */
+@RestController
+@RequestMapping("/api/projects/{projectId}")
+@RequiredArgsConstructor
+@Validated
+public class RequesterMatchController {
+
+	private final RequesterMatchService matchService;
+
+	/** 업체 선택(OWNER). 같은 selectKey로 다시 보내면 처음 만든 매칭을 돌려준다. */
+	@PostMapping("/quote-requests/{requestId}/matches")
+	public ApiResponse<MatchView> select(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@Valid @RequestBody SelectRequest request) {
+		return ApiResponse.ok(matchService.select(projectId, requestId, principal.userId(), request.toSelection()));
+	}
+
+	@GetMapping("/matches/{matchId}")
+	public ApiResponse<MatchView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId) {
+		return ApiResponse.ok(matchService.get(projectId, matchId, principal.userId()));
+	}
+
+	public record SelectRequest(@NotBlank String selectKey, @NotNull @Positive Long offerId,
+		@NotNull @Positive Integer offerRevision) {
+
+		MatchSelection toSelection() {
+			return new MatchSelection(selectKey, offerId, offerRevision);
+		}
+	}
+}
