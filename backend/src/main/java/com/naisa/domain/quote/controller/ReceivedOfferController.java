@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.quote.service.ReceivedOfferList;
 import com.naisa.domain.quote.service.ReceivedOfferService;
+import com.naisa.domain.quote.service.ReceivedOfferSort;
 import com.naisa.domain.quote.service.ReceivedOfferView;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
@@ -28,10 +29,12 @@ public class ReceivedOfferController {
 
 	private final ReceivedOfferService offerService;
 
+	/** sort: PRICE(기본)·SUBMITTED·RATING */
 	@GetMapping
 	public ApiResponse<ReceivedOfferList> list(@AuthenticationPrincipal NaisaOAuth2User principal,
-		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
-		return ApiResponse.ok(offerService.list(projectId, requestId, principal.userId()));
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@RequestParam(defaultValue = "PRICE") ReceivedOfferSort sort) {
+		return ApiResponse.ok(offerService.list(projectId, requestId, sort, principal.userId()));
 	}
 
 	/** 고른 견적 2~4개를 고른 순서대로 나란히 준다. */

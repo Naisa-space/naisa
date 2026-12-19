@@ -106,6 +106,19 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 	}
 
 	@Test
+	void sortsByRequestedKey() throws Exception {
+		long requestId = publishedRequest();
+		long offerA = submitted(partnerA, requestId, 700_000);
+		long offerB = submitted(partnerB, requestId, 800_000);
+		jdbcTemplate.update("UPDATE quote_offer SET submitted_at = TIMESTAMP '2026-01-01 00:00:00' WHERE id = ?", offerA);
+		for (String sort : new String[] {"", "?sort=PRICE", "?sort=RATING"}) {
+			read(owner, offers(requestId) + sort).andExpect(jsonPath("$.data.offers[0].id").value(offerA));
+		}
+		read(owner, offers(requestId) + "?sort=SUBMITTED").andExpect(jsonPath("$.data.offers[0].id").value(offerB));
+		read(owner, offers(requestId) + "?sort=COMPANY").andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void onlyProjectMembersReadOffersOfThatRequest() throws Exception {
 		long requestId = publishedRequest();
 		submitted(partnerA, requestId, 800_000);

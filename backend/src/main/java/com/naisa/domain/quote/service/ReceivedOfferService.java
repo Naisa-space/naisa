@@ -7,7 +7,6 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 
 import java.time.LocalDateTime;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -41,13 +40,13 @@ public class ReceivedOfferService {
 	private final QuoteOfferRepository offerRepository;
 	private final PartnerDirectoryService directoryService;
 
-	/** 제출 순 목록. 만료·철회한 견적도 상태와 함께 준다. 작성 중 요청이면 비어 있다. */
+	/** 고른 기준으로 정렬한 목록. 만료·철회한 견적도 상태와 함께 준다. 작성 중 요청이면 비어 있다. */
 	@Transactional
-	public ReceivedOfferList list(Long projectId, Long requestId, Long userId) {
+	public ReceivedOfferList list(Long projectId, Long requestId, ReceivedOfferSort sort, Long userId) {
 		QuoteRequest request = requestService.findVisible(projectId, requestId, userId);
 		LocalDateTime now = QuoteRequestService.now();
 		List<ReceivedOfferSummary> offers = received(requestId).stream()
-			.map(offer -> ReceivedOfferSummary.of(offer, now)).toList();
+			.map(offer -> ReceivedOfferSummary.of(offer, now)).sorted(sort.order()).toList();
 		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(), stats(offers), offers);
 	}
 
@@ -94,10 +93,8 @@ public class ReceivedOfferService {
 		Map<Long, List<String>> services = offerRepository.findReceivedServices(requestId).stream()
 			.collect(groupingBy(ReceivedServiceCode::offerId, mapping(ReceivedServiceCode::serviceCode, toList())));
 		Map<Long, String> names = directoryService.findNames(offers.stream().map(QuoteOffer::companyId).toList());
-		return offers.stream().sorted(Comparator.comparing(QuoteOffer::submittedAt).thenComparing(QuoteOffer::id))
-			.map(offer -> new ReceivedOffer(offer, new OfferCompany(names.get(offer.companyId()), null),
+		return offers.stream().map(offer -> new ReceivedOffer(offer, new OfferCompany(names.get(offer.companyId()), null),
 				OfferContent.of(offer, costs.getOrDefault(offer.id(), List.of()),
-					services.getOrDefault(offer.id(), List.of()))))
-			.toList();
+					services.getOrDefault(offer.id(), List.of())))).toList();
 	}
 }
