@@ -89,6 +89,9 @@ public class RequesterMatchService {
 		if (offer.stateAt(now) != QuoteOfferState.VALID) {
 			throw new BusinessException(ErrorCode.MATCH_OFFER_UNAVAILABLE, "유효기간이 지났거나 철회된 견적입니다.");
 		}
+		if (matchRepository.existsRejected(offer.id())) {
+			throw new BusinessException(ErrorCode.MATCH_OFFER_UNAVAILABLE, "업체가 이미 거절한 견적입니다. 다른 견적을 선택해 주세요.");
+		}
 		if (!directoryService.isOperable(offer.companyId())) {
 			throw new BusinessException(ErrorCode.MATCH_OFFER_UNAVAILABLE, "지금 서비스를 이용할 수 없는 업체입니다.");
 		}

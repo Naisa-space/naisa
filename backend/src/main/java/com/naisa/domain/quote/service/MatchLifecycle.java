@@ -1,0 +1,51 @@
+package com.naisa.domain.quote.service;
+
+import java.time.LocalDateTime;
+
+import org.springframework.stereotype.Component;
+
+import com.naisa.domain.quote.domain.MatchAction;
+import com.naisa.domain.quote.domain.MatchCloseReason;
+import com.naisa.domain.quote.domain.MatchSide;
+import com.naisa.domain.quote.domain.MatchState;
+import com.naisa.domain.quote.domain.MovingMatch;
+import com.naisa.domain.quote.repository.MovingMatchRepository;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+/**
+ * 매칭 상태를 바꾸는 유일한 곳. 부르는 쪽이 견적 요청 행을 잠근 뒤 다시 읽은 매칭을 넘긴다.
+ * 허용 여부는 {@link MatchAction}이 정하고, UPDATE도 이전 상태를 조건으로 걸어 한 번만 바뀐다.
+ */
+@Component
+@RequiredArgsConstructor
+class MatchLifecycle {
+
+	private final MovingMatchRepository matchRepository;
+
+	/**
+	 * 이미 마친 동작을 다시 보내면 아무것도 바꾸지 않는다. 지금 상태에서 할 수 없는 동작이면 409다.
+	 * 상태·이력·견적 요청 변경은 부르는 쪽 트랜잭션에서 함께 저장된다.
+	 */
+	void apply(MovingMatch match, MatchAction action, MatchSide side, Long userId, String reason) {
+		if (!action.allowed(match, side)) {
+			if (action.alreadyDone(match, side)) return;
+			throw conflict();
+		}
+		LocalDateTime now = QuoteRequestService.now();
+		Long id = match.getId();
+		int changed = switch (action) {
+			case ACCEPT -> matchRepository.confirm(id, now);
+			case REJECT -> matchRepository.closePending(id, MatchState.REJECTED, MatchCloseReason.REJECTED, reason, now);
+			default -> throw conflict();
+		};
+		if (changed != 1) throw conflict();
+		matchRepository.insertEvent(id, action.name(), action.to(), side, userId, reason, now);
+	}
+
+	private static BusinessException conflict() {
+		return new BusinessException(ErrorCode.MATCH_STATE_CONFLICT);
+	}
+}

@@ -6,10 +6,13 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.quote.domain.MatchAction;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.service.MatchPage;
 import com.naisa.domain.quote.service.MatchSort;
@@ -19,9 +22,11 @@ import com.naisa.domain.quote.service.PartnerMatchService;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /** 업체가 받은 매칭. 업체는 로그인한 회원으로 정하며 업체 ID를 받지 않는다. */
@@ -46,5 +51,26 @@ public class PartnerMatchController {
 	public ApiResponse<MatchView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long matchId) {
 		return ApiResponse.ok(matchService.get(principal.userId(), matchId));
+	}
+
+	/** 수락하면 선택 당시 조건으로 확정된다. 이미 수락했으면 그대로 돌려준다. */
+	@PostMapping("/{matchId}/accept")
+	public ApiResponse<MatchView> accept(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId) {
+		return act(principal, matchId, MatchAction.ACCEPT, null);
+	}
+
+	@PostMapping("/{matchId}/reject")
+	public ApiResponse<MatchView> reject(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId, @Valid @RequestBody(required = false) ReasonRequest request) {
+		return act(principal, matchId, MatchAction.REJECT, request);
+	}
+
+	private ApiResponse<MatchView> act(NaisaOAuth2User principal, Long matchId, MatchAction action, ReasonRequest request) {
+		return ApiResponse.ok(matchService.act(principal.userId(), matchId, action,
+			request == null ? null : request.reason()));
+	}
+
+	public record ReasonRequest(@Size(max = 255) String reason) {
 	}
 }

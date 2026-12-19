@@ -7,10 +7,12 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.service.PartnerAccessService;
+import com.naisa.domain.quote.domain.MatchAction;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
 import com.naisa.domain.quote.repository.MovingMatchRepository;
+import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -26,6 +28,8 @@ public class PartnerMatchService {
 
 	private final PartnerAccessService accessService;
 	private final MovingMatchRepository matchRepository;
+	private final PartnerQuoteRequestRepository requestRepository;
+	private final MatchLifecycle lifecycle;
 	private final MatchViews matchViews;
 
 	/** 상태를 비우면 이력 전체. 요청자 이름·연락처·주소는 목록에 담지 않는다. */
@@ -39,6 +43,19 @@ public class PartnerMatchService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MatchView get(Long userId, Long matchId) {
 		return matchViews.view(find(matchId, accessService.requireOperable(userId).id()), MatchSide.COMPANY);
+	}
+
+	/**
+	 * 수락·거절처럼 매칭을 바꾸는 동작. 업체 → 요청 순서로 잠그고 그 뒤에 매칭을 다시 읽어 판단한다.
+	 * 업체 행 잠금은 이용 정지와, 요청 행 잠금은 요청자의 취소·다른 매칭 동작과 한 줄로 세운다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public MatchView act(Long userId, Long matchId, MatchAction action, String reason) {
+		String text = QuoteInput.optionalText(reason, 255, "사유");
+		Long companyId = accessService.lockOperable(userId).id();
+		requestRepository.lock(find(matchId, companyId).getRequestId());
+		lifecycle.apply(find(matchId, companyId), action, MatchSide.COMPANY, userId, text);
+		return matchViews.view(find(matchId, companyId), MatchSide.COMPANY);
 	}
 
 	private MovingMatch find(Long matchId, Long companyId) {

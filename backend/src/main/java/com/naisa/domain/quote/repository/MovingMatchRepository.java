@@ -9,7 +9,9 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
+import com.naisa.domain.quote.domain.MatchCloseReason;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
@@ -79,6 +81,24 @@ public interface MovingMatchRepository {
 	@Select("<script>SELECT COUNT(*) FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id "
 		+ "WHERE o.company_id = #{companyId} " + STATES + "</script>")
 	long countOfCompany(@Param("companyId") Long companyId, @Param("states") List<MatchState> states);
+
+	/* 상태 변경은 모두 지금 상태를 조건으로 건다. 먼저 바뀐 매칭이면 0행이다. */
+
+	@Update("UPDATE moving_match SET state = 'CONFIRMED', confirmed_at = #{now}, updated_at = #{now} "
+		+ "WHERE id = #{id} AND state = 'PENDING'")
+	int confirm(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+	@Update("""
+		UPDATE moving_match SET state = #{to}, close_reason = #{closeReason}, reject_reason = #{rejectReason},
+		    closed_at = #{now}, updated_at = #{now}
+		WHERE id = #{id} AND state = 'PENDING'
+		""")
+	int closePending(@Param("id") Long id, @Param("to") MatchState to, @Param("closeReason") MatchCloseReason closeReason,
+		@Param("rejectReason") String rejectReason, @Param("now") LocalDateTime now);
+
+	/** 업체가 거절한 적 있는 견적인지 */
+	@Select("SELECT COUNT(*) > 0 FROM moving_match WHERE offer_id = #{offerId} AND state = 'REJECTED'")
+	boolean existsRejected(Long offerId);
 
 	@Insert("""
 		INSERT INTO moving_match_event (match_id, type, state, actor_side, actor_id, reason, created_at)
