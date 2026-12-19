@@ -36,13 +36,16 @@ public class PartnerMatchService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MatchPage<MatchSummary> list(Long userId, List<MatchState> states, MatchSort sort, int page, int size) {
 		Long companyId = accessService.requireOperable(userId).id();
+		lifecycle.expireOverdue();
 		return MatchPage.of(matchRepository.findAllOfCompany(companyId, states, sort, size, (long) page * size), page, size,
 			matchRepository.countOfCompany(companyId, states));
 	}
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MatchView get(Long userId, Long matchId) {
-		return matchViews.view(find(matchId, accessService.requireOperable(userId).id()), MatchSide.COMPANY);
+		Long companyId = accessService.requireOperable(userId).id();
+		lifecycle.expireOverdue();
+		return matchViews.view(find(matchId, companyId), MatchSide.COMPANY);
 	}
 
 	/**

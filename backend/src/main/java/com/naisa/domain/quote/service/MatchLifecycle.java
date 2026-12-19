@@ -49,6 +49,42 @@ class MatchLifecycle {
 		matchRepository.insertEvent(id, action.name(), action.to(), side, userId, reason, now);
 	}
 
+	/** 유효기간이 지난 선택을 끝낸다. 다른 잠금을 잡기 전이나 조회 전에 부른다. */
+	void expireOverdue() {
+		LocalDateTime now = QuoteRequestService.now();
+		for (MovingMatch match : matchRepository.findOverdue(now)) {
+			end(match.getId(), MatchState.EXPIRED, MatchCloseReason.OFFER_EXPIRED, null, null, now);
+		}
+	}
+
+	/** 업체가 선택된 견적을 철회했다. 요청 행을 잠근 뒤 부른다. */
+	void endByWithdrawal(Long requestId, Long offerId, Long userId, LocalDateTime now) {
+		matchRepository.findPending(requestId).filter(match -> match.getOfferId().equals(offerId)).ifPresent(match ->
+			end(match.getId(), MatchState.EXPIRED, MatchCloseReason.OFFER_WITHDRAWN, MatchSide.COMPANY, userId, now));
+	}
+
+	/** 요청자가 견적 요청을 취소했다. 요청 행을 잠근 뒤 부른다. */
+	void endByRequestCancel(Long requestId, Long userId, LocalDateTime now) {
+		matchRepository.findPending(requestId).ifPresent(match ->
+			end(match.getId(), MatchState.CANCELLED, MatchCloseReason.REQUEST_CANCELLED, MatchSide.REQUESTER, userId, now));
+	}
+
+	/** 새 견적 요청을 만들거나 게시할 수 있는지. 진행 중이거나 완료한 매칭이 있으면 409다. */
+	void requireNoMatch(Long projectId) {
+		LocalDateTime now = QuoteRequestService.now();
+		matchRepository.findOccupying(projectId)
+			.filter(match -> match.getState() != MatchState.PENDING || !match.getOfferValidUntil().isBefore(now))
+			.ifPresent(match -> {
+				throw new BusinessException(ErrorCode.MATCH_ACTIVE_EXISTS);
+			});
+	}
+
+	private void end(Long id, MatchState to, MatchCloseReason reason, MatchSide side, Long userId, LocalDateTime now) {
+		if (matchRepository.closePending(id, to, reason, null, now) == 1) {
+			matchRepository.insertEvent(id, reason.name(), to, side, userId, null, now);
+		}
+	}
+
 	/** 확정: 매칭·요청·선택된 견적을 확정하고 나머지 견적을 마감한다. 하나라도 어긋나면 모두 되돌린다. */
 	private int confirm(MovingMatch match, LocalDateTime now) {
 		if (matchRepository.confirm(match.getId(), now) != 1 || requestRepository.match(match.getRequestId(), now) != 1

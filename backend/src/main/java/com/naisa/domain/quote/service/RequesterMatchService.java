@@ -2,6 +2,7 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +39,7 @@ public class RequesterMatchService {
 	private final QuoteOfferRepository offerRepository;
 	private final MovingMatchRepository matchRepository;
 	private final PartnerDirectoryService directoryService;
+	private final MatchLifecycle lifecycle;
 	private final MatchViews matchViews;
 
 	/**
@@ -53,6 +55,7 @@ public class RequesterMatchService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
 		var existing = matchRepository.findByKey(requestId, key);
 		if (existing.isPresent()) return view(existing.get(), userId);
+		lifecycle.expireOverdue();
 		if (matchRepository.findOccupying(projectId).isPresent()) throw new BusinessException(ErrorCode.MATCH_ACTIVE_EXISTS);
 		LocalDateTime now = QuoteRequestService.now();
 		QuoteOffer offer = requireSelectable(request, selection, now);
@@ -63,7 +66,13 @@ public class RequesterMatchService {
 		row.selectKey = key;
 		row.userId = userId;
 		row.now = now;
-		matchRepository.insert(row);
+		try {
+			matchRepository.insert(row);
+		}
+		catch (DuplicateKeyException exception) {
+			// 잠금을 거치지 않은 선택이 있었더라도 DB의 UK(occupied_project_id)가 하나만 남긴다.
+			throw new BusinessException(ErrorCode.MATCH_ACTIVE_EXISTS);
+		}
 		matchRepository.insertEvent(row.id, "SELECT", MatchState.PENDING, MatchSide.REQUESTER, userId, null, now);
 		return view(find(projectId, row.id), userId);
 	}
@@ -71,6 +80,7 @@ public class RequesterMatchService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public MatchView get(Long projectId, Long matchId, Long userId) {
 		projectService.getProject(projectId, userId);
+		lifecycle.expireOverdue();
 		return view(find(projectId, matchId), userId);
 	}
 

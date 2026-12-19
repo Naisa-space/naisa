@@ -484,6 +484,9 @@ CREATE TABLE IF NOT EXISTS moving_match (
     close_reason VARCHAR(24) NULL,
     reject_reason VARCHAR(255) NULL,
     updated_at TIMESTAMP(3) NOT NULL,
+    occupied_project_id BIGINT GENERATED ALWAYS AS (
+        CASE WHEN state IN ('PENDING', 'CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS', 'COMPLETED') THEN project_id END),
+    CONSTRAINT uk_moving_match_occupied UNIQUE (occupied_project_id),
     CONSTRAINT uk_moving_match_request_key UNIQUE (request_id, select_key),
     CONSTRAINT chk_moving_match_state CHECK (state IN ('PENDING', 'CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS',
         'COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED')),

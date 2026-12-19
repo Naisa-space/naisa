@@ -42,11 +42,8 @@ public interface MovingMatchRepository {
 	@Select(SELECT + "WHERE m.request_id = #{requestId} AND m.select_key = #{selectKey}")
 	Optional<MovingMatch> findByKey(@Param("requestId") Long requestId, @Param("selectKey") String selectKey);
 
-	/** 프로젝트의 매칭 자리를 차지한 매칭(진행 중이거나 완료). 많아야 하나다. */
-	@Select(SELECT + """
-		WHERE m.project_id = #{projectId}
-		AND m.state IN ('PENDING', 'CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS', 'COMPLETED')
-		""")
+	/** 프로젝트의 매칭 자리를 차지한 매칭(진행 중이거나 완료). DB가 하나로 막는다. */
+	@Select(SELECT + "WHERE m.occupied_project_id = #{projectId}")
 	Optional<MovingMatch> findOccupying(Long projectId);
 
 	/** {@link MatchSummary}의 항목 순서와 같아야 한다. */
@@ -84,9 +81,17 @@ public interface MovingMatchRepository {
 
 	/* 상태 변경은 모두 지금 상태를 조건으로 건다. 먼저 바뀐 매칭이면 0행이다. */
 
+	/** 선택 당시 유효기간이 남아 있을 때만 확정한다. */
 	@Update("UPDATE moving_match SET state = 'CONFIRMED', confirmed_at = #{now}, updated_at = #{now} "
-		+ "WHERE id = #{id} AND state = 'PENDING'")
+		+ "WHERE id = #{id} AND state = 'PENDING' AND offer_valid_until >= #{now}")
 	int confirm(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+	/** 답을 받지 못한 채 유효기간이 지난 매칭 */
+	@Select(SELECT + "WHERE m.state = 'PENDING' AND m.offer_valid_until < #{now} ORDER BY m.id")
+	List<MovingMatch> findOverdue(LocalDateTime now);
+
+	@Select(SELECT + "WHERE m.request_id = #{requestId} AND m.state = 'PENDING'")
+	Optional<MovingMatch> findPending(Long requestId);
 
 	@Update("""
 		UPDATE moving_match SET state = #{to}, close_reason = #{closeReason}, reject_reason = #{rejectReason},
