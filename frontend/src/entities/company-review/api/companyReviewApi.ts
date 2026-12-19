@@ -24,3 +24,11 @@ export const fetchCompanyProfile = async (companyId: number): Promise<CompanyPro
 
 export const fetchCompanyReviews = async (companyId: number, page: number): Promise<ReviewPage> =>
   (await apiClient.get<ApiSuccessResponse<ReviewPage>>(`/partner-companies/${companyId}/reviews`, { params: { page } })).data.data
+
+/** 로그인한 업체가 받은 리뷰. answered를 비우면 전체다. */
+export const fetchPartnerReviews = async (params: { answered?: boolean; page: number }): Promise<ReviewPage> =>
+  (await apiClient.get<ApiSuccessResponse<ReviewPage>>('/partner/reviews', { params })).data.data
+
+/** 답변을 쓰거나 고친다. 다른 업체의 리뷰는 404다. */
+export const answerReview = async (reviewId: number, content: string): Promise<CompanyReview> =>
+  (await apiClient.put<ApiSuccessResponse<CompanyReview>>(`/partner/reviews/${reviewId}/answer`, { content }, await csrf())).data.data

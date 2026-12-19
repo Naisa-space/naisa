@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Building2, CalendarCheck, ClipboardList, FileText, Handshake, History, LayoutDashboard, MapPinned } from '@lucide/vue'
+import { Building2, CalendarCheck, ClipboardList, FileText, Handshake, History, LayoutDashboard, MapPinned, Star } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { onMounted } from 'vue'
 
@@ -16,6 +16,7 @@ const links = [
   { to: '/partner/console/matches', label: '받은 매칭 요청', icon: Handshake },
   { to: '/partner/console/moves', label: '이사 일정', icon: CalendarCheck },
   { to: '/partner/console/history', label: '매칭 이력', icon: History },
+  { to: '/partner/console/reviews', label: '리뷰 관리', icon: Star },
   { to: { name: 'partner-profile' }, label: '업체 프로필', icon: Building2 },
   { to: { name: 'partner-settings' }, label: '서비스 설정', icon: MapPinned },
 ]

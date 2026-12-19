@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiClient, ApiClientError } from '@/shared/api'
 
 import { isStaleReviewError, reviewErrorMessage } from '../lib/reviewText'
-import { deleteReview, updateReview, writeReview } from './companyReviewApi'
+import { answerReview, deleteReview, updateReview, writeReview } from './companyReviewApi'
 
 vi.mock('@/shared/api', async (original) => ({
   ...(await original<typeof import('@/shared/api')>()),
@@ -25,6 +25,12 @@ describe('이사업체 리뷰 API', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/projects/1/matches/2/review', input, csrf)
     expect(apiClient.put).toHaveBeenCalledWith('/reviews/7', input, csrf)
     expect(apiClient.delete).toHaveBeenCalledWith('/reviews/7', csrf)
+  })
+
+  it('답변은 내 업체의 리뷰에 보낸다', async () => {
+    vi.mocked(apiClient.put).mockResolvedValue(respond({ id: 7 }))
+    await answerReview(7, '감사합니다')
+    expect(apiClient.put).toHaveBeenCalledWith('/partner/reviews/7/answer', { content: '감사합니다' }, csrf)
   })
 
   it('다른 탭에서 먼저 바뀐 오류를 구분하고 서버 문구를 보여 준다', () => {

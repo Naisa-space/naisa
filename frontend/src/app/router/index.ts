@@ -205,6 +205,11 @@ export const router = createRouter({
           component: () => import('@/pages/partner-match-history').then((m) => m.PartnerMatchHistoryPage),
         },
         {
+          path: 'reviews',
+          name: 'partner-reviews',
+          component: () => import('@/pages/partner-reviews').then((m) => m.PartnerReviewsPage),
+        },
+        {
           path: 'matches/:matchId(\\d+)',
           name: 'partner-match',
           component: () => import('@/pages/partner-match').then((m) => m.PartnerMatchPage),

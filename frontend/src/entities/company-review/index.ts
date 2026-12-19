@@ -1,8 +1,10 @@
 export {
+  answerReview,
   deleteReview,
   fetchCompanyProfile,
   fetchCompanyReviews,
   fetchMatchReview,
+  fetchPartnerReviews,
   updateReview,
   writeReview,
 } from './api/companyReviewApi'
