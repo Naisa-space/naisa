@@ -297,6 +297,7 @@ onBeforeUnmount(() => {
         v-model="panel"
         class="max-lg:order-3"
         :moving-inventory-to="isSharedId(id) ? { name: 'moving-inventory', params: { id } } : undefined"
+        :quote-requests-to="isSharedId(id) ? { name: 'quote-requests', params: { id } } : undefined"
         @click="panelOpen = true"
       />
       <!-- 넓은 화면에서는 페이지 목록이 왼쪽, 좁으면 위에 놓인다. -->

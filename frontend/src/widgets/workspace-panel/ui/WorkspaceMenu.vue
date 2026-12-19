@@ -4,16 +4,19 @@ import type { RouteLocationRaw } from 'vue-router'
 
 import type { PanelName } from '../model/types'
 
-/** 이삿짐 목록은 서버 프로젝트에서만 별도 화면으로 연다. 없으면 `준비 중`으로 둔다. */
-const { movingInventoryTo } = defineProps<{ movingInventoryTo?: RouteLocationRaw }>()
+/** 이삿짐 목록·이사 견적은 서버 프로젝트에서만 별도 화면으로 연다. 없으면 `준비 중`으로 둔다. */
+const { movingInventoryTo, quoteRequestsTo } = defineProps<{
+  movingInventoryTo?: RouteLocationRaw
+  quoteRequestsTo?: RouteLocationRaw
+}>()
 const panel = defineModel<PanelName>({ required: true })
 
-/** 견적·처분은 확장 범위라 자리만 보여 준다(docs/02_MVP_SCOPE.md). */
-const items: { panel?: PanelName; link?: 'moving'; label: string; icon: typeof Armchair }[] = [
+/** 처분은 확장 범위라 자리만 보여 준다(docs/02_MVP_SCOPE.md). */
+const items: { panel?: PanelName; link?: 'moving' | 'quote'; label: string; icon: typeof Armchair }[] = [
   { panel: 'placement', label: '가구 배치', icon: Armchair },
   { panel: 'history', label: '버전 기록', icon: History },
   { link: 'moving', label: '이삿짐 목록', icon: Package },
-  { label: '견적 비교', icon: ClipboardList },
+  { link: 'quote', label: '이사 견적', icon: ClipboardList },
   { label: '처분 목록', icon: Recycle },
   { panel: 'chat', label: '남이사 챗봇', icon: MessageCircle },
 ]
@@ -27,7 +30,11 @@ const itemClass =
     class="flex gap-1 border-gray200 bg-white p-2 max-lg:overflow-x-auto max-lg:border-t lg:w-menu lg:flex-col lg:border-r"
   >
     <template v-for="item in items" :key="item.label">
-      <RouterLink v-if="item.link === 'moving' && movingInventoryTo" :to="movingInventoryTo" :class="itemClass">
+      <RouterLink
+        v-if="(item.link === 'moving' && movingInventoryTo) || (item.link === 'quote' && quoteRequestsTo)"
+        :to="(item.link === 'moving' ? movingInventoryTo : quoteRequestsTo)!"
+        :class="itemClass"
+      >
         <component :is="item.icon" class="size-5" aria-hidden="true" />
         {{ item.label }}
       </RouterLink>

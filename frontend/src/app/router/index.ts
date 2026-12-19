@@ -28,6 +28,36 @@ export const router = createRouter({
       meta: { layout: 'workspace', requiresAuth: true },
     },
     {
+      // 워크스페이스(=프로젝트)의 이삿짐 목록. 서버 프로젝트 ID만 사용한다.
+      path: '/work-spaces/:id(\\d+)/moving-items',
+      name: 'moving-inventory',
+      component: () => import('@/pages/moving-inventory').then((m) => m.MovingInventoryPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      // 프로젝트의 이사 견적 요청. 서버 프로젝트 ID만 쓴다.
+      path: '/work-spaces/:id(\\d+)/quotes',
+      name: 'quote-requests',
+      component: () => import('@/pages/quote-requests').then((m) => m.QuoteRequestsPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/edit',
+      name: 'quote-request-edit',
+      component: () => import('@/pages/quote-request-edit').then((m) => m.QuoteRequestEditPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)',
+      name: 'quote-request-detail',
+      component: () => import('@/pages/quote-request-detail').then((m) => m.QuoteRequestDetailPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
@@ -69,12 +99,33 @@ export const router = createRouter({
       ],
     },
     {
-      // 워크스페이스(=프로젝트)의 이삿짐 목록. 서버 프로젝트 ID만 사용한다.
-      path: '/work-spaces/:id(\\d+)/moving-items',
-      name: 'moving-inventory',
-      component: () => import('@/pages/moving-inventory').then((m) => m.MovingInventoryPage),
-      props: true,
-      meta: { requiresAuth: true },
+      // 서비스 역할 ADMIN 전용. 화면 진입만 막고, API는 서버가 따로 확인한다.
+      path: '/admin',
+      component: () => import('@/pages/admin-console').then((m) => m.AdminConsolePage),
+      meta: { requiresAuth: true, requiresRole: 'ADMIN' },
+      children: [
+        {
+          path: '',
+          name: 'admin-dashboard',
+          component: () => import('@/pages/admin-dashboard').then((m) => m.AdminDashboardPage),
+        },
+        {
+          path: 'applications',
+          name: 'admin-applications',
+          component: () => import('@/pages/admin-applications').then((m) => m.AdminApplicationsPage),
+        },
+        {
+          path: 'applications/:companyId(\\d+)',
+          name: 'admin-application',
+          component: () => import('@/pages/admin-application').then((m) => m.AdminApplicationPage),
+          props: true,
+        },
+        {
+          path: 'partners',
+          name: 'admin-partners',
+          component: () => import('@/pages/admin-partners').then((m) => m.AdminPartnersPage),
+        },
+      ],
     },
     {
       // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.

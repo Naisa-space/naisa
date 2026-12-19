@@ -24,6 +24,8 @@ const roleRefreshFailed = ref(false)
 const rechecking = ref(false)
 void store.load()
 
+const historyLabels = { SUBMITTED: '제출', APPROVED: '승인', REJECTED: '반려' } as const
+
 const isPartner = computed(() => auth.user?.role === 'PARTNER')
 
 async function syncRole(): Promise<void> {
@@ -127,5 +129,18 @@ watch(
         </RouterLink>
       </template>
     </article>
+
+    <section v-if="application && application.reviewHistory.length > 0" class="card-white-base mt-4 p-6" aria-labelledby="review-history-title">
+      <h2 id="review-history-title" class="text-black-h3">검토 이력</h2>
+      <ol class="mt-3 grid gap-2">
+        <li v-for="(event, index) in application.reviewHistory" :key="index" class="flex flex-wrap gap-2 text-gray700-psm">
+          <UiBadge :variant="event.type === 'REJECTED' ? 'danger' : event.type === 'APPROVED' ? 'confirmed' : 'neutral'">
+            {{ historyLabels[event.type] }}
+          </UiBadge>
+          <span>{{ formatDateTime(event.createdAt) }}</span>
+          <span v-if="event.reason" class="w-full">사유: {{ event.reason }}</span>
+        </li>
+      </ol>
+    </section>
   </section>
 </template>

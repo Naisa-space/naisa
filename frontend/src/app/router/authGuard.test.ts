@@ -78,3 +78,23 @@ describe('업체 전용 화면 가드', () => {
     expect((auth as unknown as { refreshUser: ReturnType<typeof vi.fn> }).refreshUser).toHaveBeenCalled()
   })
 })
+
+describe('관리자 화면 가드', () => {
+  const adminRoute = route({ fullPath: '/admin', name: 'admin-dashboard', meta: { requiresRole: 'ADMIN' } })
+  const authOf = (role: string, refreshedRole?: string) => ({
+    checkAuth: vi.fn().mockResolvedValue('authenticated'),
+    refreshUser: vi.fn().mockResolvedValue(refreshedRole ? { role: refreshedRole } : { role }),
+    user: { signupCompleted: true, mibtOnboardingStatus: 'SKIPPED', role },
+  }) as never
+
+  it('ADMIN은 들어가고, 아니면 최신 역할을 한 번 확인한 뒤 홈으로 보낸다', async () => {
+    await expect(createAuthGuard(() => authOf('ADMIN'))(adminRoute)).resolves.toBe(true)
+    await expect(createAuthGuard(() => authOf('PARTNER'))(adminRoute)).resolves.toEqual({ name: 'home' })
+    await expect(createAuthGuard(() => authOf('USER', 'ADMIN'))(adminRoute)).resolves.toBe(true)
+  })
+
+  it('비로그인 사용자는 로그인으로 보낸다', async () => {
+    const guard = createAuthGuard(() => ({ checkAuth: vi.fn().mockResolvedValue('anonymous') }) as never)
+    await expect(guard(adminRoute)).resolves.toEqual({ name: 'login', query: { next: '/admin' } })
+  })
+})

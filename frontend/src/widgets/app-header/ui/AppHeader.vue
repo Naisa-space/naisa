@@ -36,6 +36,7 @@ const links = [
         >
           <UiIconNav :src="link.icon" :label="link.label" :active="$route.path === link.to" />
         </RouterLink>
+        <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline">관리자</RouterLink>
         <RouterLink :to="accountPath" class="btn btn-sm btn-gray700-ghost">{{ accountLabel }}</RouterLink>
       </nav>
     </div>
