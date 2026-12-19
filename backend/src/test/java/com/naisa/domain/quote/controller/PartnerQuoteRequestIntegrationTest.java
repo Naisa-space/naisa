@@ -1,0 +1,69 @@
+package com.naisa.domain.quote.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.naisa.domain.user.domain.AppUser;
+
+/** 16단계 업체용 견적 요청 조회. 대상 업체 규칙과 공개 범위를 HTTP로 확인한다. */
+class PartnerQuoteRequestIntegrationTest extends PartnerQuoteTestSupport {
+
+	static final String REQUESTS = "/api/partner/quote-requests";
+
+	@Test
+	void listShowsOnlyRequestsTheCompanyIsEligibleFor() throws Exception {
+		long seoulHome = publishedRequest();
+		long busanOffice = publishedRequest(createProject(owner), "BUSAN", "OFFICE", 12);
+
+		read(partnerA, REQUESTS).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.totalElements").value(1))
+			.andExpect(jsonPath("$.data.content[0].id").value(seoulHome))
+			.andExpect(jsonPath("$.data.content[0].fromRegion").value("SEOUL"));
+		// 이사 유형을 정하지 않은 업체는 지역만 본다. 최근 게시 순
+		read(partnerB, REQUESTS).andExpect(jsonPath("$.data.totalElements").value(2))
+			.andExpect(jsonPath("$.data.content[0].id").value(busanOffice));
+		read(partnerB, REQUESTS + "?page=1&size=1").andExpect(jsonPath("$.data.content[0].id").value(seoulHome))
+			.andExpect(jsonPath("$.data.totalPages").value(2));
+		read(partner("다이사", List.of("JEJU"), List.of()), REQUESTS)
+			.andExpect(jsonPath("$.data.totalElements").value(0));
+	}
+
+	@Test
+	void listDropsClosedRequestsAndPausedCompanies() throws Exception {
+		long id = publishedRequest();
+		setCompany(partnerA, "business_status", "PAUSED");
+		read(partnerA, REQUESTS).andExpect(jsonPath("$.data.totalElements").value(0));
+		// 상태 정리 작업이 돌기 전이라도 마감 시각이 지나면 보이지 않는다.
+		jdbcTemplate.update("UPDATE quote_request SET closes_at = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", id);
+		read(partnerB, REQUESTS).andExpect(jsonPath("$.data.totalElements").value(0));
+	}
+
+	@Test
+	void onlyOperablePartnersCanList() throws Exception {
+		read(owner, REQUESTS).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("AUTH_PARTNER_403"));
+		setCompany(partnerA, "service_status", "SUSPENDED");
+		read(partnerA, REQUESTS).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("PARTNER_SUSPENDED"));
+	}
+
+	/** 업체 목록과 요청자가 보는 대상 업체 목록이 같은 규칙인지 확인한다. */
+	@Test
+	void listAgreesWithTargetCompanies() throws Exception {
+		List<AppUser> partners = List.of(partnerA, partnerB, partner("사무실", List.of("SEOUL"), List.of("OFFICE")),
+			partner("제주", List.of("JEJU"), List.of(HOME)), partner("휴업", List.of("SEOUL"), List.of()));
+		setCompany(partners.getLast(), "business_status", "PAUSED");
+		long id = publishedRequest();
+		String targets = data(read(owner, "/api/projects/" + projectId + "/quote-requests/" + id + "/targets"))
+			.get("companies").toString();
+		for (AppUser partner : partners) {
+			boolean listed = data(read(partner, REQUESTS)).get("totalElements").asInt() == 1;
+			assertThat(listed).isEqualTo(targets.contains("\"id\":" + companyId(partner) + ","));
+		}
+	}
+}

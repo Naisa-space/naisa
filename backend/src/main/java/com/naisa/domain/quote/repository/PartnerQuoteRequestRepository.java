@@ -1,0 +1,53 @@
+package com.naisa.domain.quote.repository;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import com.naisa.domain.partner.service.PartnerCoverage;
+
+/**
+ * 업체가 보는 견적 요청. 프로젝트 참여자가 아니므로 프로젝트 ID로 찾지 않고,
+ * 게시된 요청만 다루며 삭제된 프로젝트의 요청은 뺀다. 주소·프로젝트·작성자 열은 읽지 않는다.
+ */
+@Mapper
+public interface PartnerQuoteRequestRepository {
+
+	/** 모집 중이고 마감 전이며 업체의 서비스 지역·이사 유형에 드는 요청. regions가 비면 부르지 않는다. */
+	String NEW_REQUESTS = """
+		FROM quote_request r
+		JOIN move_project p ON p.id = r.project_id AND p.deleted_at IS NULL
+		WHERE r.status = 'OPEN' AND r.closes_at &gt; #{now}
+		  AND r.from_region IN
+		  <foreach collection="coverage.regions" item="code" open="(" separator="," close=")">#{code}</foreach>
+		  <if test="!coverage.moveTypes.isEmpty()">
+		  AND r.move_type IN
+		  <foreach collection="coverage.moveTypes" item="code" open="(" separator="," close=")">#{code}</foreach>
+		  </if>
+		""";
+
+	/** 최근 게시 순. 같은 시각이면 ID 큰 순 */
+	@Select("""
+		<script>
+		SELECT r.id, r.from_region, r.to_region, r.move_date, r.preferred_time, r.move_type,
+		       r.include_inventory, r.attach_layout, r.published_at, r.closes_at
+		""" + NEW_REQUESTS + """
+		ORDER BY r.published_at DESC, r.id DESC LIMIT #{size} OFFSET #{offset}
+		</script>
+		""")
+	List<NewRequestRow> findNew(@Param("coverage") PartnerCoverage coverage, @Param("now") LocalDateTime now,
+		@Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) " + NEW_REQUESTS + "</script>")
+	long countNew(@Param("coverage") PartnerCoverage coverage, @Param("now") LocalDateTime now);
+
+	/** 목록 한 줄. 지역은 시·도 코드까지만 담는다. 시각은 UTC */
+	record NewRequestRow(Long id, String fromRegion, String toRegion, LocalDate moveDate, String preferredTime,
+		String moveType, boolean includeInventory, boolean attachLayout, LocalDateTime publishedAt,
+		LocalDateTime closesAt) {
+	}
+}
