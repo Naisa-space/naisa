@@ -37,3 +37,4 @@ export type {
   PartnerRequestSummary,
   VehicleSize,
 } from './model/types'
+export { default as OfferTermsList } from './ui/OfferTermsList.vue'
