@@ -10,11 +10,12 @@ import {
   fetchReceivedOffers,
   formatRemaining,
   OfferPriceSummary,
+  type OfferState,
   ReceivedOfferCard,
   type ReceivedOfferList,
   type ReceivedOfferSort,
 } from '@/entities/quote-offer'
-import { quoteStatusLabels } from '@/entities/quote-request'
+import { type QuoteRequestStatus, quoteStatusLabels } from '@/entities/quote-request'
 import { FavoriteOfferButton } from '@/features/favorite-offer'
 
 /** 견적 요청이 받은 업체 견적 */
@@ -31,6 +32,28 @@ const route = useRoute()
 const sort = computed({
   get: () => sorts.find((item) => item.value === route.query.sort)?.value ?? 'PRICE',
   set: (value) => void router.replace({ query: { ...route.query, sort: value === 'PRICE' ? undefined : value } }),
+})
+/** 견적마다의 상태로 나눈다. 순서는 서버가 정한 그대로다. */
+const groupInfo: { state: OfferState; title: string; hint: string }[] = [
+  { state: 'VALID', title: '유효한 견적', hint: '' },
+  { state: 'EXPIRED', title: '기간이 지난 견적', hint: '업체가 정한 유효기간이 지나 이 금액이 보장되지 않아요.' },
+  { state: 'WITHDRAWN', title: '철회된 견적', hint: '업체가 거둔 견적이라 비교에 담을 수 없어요.' },
+]
+const groups = computed(() =>
+  groupInfo.map((info) => ({ ...info, offers: shown.value.filter((offer) => offer.state === info.state) }))
+    .filter((group) => group.offers.length > 0))
+
+/** 요청의 모집 상태에 따른 안내. 개별 견적의 유효 여부와는 다른 이야기다. */
+const emptyTexts: Record<QuoteRequestStatus, { title: string; description: string }> = {
+  DRAFT: { title: '아직 게시하지 않은 요청이에요', description: '요청을 게시하면 업체가 견적을 낼 수 있어요.' },
+  OPEN: { title: '견적을 기다리고 있어요', description: '업체가 견적을 내면 여기에 보여요. 모집 마감까지 기다려 주세요.' },
+  CLOSED: { title: '받은 견적 없이 모집이 끝났어요', description: '견적 요청 상세에서 같은 조건으로 다시 요청할 수 있어요.' },
+  CANCELLED: { title: '취소한 요청이에요', description: '취소하기 전에 받은 견적이 없어요.' },
+}
+const empty = computed(() => emptyTexts[result.value?.requestStatus ?? 'OPEN'])
+const closedNotice = computed(() => {
+  if (result.value?.requestStatus === 'CLOSED') return '견적 모집이 끝나 새 견적은 오지 않아요. 유효기간이 남은 견적은 그대로 유효해요.'
+  return result.value?.requestStatus === 'CANCELLED' ? '취소한 요청이에요. 받았던 견적은 기록으로만 남아 있어요.' : ''
 })
 /** 서버가 한 번에 비교해 주는 최대 개수 */
 const MAX_COMPARE = 4
@@ -86,10 +109,11 @@ const compare = () =>
         v-if="result.offers.length === 0"
         class="card-white-base mt-6 p-10"
         :image="characterClipboard"
-        title="아직 받은 견적이 없어요"
-        description="업체가 견적을 내면 여기에 보여요."
+        :title="empty.title"
+        :description="empty.description"
       />
       <template v-else>
+      <UiAlert v-if="closedNotice" variant="warning" class="mt-6" data-testid="request-closed">{{ closedNotice }}</UiAlert>
       <OfferPriceSummary class="mt-6" :stats="result.stats" />
       <div class="mt-4 flex flex-wrap items-center gap-3">
         <UiSegmentedControl v-model="sort" class="mr-auto" label="견적 정렬" :options="sorts" />
@@ -103,19 +127,23 @@ const compare = () =>
         아직 평점이 있는 업체가 없어 확정 총액이 낮은 순으로 보여요.
       </p>
       <p v-if="shown.length === 0" class="card-white-base mt-4 p-5 text-gray700-psm">관심 표시한 견적이 없어요.</p>
-      <ul v-else class="mt-4 grid gap-3" :aria-busy="status === 'loading'">
-        <li v-for="offer in shown" :key="offer.id">
-          <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions">
-            <template #actions>
-              <label v-if="offer.state !== 'WITHDRAWN'" class="flex items-center gap-2 text-gray700-psm">
-                <input v-model="selected" type="checkbox" :value="offer.id" :disabled="!selected.includes(offer.id) && selected.length >= MAX_COMPARE" :aria-label="`${offer.company.name} 견적 비교에 담기`" />
-                비교에 담기
-              </label>
-              <FavoriteOfferButton v-model="offer.favorite" :project-id="Number(id)" :request-id="Number(requestId)" :offer-id="offer.id" :company-name="offer.company.name" />
-            </template>
-          </ReceivedOfferCard>
-        </li>
-      </ul>
+      <section v-for="group in groups" :key="group.state" class="mt-6" :aria-label="group.title">
+        <h2 class="text-black-h3">{{ group.title }} <span class="text-gray500-small">{{ group.offers.length }}개</span></h2>
+        <p v-if="group.hint" class="mt-1 text-gray500-small">{{ group.hint }}</p>
+        <ul class="mt-3 grid gap-3" :aria-busy="status === 'loading'">
+          <li v-for="offer in group.offers" :key="offer.id">
+            <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions">
+              <template #actions>
+                <label v-if="offer.state !== 'WITHDRAWN'" class="flex items-center gap-2 text-gray700-psm">
+                  <input v-model="selected" type="checkbox" :value="offer.id" :disabled="!selected.includes(offer.id) && selected.length >= MAX_COMPARE" :aria-label="`${offer.company.name} 견적 비교에 담기`" />
+                  비교에 담기
+                </label>
+                <FavoriteOfferButton v-model="offer.favorite" :project-id="Number(id)" :request-id="Number(requestId)" :offer-id="offer.id" :company-name="offer.company.name" />
+              </template>
+            </ReceivedOfferCard>
+          </li>
+        </ul>
+      </section>
       </template>
     </template>
   </section>
