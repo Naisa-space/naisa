@@ -80,6 +80,19 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/matches',
+      name: 'my-matches',
+      component: () => import('@/pages/match-history').then((m) => m.MatchHistoryPage),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/work-spaces/:id(\\d+)/matches',
+      name: 'match-history',
+      component: () => import('@/pages/match-history').then((m) => m.MatchHistoryPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 고른 업체의 수락 대기·확정·취소·진행 상태
       path: '/work-spaces/:id(\\d+)/matches/:matchId(\\d+)',
       name: 'match-detail',
@@ -169,6 +182,11 @@ export const router = createRouter({
           path: 'moves',
           name: 'partner-moves',
           component: () => import('@/pages/partner-moves').then((m) => m.PartnerMovesPage),
+        },
+        {
+          path: 'history',
+          name: 'partner-match-history',
+          component: () => import('@/pages/partner-match-history').then((m) => m.PartnerMatchHistoryPage),
         },
         {
           path: 'matches/:matchId(\\d+)',

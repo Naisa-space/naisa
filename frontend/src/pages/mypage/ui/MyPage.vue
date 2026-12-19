@@ -81,7 +81,10 @@ async function signOut(): Promise<void> {
         <p v-if="library.status === 'ready'" class="mt-6 text-gray700-psm">
           이 브라우저에 저장한 워크스페이스 {{ library.items.length }}개
         </p>
-        <RouterLink to="/work-spaces" class="btn btn-md btn-green50-secondary mt-4">워크스페이스 보기</RouterLink>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <RouterLink to="/work-spaces" class="btn btn-md btn-green50-secondary">워크스페이스 보기</RouterLink>
+          <RouterLink to="/matches" class="btn btn-md btn-green50-secondary">업체 매칭 이력</RouterLink>
+        </div>
       </div>
     </section>
 

@@ -24,6 +24,10 @@ export async function fetchProjectMatches(projectId: number, query: MatchQuery =
   return (await apiClient.get<ApiSuccessResponse<Page<MatchSummary>>>(base(projectId), { params: matchParams(query) })).data.data
 }
 
+/** 내가 소유한 모든 워크스페이스의 매칭 */
+export const fetchMyMatches = async (query: MatchQuery = {}): Promise<Page<MatchSummary>> =>
+  (await apiClient.get<ApiSuccessResponse<Page<MatchSummary>>>('/matches', { params: matchParams(query) })).data.data
+
 /** 답을 기다리거나 확정·완료한 매칭. 프로젝트마다 많아야 하나다. */
 export const fetchCurrentMatch = async (projectId: number): Promise<MatchSummary | null> =>
   (await fetchProjectMatches(projectId, { state: occupyingStates, size: 1 })).content[0] ?? null

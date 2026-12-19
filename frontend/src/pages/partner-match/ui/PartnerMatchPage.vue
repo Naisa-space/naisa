@@ -33,9 +33,11 @@ const { contact, contactError, contactOpen, loadContact } = useMatchContact(matc
 const places = computed(() => (contact.value ? [{ label: '출발지', place: contact.value.origin }, { label: '도착지', place: contact.value.destination }] : []))
 const addressOf = ({ postalCode, address, addressDetail }: MatchAddress) =>
   [postalCode && `(${postalCode})`, address, addressDetail].filter(Boolean).join(' ') || '입력한 주소가 없어요'
-/** 확정된 매칭은 이사 일정으로, 그 밖에는 받은 요청으로 돌아간다. */
-const back = computed(() => (contactOpen.value
-  ? { to: '/partner/console/moves', label: '이사 일정' } : { to: '/partner/console/matches', label: '받은 매칭 요청' }))
+/** 끝난 매칭은 이력으로, 확정된 매칭은 이사 일정으로, 그 밖에는 받은 요청으로 돌아간다. */
+const back = computed(() => {
+  if (match.value?.closeReason || match.value?.state === 'COMPLETED') return { to: '/partner/console/history', label: '매칭 이력' }
+  return contactOpen.value ? { to: '/partner/console/moves', label: '이사 일정' } : { to: '/partner/console/matches', label: '받은 매칭 요청' }
+})
 watch(() => props.matchId, reset, { immediate: true })
 const ended = computed(() => match.value?.closeReason && matchEndTexts[match.value.closeReason])
 </script>

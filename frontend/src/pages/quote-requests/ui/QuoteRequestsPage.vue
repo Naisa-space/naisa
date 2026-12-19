@@ -49,6 +49,7 @@ const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/$
     <div class="mt-4 flex items-center gap-2"><UiBadge variant="role">이사 견적</UiBadge></div>
     <h1 id="quotes-title" class="mt-3 text-black-h1">이사 견적 요청</h1>
     <p class="mt-2 text-gray700-sub">이사 조건과 이삿짐·배치도를 보내 여러 업체의 견적을 받아요.</p>
+    <RouterLink :to="`/work-spaces/${id}/matches`" class="text-evergreen-a mt-2 inline-block">업체 매칭 이력</RouterLink>
 
     <UiSkeleton v-if="status === 'loading'" class="mt-6 h-32" />
     <UiAlert v-else-if="status === 'error'" variant="danger" class="mt-6">
