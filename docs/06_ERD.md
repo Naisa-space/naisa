@@ -37,6 +37,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `quote_offer_favorite`(17단계 구현), `moving_match`·`moving_match_event`(18단계 구현), `move_condition` | 확장 | 업체 견적 요청·제안·매칭 |
+| 서비스 알림 | `service_notification`(19단계 구현) | 확장 | 견적·매칭 알림과 읽음 상태 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -682,6 +683,25 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 | `ai_message.request_id` | 클라이언트 생성 UUID. `(conversation_id, request_id, role)` 유일 |
 | `ai_message.reply_to_message_id` | AI 답변이 응답한 USER 메시지 ID |
 | `ai_message.status` | `PROCESSING`, `COMPLETED`, `FAILED` |
+
+### 4.7 서비스 알림 (확장)
+
+#### `service_notification` — 견적·매칭 알림 (19단계 구현, V29)
+
+원문에 없는 테이블이다. 수신자마다 한 행을 저장하고, 실시간 전송에 실패해도 목록에서 다시 볼 수 있다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | 알림 ID. 목록 순서이자 화면의 중복 제거 기준 |
+| `recipient_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id`(CASCADE) | 받는 회원 |
+| `type` | `VARCHAR(32)` | NOT NULL | UK 구성 | 알림 종류([API 명세](07_API_SPEC.md#19단계-견적매칭-알림-계약-확장)) |
+| `event_key` | `VARCHAR(80)` | NOT NULL | UK 구성 | 사건·상태 변경 식별자. 예: `match-event:57` |
+| `body` | `VARCHAR(255)` | NOT NULL | — | 보낸 시점의 본문. 연락처·주소를 담지 않는다 |
+| `screen` | `VARCHAR(24)` | NOT NULL | — | 이동할 화면 |
+| `project_id`·`request_id`·`offer_id`·`match_id` | `BIGINT UNSIGNED` | NULL | — | 이동에 쓰는 ID. 참고 값이라 FK가 없고, 업체 알림에는 `project_id`를 담지 않는다 |
+| `created_at`·`read_at` | `DATETIME(3)` | NOT NULL·NULL | INDEX 구성 | 생성·읽은 시각(UTC). 읽지 않았으면 NULL |
+
+제약: `UK(recipient_id, type, event_key)`로 같은 사건의 알림을 수신자마다 한 번만 저장한다. `INDEX(recipient_id, id)`, `INDEX(recipient_id, read_at)`.
 
 ## 5. JSON 계약
 

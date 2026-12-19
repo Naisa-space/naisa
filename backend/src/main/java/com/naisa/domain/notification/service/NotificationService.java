@@ -1,0 +1,44 @@
+package com.naisa.domain.notification.service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.naisa.domain.notification.domain.NotificationTarget;
+import com.naisa.domain.notification.domain.NotificationType;
+import com.naisa.domain.notification.repository.ServiceNotificationRepository;
+import com.naisa.domain.notification.repository.ServiceNotificationRepository.NewNotification;
+
+import lombok.RequiredArgsConstructor;
+
+/** 서비스 알림의 저장과 본인 알림 조회 */
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
+
+	private final ServiceNotificationRepository repository;
+
+	/**
+	 * 수신자 한 명에게 알림을 저장한다. 부르는 쪽 트랜잭션에 참여해 업무 변경이 되돌려지면 알림도 남지 않는다.
+	 * 같은 사건(eventKey)·종류·수신자는 몇 번을 불러도 한 번만 저장한다. 스케줄러가 같은 사건을 되풀이해 찾으므로
+	 * 먼저 조회해 헛된 INSERT를 줄이고, 겹친 실행은 DB의 UK가 막는다.
+	 */
+	@Transactional
+	public void send(Long recipientId, NotificationType type, String eventKey, NotificationTarget target, String body) {
+		if (repository.exists(recipientId, type, eventKey)) return;
+		NewNotification row = new NewNotification();
+		row.recipientId = recipientId;
+		row.type = type;
+		row.eventKey = eventKey;
+		row.target = target;
+		row.body = body;
+		row.now = now();
+		repository.insert(row);
+	}
+
+	private static LocalDateTime now() {
+		return LocalDateTime.now(ZoneOffset.UTC);
+	}
+}
