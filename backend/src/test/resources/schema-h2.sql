@@ -448,3 +448,12 @@ CREATE TABLE IF NOT EXISTS quote_offer_revision (
     CONSTRAINT fk_quote_offer_revision_offer FOREIGN KEY (offer_id) REFERENCES quote_offer (id),
     CONSTRAINT fk_quote_offer_revision_user FOREIGN KEY (changed_by) REFERENCES app_user (id)
 );
+
+CREATE TABLE IF NOT EXISTS quote_offer_favorite (
+    offer_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMP(3) NOT NULL,
+    PRIMARY KEY (offer_id, user_id),
+    CONSTRAINT fk_quote_offer_favorite_offer FOREIGN KEY (offer_id) REFERENCES quote_offer (id),
+    CONSTRAINT fk_quote_offer_favorite_user FOREIGN KEY (user_id) REFERENCES app_user (id)
+);

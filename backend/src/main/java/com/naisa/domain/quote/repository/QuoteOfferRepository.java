@@ -14,6 +14,7 @@ import org.apache.ibatis.annotations.Update;
 
 import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.OfferCost;
+import com.naisa.domain.quote.domain.OfferCostKind;
 import com.naisa.domain.quote.domain.QuoteOffer;
 import com.naisa.domain.quote.domain.QuoteOfferState;
 
@@ -132,6 +133,43 @@ public interface QuoteOfferRepository {
 		</script>
 		""")
 	int insertServices(@Param("offerId") Long offerId, @Param("codes") List<String> codes);
+
+	/** 요청이 받은 견적 전체(철회 포함). 요청자가 그 요청을 볼 수 있는지 확인한 뒤에만 부른다. */
+	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.request_id = #{requestId}")
+	List<QuoteOffer> findAllReceived(Long requestId);
+
+	/** 요청이 받은 모든 견적의 비용 항목. 견적마다 따로 읽지 않는다. */
+	@Select("""
+		SELECT c.offer_id, c.kind, c.name, c.amount_won, c.condition_text
+		FROM quote_offer_cost c JOIN quote_offer o ON o.id = c.offer_id
+		WHERE o.request_id = #{requestId} ORDER BY c.offer_id, c.kind, c.sort_order
+		""")
+	List<ReceivedCost> findReceivedCosts(Long requestId);
+
+	@Select("""
+		SELECT s.offer_id, s.service_code FROM quote_offer_service s JOIN quote_offer o ON o.id = s.offer_id
+		WHERE o.request_id = #{requestId} ORDER BY s.offer_id, s.service_code
+		""")
+	List<ReceivedServiceCode> findReceivedServices(Long requestId);
+
+	/** 이 회원이 관심 표시한 그 요청의 견적 */
+	@Select("""
+		SELECT f.offer_id FROM quote_offer_favorite f JOIN quote_offer o ON o.id = f.offer_id
+		WHERE o.request_id = #{requestId} AND f.user_id = #{userId}
+		""")
+	List<Long> findFavorites(@Param("requestId") Long requestId, @Param("userId") Long userId);
+
+	@Insert("INSERT INTO quote_offer_favorite (offer_id, user_id, created_at) VALUES (#{offerId}, #{userId}, #{now})")
+	int insertFavorite(@Param("offerId") Long offerId, @Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+	@Delete("DELETE FROM quote_offer_favorite WHERE offer_id = #{offerId} AND user_id = #{userId}")
+	int deleteFavorite(@Param("offerId") Long offerId, @Param("userId") Long userId);
+
+	record ReceivedCost(Long offerId, OfferCostKind kind, String name, long amountWon, String conditionText) {
+	}
+
+	record ReceivedServiceCode(Long offerId, String serviceCode) {
+	}
 
 	/** 저장할 견적 값. 넣은 뒤 {@code id}가 채워진다. */
 	final class OfferRow {

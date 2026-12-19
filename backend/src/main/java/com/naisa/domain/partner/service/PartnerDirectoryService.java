@@ -2,6 +2,8 @@ package com.naisa.domain.partner.service;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,13 @@ public class PartnerDirectoryService {
 			.map(company -> new PartnerCoverage(offeringRepository.findRegions(companyId),
 				offeringRepository.findServices(companyId).stream().filter(MOVE_TYPES::contains).toList()))
 			.orElse(PartnerCoverage.NONE);
+	}
+
+	/** 업체 ID별 이름. 받은 견적에 표시하며 지금 영업 중인지는 따지지 않는다. */
+	@Transactional(readOnly = true)
+	public Map<Long, String> findNames(List<Long> companyIds) {
+		return companyIds.isEmpty() ? Map.of() : directoryRepository.findNames(companyIds).stream()
+			.collect(Collectors.toMap(EligiblePartner::id, EligiblePartner::name));
 	}
 
 	/** 이 업체가 그 요청의 대상인지. 대상 업체 목록({@link #findEligible})으로 판단해 기준이 갈리지 않게 한다. */
