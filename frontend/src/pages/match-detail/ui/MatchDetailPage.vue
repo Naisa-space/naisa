@@ -9,6 +9,7 @@ import {
   fetchProjectMatch,
   matchEndTexts,
   MatchHistory,
+  MatchProgress,
   type MatchState,
   matchStateBadges,
   matchStateLabels,
@@ -59,6 +60,8 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
       </header>
       <p class="mt-2 text-gray700-sub">선택 {{ formatDateTime(match.selectedAt) }} · 견적 요청 #{{ match.requestId }}</p>
       <UiAlert v-if="notice" variant="warning" class="mt-4" data-testid="stale-notice">{{ notice }}</UiAlert>
+
+      <MatchProgress v-if="!match.closeReason" class="mt-4" :match="match" />
 
       <section v-if="match.state === 'PENDING'" class="card-white-base mt-4 p-5" aria-labelledby="match-waiting-title">
         <h2 id="match-waiting-title" class="text-black-h3">업체의 수락을 기다리고 있어요</h2>

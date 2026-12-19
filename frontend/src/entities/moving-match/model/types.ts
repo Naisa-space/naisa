@@ -144,3 +144,6 @@ export interface CustomerContact {
   origin: MatchAddress
   destination: MatchAddress
 }
+
+/** 상대가 움직여야 바뀔 수 있어 화면이 주기적으로 다시 읽는 상태. 확정 뒤에는 업체가 시작·완료를 처리한다. */
+export const waitingStates: MatchState[] = ['PENDING', 'CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS']

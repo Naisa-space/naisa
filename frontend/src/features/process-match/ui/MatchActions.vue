@@ -20,10 +20,7 @@ const reason = ref('')
 const submitted = ref(false)
 const busy = ref(false)
 const error = ref('')
-const buttons = computed(() => props.match.actions.flatMap((name) => {
-  const found = actionTexts[name]
-  return found ? [{ name, text: found }] : []
-}))
+const buttons = computed(() => props.match.actions.map((name) => ({ name, text: actionTexts[name] })))
 const reasonError = computed(() =>
   submitted.value && text.value?.reason?.required && !reason.value.trim() ? '사유를 입력해 주세요.' : '')
 

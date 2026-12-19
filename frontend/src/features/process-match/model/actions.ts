@@ -13,7 +13,7 @@ export interface ActionText {
 }
 
 /** 동작마다의 확인 문구. 어떤 동작을 할 수 있는지는 서버가 준 actions가 정한다. */
-export const actionTexts: Partial<Record<MatchAction, ActionText>> = {
+export const actionTexts: Record<MatchAction, ActionText> = {
   CANCEL_SELECTION: {
     label: '선택 취소',
     title: '업체 선택 취소',
@@ -66,5 +66,21 @@ export const actionTexts: Partial<Record<MatchAction, ActionText>> = {
     busy: '처리 중…',
     variant: 'outline',
     reason: { label: '거절 사유', required: false },
+  },
+  START: {
+    label: '이사 시작',
+    title: '이사 시작',
+    description: '이사를 시작했다고 고객에게 알릴까요? 시작한 뒤에는 매칭을 취소할 수 없어요.',
+    confirm: '시작하기',
+    busy: '처리 중…',
+    variant: 'primary',
+  },
+  COMPLETE: {
+    label: '이사 완료',
+    title: '이사 완료',
+    description: '이사를 모두 마쳤나요? 완료로 바꾸면 되돌릴 수 없어요.',
+    confirm: '완료하기',
+    busy: '처리 중…',
+    variant: 'primary',
   },
 }

@@ -1,7 +1,7 @@
 import { onScopeDispose, ref } from 'vue'
 
 import { matchErrorMessage } from '../lib/labels'
-import type { MovingMatch } from './types'
+import { type MovingMatch, waitingStates } from './types'
 
 /** 상대의 답을 기다리는 동안 새로 읽는 간격 */
 const POLL_MS = 20_000
@@ -52,7 +52,7 @@ export function useMatch(fetcher: () => Promise<MovingMatch>) {
   }
 
   const timer = window.setInterval(() => {
-    if (match.value && ['PENDING', 'CANCEL_PENDING'].includes(match.value.state)) void refresh()
+    if (match.value && waitingStates.includes(match.value.state)) void refresh()
   }, POLL_MS)
   document.addEventListener('visibilitychange', refresh)
   onScopeDispose(() => {
