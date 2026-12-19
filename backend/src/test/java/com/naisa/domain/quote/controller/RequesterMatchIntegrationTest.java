@@ -103,4 +103,23 @@ class RequesterMatchIntegrationTest extends MatchTestSupport {
 		read(owner, matches(createProject(owner)) + matchId).andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.error.code").value("MATCH_404"));
 	}
+
+	@Test
+	void ownerCancelsBeforeConfirmationAndChoosesAgain() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		long matchId = selected(requestId, offerId);
+		String path = matches(projectId) + matchId + "/cancel-selection";
+		act(member("편집", "EDITOR"), path).andExpect(status().isForbidden());
+		for (int i = 0; i < 2; i++) {
+			act(owner, path).andExpect(status().isOk()).andExpect(jsonPath("$.data.state").value("CANCELLED"))
+				.andExpect(jsonPath("$.data.closeReason").value("SELECTION_CANCELLED"));
+		}
+		act(partnerA, PARTNER_MATCHES + matchId + "/accept").andExpect(status().isConflict());
+		// 선택을 취소한 견적은 다시 고를 수 있다.
+		long again = selected(requestId, offerId);
+		act(partnerA, PARTNER_MATCHES + again + "/accept").andExpect(status().isOk());
+		act(owner, matches(projectId) + again + "/cancel-selection").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("MATCH_STATE_409"));
+	}
 }

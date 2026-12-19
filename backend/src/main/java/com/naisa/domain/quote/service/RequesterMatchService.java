@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.quote.domain.MatchAction;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
@@ -81,6 +82,18 @@ public class RequesterMatchService {
 	public MatchView get(Long projectId, Long matchId, Long userId) {
 		projectService.getProject(projectId, userId);
 		lifecycle.expireOverdue();
+		return view(find(projectId, matchId), userId);
+	}
+
+	/**
+	 * 선택 취소처럼 매칭을 바꾸는 동작(OWNER). 요청 행을 잠근 뒤 매칭을 다시 읽어, 업체의 수락과 겹치면 먼저 처리된 쪽만 남는다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public MatchView act(Long projectId, Long matchId, Long userId, MatchAction action, String reason) {
+		requireOwner(projectId, userId);
+		String text = QuoteInput.optionalText(reason, 255, "사유");
+		requestRepository.lock(projectId, find(projectId, matchId).getRequestId());
+		lifecycle.apply(find(projectId, matchId), action, MatchSide.REQUESTER, userId, text);
 		return view(find(projectId, matchId), userId);
 	}
 

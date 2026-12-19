@@ -72,6 +72,16 @@ class MatchConcurrencyTest extends MatchTestSupport {
 		assertThat(requestStatus(requestId)).isEqualTo(accepted ? "MATCHED" : "OPEN");
 	}
 
+	@RepeatedTest(3)
+	void acceptAndCancelSelectionSettleOnOne() throws Exception {
+		long requestId = publishedRequest();
+		long matchId = selected(requestId, submitted(partnerA, requestId, 800_000));
+		List<Integer> statuses = together(2, i -> i == 0 ? act(partnerA, PARTNER_MATCHES + matchId + "/accept")
+			: act(owner, matches(projectId) + matchId + "/cancel-selection"));
+		assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+		assertThat(stateOf(matchId)).isEqualTo(statuses.getFirst() == 200 ? "CONFIRMED" : "CANCELLED");
+	}
+
 	/** 수락과 요청 취소가 겹치면 먼저 처리된 쪽만 남는다. */
 	@RepeatedTest(3)
 	void acceptAndRequestCancelSettleOnOne() throws Exception {

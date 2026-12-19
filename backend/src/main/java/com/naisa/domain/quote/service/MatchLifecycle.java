@@ -43,6 +43,8 @@ class MatchLifecycle {
 		int changed = switch (action) {
 			case ACCEPT -> confirm(match, now);
 			case REJECT -> matchRepository.closePending(id, MatchState.REJECTED, MatchCloseReason.REJECTED, reason, now);
+			case CANCEL_SELECTION -> matchRepository.closePending(id, MatchState.CANCELLED,
+				MatchCloseReason.SELECTION_CANCELLED, null, now);
 			default -> throw conflict();
 		};
 		if (changed != 1) throw conflict();
