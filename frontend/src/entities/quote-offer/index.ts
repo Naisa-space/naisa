@@ -50,5 +50,6 @@ export type {
   PartnerRequestSummary,
   VehicleSize,
 } from './model/types'
+export { default as OfferPriceSummary } from './ui/OfferPriceSummary.vue'
 export { default as OfferTermsList } from './ui/OfferTermsList.vue'
 export { default as ReceivedOfferCard } from './ui/ReceivedOfferCard.vue'

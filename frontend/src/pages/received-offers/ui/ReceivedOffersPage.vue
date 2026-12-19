@@ -8,6 +8,7 @@ import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entit
 import {
   fetchReceivedOffers,
   formatRemaining,
+  OfferPriceSummary,
   ReceivedOfferCard,
   type ReceivedOfferList,
 } from '@/entities/quote-offer'
@@ -63,11 +64,14 @@ watch(() => [props.id, props.requestId], () => {
         title="아직 받은 견적이 없어요"
         description="업체가 견적을 내면 여기에 보여요."
       />
-      <ul v-else class="mt-6 grid gap-3" :aria-busy="status === 'loading'">
+      <template v-else>
+      <OfferPriceSummary class="mt-6" :stats="result.stats" />
+      <ul class="mt-4 grid gap-3" :aria-busy="status === 'loading'">
         <li v-for="offer in result.offers" :key="offer.id">
           <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions" />
         </li>
       </ul>
+      </template>
     </template>
   </section>
 </template>
