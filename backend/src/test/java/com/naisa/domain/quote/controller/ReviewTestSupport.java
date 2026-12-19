@@ -1,6 +1,9 @@
 package com.naisa.domain.quote.controller;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.springframework.test.web.servlet.ResultActions;
@@ -24,6 +27,20 @@ abstract class ReviewTestSupport extends MatchTestSupport {
 
 	ResultActions write(AppUser user, Long project, long matchId, String body) throws Exception {
 		return mockMvc.perform(json(post(reviewPath(project, matchId)), user, body));
+	}
+
+	ResultActions edit(AppUser user, long reviewId, String body) throws Exception {
+		return mockMvc.perform(json(put("/api/reviews/" + reviewId), user, body));
+	}
+
+	ResultActions remove(AppUser user, long reviewId) throws Exception {
+		return mockMvc.perform(bearer(delete("/api/reviews/" + reviewId), user).with(csrf()));
+	}
+
+	/** 요청자가 쓴 리뷰 ID */
+	long written(Completed done, int rating) throws Exception {
+		return data(write(owner, done.project(), done.matchId(), reviewBody(rating, "리뷰 " + rating))
+			.andExpect(status().isOk())).get("id").asLong();
 	}
 
 	/** 새 프로젝트에서 그 업체와 이사를 마친 매칭 */

@@ -32,8 +32,9 @@ public class CompanyReviewService {
 	public MatchReview getOfMatch(Long projectId, Long matchId, Long userId) {
 		boolean owner = projectService.getProject(projectId, userId).role() == ProjectRole.OWNER;
 		ReviewedMatch match = findMatch(projectId, matchId);
-		ReviewView review = reviewRepository.findByMatch(matchId).map(ReviewView::of).orElse(null);
-		return new MatchReview(review, review == null && owner && match.completed());
+		return reviewRepository.findByMatch(matchId)
+			.map(review -> new MatchReview(ReviewView.of(review), false, review.authorId().equals(userId)))
+			.orElseGet(() -> new MatchReview(null, owner && match.completed(), false));
 	}
 
 	/**
@@ -62,6 +63,28 @@ public class CompanyReviewService {
 			throw new BusinessException(ErrorCode.REVIEW_EXISTS);
 		}
 		return ReviewView.of(find(row.id));
+	}
+
+	/** 수정(작성자). 평점과 본문을 함께 바꾼다. 작성일과 업체 답변은 그대로다. */
+	@Transactional
+	public ReviewView update(Long reviewId, Long userId, ReviewInput input) {
+		ReviewInput review = input.validated();
+		requireAuthor(reviewId, userId);
+		if (reviewRepository.update(reviewId, userId, review.rating(), review.content(), now()) != 1) {
+			throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);
+		}
+		return ReviewView.of(find(reviewId));
+	}
+
+	/** 삭제(작성자). 업체 답변도 함께 없어지며, 같은 매칭에 새 리뷰를 쓸 수 있다. */
+	@Transactional
+	public void delete(Long reviewId, Long userId) {
+		requireAuthor(reviewId, userId);
+		if (reviewRepository.delete(reviewId, userId) != 1) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);
+	}
+
+	private void requireAuthor(Long reviewId, Long userId) {
+		if (!find(reviewId).authorId().equals(userId)) throw new BusinessException(ErrorCode.REVIEW_FORBIDDEN);
 	}
 
 	private CompanyReview find(Long reviewId) {

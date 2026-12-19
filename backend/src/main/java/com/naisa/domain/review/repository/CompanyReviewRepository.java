@@ -3,11 +3,13 @@ package com.naisa.domain.review.repository;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import com.naisa.domain.review.domain.CompanyReview;
 
@@ -41,6 +43,15 @@ public interface CompanyReviewRepository {
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") NewReview row);
+
+	/** 작성자만 고친다. 그 사이 지워졌으면 0행이다. 업체 답변은 그대로 둔다. */
+	@Update("UPDATE company_review SET rating = #{rating}, content = #{content}, updated_at = #{now} "
+		+ "WHERE id = #{id} AND author_id = #{authorId}")
+	int update(@Param("id") Long id, @Param("authorId") Long authorId, @Param("rating") int rating,
+		@Param("content") String content, @Param("now") LocalDateTime now);
+
+	@Delete("DELETE FROM company_review WHERE id = #{id} AND author_id = #{authorId}")
+	int delete(@Param("id") Long id, @Param("authorId") Long authorId);
 
 	/** 새 리뷰. 넣은 뒤 {@code id}가 채워진다. */
 	final class NewReview {

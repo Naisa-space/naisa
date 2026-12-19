@@ -26,6 +26,27 @@ class CompanyReviewTest extends ReviewTestSupport {
 		assertThat(count("SELECT COUNT(*) FROM company_review WHERE company_id = ?", companyId(partnerA))).isEqualTo(1);
 	}
 
+	@Test
+	void onlyTheAuthorEditsAndDeletes() throws Exception {
+		Completed done = completedWith(partnerA);
+		long reviewId = written(done, 2);
+		String path = reviewPath(done.project(), done.matchId());
+		read(owner, path).andExpect(jsonPath("$.data.canEdit").value(true));
+		for (AppUser other : new AppUser[] { partnerA, partnerB, completedUser("외부인") }) {
+			edit(other, reviewId, reviewBody(5, "고침")).andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.error.code").value("REVIEW_403"));
+			remove(other, reviewId).andExpect(status().isForbidden());
+		}
+		edit(owner, reviewId, reviewBody(6, "고침")).andExpect(status().isBadRequest());
+		edit(owner, reviewId, reviewBody(4, "고침")).andExpect(jsonPath("$.data.rating").value(4))
+			.andExpect(jsonPath("$.data.content").value("고침")).andExpect(jsonPath("$.data.updatedAt").isNotEmpty());
+		remove(owner, reviewId).andExpect(status().isOk());
+		remove(owner, reviewId).andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("REVIEW_404"));
+		edit(owner, reviewId, reviewBody(4, "고침")).andExpect(status().isNotFound());
+		read(owner, path).andExpect(jsonPath("$.data.canWrite").value(true));
+		assertThat(written(done, 3)).isNotEqualTo(reviewId);
+	}
+
 	/** 평점은 1~5점 정수다. */
 	@Test
 	void ratingIsAnIntegerFromOneToFive() throws Exception {
