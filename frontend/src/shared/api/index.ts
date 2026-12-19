@@ -1,5 +1,6 @@
 export { apiClient } from './client'
 export { getCsrfToken } from './csrf'
+export { createSseParser } from './sse'
 export { ApiClientError } from './types'
 export {
   clearAccessToken,

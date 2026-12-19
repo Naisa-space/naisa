@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useNotificationSync } from '@/features/sync-notifications'
 import { AppHeader } from '@/widgets/app-header'
+
+useNotificationSync()
 </script>
 
 <template>

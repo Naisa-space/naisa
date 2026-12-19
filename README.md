@@ -153,6 +153,7 @@ node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
 `node tools/e2e/offer.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`으로 확인합니다.
 18단계 업체 매칭 흐름(비교 → 선택 → 수락 → 현장 정보 → 진행·완료 → 이력, 거절·취소·동시 처리)은 같은 준비로 `node tools/e2e/match.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
 17단계 견적 비교 흐름(요청 게시 → 두 업체 제출 → 수정 → 비교 → 관심 → 철회)은 같은 준비로 `node tools/e2e/compare.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
+19단계 알림 흐름(요청 게시 → 업체 알림 → 견적·선택·수락 알림 → 상세 이동 → 읽음 → 재접속)은 같은 준비로 `node tools/e2e/notification.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
 
 ```sql
 INSERT INTO app_user (id, email, display_name, signup_completed, mibt_onboarding_status, role, created_at)
