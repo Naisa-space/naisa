@@ -40,4 +40,31 @@ export const actionTexts: Partial<Record<MatchAction, ActionText>> = {
     busy: '수락 중…',
     variant: 'primary',
   },
+  REQUEST_CANCEL: {
+    label: '취소 요청',
+    title: '확정된 매칭 취소 요청',
+    description: '확정된 이사의 취소를 요청할까요? 상대가 동의하면 매칭이 취소되고, 거절하면 매칭이 그대로 유지돼요.',
+    confirm: '취소 요청하기',
+    busy: '요청 중…',
+    variant: 'dangerline',
+    reason: { label: '취소 사유', required: true },
+  },
+  ACCEPT_CANCEL: {
+    label: '취소 동의',
+    title: '매칭 취소 동의',
+    description:
+      '취소에 동의할까요? 매칭과 견적 요청이 모두 끝나고 되돌릴 수 없어요. 마감된 다른 견적도 다시 열리지 않아, 업체를 다시 찾으려면 새로 견적을 요청해야 해요.',
+    confirm: '동의하고 취소하기',
+    busy: '처리 중…',
+    variant: 'dangerline',
+  },
+  REJECT_CANCEL: {
+    label: '취소 거절',
+    title: '취소 요청 거절',
+    description: '취소 요청을 거절할까요? 매칭은 확정 상태로 유지되고, 상대가 다시 취소를 요청할 수 있어요.',
+    confirm: '거절하고 유지하기',
+    busy: '처리 중…',
+    variant: 'outline',
+    reason: { label: '거절 사유', required: false },
+  },
 }

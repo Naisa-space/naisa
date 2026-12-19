@@ -4,6 +4,7 @@ import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
 import {
+  CancelRequestNotice,
   fetchCompanyContact,
   fetchProjectMatch,
   matchEndTexts,
@@ -92,10 +93,13 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
       </section>
       <UiAlert v-else-if="ended" variant="warning" class="mt-4" data-testid="match-ended">
         {{ ended }}<template v-if="match.rejectReason"> 사유: {{ match.rejectReason }}</template>
-        <template v-if="reselectable" #action>
-          <RouterLink :to="offersPath" class="text-evergreen-a">다른 견적 보기</RouterLink>
+        <template v-if="match.closeReason === 'CANCEL_AGREED'"> 견적 요청 상세에서 같은 조건으로 다시 요청할 수 있어요.</template>
+        <template v-if="reselectable || match.closeReason === 'CANCEL_AGREED'" #action>
+          <RouterLink v-if="reselectable" :to="offersPath" class="text-evergreen-a">다른 견적 보기</RouterLink>
+          <RouterLink v-else :to="`/work-spaces/${id}/quotes/${match.requestId}`" class="text-evergreen-a">견적 요청 보기</RouterLink>
         </template>
       </UiAlert>
+      <CancelRequestNotice v-if="match.cancelRequest" class="mt-4" :request="match.cancelRequest" viewer="REQUESTER" />
       <MatchActions class="mt-4" :match="match" @changed="changed" @stale="stale" />
 
       <section class="card-white-base mt-4 p-5" aria-labelledby="match-offer-title">

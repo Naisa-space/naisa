@@ -4,6 +4,7 @@ import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, watch } from 'vue'
 
 import {
+  CancelRequestNotice,
   fetchCustomerContact,
   fetchMatchLayout,
   fetchPartnerMatch,
@@ -88,6 +89,7 @@ const ended = computed(() => match.value?.closeReason && matchEndTexts[match.val
       <UiAlert v-else-if="ended" variant="warning" class="mt-4" data-testid="match-ended">
         {{ ended }}<template v-if="match.rejectReason"> 사유: {{ match.rejectReason }}</template>
       </UiAlert>
+      <CancelRequestNotice v-if="match.cancelRequest" class="mt-4" :request="match.cancelRequest" viewer="COMPANY" />
       <MatchActions class="mt-4" :match="match" @changed="changed" @stale="stale" />
 
       <section class="card-white-base mt-4 p-5" aria-labelledby="match-offer-title">
