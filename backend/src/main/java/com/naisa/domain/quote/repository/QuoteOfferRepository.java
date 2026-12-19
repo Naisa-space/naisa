@@ -53,6 +53,13 @@ public interface QuoteOfferRepository {
 		""")
 	int update(@Param("row") OfferRow row, @Param("revision") int revision);
 
+	@Update("""
+		UPDATE quote_offer SET status = 'WITHDRAWN', withdrawn_at = #{now}, withdraw_reason = #{reason},
+		    revision = revision + 1, updated_at = #{now}
+		WHERE id = #{id} AND status = 'SUBMITTED'
+		""")
+	int withdraw(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
 	@Insert("""
 		INSERT INTO quote_offer_revision (offer_id, revision, change_type, total_won, content, changed_by, created_at)
 		SELECT id, revision, #{type}, total_won, #{content}, #{userId}, #{now} FROM quote_offer WHERE id = #{offerId}

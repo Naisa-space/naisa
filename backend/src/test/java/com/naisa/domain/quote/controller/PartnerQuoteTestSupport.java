@@ -122,6 +122,10 @@ abstract class PartnerQuoteTestSupport {
 			"{\"revision\":" + revision + ",\"offer\":" + offer + "}"));
 	}
 
+	ResultActions withdraw(AppUser user, long offerId) throws Exception {
+		return mockMvc.perform(json(post(OFFERS + "/" + offerId + "/withdraw"), user, "{\"reason\":\"일정이 찼습니다\"}"));
+	}
+
 	ResultActions read(AppUser user, String path) throws Exception {
 		return mockMvc.perform(bearer(get(path), user));
 	}

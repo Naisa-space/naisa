@@ -104,6 +104,38 @@ class PartnerOfferIntegrationTest extends PartnerQuoteTestSupport {
 			.andExpect(jsonPath("$.error.code").value("OFFER_404"));
 	}
 
+	@Test
+	void withdrawIsFinalAndIdempotent() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		// 모집이 끝난 뒤에도 철회할 수 있다.
+		jdbcTemplate.update("UPDATE quote_request SET status = 'CLOSED' WHERE id = ?", requestId);
+		withdraw(partnerB, offerId).andExpect(status().isNotFound());
+		for (int i = 0; i < 2; i++) {
+			withdraw(partnerA, offerId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.state").value("WITHDRAWN"))
+				.andExpect(jsonPath("$.data.revision").value(2))
+				.andExpect(jsonPath("$.data.withdrawable").value(false))
+				.andExpect(jsonPath("$.data.withdrawReason").value("일정이 찼습니다"));
+		}
+		jdbcTemplate.update("UPDATE quote_request SET status = 'OPEN' WHERE id = ?", requestId);
+		update(partnerA, offerId, 2, offerBody(1)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("OFFER_STATE_409"));
+		submit(partnerA, requestId, key(), offerBody(1)).andExpect(status().isConflict());
+		read(partnerA, OFFERS + "/" + offerId + "/revisions").andExpect(jsonPath("$.data.length()").value(2))
+			.andExpect(jsonPath("$.data[0].changeType").value("WITHDRAWN"));
+	}
+
+	@Test
+	void cancelledRequestLocksItsOffers() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		jdbcTemplate.update("UPDATE quote_request SET status = 'CANCELLED' WHERE id = ?", requestId);
+		withdraw(partnerA, offerId).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("QUOTE_STATE_409"));
+		update(partnerA, offerId, 1, offerBody(1)).andExpect(status().isConflict());
+	}
+
 	static String key() {
 		return UUID.randomUUID().toString();
 	}

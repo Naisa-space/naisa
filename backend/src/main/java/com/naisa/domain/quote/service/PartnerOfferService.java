@@ -92,6 +92,26 @@ public class PartnerOfferService {
 		return view(findOwned(offerId, companyId), request, now);
 	}
 
+	/**
+	 * 철회. 모집 중·마감된 요청의 본인 견적을 거둔다. 되돌리거나 같은 요청에 다시 낼 수 없다.
+	 * 이미 철회했으면 그대로 돌려준다. 요청자가 취소한 요청의 견적은 바꾸지 않는다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public PartnerOfferView withdraw(Long userId, Long offerId, String reason) {
+		String text = QuoteInput.optionalText(reason, 255, "철회 사유");
+		Long companyId = accessService.lockOperable(userId).id();
+		QuoteOffer offer = findOwned(offerId, companyId);
+		QuoteRequest request = lockRequest(offer.requestId());
+		LocalDateTime now = QuoteRequestService.now();
+		if (offer.status() == QuoteOfferStatus.WITHDRAWN) return view(offer, request, now);
+		if (request.getStatus() == QuoteRequestStatus.CANCELLED) {
+			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "요청자가 취소한 요청입니다.");
+		}
+		offerRepository.withdraw(offerId, text, now);
+		record(offerId, OfferChangeType.WITHDRAWN, contentOf(offer), userId, now);
+		return view(findOwned(offerId, companyId), request, now);
+	}
+
 	/** 본인 견적의 변경 이력(최근 순) */
 	@Transactional(readOnly = true)
 	public List<PartnerOfferRevision> revisions(Long userId, Long offerId) {

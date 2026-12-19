@@ -56,6 +56,16 @@ public class PartnerOfferController {
 			request.offer().toContent(), request.offer().totalWon()));
 	}
 
+	/** 철회. 사유는 선택이며 되돌릴 수 없다. */
+	@PostMapping("/quote-offers/{offerId}/withdraw")
+	public ApiResponse<PartnerOfferView> withdraw(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long offerId, @Valid @RequestBody(required = false) WithdrawRequest request) {
+		return ApiResponse.ok(offerService.withdraw(principal.userId(), offerId, request == null ? null : request.reason()));
+	}
+
+	public record WithdrawRequest(@Size(max = 255) String reason) {
+	}
+
 	@GetMapping("/quote-offers/{offerId}/revisions")
 	public ApiResponse<List<PartnerOfferRevision>> revisions(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long offerId) {
