@@ -92,7 +92,7 @@ public class PartnerOfferService {
 		QuoteOffer offer = access.requireOwned(companyId, offerId);
 		QuoteRequest request = lockRequest(offer.requestId());
 		LocalDateTime now = QuoteRequestService.now();
-		if (offer.status() == QuoteOfferStatus.WITHDRAWN) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
+		if (offer.status() != QuoteOfferStatus.SUBMITTED) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
 		if (contentOf(offer).equals(content)) return view(offer, request, now);
 		requireOpen(request, now);
 		OfferRow row = row(content, request, userId, now);
@@ -117,6 +117,7 @@ public class PartnerOfferService {
 		QuoteRequest request = lockRequest(offer.requestId());
 		LocalDateTime now = QuoteRequestService.now();
 		if (offer.status() == QuoteOfferStatus.WITHDRAWN) return view(offer, request, now);
+		if (offer.status() != QuoteOfferStatus.SUBMITTED) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
 		if (request.getStatus() == QuoteRequestStatus.CANCELLED) {
 			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "요청자가 취소한 요청입니다.");
 		}

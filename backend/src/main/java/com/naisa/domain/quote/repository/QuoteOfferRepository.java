@@ -52,6 +52,7 @@ public interface QuoteOfferRepository {
 		<choose>
 		  <when test="state != null and state.name() == 'WITHDRAWN'">AND o.status = 'WITHDRAWN'</when>
 		  <when test="state != null and state.name() == 'EXPIRED'">AND o.status = 'SUBMITTED' AND o.valid_until &lt; #{now}</when>
+		  <when test="state != null and (state.name() == 'MATCHED' or state.name() == 'CLOSED')">AND o.status = #{state}</when>
 		  <when test="state != null">AND o.status = 'SUBMITTED' AND o.valid_until &gt;= #{now}</when>
 		</choose>
 		""";
@@ -82,6 +83,15 @@ public interface QuoteOfferRepository {
 		WHERE id = #{id} AND status = 'SUBMITTED'
 		""")
 	int withdraw(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
+	/** 매칭을 확정한 견적 */
+	@Update("UPDATE quote_offer SET status = 'MATCHED', updated_at = #{now} WHERE id = #{id} AND status = 'SUBMITTED'")
+	int match(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+	/** 확정하지 않은 나머지 견적을 마감한다. 철회한 견적과 내용·변경 이력은 그대로 둔다. */
+	@Update("UPDATE quote_offer SET status = 'CLOSED', updated_at = #{now} "
+		+ "WHERE request_id = #{requestId} AND status = 'SUBMITTED'")
+	int closeRemaining(@Param("requestId") Long requestId, @Param("now") LocalDateTime now);
 
 	@Insert("""
 		INSERT INTO quote_offer_revision (offer_id, revision, change_type, total_won, content, changed_by, created_at)

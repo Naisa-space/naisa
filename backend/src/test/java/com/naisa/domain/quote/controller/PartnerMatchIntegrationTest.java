@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 
+import com.naisa.domain.user.domain.AppUser;
+
 /** 업체가 받은 매칭 */
 class PartnerMatchIntegrationTest extends MatchTestSupport {
 
@@ -73,5 +75,37 @@ class PartnerMatchIntegrationTest extends MatchTestSupport {
 		select(requestId, offerA).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error.code").value("MATCH_OFFER_409"));
 		select(requestId, offerB).andExpect(status().isOk());
+	}
+
+	/** 확정하면 요청·선택 견적·나머지 견적이 함께 바뀌고 나머지 견적의 내용과 이력은 남는다. */
+	@Test
+	void confirmationClosesRemainingOffers() throws Exception {
+		long requestId = publishedRequest();
+		long offerA = submitted(partnerA, requestId, 800_000);
+		long offerB = submitted(partnerB, requestId, 700_000);
+		act(partnerA, PARTNER_MATCHES + selected(requestId, offerA) + "/accept").andExpect(status().isOk());
+
+		String base = "/api/projects/" + projectId + "/quote-requests/" + requestId;
+		read(owner, base + "/offers").andExpect(jsonPath("$.data.requestStatus").value("MATCHED"))
+			.andExpect(jsonPath("$.data.offers[0].id").value(offerA))
+			.andExpect(jsonPath("$.data.offers[0].state").value("MATCHED"))
+			.andExpect(jsonPath("$.data.offers[1].state").value("CLOSED"))
+			.andExpect(jsonPath("$.data.offers[1].totalWon").value(900_000))
+			.andExpect(jsonPath("$.data.stateCounts.closed").value(1));
+		read(partnerB, OFFERS + "/" + offerB + "/revisions").andExpect(jsonPath("$.data.length()").value(1));
+		read(partnerB, OFFERS + "?state=CLOSED").andExpect(jsonPath("$.data.totalElements").value(1));
+		read(partnerA, OFFERS + "?state=VALID").andExpect(jsonPath("$.data.totalElements").value(0));
+
+		// 확정 뒤에는 어느 견적도 바꾸거나 철회할 수 없고, 선택되지 않은 업체는 현장 정보를 더 볼 수 없다.
+		for (AppUser partner : new AppUser[] {partnerA, partnerB}) {
+			long offerId = partner == partnerA ? offerA : offerB;
+			update(partner, offerId, 1, offerBody(500_000)).andExpect(jsonPath("$.error.code").value("OFFER_STATE_409"));
+			withdraw(partner, offerId).andExpect(jsonPath("$.error.code").value("OFFER_STATE_409"));
+		}
+		read(partnerB, REQUESTS + "/" + requestId + "/layout").andExpect(status().isNotFound());
+		read(partnerA, REQUESTS + "/" + requestId + "/layout").andExpect(status().isOk());
+		act(owner, base + "/cancel").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("QUOTE_STATE_409"));
+		select(requestId, offerB).andExpect(jsonPath("$.error.code").value("MATCH_ACTIVE_409"));
 	}
 }

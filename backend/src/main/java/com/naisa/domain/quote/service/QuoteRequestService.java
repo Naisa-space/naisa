@@ -167,6 +167,9 @@ public class QuoteRequestService {
 		closeExpired(projectId);
 		QuoteRequest request = requestRepository.lock(projectId, requestId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+		if (request.getStatus() == QuoteRequestStatus.MATCHED) {
+			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "업체와 확정된 요청입니다. 매칭 취소를 요청해 주세요.");
+		}
 		if (request.getStatus() != QuoteRequestStatus.CANCELLED) {
 			requestRepository.cancel(requestId, QuoteInput.optionalText(reason, 255, "취소 사유"), now());
 		}

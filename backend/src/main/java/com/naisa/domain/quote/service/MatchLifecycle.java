@@ -10,6 +10,8 @@ import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
 import com.naisa.domain.quote.repository.MovingMatchRepository;
+import com.naisa.domain.quote.repository.QuoteOfferRepository;
+import com.naisa.domain.quote.repository.QuoteRequestRepository;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -24,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 class MatchLifecycle {
 
 	private final MovingMatchRepository matchRepository;
+	private final QuoteRequestRepository requestRepository;
+	private final QuoteOfferRepository offerRepository;
 
 	/**
 	 * 이미 마친 동작을 다시 보내면 아무것도 바꾸지 않는다. 지금 상태에서 할 수 없는 동작이면 409다.
@@ -37,12 +41,22 @@ class MatchLifecycle {
 		LocalDateTime now = QuoteRequestService.now();
 		Long id = match.getId();
 		int changed = switch (action) {
-			case ACCEPT -> matchRepository.confirm(id, now);
+			case ACCEPT -> confirm(match, now);
 			case REJECT -> matchRepository.closePending(id, MatchState.REJECTED, MatchCloseReason.REJECTED, reason, now);
 			default -> throw conflict();
 		};
 		if (changed != 1) throw conflict();
 		matchRepository.insertEvent(id, action.name(), action.to(), side, userId, reason, now);
+	}
+
+	/** 확정: 매칭·요청·선택된 견적을 확정하고 나머지 견적을 마감한다. 하나라도 어긋나면 모두 되돌린다. */
+	private int confirm(MovingMatch match, LocalDateTime now) {
+		if (matchRepository.confirm(match.getId(), now) != 1 || requestRepository.match(match.getRequestId(), now) != 1
+			|| offerRepository.match(match.getOfferId(), now) != 1) {
+			return 0;
+		}
+		offerRepository.closeRemaining(match.getRequestId(), now);
+		return 1;
 	}
 
 	private static BusinessException conflict() {

@@ -69,7 +69,7 @@ public enum ErrorCode {
 	QUOTE_INCOMPLETE(HttpStatus.BAD_REQUEST, "QUOTE_INCOMPLETE", "게시에 필요한 정보가 빠졌습니다."),
 	QUOTE_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "QUOTE_SCHEDULE_400", "이사 날짜가 견적을 받기에 너무 가깝거나 멉니다."),
 	OFFER_NOT_FOUND(HttpStatus.NOT_FOUND, "OFFER_404", "견적을 찾을 수 없습니다."),
-	OFFER_STATE_CONFLICT(HttpStatus.CONFLICT, "OFFER_STATE_409", "철회한 견적은 바꿀 수 없습니다."),
+	OFFER_STATE_CONFLICT(HttpStatus.CONFLICT, "OFFER_STATE_409", "철회했거나 매칭이 끝난 견적은 바꿀 수 없습니다."),
 	OFFER_REVISION_CONFLICT(HttpStatus.CONFLICT, "OFFER_REVISION_409", "다른 곳에서 먼저 수정한 견적입니다. 최신 내용을 확인해 주세요."),
 	OFFER_DUPLICATE(HttpStatus.CONFLICT, "OFFER_DUPLICATE_409", "이 요청에는 이미 견적을 냈습니다. 낸 견적을 수정해 주세요."),
 	OFFER_REQUEST_CLOSED(HttpStatus.CONFLICT, "OFFER_CLOSED_409", "견적 모집이 끝난 요청입니다."),

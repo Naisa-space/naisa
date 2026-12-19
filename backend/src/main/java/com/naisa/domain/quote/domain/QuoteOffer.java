@@ -27,7 +27,11 @@ public record QuoteOffer(
 
 	/** 유효기간의 마지막 순간까지는 유효하다. */
 	public QuoteOfferState stateAt(LocalDateTime now) {
-		if (status == QuoteOfferStatus.WITHDRAWN) return QuoteOfferState.WITHDRAWN;
-		return now.isAfter(validUntil) ? QuoteOfferState.EXPIRED : QuoteOfferState.VALID;
+		return switch (status) {
+			case MATCHED -> QuoteOfferState.MATCHED;
+			case CLOSED -> QuoteOfferState.CLOSED;
+			case WITHDRAWN -> QuoteOfferState.WITHDRAWN;
+			case SUBMITTED -> now.isAfter(validUntil) ? QuoteOfferState.EXPIRED : QuoteOfferState.VALID;
+		};
 	}
 }
