@@ -12,7 +12,9 @@ import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.quote.domain.MatchChanged;
 import com.naisa.domain.quote.domain.MatchSide;
+import com.naisa.domain.quote.domain.OfferExpired;
 import com.naisa.domain.quote.domain.OfferSubmitted;
+import com.naisa.domain.quote.domain.QuoteRequestClosed;
 import com.naisa.domain.quote.domain.QuoteRequestPublished;
 
 import lombok.RequiredArgsConstructor;
@@ -45,6 +47,25 @@ class QuoteNotificationListener {
 		toRequester(event.projectId(), NotificationType.OFFER_RECEIVED, "offer:" + event.offerId(),
 			NotificationTarget.offer(event.projectId(), event.requestId(), event.offerId()),
 			companyName(event.companyId()) + "의 견적 " + NotificationText.won(event.totalWon()));
+	}
+
+	/** 모집 마감은 업체를 고를 요청자에게 알린다. */
+	@EventListener
+	void onClosed(QuoteRequestClosed event) {
+		toRequester(event.projectId(), NotificationType.QUOTE_REQUEST_CLOSED, "request:" + event.requestId(),
+			NotificationTarget.request(event.projectId(), event.requestId()),
+			NotificationText.move(event.move()) + " · 받은 견적을 확인해 주세요.");
+	}
+
+	/** 개별 견적의 만료는 낸 업체와 받은 요청자에게 알린다. 유효기간마다 한 번이다. */
+	@EventListener
+	void onExpired(OfferExpired event) {
+		String key = "offer:" + event.offerId() + ":until:" + event.validUntil();
+		toCompany(event.companyId(), NotificationType.OFFER_EXPIRED, key, NotificationTarget.partnerOffer(event.offerId()),
+			NotificationText.move(event.move()) + " · 모집 중이면 견적을 고쳐 다시 제안할 수 있어요.");
+		toRequester(event.projectId(), NotificationType.OFFER_EXPIRED, key,
+			NotificationTarget.offer(event.projectId(), event.requestId(), event.offerId()),
+			companyName(event.companyId()) + "의 견적은 더 선택할 수 없어요.");
 	}
 
 	/** 바꾼 쪽의 상대에게 알린다. 자동 만료처럼 바꾼 사람이 없으면 양쪽 모두에게 알린다. */

@@ -701,7 +701,7 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 | `project_id`·`request_id`·`offer_id`·`match_id` | `BIGINT UNSIGNED` | NULL | — | 이동에 쓰는 ID. 참고 값이라 FK가 없고, 업체 알림에는 `project_id`를 담지 않는다 |
 | `created_at`·`read_at` | `DATETIME(3)` | NOT NULL·NULL | INDEX 구성 | 생성·읽은 시각(UTC). 읽지 않았으면 NULL |
 
-제약: `UK(recipient_id, type, event_key)`로 같은 사건의 알림을 수신자마다 한 번만 저장한다. `INDEX(recipient_id, id)`, `INDEX(recipient_id, read_at)`.
+제약: `UK(recipient_id, type, event_key)`로 같은 사건의 알림을 수신자마다 한 번만 저장한다. `INDEX(recipient_id, id)`, `INDEX(recipient_id, read_at)`. 같은 마이그레이션에서 만료 견적을 찾는 `quote_offer`의 `INDEX(status, valid_until)`을 더했다.
 
 ## 5. JSON 계약
 

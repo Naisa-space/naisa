@@ -5,15 +5,24 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
+import com.naisa.domain.quote.service.OfferExpiryService;
+import com.naisa.domain.quote.service.QuoteRequestService;
 import com.naisa.domain.user.domain.AppUser;
 
 /** 견적·매칭 사건이 누구에게 어떤 화면으로 가는 알림을 남기는지 */
 class QuoteNotificationTest extends MatchTestSupport {
+
+	@Autowired OfferExpiryService offerExpiryService;
+	@Autowired QuoteRequestService quoteRequestService;
 
 	@Test
 	void publishedRequestReachesEligibleCompaniesOnce() throws Exception {
@@ -114,6 +123,50 @@ class QuoteNotificationTest extends MatchTestSupport {
 		for (int i = 0; i < 2; i++) read(owner, "/api/matches").andExpect(status().isOk());
 		only(owner, "MATCH_EXPIRED");
 		only(partnerB, "MATCH_EXPIRED");
+	}
+
+	/** 모집 마감은 요청마다 한 번, 견적 만료는 유효기간마다 한 번이다. 둘은 서로 영향을 주지 않는다. */
+	@Test
+	void closingAndOfferExpiryAreSeparate() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		long offerB = submitted(partnerB, requestId, 700_000);
+		clear();
+		expire(offerId, 5);
+		for (int i = 0; i < 2; i++) offerExpiryService.announceExpired();
+		assertThat(typesOf(owner)).containsExactly("OFFER_EXPIRED");
+		assertThat(only(partnerA, "OFFER_EXPIRED")).containsEntry("SCREEN", "PARTNER_OFFER").containsEntry("OFFER_ID", offerId);
+		assertThat(typesOf(partnerB)).isEmpty();
+		expire(offerId, 2);
+		offerExpiryService.announceExpired();
+		assertThat(typesOf(partnerA)).containsExactly("OFFER_EXPIRED", "OFFER_EXPIRED");
+
+		clear();
+		jdbcTemplate.update("UPDATE quote_request SET closes_at = TIMESTAMP '2020-01-01 00:00:00'");
+		quoteRequestService.closeAllExpired();
+		quoteRequestService.closeAllExpired();
+		read(owner, "/api/projects/" + projectId + "/quote-requests").andExpect(status().isOk());
+		assertThat(only(owner, "QUOTE_REQUEST_CLOSED")).containsEntry("SCREEN", "QUOTE_REQUEST");
+		assertThat(typesOf(partnerB)).isEmpty();
+
+		clear();
+		select(requestId, offerB).andExpect(status().isOk());
+		clear();
+		expire(offerB, 1);
+		offerExpiryService.announceExpired();
+		assertThat(typesOf(partnerB)).isEmpty();
+		jdbcTemplate.update("UPDATE quote_request SET status = 'CANCELLED'");
+		jdbcTemplate.update("DELETE FROM moving_match_event");
+		jdbcTemplate.update("DELETE FROM moving_match");
+		offerExpiryService.announceExpired();
+		assertThat(typesOf(partnerB)).isEmpty();
+	}
+
+	/** 견적과 그 매칭의 유효기간을 몇 분 전으로 옮긴다. */
+	void expire(long offerId, int minutesAgo) {
+		LocalDateTime until = LocalDateTime.now(ZoneOffset.UTC).minusMinutes(minutesAgo).truncatedTo(ChronoUnit.SECONDS);
+		jdbcTemplate.update("UPDATE quote_offer SET valid_until = ? WHERE id = ?", until, offerId);
+		jdbcTemplate.update("UPDATE moving_match SET offer_valid_until = ? WHERE offer_id = ?", until, offerId);
 	}
 
 	void clear() {

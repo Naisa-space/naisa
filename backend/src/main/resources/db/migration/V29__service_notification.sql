@@ -19,3 +19,6 @@ CREATE TABLE service_notification (
     INDEX idx_service_notification_recipient (recipient_id, id),
     INDEX idx_service_notification_unread (recipient_id, read_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 유효기간이 지난 견적을 1분마다 찾는다.
+ALTER TABLE quote_offer ADD INDEX idx_quote_offer_expiry (status, valid_until);

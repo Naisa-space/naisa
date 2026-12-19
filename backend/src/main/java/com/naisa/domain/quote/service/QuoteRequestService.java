@@ -15,6 +15,7 @@ import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.quote.domain.MoveOutline;
 import com.naisa.domain.quote.domain.QuoteRequest;
+import com.naisa.domain.quote.domain.QuoteRequestClosed;
 import com.naisa.domain.quote.domain.QuoteRequestPublished;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.QuoteRequestRepository;
@@ -258,13 +259,18 @@ public class QuoteRequestService {
 	 * 아무도 보지 않아도 1분마다 전체를 정리한다. 마감 뒤에는 고칠 수 없고 취소·재요청만 할 수 있다.
 	 */
 	void closeExpired(Long projectId) {
-		requestRepository.closeExpired(projectId, now());
+		LocalDateTime now = now();
+		for (QuoteRequest request : requestRepository.findOverdue(projectId, now)) {
+			if (requestRepository.close(request.getId(), now) == 1) {
+				events.publishEvent(new QuoteRequestClosed(request.getId(), request.getProjectId(), MoveOutline.of(request)));
+			}
+		}
 	}
 
 	@Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
 	@Transactional
 	public void closeAllExpired() {
-		requestRepository.closeExpired(null, now());
+		closeExpired(null);
 	}
 
 	QuoteRequest find(Long projectId, Long requestId) {
