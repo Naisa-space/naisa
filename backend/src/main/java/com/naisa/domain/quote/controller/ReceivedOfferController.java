@@ -1,0 +1,32 @@
+package com.naisa.domain.quote.controller;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.naisa.domain.quote.service.ReceivedOfferList;
+import com.naisa.domain.quote.service.ReceivedOfferService;
+import com.naisa.global.response.ApiResponse;
+import com.naisa.global.security.NaisaOAuth2User;
+
+import jakarta.validation.constraints.Positive;
+import lombok.RequiredArgsConstructor;
+
+/** 견적 요청이 받은 업체 견적(프로젝트 참여자) */
+@RestController
+@RequestMapping("/api/projects/{projectId}/quote-requests/{requestId}/offers")
+@RequiredArgsConstructor
+@Validated
+public class ReceivedOfferController {
+
+	private final ReceivedOfferService offerService;
+
+	@GetMapping
+	public ApiResponse<ReceivedOfferList> list(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(offerService.list(projectId, requestId, principal.userId()));
+	}
+}

@@ -1010,6 +1010,40 @@
 | `409` | `OFFER_REVISION_409` | 다른 곳에서 먼저 수정함 |
 | `409` | `QUOTE_STATE_409` | 취소된 요청의 견적 철회 |
 
+## 17단계 사용자 견적 비교 계약 (확장)
+
+### 받은 견적 적용 결정
+
+- **권한**: 견적 요청을 볼 수 있는 프로젝트 참여자(OWNER·EDITOR·VIEWER)만 본다. 서버가 요청이 경로의 프로젝트에 속하는지, 견적이 그 요청에 속하는지 매번 확인한다. 참여자가 아닌 업체는 자기 견적이라도 이 경로로 볼 수 없다.
+- **공개 범위**: 업체 이름·평점과 견적 내용만 준다. 사업자 번호·연락처·담당자·심사 문서·변경 이력·제출 키·업체 ID·철회 사유는 담지 않는다.
+- **평점**: 업체 평점을 모으는 기능이 아직 없어 `company.rating`은 항상 `null`(평점 없음)이다. 임의 값을 넣지 않는다.
+- **두 가지 상태**: `requestStatus`는 요청의 모집 상태, 견적의 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`)는 견적 자체의 상태다. 모집이 끝나도 유효기간이 남은 견적은 `VALID`다.
+
+### 받은 견적 API
+
+경로 앞부분은 `/api/projects/{projectId}/quote-requests/{requestId}`다.
+
+| 기능 | 메서드·경로 | 성공 |
+| --- | --- | --- |
+| 받은 견적 목록 | `GET …/offers` | `200` |
+
+```json
+// 목록
+{ "requestStatus": "OPEN", "closesAt": "2026-12-21T01:00:00",
+  "offers": [ { "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID",
+    "totalWon": 1000000, "conditionalExtraCount": 1, "includedServices": ["FULL_PACKING"],
+    "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },
+    "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59",
+    "submittedAt": "2026-12-19T01:00:00", "updatedAt": "2026-12-19T01:00:00" } ] }
+```
+
+### 받은 견적 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `403` / `404` | 프로젝트 조회와 같음 | 참여자가 아님 |
+| `404` | `QUOTE_404` | 그 프로젝트의 요청이 아님 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.

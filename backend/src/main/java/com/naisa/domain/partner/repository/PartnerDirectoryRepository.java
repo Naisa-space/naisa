@@ -30,6 +30,15 @@ public interface PartnerDirectoryRepository {
 	List<EligiblePartner> findEligible(@Param("regionCode") String regionCode, @Param("moveType") String moveType,
 		@Param("moveTypes") List<String> moveTypes);
 
+	/** 승인·이용 상태와 관계없이 이름만 찾는다. 이미 받은 견적을 보여 줄 때 쓴다. */
+	@Select("""
+		<script>
+		SELECT id, name FROM moving_company WHERE id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+		</script>
+		""")
+	List<EligiblePartner> findNames(@Param("ids") List<Long> ids);
+
 	record EligiblePartner(Long id, String name) {
 	}
 }
