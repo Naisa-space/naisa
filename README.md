@@ -151,6 +151,7 @@ node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
 15단계 견적 요청 흐름은 `node tools/e2e/quote.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`으로 확인합니다(주소 검색 팝업은 막고 직접 입력 경로를 확인).
 16단계 업체 견적 흐름은 `--spring.sql.init.data-locations`에 `,file:../frontend/tools/e2e/fixtures/quote-partners.sql`을 더한 뒤
 `node tools/e2e/offer.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`으로 확인합니다.
+17단계 견적 비교 흐름(요청 게시 → 두 업체 제출 → 수정 → 비교 → 관심 → 철회)은 같은 준비로 `node tools/e2e/compare.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
 
 ```sql
 INSERT INTO app_user (id, email, display_name, signup_completed, mibt_onboarding_status, role, created_at)
