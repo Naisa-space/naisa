@@ -107,6 +107,12 @@ export const router = createRouter({
           component: () => import('@/pages/partner-request-detail').then((m) => m.PartnerRequestDetailPage),
           props: true,
         },
+        {
+          path: 'requests/:requestId(\\d+)/offer',
+          name: 'partner-offer-create',
+          component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
+        },
       ],
     },
     {
