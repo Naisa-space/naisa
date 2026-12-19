@@ -96,6 +96,40 @@ export const router = createRouter({
           name: 'partner-settings',
           component: () => import('@/pages/partner-settings').then((m) => m.PartnerSettingsPage),
         },
+        {
+          path: 'requests',
+          name: 'partner-requests',
+          component: () => import('@/pages/partner-requests').then((m) => m.PartnerRequestsPage),
+        },
+        {
+          path: 'requests/:requestId(\\d+)',
+          name: 'partner-request-detail',
+          component: () => import('@/pages/partner-request-detail').then((m) => m.PartnerRequestDetailPage),
+          props: true,
+        },
+        {
+          path: 'requests/:requestId(\\d+)/offer',
+          name: 'partner-offer-create',
+          component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
+        },
+        {
+          path: 'offers',
+          name: 'partner-offers',
+          component: () => import('@/pages/partner-offers').then((m) => m.PartnerOffersPage),
+        },
+        {
+          path: 'offers/:offerId(\\d+)',
+          name: 'partner-offer',
+          component: () => import('@/pages/partner-offer').then((m) => m.PartnerOfferPage),
+          props: true,
+        },
+        {
+          path: 'offers/:offerId(\\d+)/edit',
+          name: 'partner-offer-edit',
+          component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
+        },
       ],
     },
     {
