@@ -34,6 +34,13 @@ fetchPartnerOptions().then((options) => { regions.value = options.regions }, () 
       :regions="regions"
       empty-title="해당하는 매칭이 없어요"
       empty-description="받은 견적에서 업체를 고르면 여기에 보여요."
-    />
+    >
+      <template #actions="{ match }">
+        <RouterLink
+          v-if="match.state === 'COMPLETED'" :to="`/work-spaces/${match.projectId}/matches/${match.id}/review`"
+          class="mt-2 inline-block text-evergreen-a" :aria-label="`${match.companyName} 리뷰 쓰기·보기`"
+        >업체 리뷰 쓰기·보기</RouterLink>
+      </template>
+    </MatchList>
   </section>
 </template>

@@ -93,6 +93,7 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
           </div>
         </dl>
         <p class="mt-3 text-gray500-small">업체에는 내 이름·연락처, 출발지·도착지 상세 주소와 첨부한 배치도가 공개돼요.</p>
+        <RouterLink v-if="match.state === 'COMPLETED'" :to="`/work-spaces/${id}/matches/${match.id}/review`" class="btn btn-sm btn-white-outline mt-4">업체 리뷰 쓰기·보기</RouterLink>
       </section>
       <UiAlert v-else-if="ended" variant="warning" class="mt-4" data-testid="match-ended">
         {{ ended }}<template v-if="match.rejectReason"> 사유: {{ match.rejectReason }}</template>

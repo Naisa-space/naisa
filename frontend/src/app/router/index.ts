@@ -101,6 +101,14 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 이사를 마친 매칭의 업체 리뷰
+      path: '/work-spaces/:id(\\d+)/matches/:matchId(\\d+)/review',
+      name: 'company-review',
+      component: () => import('@/pages/company-review').then((m) => m.CompanyReviewPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
