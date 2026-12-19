@@ -48,6 +48,20 @@ class QuoteNotificationTest extends MatchTestSupport {
 		assertThat(typesOf(owner)).containsExactly("OFFER_RECEIVED", "OFFER_RECEIVED");
 	}
 
+	@Test
+	void selectionReachesOnlyTheChosenCompany() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		submitted(partnerB, requestId, 700_000);
+		String key = PartnerOfferIntegrationTest.key();
+		for (int i = 0; i < 2; i++) select(owner, projectId, requestId, offerId, 1, key).andExpect(status().isOk());
+		Map<String, Object> row = only(partnerA, "MATCH_REQUESTED");
+		assertThat(row).containsEntry("SCREEN", "PARTNER_MATCH").containsEntry("PROJECT_ID", null);
+		assertThat(row.get("MATCH_ID")).isNotNull();
+		assertThat(row.get("BODY").toString()).doesNotContain("이사고객", "01099998888");
+		assertThat(typesOf(partnerB)).containsExactly("QUOTE_REQUEST_RECEIVED");
+	}
+
 	/** 받은 알림 종류(먼저 온 순) */
 	List<String> typesOf(AppUser user) {
 		return jdbcTemplate.queryForList("SELECT type FROM service_notification WHERE recipient_id = ? ORDER BY id",

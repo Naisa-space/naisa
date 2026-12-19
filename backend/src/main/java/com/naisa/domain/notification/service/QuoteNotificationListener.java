@@ -10,6 +10,7 @@ import com.naisa.domain.notification.domain.NotificationType;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePartner;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.quote.domain.MatchChanged;
 import com.naisa.domain.quote.domain.OfferSubmitted;
 import com.naisa.domain.quote.domain.QuoteRequestPublished;
 
@@ -43,6 +44,20 @@ class QuoteNotificationListener {
 		toRequester(event.projectId(), NotificationType.OFFER_RECEIVED, "offer:" + event.offerId(),
 			NotificationTarget.offer(event.projectId(), event.requestId(), event.offerId()),
 			companyName(event.companyId()) + "의 견적 " + NotificationText.won(event.totalWon()));
+	}
+
+	/** 요청자가 선택한 업체에 답을 요청한다. */
+	@EventListener
+	void onMatchChanged(MatchChanged event) {
+		if (!event.type().equals(MatchChanged.SELECT)) return;
+		toCompany(event.companyId(), NotificationType.MATCH_REQUESTED, "match-event:" + event.eventId(),
+			NotificationTarget.partnerMatch(event.matchId()), NotificationText.move(event.move()));
+	}
+
+	/** 업체의 관리 회원에게 알린다. 매칭 당사자에게는 휴업·이용 정지 중에도 남긴다. */
+	private void toCompany(Long companyId, NotificationType type, String key, NotificationTarget target, String body) {
+		directoryService.findManagers(List.of(companyId)).values()
+			.forEach(managerId -> notificationService.send(managerId, type, key, target, body));
 	}
 
 	private void toRequester(Long projectId, NotificationType type, String key, NotificationTarget target, String body) {

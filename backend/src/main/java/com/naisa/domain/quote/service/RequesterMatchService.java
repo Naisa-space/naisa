@@ -81,8 +81,9 @@ public class RequesterMatchService {
 			// 잠금을 거치지 않은 선택이 있었더라도 DB의 UK(occupied_project_id)가 하나만 남긴다.
 			throw new BusinessException(ErrorCode.MATCH_ACTIVE_EXISTS);
 		}
-		matchRepository.insertEvent(row.id, "SELECT", MatchState.PENDING, MatchSide.REQUESTER, userId, null, now);
-		return view(find(projectId, row.id), userId);
+		MovingMatch match = find(projectId, row.id);
+		lifecycle.recordSelection(match, userId, now);
+		return view(match, userId);
 	}
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
