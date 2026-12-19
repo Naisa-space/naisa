@@ -66,6 +66,13 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/offers/compare',
+      name: 'offer-compare',
+      component: () => import('@/pages/offer-compare').then((m) => m.OfferComparePage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/offers/:offerId(\\d+)',
       name: 'received-offer',
       component: () => import('@/pages/received-offer').then((m) => m.ReceivedOfferPage),

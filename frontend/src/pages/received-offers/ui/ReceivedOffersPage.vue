@@ -3,6 +3,7 @@ import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
 import { ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
 import {
@@ -18,6 +19,10 @@ import { quoteStatusLabels } from '@/entities/quote-request'
 const props = defineProps<{ id: string; requestId: string }>()
 const result = ref<ReceivedOfferList | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
+/** 서버가 한 번에 비교해 주는 최대 개수 */
+const MAX_COMPARE = 4
+const selected = ref<number[]>([])
+const router = useRouter()
 const serviceOptions = ref<PartnerOption[]>([])
 let generation = 0
 // 서비스 이름을 못 읽어도 목록은 코드로 보여 준다.
@@ -30,6 +35,7 @@ async function load(): Promise<void> {
     const loaded = await fetchReceivedOffers(Number(props.id), Number(props.requestId))
     if (current !== generation) return
     result.value = loaded
+    selected.value = selected.value.filter((id) => loaded.offers.some((offer) => offer.id === id && offer.state !== 'WITHDRAWN'))
     status.value = 'ready'
   } catch {
     if (current === generation) status.value = 'error'
@@ -37,8 +43,11 @@ async function load(): Promise<void> {
 }
 watch(() => [props.id, props.requestId], () => {
   result.value = null
+  selected.value = []
   void load()
 }, { immediate: true })
+const compare = () =>
+  router.push({ path: `/work-spaces/${props.id}/quotes/${props.requestId}/offers/compare`, query: { ids: selected.value.join(',') } })
 </script>
 
 <template>
@@ -66,9 +75,20 @@ watch(() => [props.id, props.requestId], () => {
       />
       <template v-else>
       <OfferPriceSummary class="mt-6" :stats="result.stats" />
+      <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+        <span class="text-gray700-psm" aria-live="polite">{{ selected.length }}개 선택 (2~{{ MAX_COMPARE }}개)</span>
+        <UiButton :disabled="selected.length < 2" @click="compare">선택한 견적 비교</UiButton>
+      </div>
       <ul class="mt-4 grid gap-3" :aria-busy="status === 'loading'">
         <li v-for="offer in result.offers" :key="offer.id">
-          <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions" />
+          <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions">
+            <template #actions>
+              <label v-if="offer.state !== 'WITHDRAWN'" class="flex items-center gap-2 text-gray700-psm">
+                <input v-model="selected" type="checkbox" :value="offer.id" :disabled="!selected.includes(offer.id) && selected.length >= MAX_COMPARE" :aria-label="`${offer.company.name} 견적 비교에 담기`" />
+                비교에 담기
+              </label>
+            </template>
+          </ReceivedOfferCard>
         </li>
       </ul>
       </template>
