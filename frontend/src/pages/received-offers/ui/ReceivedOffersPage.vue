@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ArrowLeft } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSkeleton } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiEmptyState, UiSegmentedControl, UiSkeleton } from '@naisa/ui'
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
-import { ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
 import {
@@ -12,6 +12,7 @@ import {
   OfferPriceSummary,
   ReceivedOfferCard,
   type ReceivedOfferList,
+  type ReceivedOfferSort,
 } from '@/entities/quote-offer'
 import { quoteStatusLabels } from '@/entities/quote-request'
 
@@ -19,6 +20,17 @@ import { quoteStatusLabels } from '@/entities/quote-request'
 const props = defineProps<{ id: string; requestId: string }>()
 const result = ref<ReceivedOfferList | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
+const sorts: { value: ReceivedOfferSort; label: string }[] = [
+  { value: 'PRICE', label: '낮은 가격순' },
+  { value: 'SUBMITTED', label: '최근 제출순' },
+  { value: 'RATING', label: '평점순' },
+]
+const route = useRoute()
+/** 정렬 기준은 주소에 두어 상세·비교에서 돌아와도 유지한다. */
+const sort = computed({
+  get: () => sorts.find((item) => item.value === route.query.sort)?.value ?? 'PRICE',
+  set: (value) => void router.replace({ query: { ...route.query, sort: value === 'PRICE' ? undefined : value } }),
+})
 /** 서버가 한 번에 비교해 주는 최대 개수 */
 const MAX_COMPARE = 4
 const selected = ref<number[]>([])
@@ -32,7 +44,7 @@ async function load(): Promise<void> {
   const current = ++generation
   status.value = 'loading'
   try {
-    const loaded = await fetchReceivedOffers(Number(props.id), Number(props.requestId))
+    const loaded = await fetchReceivedOffers(Number(props.id), Number(props.requestId), sort.value)
     if (current !== generation) return
     result.value = loaded
     selected.value = selected.value.filter((id) => loaded.offers.some((offer) => offer.id === id && offer.state !== 'WITHDRAWN'))
@@ -46,6 +58,7 @@ watch(() => [props.id, props.requestId], () => {
   selected.value = []
   void load()
 }, { immediate: true })
+watch(sort, load)
 const compare = () =>
   router.push({ path: `/work-spaces/${props.id}/quotes/${props.requestId}/offers/compare`, query: { ids: selected.value.join(',') } })
 </script>
@@ -75,10 +88,14 @@ const compare = () =>
       />
       <template v-else>
       <OfferPriceSummary class="mt-6" :stats="result.stats" />
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <UiSegmentedControl v-model="sort" class="mr-auto" label="견적 정렬" :options="sorts" />
         <span class="text-gray700-psm" aria-live="polite">{{ selected.length }}개 선택 (2~{{ MAX_COMPARE }}개)</span>
         <UiButton :disabled="selected.length < 2" @click="compare">선택한 견적 비교</UiButton>
       </div>
+      <p v-if="sort === 'RATING' && result.offers.every((offer) => offer.company.rating === null)" class="mt-2 text-gray500-small" data-testid="rating-notice">
+        아직 평점이 있는 업체가 없어 확정 총액이 낮은 순으로 보여요.
+      </p>
       <ul class="mt-4 grid gap-3" :aria-busy="status === 'loading'">
         <li v-for="offer in result.offers" :key="offer.id">
           <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions">
