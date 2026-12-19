@@ -96,6 +96,11 @@ export const router = createRouter({
           name: 'partner-settings',
           component: () => import('@/pages/partner-settings').then((m) => m.PartnerSettingsPage),
         },
+        {
+          path: 'requests',
+          name: 'partner-requests',
+          component: () => import('@/pages/partner-requests').then((m) => m.PartnerRequestsPage),
+        },
       ],
     },
     {
