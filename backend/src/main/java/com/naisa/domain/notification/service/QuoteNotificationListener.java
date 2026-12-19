@@ -9,6 +9,8 @@ import com.naisa.domain.notification.domain.NotificationTarget;
 import com.naisa.domain.notification.domain.NotificationType;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePartner;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
+import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.quote.domain.OfferSubmitted;
 import com.naisa.domain.quote.domain.QuoteRequestPublished;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ class QuoteNotificationListener {
 
 	private final NotificationService notificationService;
 	private final PartnerDirectoryService directoryService;
+	private final ProjectService projectService;
 
 	/** 15단계 대상 업체(승인·이용·영업 중, 출발지 지역, 이사 유형)에 알린다. */
 	@EventListener
@@ -32,5 +35,22 @@ class QuoteNotificationListener {
 		directoryService.findManagers(companies).values().forEach(managerId -> notificationService.send(managerId,
 			NotificationType.QUOTE_REQUEST_RECEIVED, "request:" + event.requestId(),
 			NotificationTarget.partnerRequest(event.requestId()), NotificationText.move(event.move())));
+	}
+
+	/** 견적을 요청한 프로젝트 소유자에게 알린다. 업체를 고를 수 있는 사람이 소유자뿐이라 다른 참여자에게는 보내지 않는다. */
+	@EventListener
+	void onSubmitted(OfferSubmitted event) {
+		toRequester(event.projectId(), NotificationType.OFFER_RECEIVED, "offer:" + event.offerId(),
+			NotificationTarget.offer(event.projectId(), event.requestId(), event.offerId()),
+			companyName(event.companyId()) + "의 견적 " + NotificationText.won(event.totalWon()));
+	}
+
+	private void toRequester(Long projectId, NotificationType type, String key, NotificationTarget target, String body) {
+		projectService.findOwnerId(projectId)
+			.ifPresent(ownerId -> notificationService.send(ownerId, type, key, target, body));
+	}
+
+	private String companyName(Long companyId) {
+		return directoryService.findNames(List.of(companyId)).getOrDefault(companyId, "업체");
 	}
 }

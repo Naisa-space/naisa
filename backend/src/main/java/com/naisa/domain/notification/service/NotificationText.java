@@ -20,6 +20,11 @@ final class NotificationText {
 		return date.getMonthValue() + "월 " + date.getDayOfMonth() + "일";
 	}
 
+	/** 예: 1,000,000원 */
+	static String won(long amount) {
+		return String.format("%,d원", amount);
+	}
+
 	private static String region(String code) {
 		return ServiceRegion.valueOf(code).label();
 	}

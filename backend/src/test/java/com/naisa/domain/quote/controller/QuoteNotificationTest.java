@@ -34,6 +34,20 @@ class QuoteNotificationTest extends MatchTestSupport {
 		for (AppUser other : List.of(jeju, closed, suspended, owner)) assertThat(typesOf(other)).isEmpty();
 	}
 
+	@Test
+	void submittedOfferReachesTheProjectOwnerOnce() throws Exception {
+		AppUser editor = member("편집자", "EDITOR");
+		long requestId = publishedRequest();
+		String key = PartnerOfferIntegrationTest.key();
+		for (int i = 0; i < 2; i++) submit(partnerA, requestId, key, offerBody(800_000)).andExpect(status().isOk());
+		Map<String, Object> row = only(owner, "OFFER_RECEIVED");
+		assertThat(row).containsEntry("SCREEN", "OFFER").containsEntry("PROJECT_ID", projectId)
+			.containsEntry("REQUEST_ID", requestId).containsEntry("BODY", "가이사의 견적 1,000,000원");
+		assertThat(typesOf(editor)).isEmpty();
+		submitted(partnerB, requestId, 700_000);
+		assertThat(typesOf(owner)).containsExactly("OFFER_RECEIVED", "OFFER_RECEIVED");
+	}
+
 	/** 받은 알림 종류(먼저 온 순) */
 	List<String> typesOf(AppUser user) {
 		return jdbcTemplate.queryForList("SELECT type FROM service_notification WHERE recipient_id = ? ORDER BY id",
