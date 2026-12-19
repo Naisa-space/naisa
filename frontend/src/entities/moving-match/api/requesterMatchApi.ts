@@ -1,7 +1,7 @@
 import type { Page } from '@/entities/quote-offer'
 import { apiClient, type ApiSuccessResponse, getCsrfToken } from '@/shared/api'
 
-import { type MatchQuery, type MatchSelectionInput, type MatchSummary, type MovingMatch, occupyingStates } from '../model/types'
+import { type CompanyContact, type MatchQuery, type MatchSelectionInput, type MatchSummary, type MovingMatch, occupyingStates } from '../model/types'
 import { matchParams } from './matchParams'
 
 const base = (projectId: number) => `/projects/${projectId}/matches`
@@ -15,6 +15,10 @@ export async function selectPartner(projectId: number, requestId: number, input:
 
 export const fetchProjectMatch = async (projectId: number, matchId: number): Promise<MovingMatch> =>
   (await apiClient.get<ApiSuccessResponse<MovingMatch>>(`${base(projectId)}/${matchId}`)).data.data
+
+/** 확정된 매칭의 소유자만 볼 수 있다. 그 밖에는 서버가 403으로 막는다. */
+export const fetchCompanyContact = async (projectId: number, matchId: number): Promise<CompanyContact> =>
+  (await apiClient.get<ApiSuccessResponse<CompanyContact>>(`${base(projectId)}/${matchId}/contact`)).data.data
 
 export async function fetchProjectMatches(projectId: number, query: MatchQuery = {}): Promise<Page<MatchSummary>> {
   return (await apiClient.get<ApiSuccessResponse<Page<MatchSummary>>>(base(projectId), { params: matchParams(query) })).data.data

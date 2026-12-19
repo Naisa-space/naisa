@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { formatVolume } from '@/entities/moving-inventory'
+import { CurrentMatchNotice, fetchCurrentMatch, type MatchSummary } from '@/entities/moving-match'
 import { formatDateTime } from '@/entities/partner'
 import {
   fetchQuoteInventory,
@@ -27,6 +28,7 @@ const request = ref<QuoteRequest | null>(null)
 const inventory = ref<QuoteInventory | null>(null)
 const layout = ref<QuoteLayout | null>(null)
 const targets = ref<QuoteTargets | null>(null)
+const match = ref<MatchSummary | null>(null)
 const failed = ref(false)
 const notice = ref('')
 const router = useRouter()
@@ -39,6 +41,11 @@ const reRequested = (next: QuoteRequest) => router.push(`/work-spaces/${props.id
 
 async function load(): Promise<void> {
   failed.value = false
+  // 안내용이라 실패해도 요청 상세는 그대로 보여 준다.
+  const current = props.requestId
+  fetchCurrentMatch(projectId.value).then((found) => {
+    if (current === props.requestId) match.value = String(found?.requestId) === current ? found : null
+  }, () => undefined)
   try {
     const requestId = Number(props.requestId)
     ;[request.value, inventory.value, layout.value, targets.value] = await Promise.all([
@@ -83,6 +90,7 @@ const badge = (status: QuoteRequest['status']) =>
       </header>
 
       <UiAlert v-if="notice" variant="success" class="mt-4">{{ notice }}</UiAlert>
+      <CurrentMatchNotice v-if="match" class="mt-4" :match="match" :to="`/work-spaces/${id}/matches/${match.id}`" />
       <QuoteRequestActions :project-id="projectId" :request="request" @cancelled="cancelled" @re-requested="reRequested" />
 
       <section class="card-white-base mt-4 grid gap-1 p-5 text-gray700-psm" aria-label="진행 상태">

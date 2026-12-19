@@ -3,15 +3,27 @@ import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
-import { fetchProjectMatch, matchEndTexts, MatchHistory, matchStateBadges, matchStateLabels, useMatch } from '@/entities/moving-match'
+import {
+  fetchCompanyContact,
+  fetchProjectMatch,
+  matchEndTexts,
+  MatchHistory,
+  type MatchState,
+  matchStateBadges,
+  matchStateLabels,
+  useMatch,
+  useMatchContact,
+} from '@/entities/moving-match'
 import { fetchPartnerOptions, formatDateTime, type PartnerOptions } from '@/entities/partner'
-import { formatRemaining, OfferTermsList } from '@/entities/quote-offer'
+import { codeLabel, formatRemaining, OfferTermsList } from '@/entities/quote-offer'
+import { preferredTimeLabels } from '@/entities/quote-request'
 import { MatchActions } from '@/features/process-match'
 import { PartnerRequestSummaryCard } from '@/widgets/partner-request-summary'
 
 /** 사용자가 고른 업체와의 매칭. 수락을 기다리는 동안 상태가 바뀌면 스스로 새로 읽는다. */
 const props = defineProps<{ id: string; matchId: string }>()
 const { match, error, notice, load, changed, stale, reset } = useMatch(() => fetchProjectMatch(Number(props.id), Number(props.matchId)))
+const { contact, contactError, contactOpen, loadContact } = useMatchContact(match, (found) => fetchCompanyContact(Number(props.id), found.id))
 const options = ref<PartnerOptions | null>(null)
 // 이름을 못 읽어도 코드로 보여 준다.
 fetchPartnerOptions().then((loaded) => { options.value = loaded }, () => undefined)
@@ -20,6 +32,13 @@ const offersPath = computed(() => `/work-spaces/${props.id}/quotes/${match.value
 const ended = computed(() => match.value?.closeReason && matchEndTexts[match.value.closeReason])
 /** 확정 전에 끝났으면 같은 요청의 견적에서 다시 고를 수 있다. */
 const reselectable = computed(() => ['REJECTED', 'SELECTION_CANCELLED', 'OFFER_WITHDRAWN', 'OFFER_EXPIRED'].includes(match.value?.closeReason ?? ''))
+/** 확정 뒤 상태별 안내 */
+const confirmedTexts: Partial<Record<MatchState, string>> = {
+  CONFIRMED: '이사 매칭이 확정됐어요',
+  CANCEL_PENDING: '취소를 협의하고 있어요',
+  IN_PROGRESS: '이사를 진행하고 있어요',
+  COMPLETED: '이사를 마쳤어요',
+}
 </script>
 
 <template>
@@ -47,6 +66,29 @@ const reselectable = computed(() => ['REJECTED', 'SELECTION_CANCELLED', 'OFFER_W
           <strong class="text-evergreen">{{ formatRemaining(match.offer.validUntil) }}</strong>
         </p>
         <p class="mt-1 text-gray500-small">이 화면은 자동으로 새로 고쳐져요. 확정되기 전에는 업체에 연락처와 상세 주소가 보이지 않아요.</p>
+      </section>
+      <section v-else-if="contactOpen" class="card-white-base mt-4 p-5" aria-labelledby="match-confirmed-title">
+        <h2 id="match-confirmed-title" class="text-black-h3">{{ confirmedTexts[match.state] }}</h2>
+        <dl class="mt-3 grid gap-4 text-gray700-psm sm:grid-cols-2">
+          <div>
+            <dt class="text-black-h4">이사 일정</dt>
+            <dd class="mt-1" data-testid="match-schedule">{{ match.move.schedule.moveDate }} · {{ preferredTimeLabels[match.move.schedule.preferredTime] }}</dd>
+            <dd>{{ codeLabel(options?.regions, match.move.fromRegion) }} → {{ codeLabel(options?.regions, match.move.toRegion) }}</dd>
+            <dd class="text-gray500-small">확정 {{ formatDateTime(match.confirmedAt) }}</dd>
+          </div>
+          <div>
+            <dt class="text-black-h4">업체 연락처</dt>
+            <dd v-if="contactError" class="mt-1">
+              {{ contactError }} <UiButton size="sm" variant="outline" @click="loadContact">다시 시도</UiButton>
+            </dd>
+            <dd v-else-if="!contact" class="mt-1"><UiSkeleton class="h-10" /></dd>
+            <template v-else>
+              <dd class="mt-1" data-testid="company-contact">{{ contact.companyName }}<template v-if="contact.representativeName"> · 대표 {{ contact.representativeName }}</template></dd>
+              <dd><a v-if="contact.phone" :href="`tel:${contact.phone}`" class="text-evergreen-a">{{ contact.phone }}</a><template v-else>등록된 연락처가 없어요</template></dd>
+            </template>
+          </div>
+        </dl>
+        <p class="mt-3 text-gray500-small">업체에는 내 이름·연락처, 출발지·도착지 상세 주소와 첨부한 배치도가 공개돼요.</p>
       </section>
       <UiAlert v-else-if="ended" variant="warning" class="mt-4" data-testid="match-ended">
         {{ ended }}<template v-if="match.rejectReason"> 사유: {{ match.rejectReason }}</template>

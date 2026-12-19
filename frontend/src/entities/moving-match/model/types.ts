@@ -119,3 +119,13 @@ export interface MatchSelectionInput {
 
 /** 프로젝트의 매칭 자리를 차지하는 상태. 하나라도 있으면 다른 업체를 고를 수 없다. */
 export const occupyingStates: MatchState[] = ['PENDING', 'CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS', 'COMPLETED']
+
+/** 확정 당사자에게 연락처·상세 주소·현장 배치도가 열리는 상태 */
+export const contactOpenStates: MatchState[] = ['CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS', 'COMPLETED']
+
+/** 요청자가 보는 확정 업체의 연락처 */
+export interface CompanyContact {
+  companyName: string
+  representativeName: string | null
+  phone: string | null
+}
