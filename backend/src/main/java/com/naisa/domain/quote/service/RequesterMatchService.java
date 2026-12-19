@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.service.PartnerDirectoryService;
+import com.naisa.domain.partner.service.PartnerInput;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.quote.domain.MatchAction;
@@ -51,6 +52,9 @@ public class RequesterMatchService {
 	public MatchView select(Long projectId, Long requestId, Long userId, MatchSelection selection) {
 		requireOwner(projectId, userId);
 		String key = QuoteRequestService.normalizeKey(selection.selectKey(), "selectKey");
+		String contactName = QuoteInput.optionalText(selection.contactName(), 50, "연락받을 분 이름");
+		if (contactName == null) throw new BusinessException(ErrorCode.INVALID_INPUT, "연락받을 분 이름을 입력해 주세요.");
+		String contactPhone = PartnerInput.phone(selection.contactPhone());
 		projectService.lockActiveProject(projectId);
 		QuoteRequest request = requestRepository.lock(projectId, requestId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
@@ -65,6 +69,8 @@ public class RequesterMatchService {
 		row.requestId = requestId;
 		matchViews.pin(row, offer);
 		row.selectKey = key;
+		row.contactName = contactName;
+		row.contactPhone = contactPhone;
 		row.userId = userId;
 		row.now = now;
 		try {
@@ -83,6 +89,13 @@ public class RequesterMatchService {
 		projectService.getProject(projectId, userId);
 		lifecycle.expireOverdue();
 		return view(find(projectId, matchId), userId);
+	}
+
+	/** 확정된 업체의 연락처(OWNER). 확정 전이거나 취소·거절된 매칭이면 403이다. */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public CompanyContact contact(Long projectId, Long matchId, Long userId) {
+		requireOwner(projectId, userId);
+		return matchViews.companyContact(find(projectId, matchId));
 	}
 
 	/**

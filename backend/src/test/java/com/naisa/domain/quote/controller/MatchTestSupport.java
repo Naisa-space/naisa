@@ -18,7 +18,7 @@ abstract class MatchTestSupport extends PartnerQuoteTestSupport {
 
 	ResultActions select(AppUser user, Long project, long requestId, long offerId, int revision, String key) throws Exception {
 		return mockMvc.perform(json(post("/api/projects/" + project + "/quote-requests/" + requestId + "/matches"), user,
-			"{\"selectKey\":\"%s\",\"offerId\":%d,\"offerRevision\":%d}".formatted(key, offerId, revision)));
+			"{\"selectKey\":\"%s\",\"offerId\":%d,\"offerRevision\":%d,\"contactName\":\"이사고객\",\"contactPhone\":\"01099998888\"}".formatted(key, offerId, revision)));
 	}
 
 	ResultActions select(long requestId, long offerId) throws Exception {

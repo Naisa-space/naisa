@@ -30,6 +30,11 @@ public class MovingMatch {
 	private MatchState state;
 	private Long selectedBy;
 	private LocalDateTime selectedAt;
+
+	/** 확정된 업체에게만 알리는 요청자 연락처. 완료 없이 끝나면 지워져 null이다. */
+	private String contactName;
+	private String contactPhone;
+
 	private LocalDateTime confirmedAt;
 
 	/** 마지막 취소 요청. 거절되면 cancelRejectedAt, 수락되면 cancelApprovedBy가 채워진다. */

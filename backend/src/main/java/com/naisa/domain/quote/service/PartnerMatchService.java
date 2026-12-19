@@ -48,6 +48,12 @@ public class PartnerMatchService {
 		return matchViews.view(find(matchId, companyId), MatchSide.COMPANY);
 	}
 
+	/** 확정된 고객의 연락처와 상세 주소. 확정 전이거나 취소·거절된 매칭이면 403이다. */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public RequesterContact contact(Long userId, Long matchId) {
+		return matchViews.requesterContact(find(matchId, accessService.requireOperable(userId).id()));
+	}
+
 	/**
 	 * 수락·거절처럼 매칭을 바꾸는 동작. 업체 → 요청 순서로 잠그고 그 뒤에 매칭을 다시 읽어 판단한다.
 	 * 업체 행 잠금은 이용 정지와, 요청 행 잠금은 요청자의 취소·다른 매칭 동작과 한 줄로 세운다.

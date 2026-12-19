@@ -471,6 +471,8 @@ CREATE TABLE IF NOT EXISTS moving_match (
     state VARCHAR(16) NOT NULL DEFAULT 'PENDING',
     selected_by BIGINT NOT NULL,
     selected_at TIMESTAMP(3) NOT NULL,
+    contact_name VARCHAR(50),
+    contact_phone VARCHAR(20),
     confirmed_at TIMESTAMP(3) NULL,
     cancel_requested_side VARCHAR(12) NULL,
     cancel_requested_by BIGINT NULL,

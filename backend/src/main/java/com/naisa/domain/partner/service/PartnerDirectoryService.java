@@ -16,6 +16,9 @@ import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePartner;
 
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
+
 import lombok.RequiredArgsConstructor;
 
 /** 다른 도메인(견적)이 쓰는 업체 찾기. 13·14단계의 승인·이용·영업 상태와 서비스 지역을 그대로 쓴다. */
@@ -51,6 +54,17 @@ public class PartnerDirectoryService {
 	public Map<Long, String> findNames(List<Long> companyIds) {
 		return companyIds.isEmpty() ? Map.of() : directoryRepository.findNames(companyIds).stream()
 			.collect(Collectors.toMap(EligiblePartner::id, EligiblePartner::name));
+	}
+
+	/** 업체 연락처. 매칭이 확정된 요청자인지는 부르는 쪽이 확인한다. */
+	@Transactional(readOnly = true)
+	public PartnerContact findContact(Long companyId) {
+		return companyRepository.findById(companyId)
+			.map(company -> new PartnerContact(company.name(), company.representativeName(), company.phone()))
+			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_NOT_FOUND));
+	}
+
+	public record PartnerContact(String name, String representativeName, String phone) {
 	}
 
 	/** 승인되고 이용 정지가 아닌 업체인지. 휴업 여부는 보지 않는다. */

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.quote.domain.MatchAction;
+import com.naisa.domain.quote.service.CompanyContact;
 import com.naisa.domain.quote.service.MatchSelection;
 import com.naisa.domain.quote.service.MatchView;
 import com.naisa.domain.quote.service.RequesterMatchService;
@@ -44,6 +45,13 @@ public class RequesterMatchController {
 	public ApiResponse<MatchView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId) {
 		return ApiResponse.ok(matchService.get(projectId, matchId, principal.userId()));
+	}
+
+	/** 업체 연락처. 확정된 매칭의 OWNER만 */
+	@GetMapping("/matches/{matchId}/contact")
+	public ApiResponse<CompanyContact> contact(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId) {
+		return ApiResponse.ok(matchService.contact(projectId, matchId, principal.userId()));
 	}
 
 	/** 확정 전 선택 취소(OWNER). 취소하면 남은 견적에서 다시 고를 수 있다. */
@@ -83,10 +91,11 @@ public class RequesterMatchController {
 	}
 
 	public record SelectRequest(@NotBlank String selectKey, @NotNull @Positive Long offerId,
-		@NotNull @Positive Integer offerRevision) {
+		@NotNull @Positive Integer offerRevision, @NotBlank @Size(max = 50) String contactName,
+		@NotBlank @Size(max = 20) String contactPhone) {
 
 		MatchSelection toSelection() {
-			return new MatchSelection(selectKey, offerId, offerRevision);
+			return new MatchSelection(selectKey, offerId, offerRevision, contactName, contactPhone);
 		}
 	}
 }

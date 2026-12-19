@@ -26,9 +26,11 @@ public interface MovingMatchRepository {
 
 	@Insert("""
 		INSERT INTO moving_match (project_id, request_id, offer_id, offer_revision, offer_total_won, offer_valid_until,
-			offer_content, select_key, state, selected_by, selected_at, updated_at)
+			offer_content, select_key, state, selected_by, selected_at, contact_name,
+			contact_phone, updated_at)
 		VALUES (#{row.projectId}, #{row.requestId}, #{row.offerId}, #{row.offerRevision}, #{row.offerTotalWon},
-			#{row.offerValidUntil}, #{row.offerContent}, #{row.selectKey}, 'PENDING', #{row.userId}, #{row.now}, #{row.now})
+			#{row.offerValidUntil}, #{row.offerContent}, #{row.selectKey}, 'PENDING', #{row.userId}, #{row.now},
+			#{row.contactName}, #{row.contactPhone}, #{row.now})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") MatchRow row);
@@ -105,7 +107,7 @@ public interface MovingMatchRepository {
 	/** 상대가 취소를 받아들였다. */
 	@Update("""
 		UPDATE moving_match SET state = 'CANCELLED', close_reason = 'CANCEL_AGREED', cancel_approved_by = #{userId},
-		    closed_at = #{now}, updated_at = #{now}
+		    contact_name = NULL, contact_phone = NULL, closed_at = #{now}, updated_at = #{now}
 		WHERE id = #{id} AND state = 'CANCEL_PENDING'
 		""")
 	int approveCancel(@Param("id") Long id, @Param("userId") Long userId, @Param("now") LocalDateTime now);
@@ -117,7 +119,7 @@ public interface MovingMatchRepository {
 
 	@Update("""
 		UPDATE moving_match SET state = #{to}, close_reason = #{closeReason}, reject_reason = #{rejectReason},
-		    closed_at = #{now}, updated_at = #{now}
+		    contact_name = NULL, contact_phone = NULL, closed_at = #{now}, updated_at = #{now}
 		WHERE id = #{id} AND state = 'PENDING'
 		""")
 	int closePending(@Param("id") Long id, @Param("to") MatchState to, @Param("closeReason") MatchCloseReason closeReason,
@@ -153,6 +155,8 @@ public interface MovingMatchRepository {
 		public LocalDateTime offerValidUntil;
 		public String offerContent;
 		public String selectKey;
+		public String contactName;
+		public String contactPhone;
 		public Long userId;
 		public LocalDateTime now;
 	}
