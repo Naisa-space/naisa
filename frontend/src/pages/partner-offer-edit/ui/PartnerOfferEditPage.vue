@@ -109,7 +109,7 @@ function onBlocked(message: string): void {
         :request-id="request.id"
         :input="input"
         :service-options="store.options?.serviceOptions ?? []"
-        @saved="router.push(`/partner/console/requests/${requestId}`)"
+        @saved="(offer) => router.push(`/partner/console/offers/${offer.id}`)"
         @blocked="onBlocked"
       />
     </template>
