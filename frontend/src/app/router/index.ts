@@ -80,6 +80,27 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/matches',
+      name: 'my-matches',
+      component: () => import('@/pages/match-history').then((m) => m.MatchHistoryPage),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/work-spaces/:id(\\d+)/matches',
+      name: 'match-history',
+      component: () => import('@/pages/match-history').then((m) => m.MatchHistoryPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      // 고른 업체의 수락 대기·확정·취소·진행 상태
+      path: '/work-spaces/:id(\\d+)/matches/:matchId(\\d+)',
+      name: 'match-detail',
+      component: () => import('@/pages/match-detail').then((m) => m.MatchDetailPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
@@ -150,6 +171,27 @@ export const router = createRouter({
           path: 'offers/:offerId(\\d+)/edit',
           name: 'partner-offer-edit',
           component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
+        },
+        {
+          path: 'matches',
+          name: 'partner-matches',
+          component: () => import('@/pages/partner-matches').then((m) => m.PartnerMatchesPage),
+        },
+        {
+          path: 'moves',
+          name: 'partner-moves',
+          component: () => import('@/pages/partner-moves').then((m) => m.PartnerMovesPage),
+        },
+        {
+          path: 'history',
+          name: 'partner-match-history',
+          component: () => import('@/pages/partner-match-history').then((m) => m.PartnerMatchHistoryPage),
+        },
+        {
+          path: 'matches/:matchId(\\d+)',
+          name: 'partner-match',
+          component: () => import('@/pages/partner-match').then((m) => m.PartnerMatchPage),
           props: true,
         },
       ],

@@ -5,8 +5,12 @@ import type { PartnerOptions } from '@/entities/partner'
 import { codeLabel, type PartnerRequestDetail } from '@/entities/quote-offer'
 import { parkingLabels, preferredTimeLabels } from '@/entities/quote-request'
 
-/** 업체가 보는 이사 조건. 매칭 전이라 주소는 시·도까지만 있다. */
-const props = defineProps<{ request: PartnerRequestDetail; options: PartnerOptions | null }>()
+type MoveTerms = Pick<
+  PartnerRequestDetail,
+  'fromRegion' | 'toRegion' | 'originCondition' | 'destinationCondition' | 'schedule' | 'services' | 'memo'
+>
+/** 이사 조건. 주소는 시·도까지만 있다. 견적 요청과 매칭 화면이 함께 쓴다. */
+const props = defineProps<{ request: MoveTerms; options: PartnerOptions | null }>()
 const floor = (value: number | null) => (value === null ? '-' : value < 0 ? `지하 ${-value}층` : `${value}층`)
 const places = computed(() => [
   { label: '출발지', region: props.request.fromRegion, condition: props.request.originCondition },

@@ -24,7 +24,8 @@ export interface ReceivedOfferSummary extends ReceivedOfferBase {
   conditionalExtraCount: number
 }
 
-export type ReceivedOffer = ReceivedOfferBase & OfferTermsView
+/** revision은 화면이 본 견적 버전이다. 업체를 선택할 때 그대로 보내 그 사이 바뀌었는지 확인한다. */
+export type ReceivedOffer = ReceivedOfferBase & OfferTermsView & { revision: number }
 
 /** 지금 유효한 견적의 확정 총액으로 계산한다. 유효한 견적이 없으면 금액은 null */
 export interface OfferPriceStats {
@@ -37,7 +38,7 @@ export interface OfferPriceStats {
 export interface ReceivedOfferList {
   requestStatus: QuoteRequestStatus
   closesAt: string | null
-  stateCounts: { valid: number; expired: number; withdrawn: number }
+  stateCounts: Record<Lowercase<OfferState>, number>
   stats: OfferPriceStats
   offers: ReceivedOfferSummary[]
 }

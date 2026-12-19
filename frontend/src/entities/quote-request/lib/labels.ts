@@ -6,6 +6,7 @@ export const quoteStatusLabels: Record<QuoteRequestStatus, string> = {
   DRAFT: '작성 중',
   OPEN: '견적 모집 중',
   CLOSED: '모집 마감',
+  MATCHED: '업체 확정',
   CANCELLED: '취소됨',
 }
 
@@ -38,7 +39,7 @@ export function quoteErrorMessage(error: unknown): string {
   if (!(error instanceof ApiClientError)) return '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
   if (error.code === 'PROJECT_403') return error.message || '이 작업을 할 권한이 없어요.'
   if (['COMMON_400', 'QUOTE_INCOMPLETE', 'QUOTE_SCHEDULE_400', 'QUOTE_409', 'QUOTE_ACTIVE_409', 'QUOTE_STATE_409',
-    'VERSION_409'].includes(error.code)) {
+    'VERSION_409', 'MATCH_ACTIVE_409'].includes(error.code)) {
     return error.message
   }
   if (error.code === 'QUOTE_404') return '견적 요청을 찾을 수 없어요.'

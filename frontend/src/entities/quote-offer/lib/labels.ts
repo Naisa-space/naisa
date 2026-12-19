@@ -5,14 +5,18 @@ import { ApiClientError } from '@/shared/api'
 import type { OfferState, VehicleSize } from '../model/types'
 
 export const offerStateLabels: Record<OfferState, string> = {
+  MATCHED: '매칭됨',
   VALID: '유효',
   EXPIRED: '기간 만료',
+  CLOSED: '마감됨',
   WITHDRAWN: '철회됨',
 }
 
 export const offerStateBadges: Record<OfferState, BadgeVariant> = {
+  MATCHED: 'owned',
   VALID: 'confirmed',
   EXPIRED: 'neutral',
+  CLOSED: 'neutral',
   WITHDRAWN: 'danger',
 }
 

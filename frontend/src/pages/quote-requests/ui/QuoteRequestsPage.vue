@@ -49,6 +49,7 @@ const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/$
     <div class="mt-4 flex items-center gap-2"><UiBadge variant="role">이사 견적</UiBadge></div>
     <h1 id="quotes-title" class="mt-3 text-black-h1">이사 견적 요청</h1>
     <p class="mt-2 text-gray700-sub">이사 조건과 이삿짐·배치도를 보내 여러 업체의 견적을 받아요.</p>
+    <RouterLink :to="`/work-spaces/${id}/matches`" class="text-evergreen-a mt-2 inline-block">업체 매칭 이력</RouterLink>
 
     <UiSkeleton v-if="status === 'loading'" class="mt-6 h-32" />
     <UiAlert v-else-if="status === 'error'" variant="danger" class="mt-6">
@@ -73,7 +74,7 @@ const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/$
       <ul class="mt-3 divide-y divide-gray200">
         <li v-for="item in requests" :key="item.id" class="flex flex-wrap items-center gap-3 py-3">
           <RouterLink :to="linkOf(item)" class="text-evergreen-a font-medium">요청 #{{ item.id }}</RouterLink>
-          <UiBadge :variant="item.status === 'OPEN' ? 'confirmed' : item.status === 'CANCELLED' ? 'danger' : 'neutral'">
+          <UiBadge :variant="item.status === 'OPEN' || item.status === 'MATCHED' ? 'confirmed' : item.status === 'CANCELLED' ? 'danger' : 'neutral'">
             {{ quoteStatusLabels[item.status] }}
           </UiBadge>
           <span class="text-gray700-psm">{{ item.moveDate ?? '날짜 미정' }} · {{ item.fromRegion ?? '-' }} → {{ item.toRegion ?? '-' }}</span>
