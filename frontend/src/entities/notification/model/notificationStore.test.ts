@@ -45,6 +45,23 @@ describe('알림 저장소', () => {
     expect(store.items.every(({ read }) => read)).toBe(true)
   })
 
+  it('미확인 개수는 서버 값만 쓰고 늦게 온 이전 답은 버린다', async () => {
+    const store = useNotificationStore()
+    let resolveOld!: (value: number) => void
+    vi.mocked(api.fetchUnreadCount).mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
+    vi.mocked(api.readNotification).mockResolvedValue(2)
+    const old = store.refreshCount()
+    await store.read(7)
+    resolveOld(3)
+    await old
+    expect(store.unreadCount).toBe(2)
+    vi.mocked(api.fetchUnreadCount).mockRejectedValueOnce(new Error('연결 끊김'))
+    await store.refreshCount()
+    expect(store.unreadCount).toBe(2)
+    store.reset()
+    expect(store.unreadCount).toBe(0)
+  })
+
   it('필터를 바꾼 뒤 늦게 온 이전 응답은 버린다', async () => {
     const store = useNotificationStore()
     let resolveFirst!: (value: { content: ServiceNotification[]; nextBefore: null }) => void

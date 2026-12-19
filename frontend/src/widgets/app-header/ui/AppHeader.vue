@@ -7,10 +7,13 @@ import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import mypageIcon from '@naisa/ui/assets/nav-mypage.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 
+import { useNotificationStore } from '@/entities/notification'
 import { useAuthStore } from '@/entities/user'
 import { BrandLogo } from '@/shared/ui'
 
 const auth = useAuthStore()
+const notifications = useNotificationStore()
+const unread = computed(() => notifications.unreadCount)
 const accountPath = computed(() => auth.status === 'authenticated'
   ? auth.user?.signupCompleted ? '/mypage' : '/signup/complete' : '/login')
 const accountLabel = computed(() => auth.status === 'authenticated'
@@ -40,11 +43,17 @@ const links = [
         <RouterLink
           v-if="auth.user?.signupCompleted"
           to="/notifications"
-          aria-label="알림"
-          class="flex size-9 items-center justify-center rounded-button text-gray700 hover:bg-gray100"
+          :aria-label="unread ? `알림, 읽지 않음 ${unread}개` : '알림'"
+          class="relative flex size-9 items-center justify-center rounded-button text-gray700 hover:bg-gray100"
           active-class="text-evergreen"
         >
           <Bell class="size-5" aria-hidden="true" />
+          <span
+            v-if="unread"
+            data-testid="unread-count"
+            class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red600 px-1 text-center text-[0.625rem] leading-4 font-bold text-white"
+            aria-hidden="true"
+          >{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
         <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline">관리자</RouterLink>
         <RouterLink :to="accountPath" class="btn btn-sm btn-gray700-ghost">{{ accountLabel }}</RouterLink>

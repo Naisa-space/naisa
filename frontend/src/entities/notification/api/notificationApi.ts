@@ -14,6 +14,9 @@ export const fetchNotifications = async (
 ): Promise<NotificationSlice> =>
   (await apiClient.get<ApiSuccessResponse<NotificationSlice>>(base, { params: query })).data.data
 
+export const fetchUnreadCount = async (): Promise<number> =>
+  (await apiClient.get<ApiSuccessResponse<{ count: number }>>(`${base}/unread-count`)).data.data.count
+
 /** 읽음으로 바꾸고 남은 미확인 개수를 받는다. */
 export const readNotification = (id: number) => post(`/${id}/read`)
 /** 화면에서 본 가장 최근 알림까지만 읽음으로 바꾼다. 그 사이 온 알림은 읽지 않은 채로 남는다. */

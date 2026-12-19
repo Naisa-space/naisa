@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 import { ApiClientError } from '@/shared/api'
 
-import { fetchNotifications, readNotification, readNotificationsUpTo } from '../api/notificationApi'
+import { fetchNotifications, fetchUnreadCount, readNotification, readNotificationsUpTo } from '../api/notificationApi'
 import type { ServiceNotification } from './types'
 
 const PAGE_SIZE = 20
@@ -15,7 +15,10 @@ export const useNotificationStore = defineStore('notification', () => {
   const unreadOnly = ref(false)
   const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const errorMessage = ref('')
+  /** 서버가 알려 준 미확인 개수. 목록 일부만 읽은 상태라 화면에서 세지 않는다. */
+  const unreadCount = ref(0)
   let listRequest = 0
+  let countRequest = 0
 
   /** 처음부터 다시 읽거나(more=false) 이어서 읽는다. 겹치면 나중 요청만 반영한다. */
   async function load(more = false): Promise<void> {
@@ -42,9 +45,19 @@ export const useNotificationStore = defineStore('notification', () => {
     return load()
   }
 
+  /** 개수를 바꾸는 요청을 모두 여기로 보낸다. 겹치면 나중에 보낸 요청의 답만 반영한다. */
+  async function count(request: () => Promise<number>): Promise<void> {
+    const current = ++countRequest
+    const value = await request()
+    if (current === countRequest) unreadCount.value = value
+  }
+
+  /** 실패하면 지금 개수를 그대로 두고 다음 갱신을 기다린다. */
+  const refreshCount = () => count(fetchUnreadCount).catch(() => undefined)
+
   async function read(id: number): Promise<void> {
     if (items.value.find((item) => item.id === id)?.read) return
-    await readNotification(id)
+    await count(() => readNotification(id))
     markRead((item) => item.id === id)
   }
 
@@ -52,7 +65,7 @@ export const useNotificationStore = defineStore('notification', () => {
   async function readAll(): Promise<void> {
     const latest = items.value[0]
     if (!latest) return
-    await readNotificationsUpTo(latest.id)
+    await count(() => readNotificationsUpTo(latest.id))
     markRead((item) => item.id <= latest.id)
   }
 
@@ -63,13 +76,15 @@ export const useNotificationStore = defineStore('notification', () => {
   /** 다른 회원의 알림이 남지 않게 비운다. */
   function reset(): void {
     listRequest++
+    countRequest++
+    unreadCount.value = 0
     items.value = []
     nextBefore.value = null
     unreadOnly.value = false
     status.value = 'idle'
   }
 
-  return { items, nextBefore, unreadOnly, status, errorMessage, load, filter, read, readAll, reset }
+  return { items, nextBefore, unreadOnly, status, errorMessage, unreadCount, load, refreshCount, filter, read, readAll, reset }
 })
 
 /** ID로 중복을 없애고 최근 순으로 합친다. 같은 ID면 나중 값이 이긴다. */
