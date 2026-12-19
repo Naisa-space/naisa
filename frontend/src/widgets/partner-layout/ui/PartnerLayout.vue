@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Building2, LayoutDashboard, MapPinned } from '@lucide/vue'
+import { Building2, ClipboardList, FileText, LayoutDashboard, MapPinned } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { onMounted } from 'vue'
 
@@ -11,6 +11,8 @@ onMounted(() => void store.load())
 
 const links = [
   { to: { name: 'partner-home' }, label: '대시보드', icon: LayoutDashboard },
+  { to: '/partner/console/requests', label: '신규 견적 요청', icon: ClipboardList },
+  { to: '/partner/console/offers', label: '제출한 견적', icon: FileText },
   { to: { name: 'partner-profile' }, label: '업체 프로필', icon: Building2 },
   { to: { name: 'partner-settings' }, label: '서비스 설정', icon: MapPinned },
 ]
