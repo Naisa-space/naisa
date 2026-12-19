@@ -22,4 +22,22 @@ export const actionTexts: Partial<Record<MatchAction, ActionText>> = {
     busy: '취소 중…',
     variant: 'dangerline',
   },
+  REJECT: {
+    label: '거절',
+    title: '매칭 요청 거절',
+    description: '이 매칭 요청을 거절할까요? 거절하면 되돌릴 수 없고, 고객이 이 견적을 다시 고를 수 없어요.',
+    confirm: '거절하기',
+    busy: '거절 중…',
+    variant: 'dangerline',
+    reason: { label: '거절 사유', required: false },
+  },
+  ACCEPT: {
+    label: '매칭 수락',
+    title: '매칭 요청 수락',
+    description:
+      '고객이 고른 금액과 조건으로 이사를 맡을까요? 수락하면 매칭이 확정되어 이 요청의 다른 견적은 마감되고, 확정 뒤에는 고객이 동의해야 취소할 수 있어요.',
+    confirm: '수락하고 확정하기',
+    busy: '수락 중…',
+    variant: 'primary',
+  },
 }

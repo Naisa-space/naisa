@@ -6,6 +6,7 @@ import { computed, watch } from 'vue'
 import { fetchPartnerMatch, matchEndTexts, MatchHistory, matchStateBadges, matchStateLabels, useMatch } from '@/entities/moving-match'
 import { formatDateTime, usePartnerProfileStore } from '@/entities/partner'
 import { formatRemaining, OfferTermsList } from '@/entities/quote-offer'
+import { MatchActions } from '@/features/process-match'
 import { ReadOnlyLayoutViewer } from '@/widgets/layout-canvas'
 import { PartnerRequestSummaryCard } from '@/widgets/partner-request-summary'
 import { QuoteAttachments } from '@/widgets/quote-attachments'
@@ -13,7 +14,7 @@ import { QuoteAttachments } from '@/widgets/quote-attachments'
 /** 업체가 보는 매칭 상세. 고객 연락처와 상세 주소는 확정된 뒤에만 따로 불러온다. */
 const props = defineProps<{ matchId: string }>()
 const store = usePartnerProfileStore()
-const { match, error, notice, load, reset } = useMatch(() => fetchPartnerMatch(Number(props.matchId)))
+const { match, error, notice, load, changed, stale, reset } = useMatch(() => fetchPartnerMatch(Number(props.matchId)))
 watch(() => props.matchId, reset, { immediate: true })
 const ended = computed(() => match.value?.closeReason && matchEndTexts[match.value.closeReason])
 </script>
@@ -46,6 +47,7 @@ const ended = computed(() => match.value?.closeReason && matchEndTexts[match.val
       <UiAlert v-else-if="ended" variant="warning" class="mt-4" data-testid="match-ended">
         {{ ended }}<template v-if="match.rejectReason"> 사유: {{ match.rejectReason }}</template>
       </UiAlert>
+      <MatchActions class="mt-4" :match="match" @changed="changed" @stale="stale" />
 
       <section class="card-white-base mt-4 p-5" aria-labelledby="match-offer-title">
         <h2 id="match-offer-title" class="text-black-h3">고객이 고른 견적</h2>
