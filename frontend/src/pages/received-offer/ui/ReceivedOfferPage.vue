@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { ArrowLeft } from '@lucide/vue'
+import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
+import { ref, watch } from 'vue'
+
+import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
+import { fetchReceivedOffer, offerStateBadges, offerStateLabels, OfferTermsList, type ReceivedOffer } from '@/entities/quote-offer'
+
+/** 받은 견적 상세. 확정 총액의 구성과 조건부 추가 비용을 나눠 보여 준다. */
+const props = defineProps<{ id: string; requestId: string; offerId: string }>()
+const offer = ref<ReceivedOffer | null>(null)
+const serviceOptions = ref<PartnerOption[]>([])
+const failed = ref(false)
+let generation = 0
+fetchPartnerOptions().then((options) => { serviceOptions.value = options.serviceOptions }, () => undefined)
+
+async function load(): Promise<void> {
+  const current = ++generation
+  failed.value = false
+  offer.value = null
+  try {
+    const loaded = await fetchReceivedOffer(Number(props.id), Number(props.requestId), Number(props.offerId))
+    if (current === generation) offer.value = loaded
+  } catch {
+    if (current === generation) failed.value = true
+  }
+}
+watch(() => [props.id, props.requestId, props.offerId], load, { immediate: true })
+</script>
+
+<template>
+  <section aria-labelledby="received-offer-title">
+    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}/offers`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+      <ArrowLeft class="size-4" aria-hidden="true" /> 받은 견적
+    </RouterLink>
+    <UiAlert v-if="failed" variant="danger" class="mt-6">
+      견적을 불러오지 못했어요.
+      <template #action><UiButton size="sm" variant="dangerline" @click="load">다시 시도</UiButton></template>
+    </UiAlert>
+    <UiSkeleton v-else-if="!offer" class="mt-6 h-96" />
+    <template v-else>
+      <header class="mt-4 flex flex-wrap items-center gap-3">
+        <h1 id="received-offer-title" class="text-black-h1">{{ offer.company.name }}</h1>
+        <UiBadge :variant="offerStateBadges[offer.state]" data-testid="offer-state">{{ offerStateLabels[offer.state] }}</UiBadge>
+      </header>
+      <p class="mt-2 text-gray700-sub">
+        {{ offer.company.rating === null ? '평점 없음' : `평점 ${offer.company.rating.toFixed(1)}` }} · 제출 {{ formatDateTime(offer.submittedAt) }}
+        <template v-if="offer.updatedAt !== offer.submittedAt && !offer.withdrawnAt"> · 마지막 수정 {{ formatDateTime(offer.updatedAt) }}</template>
+      </p>
+      <section class="card-white-base mt-4 p-5" aria-label="견적 내용">
+        <OfferTermsList :terms="offer" :service-options="serviceOptions" />
+      </section>
+    </template>
+  </section>
+</template>
