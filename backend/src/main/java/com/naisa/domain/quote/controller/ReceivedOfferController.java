@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.quote.service.ReceivedOfferList;
 import com.naisa.domain.quote.service.ReceivedOfferService;
+import com.naisa.domain.quote.service.ReceivedOfferView;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
@@ -28,5 +29,12 @@ public class ReceivedOfferController {
 	public ApiResponse<ReceivedOfferList> list(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(offerService.list(projectId, requestId, principal.userId()));
+	}
+
+	@GetMapping("/{offerId}")
+	public ApiResponse<ReceivedOfferView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@PathVariable @Positive Long offerId) {
+		return ApiResponse.ok(offerService.get(projectId, requestId, offerId, principal.userId()));
 	}
 }

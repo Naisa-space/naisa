@@ -19,6 +19,8 @@ import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.repository.QuoteOfferRepository;
 import com.naisa.domain.quote.repository.QuoteOfferRepository.ReceivedCost;
 import com.naisa.domain.quote.repository.QuoteOfferRepository.ReceivedServiceCode;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,6 +42,15 @@ public class ReceivedOfferService {
 		LocalDateTime now = QuoteRequestService.now();
 		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(), received(requestId).stream()
 			.map(offer -> ReceivedOfferSummary.of(offer, now)).toList());
+	}
+
+	/** 그 요청이 받은 견적 하나. 다른 요청의 견적이면 없는 것으로 본다. */
+	@Transactional
+	public ReceivedOfferView get(Long projectId, Long requestId, Long offerId, Long userId) {
+		requestService.findVisible(projectId, requestId, userId);
+		return received(requestId).stream().filter(received -> received.offer().id().equals(offerId)).findFirst()
+			.map(received -> ReceivedOfferView.of(received, QuoteRequestService.now()))
+			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
 	}
 
 	/** 요청이 받은 견적 전체. 비용·서비스·업체 이름은 한 번씩만 읽는다. */

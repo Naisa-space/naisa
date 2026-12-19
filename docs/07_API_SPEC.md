@@ -1026,6 +1026,7 @@
 | 기능 | 메서드·경로 | 성공 |
 | --- | --- | --- |
 | 받은 견적 목록 | `GET …/offers` | `200` |
+| 받은 견적 상세 | `GET …/offers/{offerId}` | `200` |
 
 ```json
 // 목록
@@ -1035,6 +1036,13 @@
     "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },
     "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59",
     "submittedAt": "2026-12-19T01:00:00", "updatedAt": "2026-12-19T01:00:00" } ] }
+
+// 상세. 목록 항목에서 conditionalExtraCount 대신 비용 내역을 담는다
+{ "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID",
+  "baseWon": 800000, "details": [ { "name": "포장", "amountWon": 150000 } ],
+  "fixedExtras": [ { "name": "계단 운반", "amountWon": 50000 } ], "totalWon": 1000000,
+  "conditionalExtras": [ { "name": "사다리차", "amountWon": 120000, "condition": "엘리베이터 사용 불가 시" } ],
+  "...": "나머지는 목록과 같음" }
 ```
 
 ### 받은 견적 오류
@@ -1043,6 +1051,7 @@
 | --- | --- | --- |
 | `403` / `404` | 프로젝트 조회와 같음 | 참여자가 아님 |
 | `404` | `QUOTE_404` | 그 프로젝트의 요청이 아님 |
+| `404` | `OFFER_404` | 그 요청이 받은 견적이 아님 |
 
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 

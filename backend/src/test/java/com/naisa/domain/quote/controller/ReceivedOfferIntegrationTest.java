@@ -43,6 +43,26 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 	}
 
 	@Test
+	void detailKeepsCostKindsApartAndBelongsToTheRequest() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		read(owner, offers(requestId) + "/" + offerId).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.company.name").value("가이사"))
+			.andExpect(jsonPath("$.data.baseWon").value(800_000))
+			.andExpect(jsonPath("$.data.details[0].amountWon").value(150_000))
+			.andExpect(jsonPath("$.data.fixedExtras[0].amountWon").value(50_000))
+			.andExpect(jsonPath("$.data.totalWon").value(1_000_000))
+			.andExpect(jsonPath("$.data.conditionalExtras[0].amountWon").value(120_000))
+			.andExpect(jsonPath("$.data.conditionalExtras[0].condition").value("엘리베이터 사용 불가 시"));
+
+		Long other = createProject(owner);
+		long otherRequest = publishedRequest(other, "SEOUL", HOME, 10);
+		read(owner, offers(other, otherRequest) + "/" + offerId).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("OFFER_404"));
+		read(owner, offers(requestId) + "/999999").andExpect(status().isNotFound());
+	}
+
+	@Test
 	void onlyProjectMembersReadOffersOfThatRequest() throws Exception {
 		long requestId = publishedRequest();
 		submitted(partnerA, requestId, 800_000);
