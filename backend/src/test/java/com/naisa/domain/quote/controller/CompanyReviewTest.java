@@ -143,6 +143,29 @@ class CompanyReviewTest extends ReviewTestSupport {
 		write(owner, done.project(), done.matchId(), reviewBody(1, "평점")).andExpect(jsonPath("$.data.rating").value(1));
 	}
 
+	/** 업체 담당자가 자기 업체와 매칭해도 자기 업체의 평점을 만들 수 없다. */
+	@Test
+	void managerCannotReviewTheirOwnCompany() throws Exception {
+		Completed done = completedWith(partnerA);
+		jdbcTemplate.update("UPDATE moving_company SET manager_id = ? WHERE id = ?", owner.getId(), companyId(partnerA));
+		read(owner, reviewPath(done.project(), done.matchId())).andExpect(jsonPath("$.data.canWrite").value(false));
+		write(owner, done.project(), done.matchId(), reviewBody("최고예요")).andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("REVIEW_403"));
+		assertThat(count("SELECT COUNT(*) FROM company_review")).isZero();
+	}
+
+	/** 권한 규칙은 로그인과 매칭·프로젝트의 관계도 함께 본다. 다른 프로젝트의 완료 매칭 ID로는 닿지 못한다. */
+	@Test
+	void reviewIsVisibleToProjectMembersOnly() throws Exception {
+		Completed done = completedWith(partnerA);
+		written(done, 5);
+		for (AppUser other : new AppUser[] { partnerA, partnerB, completedUser("외부인") }) {
+			read(other, reviewPath(done.project(), done.matchId())).andExpect(status().isForbidden());
+		}
+		read(owner, reviewPath(projectId, done.matchId())).andExpect(status().isNotFound());
+		read(owner, "/api/partner/reviews").andExpect(status().isForbidden());
+	}
+
 	@Test
 	void writingRequiresTheRequesterAndACompletedMatch() throws Exception {
 		long requestId = publishedRequest();

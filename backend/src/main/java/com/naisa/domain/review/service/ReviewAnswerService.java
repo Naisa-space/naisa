@@ -5,7 +5,6 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.review.domain.ReviewText;
 import com.naisa.domain.review.repository.CompanyReviewRepository;
 import com.naisa.global.exception.BusinessException;
@@ -21,13 +20,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ReviewAnswerService {
 
-	private final PartnerAccessService accessService;
+	private final ReviewAccess access;
 	private final CompanyReviewRepository reviewRepository;
 
 	/** 본인 업체의 리뷰(최근 순). answered를 비우면 전체 */
 	@Transactional(readOnly = true)
 	public ReviewPage list(Long userId, Boolean answered, int page, int size) {
-		Long companyId = accessService.requireOperable(userId).id();
+		Long companyId = access.requireCompany(userId);
 		List<ReviewView> content = reviewRepository.findOfCompany(companyId, answered, size, (long) page * size).stream()
 			.map(ReviewView::of).toList();
 		return ReviewPage.of(content, page, size, reviewRepository.countOfCompany(companyId, answered));
@@ -36,8 +35,8 @@ public class ReviewAnswerService {
 	/** 답변을 쓰거나 고친다. 리뷰마다 하나이며, 처음 답한 시각은 고쳐도 그대로다. */
 	@Transactional
 	public ReviewView answer(Long userId, Long reviewId, String answer) {
+		Long companyId = access.requireCompany(userId);
 		String text = ReviewText.require(answer, "답변");
-		Long companyId = accessService.requireOperable(userId).id();
 		if (reviewRepository.answer(reviewId, companyId, text, userId, CompanyReviewService.now()) != 1) {
 			throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);
 		}

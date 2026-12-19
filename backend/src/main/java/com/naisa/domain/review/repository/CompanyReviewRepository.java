@@ -67,13 +67,13 @@ public interface CompanyReviewRepository {
 
 	/** 리뷰 대상이 되는 실제 매칭. 프로젝트 ID를 조건에 넣어 남의 매칭에 닿지 않게 한다. */
 	@Select("""
-		SELECT o.company_id, m.state = 'COMPLETED' AS completed
-		FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id
+		SELECT o.company_id, c.manager_id, m.state = 'COMPLETED' AS completed
+		FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id JOIN moving_company c ON c.id = o.company_id
 		WHERE m.id = #{matchId} AND m.project_id = #{projectId}
 		""")
 	Optional<ReviewedMatch> findMatch(@Param("projectId") Long projectId, @Param("matchId") Long matchId);
 
-	record ReviewedMatch(Long companyId, boolean completed) {
+	record ReviewedMatch(Long companyId, Long managerId, boolean completed) {
 	}
 
 	@Insert("""

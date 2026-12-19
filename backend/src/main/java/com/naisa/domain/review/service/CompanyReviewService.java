@@ -8,12 +8,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.naisa.domain.project.domain.ProjectRole;
-import com.naisa.domain.project.service.ProjectService;
-import com.naisa.domain.review.domain.CompanyReview;
 import com.naisa.domain.review.repository.CompanyReviewRepository;
 import com.naisa.domain.review.repository.CompanyReviewRepository.NewReview;
-import com.naisa.domain.review.repository.CompanyReviewRepository.ReviewedMatch;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -24,17 +20,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CompanyReviewService {
 
-	private final ProjectService projectService;
+	private final ReviewAccess access;
 	private final CompanyReviewRepository reviewRepository;
 
 	/** 프로젝트 참여자가 보는 매칭의 리뷰 */
 	@Transactional(readOnly = true)
 	public MatchReview getOfMatch(Long projectId, Long matchId, Long userId) {
-		boolean owner = projectService.getProject(projectId, userId).role() == ProjectRole.OWNER;
-		ReviewedMatch match = findMatch(projectId, matchId);
+		ReviewAccess.Viewer viewer = access.viewer(projectId, matchId, userId);
 		return reviewRepository.findByMatch(matchId)
-			.map(review -> new MatchReview(ReviewView.of(review), false, review.authorId().equals(userId)))
-			.orElseGet(() -> new MatchReview(null, owner && match.completed(), false));
+			.map(review -> new MatchReview(ReviewView.of(review), false, viewer.canEdit(review)))
+			.orElseGet(() -> new MatchReview(null, viewer.canWrite(), false));
 	}
 
 	/**
@@ -43,15 +38,11 @@ public class CompanyReviewService {
 	 */
 	@Transactional
 	public ReviewView write(Long projectId, Long matchId, Long userId, ReviewInput input) {
-		if (projectService.getProject(projectId, userId).role() != ProjectRole.OWNER) {
-			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "견적을 요청한 프로젝트 소유자만 리뷰를 쓸 수 있습니다.");
-		}
+		Long companyId = access.viewer(projectId, matchId, userId).requireWrite();
 		ReviewInput review = input.validated();
-		ReviewedMatch match = findMatch(projectId, matchId);
-		if (!match.completed()) throw new BusinessException(ErrorCode.REVIEW_NOT_COMPLETED);
 		NewReview row = new NewReview();
 		row.matchId = matchId;
-		row.companyId = match.companyId();
+		row.companyId = companyId;
 		row.authorId = userId;
 		row.rating = review.rating();
 		row.content = review.content();
@@ -62,38 +53,30 @@ public class CompanyReviewService {
 		catch (DuplicateKeyException exception) {
 			throw new BusinessException(ErrorCode.REVIEW_EXISTS);
 		}
-		return ReviewView.of(find(row.id));
+		return find(row.id);
 	}
 
 	/** 수정(작성자). 평점과 본문을 함께 바꾼다. 작성일과 업체 답변은 그대로다. */
 	@Transactional
 	public ReviewView update(Long reviewId, Long userId, ReviewInput input) {
+		access.requireAuthor(reviewId, userId);
 		ReviewInput review = input.validated();
-		requireAuthor(reviewId, userId);
 		if (reviewRepository.update(reviewId, userId, review.rating(), review.content(), now()) != 1) {
 			throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);
 		}
-		return ReviewView.of(find(reviewId));
+		return find(reviewId);
 	}
 
 	/** 삭제(작성자). 업체 답변도 함께 없어지며, 같은 매칭에 새 리뷰를 쓸 수 있다. */
 	@Transactional
 	public void delete(Long reviewId, Long userId) {
-		requireAuthor(reviewId, userId);
+		access.requireAuthor(reviewId, userId);
 		if (reviewRepository.delete(reviewId, userId) != 1) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND);
 	}
 
-	private void requireAuthor(Long reviewId, Long userId) {
-		if (!find(reviewId).authorId().equals(userId)) throw new BusinessException(ErrorCode.REVIEW_FORBIDDEN);
-	}
-
-	private CompanyReview find(Long reviewId) {
-		return reviewRepository.findById(reviewId).orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
-	}
-
-	private ReviewedMatch findMatch(Long projectId, Long matchId) {
-		return reviewRepository.findMatch(projectId, matchId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.MATCH_NOT_FOUND));
+	private ReviewView find(Long reviewId) {
+		return reviewRepository.findById(reviewId).map(ReviewView::of)
+			.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 	}
 
 	static LocalDateTime now() {
