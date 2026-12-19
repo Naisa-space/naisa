@@ -60,7 +60,13 @@ const blocked = computed(() => {
       </details>
       <UiAlert v-if="blocked" variant="warning" class="mt-4">{{ blocked }}</UiAlert>
       <form v-else class="mt-4" novalidate @submit.prevent>
-        <OfferForm v-model="form" :errors="errors" />
+        <OfferForm
+          v-model="form"
+          :errors="errors"
+          :service-options="store.options?.serviceOptions ?? []"
+          :requested-services="request.services.serviceOptions"
+          :move-date="request.schedule.moveDate"
+        />
       </form>
     </template>
   </section>
