@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import com.naisa.domain.partner.service.PartnerCoverage;
+import com.naisa.domain.quote.service.PartnerRequestFilter;
 
 /**
  * 업체가 보는 견적 요청. 프로젝트 참여자가 아니므로 프로젝트 ID로 찾지 않고,
@@ -28,6 +29,11 @@ public interface PartnerQuoteRequestRepository {
 		  AND r.move_type IN
 		  <foreach collection="coverage.moveTypes" item="code" open="(" separator="," close=")">#{code}</foreach>
 		  </if>
+		  <if test="filter.fromRegion != null">AND r.from_region = #{filter.fromRegion}</if>
+		  <if test="filter.toRegion != null">AND r.to_region = #{filter.toRegion}</if>
+		  <if test="filter.moveDateFrom != null">AND r.move_date &gt;= #{filter.moveDateFrom}</if>
+		  <if test="filter.moveDateTo != null">AND r.move_date &lt;= #{filter.moveDateTo}</if>
+		  <if test="filter.moveType != null">AND r.move_type = #{filter.moveType}</if>
 		""";
 
 	/** 최근 게시 순. 같은 시각이면 ID 큰 순 */
@@ -39,11 +45,12 @@ public interface PartnerQuoteRequestRepository {
 		ORDER BY r.published_at DESC, r.id DESC LIMIT #{size} OFFSET #{offset}
 		</script>
 		""")
-	List<NewRequestRow> findNew(@Param("coverage") PartnerCoverage coverage, @Param("now") LocalDateTime now,
-		@Param("size") int size, @Param("offset") long offset);
+	List<NewRequestRow> findNew(@Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
+		@Param("now") LocalDateTime now, @Param("size") int size, @Param("offset") long offset);
 
 	@Select("<script>SELECT COUNT(*) " + NEW_REQUESTS + "</script>")
-	long countNew(@Param("coverage") PartnerCoverage coverage, @Param("now") LocalDateTime now);
+	long countNew(@Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
+		@Param("now") LocalDateTime now);
 
 	/** 목록 한 줄. 지역은 시·도 코드까지만 담는다. 시각은 UTC */
 	record NewRequestRow(Long id, String fromRegion, String toRegion, LocalDate moveDate, String preferredTime,

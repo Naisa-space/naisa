@@ -52,6 +52,30 @@ class PartnerQuoteRequestIntegrationTest extends PartnerQuoteTestSupport {
 			.andExpect(jsonPath("$.error.code").value("PARTNER_SUSPENDED"));
 	}
 
+	@Test
+	void listFiltersByRegionMoveDateAndMoveType() throws Exception {
+		long home = publishedRequest();
+		long office = publishedRequest(createProject(owner), "BUSAN", "OFFICE", 20);
+		assertOnly("fromRegion=BUSAN", office);
+		assertOnly("moveType=HOME", home);
+		assertOnly("moveDateFrom=" + today().plusDays(11), office);
+		assertOnly("moveDateTo=" + today().plusDays(10), home);
+		assertOnly("fromRegion=SEOUL&toRegion=GYEONGGI&moveType=HOME&moveDateFrom=" + today().plusDays(10)
+			+ "&moveDateTo=" + today().plusDays(10), home);
+		// 서비스 지역 밖은 조건에 넣어도 나오지 않는다.
+		read(partnerA, REQUESTS + "?fromRegion=BUSAN").andExpect(jsonPath("$.data.totalElements").value(0));
+		for (String bad : List.of("fromRegion=MARS", "moveType=CLEANING", "moveDateFrom=2026-99-01",
+			"moveDateFrom=2027-01-02&moveDateTo=2027-01-01", "size=101")) {
+			read(partnerB, REQUESTS + "?" + bad).andExpect(status().isBadRequest());
+		}
+	}
+
+	void assertOnly(String query, long id) throws Exception {
+		read(partnerB, REQUESTS + "?" + query).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.totalElements").value(1))
+			.andExpect(jsonPath("$.data.content[0].id").value(id));
+	}
+
 	/** 업체 목록과 요청자가 보는 대상 업체 목록이 같은 규칙인지 확인한다. */
 	@Test
 	void listAgreesWithTargetCompanies() throws Exception {

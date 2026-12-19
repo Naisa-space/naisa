@@ -1,5 +1,8 @@
 package com.naisa.domain.quote.controller;
 
+import java.time.LocalDate;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -7,8 +10,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.partner.domain.MovingServiceType;
+import com.naisa.domain.partner.domain.ServiceRegion;
 import com.naisa.domain.quote.service.PartnerQuoteRequestService;
 import com.naisa.domain.quote.service.PartnerQuoteRequestService.RequestPage;
+import com.naisa.domain.quote.service.PartnerRequestFilter;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
@@ -25,11 +31,17 @@ public class PartnerQuoteRequestController {
 
 	private final PartnerQuoteRequestService requestService;
 
-	/** 견적을 낼 수 있는 신규 요청(최근 게시 순) */
+	/** 견적을 낼 수 있는 신규 요청(최근 게시 순). 지역·이사일·이사 유형으로 거른다. 날짜는 yyyy-MM-dd */
 	@GetMapping
 	public ApiResponse<RequestPage> list(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@RequestParam(required = false) ServiceRegion fromRegion,
+		@RequestParam(required = false) ServiceRegion toRegion,
+		@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate moveDateFrom,
+		@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate moveDateTo,
+		@RequestParam(required = false) MovingServiceType moveType,
 		@RequestParam(defaultValue = "0") @Min(0) int page,
 		@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-		return ApiResponse.ok(requestService.list(principal.userId(), page, size));
+		return ApiResponse.ok(requestService.list(principal.userId(),
+			new PartnerRequestFilter(fromRegion, toRegion, moveDateFrom, moveDateTo, moveType), page, size));
 	}
 }

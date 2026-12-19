@@ -27,13 +27,14 @@ public class PartnerQuoteRequestService {
 
 	/** 지금 견적을 낼 수 있는 신규 요청. 휴업 중이거나 서비스 지역이 없으면 빈 목록이다. */
 	@Transactional(readOnly = true)
-	public RequestPage list(Long userId, int page, int size) {
+	public RequestPage list(Long userId, PartnerRequestFilter condition, int page, int size) {
+		PartnerRequestFilter filter = condition.validated();
 		PartnerCoverage coverage = directoryService.findCoverage(accessService.requireOperable(userId).id());
 		if (coverage.regions().isEmpty()) return new RequestPage(List.of(), page, size, 0, 0);
 		var now = QuoteRequestService.now();
-		long total = requestRepository.countNew(coverage, now);
-		return new RequestPage(requestRepository.findNew(coverage, now, size, (long) page * size), page, size, total,
-			(int) ((total + size - 1) / size));
+		long total = requestRepository.countNew(coverage, filter, now);
+		return new RequestPage(requestRepository.findNew(coverage, filter, now, size, (long) page * size), page, size,
+			total, (int) ((total + size - 1) / size));
 	}
 
 	public record RequestPage(List<NewRequestRow> content, int page, int size, long totalElements, int totalPages) {
