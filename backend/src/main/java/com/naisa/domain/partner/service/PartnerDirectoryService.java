@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.domain.MovingServiceType;
+import com.naisa.domain.partner.domain.PartnerBusinessStatus;
+import com.naisa.domain.partner.repository.CompanyOfferingRepository;
+import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePartner;
 
@@ -21,10 +24,28 @@ public class PartnerDirectoryService {
 		.filter(type -> type.category() == MovingServiceType.Category.MOVE_TYPE).map(Enum::name).toList();
 
 	private final PartnerDirectoryRepository directoryRepository;
+	private final MovingCompanyRepository companyRepository;
+	private final CompanyOfferingRepository offeringRepository;
 
 	@Transactional(readOnly = true)
 	public List<EligiblePartner> findEligible(String regionCode, String moveType) {
 		if (regionCode == null) return List.of();
 		return directoryRepository.findEligible(regionCode, moveType, MOVE_TYPES);
+	}
+
+	/** 이 업체가 지금 받을 수 있는 요청 범위. 승인·이용·영업 중이 아니면 비어 있다. */
+	@Transactional(readOnly = true)
+	public PartnerCoverage findCoverage(Long companyId) {
+		return companyRepository.findById(companyId)
+			.filter(company -> company.operable() && company.businessStatus() == PartnerBusinessStatus.OPEN)
+			.map(company -> new PartnerCoverage(offeringRepository.findRegions(companyId),
+				offeringRepository.findServices(companyId).stream().filter(MOVE_TYPES::contains).toList()))
+			.orElse(PartnerCoverage.NONE);
+	}
+
+	/** 이 업체가 그 요청의 대상인지. 대상 업체 목록({@link #findEligible})으로 판단해 기준이 갈리지 않게 한다. */
+	@Transactional(readOnly = true)
+	public boolean isEligible(Long companyId, String regionCode, String moveType) {
+		return findEligible(regionCode, moveType).stream().anyMatch(partner -> partner.id().equals(companyId));
 	}
 }
