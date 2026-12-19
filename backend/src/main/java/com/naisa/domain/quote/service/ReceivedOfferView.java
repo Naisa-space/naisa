@@ -11,6 +11,7 @@ public record ReceivedOfferView(
 	Long id,
 	OfferCompany company,
 	QuoteOfferState state,
+	boolean favorite,
 	long baseWon,
 	List<OfferPrice.Line> details,
 	List<OfferPrice.Line> fixedExtras,
@@ -26,7 +27,7 @@ public record ReceivedOfferView(
 	static ReceivedOfferView of(ReceivedOffer received, LocalDateTime now) {
 		var offer = received.offer();
 		var content = received.content();
-		return new ReceivedOfferView(offer.id(), received.company(), offer.stateAt(now), offer.baseWon(),
+		return new ReceivedOfferView(offer.id(), received.company(), offer.stateAt(now), received.favorite(), offer.baseWon(),
 			content.price().details(), content.price().fixedExtras(), offer.totalWon(),
 			content.terms().conditionalExtras(), content.terms().includedServices(), content.transport(),
 			content.validUntilDate(), offer.validUntil(), offer.submittedAt(), offer.updatedAt());

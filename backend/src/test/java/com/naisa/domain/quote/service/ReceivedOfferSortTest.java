@@ -14,7 +14,7 @@ class ReceivedOfferSortTest {
 
 	private static ReceivedOfferSummary offer(long id, long total, int submittedHour, Double rating) {
 		LocalDateTime at = LocalDateTime.of(2026, 12, 19, submittedHour, 0);
-		return new ReceivedOfferSummary(id, new OfferCompany("업체" + id, rating), QuoteOfferState.VALID, total, 0, List.of(),
+		return new ReceivedOfferSummary(id, new OfferCompany("업체" + id, rating), QuoteOfferState.VALID, false, total, 0, List.of(),
 			null, null, null, at, at);
 	}
 

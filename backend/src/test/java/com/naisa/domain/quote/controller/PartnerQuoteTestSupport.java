@@ -196,7 +196,7 @@ abstract class PartnerQuoteTestSupport {
 
 	void cleanDatabase() {
 		jdbcTemplate.update("UPDATE quote_request SET previous_request_id = NULL");
-		for (String table : List.of("quote_offer_revision", "quote_offer_cost", "quote_offer_service", "quote_offer", "quote_request_service", "quote_request", "moving_company_service",
+		for (String table : List.of("quote_offer_favorite", "quote_offer_revision", "quote_offer_cost", "quote_offer_service", "quote_offer", "quote_request_service", "quote_request", "moving_company_service",
 			"moving_company_region", "partner_review_event", "admin_audit_log", "partner_document", "moving_company",
 			"moving_item", "share_link", "layout_version", "edit_event", "workspace_document", "project_member",
 			"move_project", "auth_refresh_token", "oauth_identity", "app_user")) {

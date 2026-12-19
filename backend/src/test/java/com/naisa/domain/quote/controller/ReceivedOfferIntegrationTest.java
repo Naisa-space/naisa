@@ -1,6 +1,9 @@
 package com.naisa.domain.quote.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -119,6 +122,42 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 	}
 
 	@Test
+	void favoritesBelongToEachUserAndIgnoreRepeats() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		String favorite = offers(requestId) + "/" + offerId + "/favorite";
+		AppUser viewer = viewer();
+
+		assertThat(PartnerOfferIntegrationTest.together(6, i -> mockMvc.perform(bearer(put(favorite), owner).with(csrf()))))
+			.containsOnly(200);
+		assertThat(count("SELECT COUNT(*) FROM quote_offer_favorite")).isEqualTo(1);
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.offers[0].favorite").value(true));
+		read(owner, offers(requestId) + "/" + offerId).andExpect(jsonPath("$.data.favorite").value(true));
+		read(viewer, offers(requestId)).andExpect(jsonPath("$.data.offers[0].favorite").value(false));
+
+		mockMvc.perform(bearer(put(favorite), viewer).with(csrf())).andExpect(status().isOk());
+		for (int i = 0; i < 2; i++) {
+			mockMvc.perform(bearer(delete(favorite), owner).with(csrf())).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.favorite").value(false));
+		}
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.offers[0].favorite").value(false));
+		read(viewer, offers(requestId)).andExpect(jsonPath("$.data.offers[0].favorite").value(true));
+
+		mockMvc.perform(bearer(put(offers(requestId) + "/999999/favorite"), owner).with(csrf()))
+			.andExpect(status().isNotFound()).andExpect(jsonPath("$.error.code").value("OFFER_404"));
+		mockMvc.perform(bearer(put(favorite), owner)).andExpect(status().isForbidden());
+	}
+
+	/** 보기 권한으로 참여한 회원 */
+	AppUser viewer() {
+		AppUser viewer = completedUser("보기");
+		jdbcTemplate.update(
+			"INSERT INTO project_member (project_id, user_id, role, joined_at) VALUES (?, ?, 'VIEWER', CURRENT_TIMESTAMP)",
+			projectId, viewer.getId());
+		return viewer;
+	}
+
+	@Test
 	void onlyProjectMembersReadOffersOfThatRequest() throws Exception {
 		long requestId = publishedRequest();
 		submitted(partnerA, requestId, 800_000);
@@ -127,10 +166,7 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 		for (AppUser user : new AppUser[] {stranger, partnerA}) {
 			assertThat(read(user, offers(requestId)).andReturn().getResponse().getStatus()).isIn(403, 404);
 		}
-		AppUser viewer = completedUser("보기");
-		jdbcTemplate.update("INSERT INTO project_member (project_id, user_id, role, joined_at) VALUES (?, ?, 'VIEWER', CURRENT_TIMESTAMP)",
-			projectId, viewer.getId());
-		read(viewer, offers(requestId)).andExpect(status().isOk()).andExpect(jsonPath("$.data.offers.length()").value(1));
+		read(viewer(), offers(requestId)).andExpect(status().isOk()).andExpect(jsonPath("$.data.offers.length()").value(1));
 		Long other = createProject(owner);
 		read(owner, offers(other, requestId)).andExpect(status().isNotFound());
 	}

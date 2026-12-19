@@ -9,7 +9,9 @@ import static java.util.stream.Collectors.toMap;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,7 +47,7 @@ public class ReceivedOfferService {
 	public ReceivedOfferList list(Long projectId, Long requestId, ReceivedOfferSort sort, Long userId) {
 		QuoteRequest request = requestService.findVisible(projectId, requestId, userId);
 		LocalDateTime now = QuoteRequestService.now();
-		List<ReceivedOfferSummary> offers = received(requestId).stream()
+		List<ReceivedOfferSummary> offers = received(requestId, userId).stream()
 			.map(offer -> ReceivedOfferSummary.of(offer, now)).sorted(sort.order()).toList();
 		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(), stats(offers), offers);
 	}
@@ -54,7 +56,7 @@ public class ReceivedOfferService {
 	@Transactional
 	public ReceivedOfferView get(Long projectId, Long requestId, Long offerId, Long userId) {
 		requestService.findVisible(projectId, requestId, userId);
-		return received(requestId).stream().filter(received -> received.offer().id().equals(offerId)).findFirst()
+		return received(requestId, userId).stream().filter(received -> received.offer().id().equals(offerId)).findFirst()
 			.map(received -> ReceivedOfferView.of(received, QuoteRequestService.now()))
 			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
 	}
@@ -71,11 +73,35 @@ public class ReceivedOfferService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT,
 				"견적은 " + MIN_COMPARE + "개 이상 " + MAX_COMPARE + "개 이하로 비교할 수 있습니다.");
 		}
-		Map<Long, ReceivedOffer> offers = received(requestId).stream()
+		Map<Long, ReceivedOffer> offers = received(requestId, userId).stream()
 			.collect(toMap(received -> received.offer().id(), identity()));
 		if (!offers.keySet().containsAll(ids)) throw new BusinessException(ErrorCode.OFFER_NOT_FOUND);
 		LocalDateTime now = QuoteRequestService.now();
 		return ids.stream().map(id -> ReceivedOfferView.of(offers.get(id), now)).toList();
+	}
+
+	/**
+	 * 로그인한 회원의 관심 표시를 켜거나 끈다. 견적을 볼 수 있는 참여자면 누구나 자기 표시만 바꾼다.
+	 * 이미 그 상태면 그대로 둔다. 동시에 켜도 PK가 하나만 남긴다.
+	 */
+	@Transactional
+	public OfferFavorite setFavorite(Long projectId, Long requestId, Long offerId, Long userId, boolean favorite) {
+		requestService.findVisible(projectId, requestId, userId);
+		if (offerRepository.findAllReceived(requestId).stream().noneMatch(offer -> offer.id().equals(offerId))) {
+			throw new BusinessException(ErrorCode.OFFER_NOT_FOUND);
+		}
+		if (favorite) {
+			try {
+				offerRepository.insertFavorite(offerId, userId, QuoteRequestService.now());
+			}
+			catch (DuplicateKeyException exception) {
+				// 이미 관심 견적이다.
+			}
+		}
+		else {
+			offerRepository.deleteFavorite(offerId, userId);
+		}
+		return new OfferFavorite(offerId, favorite);
 	}
 
 	private static OfferPriceStats stats(List<ReceivedOfferSummary> offers) {
@@ -84,7 +110,7 @@ public class ReceivedOfferService {
 	}
 
 	/** 요청이 받은 견적 전체. 비용·서비스·업체 이름은 한 번씩만 읽는다. */
-	private List<ReceivedOffer> received(Long requestId) {
+	private List<ReceivedOffer> received(Long requestId, Long userId) {
 		List<QuoteOffer> offers = offerRepository.findAllReceived(requestId);
 		if (offers.isEmpty()) return List.of();
 		Map<Long, List<OfferCost>> costs = offerRepository.findReceivedCosts(requestId).stream()
@@ -93,8 +119,9 @@ public class ReceivedOfferService {
 		Map<Long, List<String>> services = offerRepository.findReceivedServices(requestId).stream()
 			.collect(groupingBy(ReceivedServiceCode::offerId, mapping(ReceivedServiceCode::serviceCode, toList())));
 		Map<Long, String> names = directoryService.findNames(offers.stream().map(QuoteOffer::companyId).toList());
+		Set<Long> favorites = Set.copyOf(offerRepository.findFavorites(requestId, userId));
 		return offers.stream().map(offer -> new ReceivedOffer(offer, new OfferCompany(names.get(offer.companyId()), null),
 				OfferContent.of(offer, costs.getOrDefault(offer.id(), List.of()),
-					services.getOrDefault(offer.id(), List.of())))).toList();
+					services.getOrDefault(offer.id(), List.of())), favorites.contains(offer.id()))).toList();
 	}
 }

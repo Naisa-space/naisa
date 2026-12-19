@@ -152,6 +152,19 @@ public interface QuoteOfferRepository {
 		""")
 	List<ReceivedServiceCode> findReceivedServices(Long requestId);
 
+	/** 이 회원이 관심 표시한 그 요청의 견적 */
+	@Select("""
+		SELECT f.offer_id FROM quote_offer_favorite f JOIN quote_offer o ON o.id = f.offer_id
+		WHERE o.request_id = #{requestId} AND f.user_id = #{userId}
+		""")
+	List<Long> findFavorites(@Param("requestId") Long requestId, @Param("userId") Long userId);
+
+	@Insert("INSERT INTO quote_offer_favorite (offer_id, user_id, created_at) VALUES (#{offerId}, #{userId}, #{now})")
+	int insertFavorite(@Param("offerId") Long offerId, @Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+	@Delete("DELETE FROM quote_offer_favorite WHERE offer_id = #{offerId} AND user_id = #{userId}")
+	int deleteFavorite(@Param("offerId") Long offerId, @Param("userId") Long userId);
+
 	record ReceivedCost(Long offerId, OfferCostKind kind, String name, long amountWon, String conditionText) {
 	}
 

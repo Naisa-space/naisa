@@ -14,6 +14,7 @@ public record ReceivedOfferSummary(
 	Long id,
 	OfferCompany company,
 	QuoteOfferState state,
+	boolean favorite,
 	long totalWon,
 	int conditionalExtraCount,
 	List<String> includedServices,
@@ -26,7 +27,7 @@ public record ReceivedOfferSummary(
 	static ReceivedOfferSummary of(ReceivedOffer received, LocalDateTime now) {
 		var offer = received.offer();
 		var content = received.content();
-		return new ReceivedOfferSummary(offer.id(), received.company(), offer.stateAt(now), offer.totalWon(),
+		return new ReceivedOfferSummary(offer.id(), received.company(), offer.stateAt(now), received.favorite(), offer.totalWon(),
 			content.terms().conditionalExtras().size(), content.terms().includedServices(), content.transport(),
 			content.validUntilDate(), offer.validUntil(), offer.submittedAt(), offer.updatedAt());
 	}
