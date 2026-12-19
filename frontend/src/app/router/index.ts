@@ -160,6 +160,17 @@ export const router = createRouter({
           component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
           props: true,
         },
+        {
+          path: 'matches',
+          name: 'partner-matches',
+          component: () => import('@/pages/partner-matches').then((m) => m.PartnerMatchesPage),
+        },
+        {
+          path: 'matches/:matchId(\\d+)',
+          name: 'partner-match',
+          component: () => import('@/pages/partner-match').then((m) => m.PartnerMatchPage),
+          props: true,
+        },
       ],
     },
     {

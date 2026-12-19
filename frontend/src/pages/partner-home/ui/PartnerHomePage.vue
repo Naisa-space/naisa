@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ClipboardList, FileText } from '@lucide/vue'
+import { ClipboardList, FileText, Handshake } from '@lucide/vue'
 import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
+import { fetchPartnerMatches } from '@/entities/moving-match'
 import { businessStatusLabels, formatBusinessNumber, usePartnerProfileStore } from '@/entities/partner'
 import { fetchPartnerOffers, fetchPartnerRequests } from '@/entities/quote-offer'
 
@@ -12,17 +13,18 @@ const profile = computed(() => store.profile)
 const label = (codes: string[], options: { code: string; label: string }[] | undefined) =>
   codes.map((code) => options?.find((option) => option.code === code)?.label ?? code).join(', ') || '아직 설정하지 않았어요'
 
-const counts = ref<{ requests: number; offers: number } | null>(null)
+const counts = ref<{ requests: number; offers: number; matches: number } | null>(null)
 const failed = ref(false)
 
 async function loadCounts(): Promise<void> {
   failed.value = false
   try {
-    const [requests, offers] = await Promise.all([
+    const [requests, offers, matches] = await Promise.all([
       fetchPartnerRequests({ size: 1 }),
       fetchPartnerOffers({ state: 'VALID', size: 1 }),
+      fetchPartnerMatches({ state: ['PENDING'], size: 1 }),
     ])
-    counts.value = { requests: requests.totalElements, offers: offers.totalElements }
+    counts.value = { requests: requests.totalElements, offers: offers.totalElements, matches: matches.totalElements }
   } catch {
     failed.value = true
   }
@@ -31,6 +33,7 @@ async function loadCounts(): Promise<void> {
 watch(() => profile.value?.serviceStatus, (status) => { if (status === 'ACTIVE') void loadCounts() }, { immediate: true })
 
 const cards = computed(() => [
+  { to: '/partner/console/matches', label: '받은 매칭 요청', hint: '고객이 수락을 기다려요', icon: Handshake, count: counts.value?.matches },
   { to: '/partner/console/requests', label: '신규 견적 요청', hint: '지금 견적을 낼 수 있어요', icon: ClipboardList, count: counts.value?.requests },
   { to: '/partner/console/offers', label: '유효한 제출 견적', hint: '수정·철회와 상태를 확인해요', icon: FileText, count: counts.value?.offers },
 ])
