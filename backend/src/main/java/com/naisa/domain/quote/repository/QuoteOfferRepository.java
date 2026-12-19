@@ -1,11 +1,15 @@
 package com.naisa.domain.quote.repository;
 
+import java.util.List;
 import java.util.Optional;
 
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import com.naisa.domain.quote.domain.OfferCost;
 import com.naisa.domain.quote.domain.QuoteOffer;
 
 /** 업체 견적. 업체 쪽 조회는 항상 업체 ID를 조건에 넣어 다른 업체 견적에 닿지 않게 한다. */
@@ -21,4 +25,24 @@ public interface QuoteOfferRepository {
 
 	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.request_id = #{requestId} AND o.company_id = #{companyId}")
 	Optional<QuoteOffer> findByRequest(@Param("requestId") Long requestId, @Param("companyId") Long companyId);
+
+	/** 입력한 순서대로. 종류마다 순번이 따로다. */
+	@Select("""
+		SELECT kind, name, amount_won, condition_text FROM quote_offer_cost
+		WHERE offer_id = #{offerId} ORDER BY kind, sort_order
+		""")
+	List<OfferCost> findCosts(Long offerId);
+
+	@Delete("DELETE FROM quote_offer_cost WHERE offer_id = #{offerId}")
+	int deleteCosts(Long offerId);
+
+	@Insert("""
+		<script>
+		INSERT INTO quote_offer_cost (offer_id, kind, sort_order, name, amount_won, condition_text) VALUES
+		<foreach collection="costs" item="cost" index="i" separator=",">
+		(#{offerId}, #{cost.kind}, #{i}, #{cost.name}, #{cost.amountWon}, #{cost.conditionText})
+		</foreach>
+		</script>
+		""")
+	int insertCosts(@Param("offerId") Long offerId, @Param("costs") List<OfferCost> costs);
 }
