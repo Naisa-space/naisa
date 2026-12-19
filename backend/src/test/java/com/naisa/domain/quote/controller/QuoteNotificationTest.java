@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -14,6 +15,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.naisa.domain.quote.domain.MovingMatch;
+import com.naisa.domain.quote.repository.MovingMatchRepository;
+import com.naisa.domain.quote.service.MoveReminderScheduler;
+import com.naisa.domain.quote.service.MoveReminderService;
 import com.naisa.domain.quote.service.OfferExpiryService;
 import com.naisa.domain.quote.service.QuoteRequestService;
 import com.naisa.domain.user.domain.AppUser;
@@ -23,6 +28,9 @@ class QuoteNotificationTest extends MatchTestSupport {
 
 	@Autowired OfferExpiryService offerExpiryService;
 	@Autowired QuoteRequestService quoteRequestService;
+	@Autowired MoveReminderScheduler reminderScheduler;
+	@Autowired MoveReminderService reminderService;
+	@Autowired MovingMatchRepository matchRepository;
 
 	@Test
 	void publishedRequestReachesEligibleCompaniesOnce() throws Exception {
@@ -160,6 +168,45 @@ class QuoteNotificationTest extends MatchTestSupport {
 		jdbcTemplate.update("DELETE FROM moving_match");
 		offerExpiryService.announceExpired();
 		assertThat(typesOf(partnerB)).isEmpty();
+	}
+
+	/** 이사 전날 09시(한국 시간)부터 확정된 이사의 양쪽에 한 번 보낸다. */
+	@Test
+	void confirmedMoveRemindsBothSidesOnce() throws Exception {
+		long requestId = publishedRequest();
+		long matchId = confirmed(requestId);
+		LocalDateTime nine = today().plusDays(9).atTime(9, 0);
+		clear();
+		reminderScheduler.runAt(nine.minusMinutes(1));
+		reminderScheduler.runAt(nine.minusDays(1));
+		reminderScheduler.runAt(nine.plusDays(1));
+		assertThat(typesOf(owner)).isEmpty();
+		for (int i = 0; i < 3; i++) reminderScheduler.runAt(nine.plusHours(i));
+		assertThat(only(owner, "MOVE_REMINDER")).containsEntry("SCREEN", "MATCH").containsEntry("MATCH_ID", matchId);
+		assertThat(only(partnerA, "MOVE_REMINDER")).containsEntry("SCREEN", "PARTNER_MATCH");
+		assertThat(typesOf(partnerB)).isEmpty();
+	}
+
+	/** 대상을 찾은 뒤에 취소되거나 이사일이 바뀌면 보내지 않는다. */
+	@Test
+	void reminderRechecksTheMatchBeforeSending() throws Exception {
+		long requestId = publishedRequest();
+		confirmed(requestId);
+		LocalDate moveDate = today().plusDays(10);
+		MovingMatch found = matchRepository.findConfirmedOn(moveDate).getFirst();
+		clear();
+		for (String state : List.of("CANCEL_PENDING", "CANCELLED", "IN_PROGRESS")) {
+			jdbcTemplate.update("UPDATE moving_match SET state = ?", state);
+			reminderService.remind(found, moveDate);
+			reminderScheduler.runAt(moveDate.minusDays(1).atTime(10, 0));
+		}
+		jdbcTemplate.update("UPDATE moving_match SET state = 'CONFIRMED'");
+		jdbcTemplate.update("UPDATE quote_request SET move_date = ?", moveDate.plusDays(3));
+		reminderService.remind(found, moveDate);
+		assertThat(typesOf(owner)).isEmpty();
+		assertThat(typesOf(partnerA)).isEmpty();
+		reminderScheduler.runAt(moveDate.plusDays(2).atTime(10, 0));
+		assertThat(typesOf(owner)).containsExactly("MOVE_REMINDER");
 	}
 
 	/** 견적과 그 매칭의 유효기간을 몇 분 전으로 옮긴다. */

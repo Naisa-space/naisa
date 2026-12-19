@@ -1,5 +1,6 @@
 package com.naisa.domain.quote.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -108,6 +109,11 @@ public interface MovingMatchRepository {
 	/** 답을 받지 못한 채 유효기간이 지난 매칭 */
 	@Select(SELECT + "WHERE m.state = 'PENDING' AND m.offer_valid_until < #{now} ORDER BY m.id")
 	List<MovingMatch> findOverdue(LocalDateTime now);
+
+	/** 그날로 예정된 확정 매칭. 알리기 직전에 다시 확인해야 한다. */
+	@Select(SELECT + "JOIN quote_request r ON r.id = m.request_id "
+		+ "WHERE m.state = 'CONFIRMED' AND r.move_date = #{moveDate} ORDER BY m.id")
+	List<MovingMatch> findConfirmedOn(LocalDate moveDate);
 
 	@Select(SELECT + "WHERE m.request_id = #{requestId} AND m.state = 'PENDING'")
 	Optional<MovingMatch> findPending(Long requestId);

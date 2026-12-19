@@ -12,6 +12,7 @@ import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.quote.domain.MatchChanged;
 import com.naisa.domain.quote.domain.MatchSide;
+import com.naisa.domain.quote.domain.MoveReminderDue;
 import com.naisa.domain.quote.domain.OfferExpired;
 import com.naisa.domain.quote.domain.OfferSubmitted;
 import com.naisa.domain.quote.domain.QuoteRequestClosed;
@@ -81,6 +82,18 @@ class QuoteNotificationListener {
 			toRequester(event.projectId(), notice.type(), key, NotificationTarget.match(event.projectId(), event.matchId()),
 				notice.body(companyName(event.companyId())));
 		}
+	}
+
+	/** 확정된 이사의 양쪽 당사자에게 알린다. 이사일마다 한 번이다. */
+	@EventListener
+	void onReminder(MoveReminderDue event) {
+		String key = "match:" + event.matchId() + ":move:" + event.move().moveDate();
+		String move = NotificationText.move(event.move());
+		toCompany(event.companyId(), NotificationType.MOVE_REMINDER, key, NotificationTarget.partnerMatch(event.matchId()),
+			move + " 예정이에요.");
+		toRequester(event.projectId(), NotificationType.MOVE_REMINDER, key,
+			NotificationTarget.match(event.projectId(), event.matchId()),
+			companyName(event.companyId()) + "와 함께하는 " + move + " 예정이에요.");
 	}
 
 	/** 업체의 관리 회원에게 알린다. 매칭 당사자에게는 휴업·이용 정지 중에도 남긴다. */
