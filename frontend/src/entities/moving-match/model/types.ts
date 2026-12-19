@@ -47,7 +47,7 @@ export interface MovingMatch {
   projectId: number | null
   requestId: number
   offerId: number
-  company: { name: string; rating: number | null }
+  company: { id: number; name: string; rating: number | null }
   /** 선택할 때 고정한 견적. 업체가 원본을 고쳐도 바뀌지 않는다. */
   offer: OfferTermsView & { revision: number }
   move: {

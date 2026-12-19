@@ -11,7 +11,7 @@ interface ReceivedOfferBase extends Pick<
 > {
   id: number
   /** 평점을 모으는 기능이 아직 없어 rating은 항상 null(평점 없음)이다. */
-  company: { name: string; rating: number | null }
+  company: { id: number; name: string; rating: number | null }
   state: OfferState
   /** 로그인한 회원 본인의 관심 표시 */
   favorite: boolean

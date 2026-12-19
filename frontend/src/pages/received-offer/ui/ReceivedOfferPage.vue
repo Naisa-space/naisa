@@ -69,6 +69,7 @@ function stale(message: string): void {
       <p class="mt-2 text-gray700-sub">
         {{ offer.company.rating === null ? '평점 없음' : `평점 ${offer.company.rating.toFixed(1)}` }} · 제출 {{ formatDateTime(offer.submittedAt) }}
         <template v-if="offer.updatedAt !== offer.submittedAt && !offer.withdrawnAt"> · 마지막 수정 {{ formatDateTime(offer.updatedAt) }}</template>
+        · <RouterLink :to="`/partners/${offer.company.id}`" class="text-evergreen-a">업체 프로필·리뷰</RouterLink>
       </p>
       <UiAlert v-if="offer.state === 'WITHDRAWN'" variant="danger" class="mt-4">업체가 {{ formatDateTime(offer.withdrawnAt) }}에 철회한 견적이에요. 아래 내용은 기록이에요.</UiAlert>
       <UiAlert v-else-if="offer.state === 'EXPIRED'" variant="warning" class="mt-4">유효기간({{ offer.validUntilDate }})이 지난 견적이에요. 이 금액은 보장되지 않아요.</UiAlert>

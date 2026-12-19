@@ -1,6 +1,6 @@
 import { apiClient, type ApiSuccessResponse, getCsrfToken } from '@/shared/api'
 
-import type { CompanyReview, MatchReview, ReviewInput } from '../model/types'
+import type { CompanyProfile, CompanyReview, MatchReview, ReviewInput, ReviewPage } from '../model/types'
 
 const ofMatch = (projectId: number, matchId: number) => `/projects/${projectId}/matches/${matchId}/review`
 const csrf = async () => ({ headers: { 'X-XSRF-TOKEN': await getCsrfToken() } })
@@ -18,3 +18,9 @@ export const updateReview = async (reviewId: number, input: ReviewInput): Promis
 export async function deleteReview(reviewId: number): Promise<void> {
   await apiClient.delete(`/reviews/${reviewId}`, await csrf())
 }
+
+export const fetchCompanyProfile = async (companyId: number): Promise<CompanyProfile> =>
+  (await apiClient.get<ApiSuccessResponse<CompanyProfile>>(`/partner-companies/${companyId}`)).data.data
+
+export const fetchCompanyReviews = async (companyId: number, page: number): Promise<ReviewPage> =>
+  (await apiClient.get<ApiSuccessResponse<ReviewPage>>(`/partner-companies/${companyId}/reviews`, { params: { page } })).data.data

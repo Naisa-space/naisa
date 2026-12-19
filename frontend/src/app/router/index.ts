@@ -109,6 +109,14 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 로그인한 회원이 보는 이사업체 프로필과 리뷰
+      path: '/partners/:companyId(\\d+)',
+      name: 'company-profile',
+      component: () => import('@/pages/company-profile').then((m) => m.CompanyProfilePage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
