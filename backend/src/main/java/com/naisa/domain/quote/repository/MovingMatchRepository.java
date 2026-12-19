@@ -1,5 +1,6 @@
 package com.naisa.domain.quote.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -109,6 +110,11 @@ public interface MovingMatchRepository {
 	@Select(SELECT + "WHERE m.state = 'PENDING' AND m.offer_valid_until < #{now} ORDER BY m.id")
 	List<MovingMatch> findOverdue(LocalDateTime now);
 
+	/** 그날로 예정된 확정 매칭. 알리기 직전에 다시 확인해야 한다. */
+	@Select(SELECT + "JOIN quote_request r ON r.id = m.request_id "
+		+ "WHERE m.state = 'CONFIRMED' AND r.move_date = #{moveDate} ORDER BY m.id")
+	List<MovingMatch> findConfirmedOn(LocalDate moveDate);
+
 	@Select(SELECT + "WHERE m.request_id = #{requestId} AND m.state = 'PENDING'")
 	Optional<MovingMatch> findPending(Long requestId);
 
@@ -156,15 +162,37 @@ public interface MovingMatchRepository {
 
 	@Insert("""
 		INSERT INTO moving_match_event (match_id, type, state, actor_side, actor_id, reason, created_at)
-		VALUES (#{matchId}, #{type}, #{state}, #{side}, #{actorId}, #{reason}, #{now})
+		VALUES (#{row.matchId}, #{row.type}, #{row.state}, #{row.side}, #{row.actorId}, #{row.reason}, #{row.now})
 		""")
-	int insertEvent(@Param("matchId") Long matchId, @Param("type") String type, @Param("state") MatchState state,
-		@Param("side") MatchSide side, @Param("actorId") Long actorId, @Param("reason") String reason,
-		@Param("now") LocalDateTime now);
+	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
+	int insertEvent(@Param("row") EventRow row);
 
 	/** 먼저 일어난 순 */
 	@Select("SELECT type, state, actor_side, reason, created_at FROM moving_match_event WHERE match_id = #{matchId} ORDER BY id")
 	List<MatchEvent> findEvents(Long matchId);
+
+	/** 새 이력. 넣은 뒤 {@code id}가 채워진다. */
+	final class EventRow {
+		public Long id;
+		public final Long matchId;
+		public final String type;
+		public final MatchState state;
+		public final MatchSide side;
+		public final Long actorId;
+		public final String reason;
+		public final LocalDateTime now;
+
+		public EventRow(Long matchId, String type, MatchState state, MatchSide side, Long actorId, String reason,
+			LocalDateTime now) {
+			this.matchId = matchId;
+			this.type = type;
+			this.state = state;
+			this.side = side;
+			this.actorId = actorId;
+			this.reason = reason;
+			this.now = now;
+		}
+	}
 
 	/** 새 매칭. 넣은 뒤 {@code id}가 채워진다. */
 	final class MatchRow {

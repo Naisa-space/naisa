@@ -15,6 +15,7 @@ import com.naisa.domain.partner.repository.CompanyOfferingRepository;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePartner;
+import com.naisa.domain.partner.repository.PartnerDirectoryRepository.PartnerManager;
 
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
@@ -54,6 +55,13 @@ public class PartnerDirectoryService {
 	public Map<Long, String> findNames(List<Long> companyIds) {
 		return companyIds.isEmpty() ? Map.of() : directoryRepository.findNames(companyIds).stream()
 			.collect(Collectors.toMap(EligiblePartner::id, EligiblePartner::name));
+	}
+
+	/** 업체 ID별 관리 회원. 업체에 알릴 때 쓴다. */
+	@Transactional(readOnly = true)
+	public Map<Long, Long> findManagers(List<Long> companyIds) {
+		return companyIds.isEmpty() ? Map.of() : directoryRepository.findManagers(companyIds).stream()
+			.collect(Collectors.toMap(PartnerManager::companyId, PartnerManager::managerId));
 	}
 
 	/** 업체 연락처. 매칭이 확정된 요청자인지는 부르는 쪽이 확인한다. */

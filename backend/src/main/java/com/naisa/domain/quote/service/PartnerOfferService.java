@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -16,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.quote.domain.OfferChangeType;
+import com.naisa.domain.quote.domain.OfferSubmitted;
 import com.naisa.domain.quote.domain.QuoteOffer;
 import com.naisa.domain.quote.domain.QuoteOfferState;
 import com.naisa.domain.quote.domain.QuoteOfferStatus;
@@ -44,6 +46,7 @@ public class PartnerOfferService {
 	private final QuoteOfferRepository offerRepository;
 	private final MatchLifecycle lifecycle;
 	private final ObjectMapper objectMapper;
+	private final ApplicationEventPublisher events;
 
 	/**
 	 * 신규 제출. 모집 중이고 마감 전이며 지금 대상인 업체만, 요청마다 한 번 낼 수 있다.
@@ -78,6 +81,7 @@ public class PartnerOfferService {
 		}
 		saveLines(row.id, content);
 		record(row.id, OfferChangeType.SUBMITTED, content, userId, now);
+		events.publishEvent(new OfferSubmitted(row.id, requestId, request.getProjectId(), companyId, row.totalWon));
 		return view(offerRepository.findByRequest(requestId, companyId).orElseThrow(), request, now);
 	}
 
