@@ -70,8 +70,12 @@ public class PartnerQuoteRequestService {
 	/** 게시 시점에 고정한 배치도. 첨부하지 않은 요청이면 null. 지금 워크스페이스 배치는 읽지 않는다. */
 	@Transactional(readOnly = true)
 	public PartnerQuoteLayout layout(Long userId, Long requestId) {
-		QuoteRequest request = access.requireReadable(accessService.requireOperable(userId).id(), requestId,
-			QuoteRequestService.now());
+				return pinnedLayout(access.requireReadable(accessService.requireOperable(userId).id(), requestId,
+			QuoteRequestService.now()));
+	}
+
+	/** 게시할 때 고정한 배치도. 열람 권한은 부르는 쪽이 먼저 확인한다. */
+	PartnerQuoteLayout pinnedLayout(QuoteRequest request) {
 		if (!request.isAttachLayout() || request.getLayoutVersionId() == null) return null;
 		var snapshot = layoutService.getSharedSnapshot(request.getProjectId(), request.getLayoutVersionId());
 		return PartnerQuoteLayout.of(snapshot.version().createdAt(), snapshot.pages());

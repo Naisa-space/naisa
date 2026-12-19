@@ -19,6 +19,7 @@ import com.naisa.domain.quote.service.MatchSort;
 import com.naisa.domain.quote.service.MatchSummary;
 import com.naisa.domain.quote.service.MatchView;
 import com.naisa.domain.quote.service.PartnerMatchService;
+import com.naisa.domain.quote.service.PartnerQuoteLayout;
 import com.naisa.domain.quote.service.RequesterContact;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
@@ -59,6 +60,13 @@ public class PartnerMatchController {
 	public ApiResponse<RequesterContact> contact(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long matchId) {
 		return ApiResponse.ok(matchService.contact(principal.userId(), matchId));
+	}
+
+	/** 현장 배치도(게시할 때 고정한 배치). 확정된 업체만. 첨부하지 않은 요청이면 data가 없다. */
+	@GetMapping("/{matchId}/layout")
+	public ApiResponse<PartnerQuoteLayout> layout(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId) {
+		return ApiResponse.ok(matchService.layout(principal.userId(), matchId));
 	}
 
 	/** 수락하면 선택 당시 조건으로 확정된다. 이미 수락했으면 그대로 돌려준다. */

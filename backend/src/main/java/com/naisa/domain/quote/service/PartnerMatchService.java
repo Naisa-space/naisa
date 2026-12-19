@@ -29,6 +29,7 @@ public class PartnerMatchService {
 	private final PartnerAccessService accessService;
 	private final MovingMatchRepository matchRepository;
 	private final PartnerQuoteRequestRepository requestRepository;
+	private final PartnerQuoteRequestService quoteRequestService;
 	private final MatchLifecycle lifecycle;
 	private final MatchViews matchViews;
 
@@ -52,6 +53,14 @@ public class PartnerMatchService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public RequesterContact contact(Long userId, Long matchId) {
 		return matchViews.requesterContact(find(matchId, accessService.requireOperable(userId).id()));
+	}
+
+	/** 확정된 이사의 현장 배치도. 견적 요청을 게시할 때 고정한 배치이며, 첨부하지 않았으면 null */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public PartnerQuoteLayout layout(Long userId, Long matchId) {
+		MovingMatch match = find(matchId, accessService.requireOperable(userId).id());
+		matchViews.requireContactOpen(match);
+		return quoteRequestService.pinnedLayout(requestRepository.findByIds(List.of(match.getRequestId())).getFirst());
 	}
 
 	/**

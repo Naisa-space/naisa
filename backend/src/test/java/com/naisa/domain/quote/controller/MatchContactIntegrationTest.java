@@ -70,6 +70,26 @@ class MatchContactIntegrationTest extends MatchTestSupport {
 		assertThat(count("SELECT COUNT(*) FROM moving_match")).isZero();
 	}
 
+	/** 배치도는 게시할 때 고정한 값이며, 취소되면 매칭 경로와 견적 요청 경로가 모두 닫힌다. */
+	@Test
+	void siteLayoutFollowsConfirmedMatch() throws Exception {
+		long requestId = publishedRequest();
+		long matchId = selected(requestId, submitted(partnerA, requestId, 800_000));
+		String layout = PARTNER_MATCHES + matchId + "/layout";
+		forbidden(partnerA, layout);
+		act(partnerA, PARTNER_MATCHES + matchId + "/accept").andExpect(status().isOk());
+		String pinned = body(partnerA, layout);
+		assertThat(pinned).contains("\"pages\"").doesNotContain("imageUrl", "versionId");
+		jdbcTemplate.update("UPDATE workspace_document SET pages = '[]' WHERE project_id = ?", projectId);
+		assertThat(body(partnerA, layout)).isEqualTo(pinned);
+		read(partnerB, layout).andExpect(status().isNotFound());
+
+		act(partnerA, PARTNER_MATCHES + matchId + "/cancel-request").andExpect(status().isOk());
+		act(owner, matches(projectId) + matchId + "/cancel-request/accept").andExpect(status().isOk());
+		forbidden(partnerA, layout);
+		read(partnerA, REQUESTS + "/" + requestId + "/layout").andExpect(status().isNotFound());
+	}
+
 	private void forbidden(AppUser user, String path) throws Exception {
 		read(user, path).andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("MATCH_CONTACT_403"));
 	}
