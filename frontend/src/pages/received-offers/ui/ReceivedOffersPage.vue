@@ -15,6 +15,7 @@ import {
   type ReceivedOfferSort,
 } from '@/entities/quote-offer'
 import { quoteStatusLabels } from '@/entities/quote-request'
+import { FavoriteOfferButton } from '@/features/favorite-offer'
 
 /** 견적 요청이 받은 업체 견적 */
 const props = defineProps<{ id: string; requestId: string }>()
@@ -35,6 +36,8 @@ const sort = computed({
 const MAX_COMPARE = 4
 const selected = ref<number[]>([])
 const router = useRouter()
+const favoritesOnly = ref(false)
+const shown = computed(() => (result.value?.offers ?? []).filter((offer) => !favoritesOnly.value || offer.favorite))
 const serviceOptions = ref<PartnerOption[]>([])
 let generation = 0
 // 서비스 이름을 못 읽어도 목록은 코드로 보여 준다.
@@ -90,20 +93,25 @@ const compare = () =>
       <OfferPriceSummary class="mt-6" :stats="result.stats" />
       <div class="mt-4 flex flex-wrap items-center gap-3">
         <UiSegmentedControl v-model="sort" class="mr-auto" label="견적 정렬" :options="sorts" />
+        <label class="flex items-center gap-2 text-gray700-psm">
+          <input v-model="favoritesOnly" type="checkbox" /> 관심 견적만 보기
+        </label>
         <span class="text-gray700-psm" aria-live="polite">{{ selected.length }}개 선택 (2~{{ MAX_COMPARE }}개)</span>
         <UiButton :disabled="selected.length < 2" @click="compare">선택한 견적 비교</UiButton>
       </div>
       <p v-if="sort === 'RATING' && result.offers.every((offer) => offer.company.rating === null)" class="mt-2 text-gray500-small" data-testid="rating-notice">
         아직 평점이 있는 업체가 없어 확정 총액이 낮은 순으로 보여요.
       </p>
-      <ul class="mt-4 grid gap-3" :aria-busy="status === 'loading'">
-        <li v-for="offer in result.offers" :key="offer.id">
+      <p v-if="shown.length === 0" class="card-white-base mt-4 p-5 text-gray700-psm">관심 표시한 견적이 없어요.</p>
+      <ul v-else class="mt-4 grid gap-3" :aria-busy="status === 'loading'">
+        <li v-for="offer in shown" :key="offer.id">
           <ReceivedOfferCard :offer="offer" :to="`/work-spaces/${id}/quotes/${requestId}/offers/${offer.id}`" :service-options="serviceOptions">
             <template #actions>
               <label v-if="offer.state !== 'WITHDRAWN'" class="flex items-center gap-2 text-gray700-psm">
                 <input v-model="selected" type="checkbox" :value="offer.id" :disabled="!selected.includes(offer.id) && selected.length >= MAX_COMPARE" :aria-label="`${offer.company.name} 견적 비교에 담기`" />
                 비교에 담기
               </label>
+              <FavoriteOfferButton v-model="offer.favorite" :project-id="Number(id)" :request-id="Number(requestId)" :offer-id="offer.id" :company-name="offer.company.name" />
             </template>
           </ReceivedOfferCard>
         </li>

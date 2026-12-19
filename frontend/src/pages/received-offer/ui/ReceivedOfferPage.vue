@@ -5,6 +5,7 @@ import { ref, watch } from 'vue'
 
 import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
 import { fetchReceivedOffer, offerStateBadges, offerStateLabels, OfferTermsList, type ReceivedOffer } from '@/entities/quote-offer'
+import { FavoriteOfferButton } from '@/features/favorite-offer'
 
 /** 받은 견적 상세. 확정 총액의 구성과 조건부 추가 비용을 나눠 보여 준다. */
 const props = defineProps<{ id: string; requestId: string; offerId: string }>()
@@ -42,6 +43,7 @@ watch(() => [props.id, props.requestId, props.offerId], load, { immediate: true 
       <header class="mt-4 flex flex-wrap items-center gap-3">
         <h1 id="received-offer-title" class="text-black-h1">{{ offer.company.name }}</h1>
         <UiBadge :variant="offerStateBadges[offer.state]" data-testid="offer-state">{{ offerStateLabels[offer.state] }}</UiBadge>
+        <FavoriteOfferButton v-model="offer.favorite" :project-id="Number(id)" :request-id="Number(requestId)" :offer-id="offer.id" :company-name="offer.company.name" />
       </header>
       <p class="mt-2 text-gray700-sub">
         {{ offer.company.rating === null ? '평점 없음' : `평점 ${offer.company.rating.toFixed(1)}` }} · 제출 {{ formatDateTime(offer.submittedAt) }}
