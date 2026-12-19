@@ -47,6 +47,60 @@ class CompanyReviewTest extends ReviewTestSupport {
 		assertThat(written(done, 3)).isNotEqualTo(reviewId);
 	}
 
+	/** 평균과 리뷰 수는 같은 리뷰에서 구하고, 작성·수정·삭제가 프로필·견적·정렬에 바로 반영된다. */
+	@Test
+	void ratingFollowsEveryChange() throws Exception {
+		long requestId = publishedRequest();
+		submitted(partnerA, requestId, 900_000);
+		submitted(partnerB, requestId, 800_000);
+		String offers = "/api/projects/" + projectId + "/quote-requests/" + requestId + "/offers?sort=RATING";
+		rating(partnerA, null, 0);
+		read(owner, offers).andExpect(jsonPath("$.data.offers[0].company.name").value("나이사"))
+			.andExpect(jsonPath("$.data.offers[0].company.reviewCount").value(0));
+		long first = written(completedWith(partnerA), 5);
+		written(completedWith(partnerA), 4);
+		written(completedWith(partnerA), 4);
+		rating(partnerA, 4.3, 3);
+		written(completedWith(partnerB), 4);
+		read(owner, offers).andExpect(jsonPath("$.data.offers[0].company.name").value("가이사"))
+			.andExpect(jsonPath("$.data.offers[0].company.id").value(companyId(partnerA)))
+			.andExpect(jsonPath("$.data.offers[0].company.rating").value(4.3))
+			.andExpect(jsonPath("$.data.offers[0].company.reviewCount").value(3));
+		edit(owner, first, reviewBody(1, "고침")).andExpect(status().isOk());
+		rating(partnerA, 3.0, 3);
+		read(owner, offers).andExpect(jsonPath("$.data.offers[0].company.name").value("나이사"));
+		remove(owner, first).andExpect(status().isOk());
+		rating(partnerA, 4.0, 2);
+		read(owner, "/api/partner-companies/" + companyId(partnerA) + "/reviews?size=1")
+			.andExpect(jsonPath("$.data.totalElements").value(2)).andExpect(jsonPath("$.data.totalPages").value(2))
+			.andExpect(jsonPath("$.data.content.length()").value(1));
+	}
+
+	/** 프로필과 리뷰에는 요청자와 이사, 업체 담당자를 알 수 있는 값이 없다. */
+	@Test
+	void publicProfileHidesPrivateInformation() throws Exception {
+		Completed done = completedWith(partnerA);
+		written(done, 5);
+		String path = "/api/partner-companies/" + companyId(partnerA);
+		for (String url : new String[] { path, path + "/reviews" }) {
+			String body = read(partnerB, url).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+			assertThat(body).doesNotContain("소유자", "이사고객", "01099998888", "비밀로", "authorId", "matchId", "projectId",
+				"moveDate", "fromRegion", "010-1234-5678", "businessNumber", "phone", "representativeName", "managerId");
+		}
+		jdbcTemplate.update("UPDATE moving_company SET approval_status = 'PENDING' WHERE id = ?", companyId(partnerB));
+		read(owner, "/api/partner-companies/" + companyId(partnerB)).andExpect(status().isNotFound());
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path))
+			.andExpect(status().isUnauthorized());
+	}
+
+	private void rating(AppUser partner, Double average, int count) throws Exception {
+		var result = read(owner, "/api/partner-companies/" + companyId(partner))
+			.andExpect(jsonPath("$.data.reviewCount").value(count));
+		if (average == null) result.andExpect(jsonPath("$.data.rating").isEmpty());
+		else result.andExpect(jsonPath("$.data.rating").value(average));
+	}
+
 	/** 평점은 1~5점 정수다. */
 	@Test
 	void ratingIsAnIntegerFromOneToFive() throws Exception {

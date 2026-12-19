@@ -40,7 +40,7 @@ public record PartnerProfile(
 			filter(services, MovingServiceType.Category.SERVICE_OPTION), company.updatedAt());
 	}
 
-	private static List<String> filter(List<String> codes, MovingServiceType.Category category) {
+	static List<String> filter(List<String> codes, MovingServiceType.Category category) {
 		// 저장 뒤 enum에서 빠진 코드는 보여 주지 않는다.
 		return codes.stream().filter(code -> Arrays.stream(MovingServiceType.values())
 			.anyMatch(type -> type.name().equals(code) && type.category() == category)).toList();

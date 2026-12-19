@@ -1,6 +1,7 @@
 package com.naisa.domain.review.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Delete;
@@ -25,6 +26,27 @@ public interface CompanyReviewRepository {
 
 	@Select(SELECT + "WHERE id = #{id}")
 	Optional<CompanyReview> findById(Long id);
+
+	/** 최근에 쓴 순 */
+	@Select(SELECT + "WHERE company_id = #{companyId} ORDER BY id DESC LIMIT #{size} OFFSET #{offset}")
+	List<CompanyReview> findOfCompany(@Param("companyId") Long companyId, @Param("size") int size,
+		@Param("offset") long offset);
+
+	@Select("SELECT COUNT(*) FROM company_review WHERE company_id = #{companyId}")
+	long countOfCompany(Long companyId);
+
+	/** 업체별 평점 합계와 리뷰 수. 리뷰가 없는 업체는 빠진다. */
+	@Select("""
+		<script>
+		SELECT company_id, SUM(rating) AS total, COUNT(*) AS review_count FROM company_review WHERE company_id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+		GROUP BY company_id
+		</script>
+		""")
+	List<RatingRow> sumRatings(@Param("ids") List<Long> ids);
+
+	record RatingRow(Long companyId, long total, long reviewCount) {
+	}
 
 	/** 리뷰 대상이 되는 실제 매칭. 프로젝트 ID를 조건에 넣어 남의 매칭에 닿지 않게 한다. */
 	@Select("""
