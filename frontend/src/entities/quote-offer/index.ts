@@ -11,6 +11,12 @@ export {
   withdrawOffer,
 } from './api/partnerQuoteApi'
 export {
+  fetchOfferComparison,
+  fetchReceivedOffer,
+  fetchReceivedOffers,
+  setOfferFavorite,
+} from './api/receivedOfferApi'
+export {
   codeLabel,
   formatRemaining,
   formatWon,
@@ -19,6 +25,13 @@ export {
   offerStateLabels,
   vehicleSizeLabels,
 } from './lib/labels'
+export type {
+  OfferPriceStats,
+  ReceivedOffer,
+  ReceivedOfferList,
+  ReceivedOfferSort,
+  ReceivedOfferSummary,
+} from './model/received'
 export type {
   ConditionalCost,
   CostLine,

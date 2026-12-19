@@ -58,6 +58,14 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 17단계 받은 견적. 요청 상세에서 들어온다.
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/offers',
+      name: 'received-offers',
+      component: () => import('@/pages/received-offers').then((m) => m.ReceivedOffersPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
