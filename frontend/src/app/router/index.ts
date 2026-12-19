@@ -96,6 +96,12 @@ export const router = createRouter({
           component: () => import('@/pages/admin-partners').then((m) => m.AdminPartnersPage),
         },
       ],
+      // 워크스페이스(=프로젝트)의 이삿짐 목록. 서버 프로젝트 ID만 사용한다.
+      path: '/work-spaces/:id(\\d+)/moving-items',
+      name: 'moving-inventory',
+      component: () => import('@/pages/moving-inventory').then((m) => m.MovingInventoryPage),
+      props: true,
+      meta: { requiresAuth: true },
     },
     {
       // 협업자 초대 링크. 로그인하지 않았으면 로그인한 뒤 돌아온다.

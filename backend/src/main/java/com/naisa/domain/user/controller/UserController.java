@@ -59,12 +59,14 @@ public class UserController {
 		String displayName) {
 	}
 
-	public record UserResponse(Long id, String displayName, String email, boolean signupCompleted,
+	/** `role`은 서비스 계정 역할(USER·PARTNER·ADMIN)이다. 화면 안내용이며 권한은 서버가 요청마다 다시 확인한다. */
+	public record UserResponse(Long id, String displayName, String email, boolean signupCompleted, String role,
 		String provider, LocalDateTime createdAt, String mibtOnboardingStatus, LatestMibtResult latestMibtResult) {
 
 		static UserResponse from(AppUser user, MibtResult latest) {
 			return new UserResponse(user.getId(), user.getDisplayName(), user.getEmail(),
-				user.isSignupCompleted(), "KAKAO", user.getCreatedAt(), user.getMibtOnboardingStatus().name(),
+				user.isSignupCompleted(), user.getRole().name(), "KAKAO", user.getCreatedAt(),
+				user.getMibtOnboardingStatus().name(),
 				latest == null ? null : new LatestMibtResult(latest.getId(), latest.getResultType(), latest.getCompletedAt()));
 		}
 	}

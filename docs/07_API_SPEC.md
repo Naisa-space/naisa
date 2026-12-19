@@ -392,6 +392,489 @@
 | `410` | `SHARE_EXPIRED` | 공개 링크 만료. 배치 데이터 없음 |
 | `410` | `SHARE_REVOKED` | 폐기된 공개 링크 조회 또는 활성 링크의 중복 폐기. 배치 데이터 없음 |
 
+## 12단계 이삿짐 목록·예상 부피 계약 (확장)
+
+### 적용 결정
+
+- 이삿짐 목록은 프로젝트(=워크스페이스)에 속한다. 조회는 OWNER·EDITOR·VIEWER 모두, 가져오기·추가·수정·포함 여부 변경·삭제는 OWNER·EDITOR만 할 수 있다. 응답의 `editable`이 이 권한을 나타낸다. 견적 요청·업체 역할은 후속 단계에서 정한다.
+- 자동 생성 출처는 `workspace_document.pages[].furniture[]` 중 `status = OWNED`인 가구다. 별도 보유 가구 원장이 없으므로 가구 `id`를 보유 실물 ID로 쓴다. 같은 ID가 여러 페이지(복제 페이지)에 있으면 첫 페이지의 배치만 한 번 가져오고, 같은 모델·이름이라도 ID가 다르면 각각 수량 1로 가져온다. 이름·모델명으로는 중복을 판단하지 않는다.
+- 방은 가져올 때의 배치에서 가구 중심점이 들어 있는 방을 스냅샷(`roomId`, `roomName`)으로 저장한다. 방 안에 없으면 `roomId: null`이며 응답에서 `roomKey: "UNCLASSIFIED"`, `roomName: "미분류"`다.
+- 가져오기는 프로젝트 행을 잠그고 `(project_id, source_furniture_id)` UNIQUE에 없는 원본만 추가한다. 반복·동시 실행해도 원본당 한 행이며, 기존 품목의 수정값·제외 상태·수동 품목은 바꾸지 않는다.
+- **삭제 후 재생성 정책**: 품목 삭제는 소프트 삭제다. 자동 생성 품목을 삭제하면 tombstone이 남아 이후 가져오기에서 같은 원본 ID를 다시 만들지 않는다. 이사에서 잠시 빼려면 삭제 대신 제외(`included: false`)를 쓴다.
+- 워크스페이스에서 가구를 지우거나 상태를 바꿔도 이미 가져온 품목은 자동으로 바뀌거나 지워지지 않는다.
+- 치수 단위는 워크스페이스 가구와 같은 mm(`가로 × 깊이 × 높이`)다. 입력 치수는 선택이며 각각 0 초과 1,000,000 이하, 소수 셋째 자리까지다. 가져온 원본 치수는 소수 셋째 자리로 반올림해 저장한다. 수량은 1~9,999 정수다.
+- 부피는 `가로 × 깊이 × 높이 × 수량`(mm³)을 1,000,000,000으로 나눈 m³다. 서버는 BigDecimal로 반올림 없이 계산해 JSON 숫자로 반환하고, 화면이 표시할 때 반올림한다.
+- 품목의 세 치수가 모두 있어야 `volumeEstimated: true`이고 `volumeM3`를 가진다. 하나라도 없으면 목록에는 남고 `volumeM3: null`이다.
+- 집계(`summary`)의 `totalVolumeM3`에는 이사 대상(`included: true`)이고 부피가 산정된 품목만 더한다. `unestimatedCount`는 이사 대상이지만 치수가 없는 품목 수다. 제외한 품목은 `excludedCount`에만 센다.
+- `rooms[]`는 현재 워크스페이스 방(`available: true`, 품목이 없어도 포함), 지금은 없는 스냅샷 방(`available: false`), `미분류` 순서이며 `미분류`는 항상 있다. 각 방은 `summary`와 종류별 `kinds[]`를 가진다. `kinds[]`는 `FURNITURE`, `BOX`, `OTHER`를 항상 모두 담는다. 화면은 필터 조합에 맞는 서버 집계를 그대로 표시한다.
+- 모든 변경 API는 같은 트랜잭션에서 계산한 최신 목록·집계를 반환한다. 품목 ID는 경로의 프로젝트에 속할 때만 찾으며, 다른 프로젝트 품목은 `404 MOVING_ITEM_404`다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 목록·집계 조회 | `GET /api/projects/{projectId}/moving-items` | 참여자 | `200`, 목록 응답 |
+| 보유 가구 가져오기 | `POST /api/projects/{projectId}/moving-items/imports` | OWNER·EDITOR | `200`, `{ createdCount, inventory }` |
+| 박스·기타 품목 추가 | `POST /api/projects/{projectId}/moving-items` | OWNER·EDITOR | `200`, 목록 응답 |
+| 품목 수정 | `PUT /api/projects/{projectId}/moving-items/{itemId}` | OWNER·EDITOR | `200`, 목록 응답 |
+| 이사 포함·제외 | `PATCH /api/projects/{projectId}/moving-items/{itemId}/inclusion` | OWNER·EDITOR | `200`, 목록 응답 |
+| 품목 삭제 | `DELETE /api/projects/{projectId}/moving-items/{itemId}` | OWNER·EDITOR | `200`, 목록 응답 |
+
+### 요청
+
+```json
+// POST /api/projects/7/moving-items — kind는 BOX 또는 OTHER, roomId·치수는 선택
+{ "kind": "BOX", "name": "책 박스", "roomId": "room-bed", "quantity": 3,
+  "widthMm": 400.5, "depthMm": 300, "heightMm": 250 }
+
+// PUT /api/projects/7/moving-items/41 — 전체 값을 보낸다. 생략한 치수·roomId는 비운다
+{ "kind": "FURNITURE", "name": "분해한 소파", "roomId": "room-living", "quantity": 1,
+  "widthMm": 1800, "depthMm": 800, "heightMm": 900 }
+
+// PATCH /api/projects/7/moving-items/41/inclusion
+{ "included": false }
+```
+
+- 이름은 앞뒤 공백을 지운 뒤 1~100자다. 가져온 품목(`OWNED_FURNITURE`)의 `kind`는 `FURNITURE`, 수동 품목(`MANUAL`)은 `BOX`·`OTHER`만 허용한다.
+- `roomId`는 현재 워크스페이스 방이어야 한다. 단, 수정 시 기존과 같은 `roomId`를 보내면 방이 워크스페이스에서 지워졌어도 스냅샷을 유지한다.
+
+### 목록 응답
+
+```json
+{
+  "projectId": 7,
+  "editable": true,
+  "units": { "dimension": "MM", "volume": "M3" },
+  "summary": {
+    "itemCount": 4, "includedCount": 3, "excludedCount": 1, "unestimatedCount": 1,
+    "includedQuantity": 5, "totalVolumeM3": 1.3861125
+  },
+  "rooms": [{
+    "roomKey": "room-living", "roomId": "room-living", "roomName": "거실",
+    "unclassified": false, "available": true,
+    "summary": { "itemCount": 2, "includedCount": 1, "excludedCount": 1, "unestimatedCount": 0,
+                 "includedQuantity": 1, "totalVolumeM3": 1.296 },
+    "kinds": [{ "kind": "FURNITURE", "summary": { "...": "..." } }, { "kind": "BOX", "summary": {} }, { "kind": "OTHER", "summary": {} }]
+  }, {
+    "roomKey": "UNCLASSIFIED", "roomId": null, "roomName": "미분류",
+    "unclassified": true, "available": false, "summary": {}, "kinds": []
+  }],
+  "kinds": [{ "kind": "FURNITURE", "summary": {} }, { "kind": "BOX", "summary": {} }, { "kind": "OTHER", "summary": {} }],
+  "items": [{
+    "id": 41, "source": "OWNED_FURNITURE", "sourceFurnitureId": "sofa-a", "sourceFurnitureKind": "sofa",
+    "kind": "FURNITURE", "name": "3인 소파",
+    "roomKey": "room-living", "roomId": "room-living", "roomName": "거실",
+    "quantity": 1, "widthMm": 1800.000, "depthMm": 800.000, "heightMm": 900.000,
+    "included": true, "volumeEstimated": true, "volumeM3": 1.296,
+    "createdAt": "2026-12-17T01:00:00", "updatedAt": "2026-12-17T01:00:00"
+  }, {
+    "id": 44, "source": "MANUAL", "sourceFurnitureId": null, "sourceFurnitureKind": null,
+    "kind": "OTHER", "name": "화분",
+    "roomKey": "UNCLASSIFIED", "roomId": null, "roomName": "미분류",
+    "quantity": 2, "widthMm": 300.000, "depthMm": null, "heightMm": null,
+    "included": true, "volumeEstimated": false, "volumeM3": null,
+    "createdAt": "2026-12-17T01:05:00", "updatedAt": "2026-12-17T01:05:00"
+  }]
+}
+```
+
+예시의 `"...": "..."`와 빈 `{}`·`[]`는 같은 형식을 줄여 쓴 것이다. 시각은 UTC다. 목록은 품목 ID 오름차순이다.
+
+### 이삿짐 오류
+
+| HTTP | 코드 | 조건·복구 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 필수값 누락, 이름 길이, 수량·치수 범위·소수 자릿수, 출처에 맞지 않는 `kind` |
+| `403` | `PROJECT_403` | 참여자가 아니거나 VIEWER가 변경을 요청함 |
+| `404` | `PROJECT_404` | 프로젝트가 없거나 삭제됨 |
+| `404` | `MOVING_ITEM_404` | 품목이 없거나 삭제됐거나 다른 프로젝트에 속함 |
+| `404` | `MOVING_ROOM_404` | 요청한 `roomId`가 현재 워크스페이스에 없음 |
+
+## 13단계 이사업체 회원·권한 계약 (확장)
+
+### 적용 결정
+
+- **서비스 역할**: `app_user.role`은 `USER`(기본)·`PARTNER`·`ADMIN`이다. 워크스페이스 역할(`OWNER`·`EDITOR`·`VIEWER`)과 별개이며 기존 회원은 V16 마이그레이션으로 `USER`가 되어 지금 권한을 유지한다. `PARTNER`는 가입 승인 트랜잭션에서만, `ADMIN`은 운영자가 DB에서만 지정한다. 어떤 요청 본문으로도 역할·승인 상태를 바꿀 수 없다(알 수 없는 필드는 무시).
+- **역할 확인 시점**: JWT에는 회원 ID만 있다. 서버는 요청마다 DB의 현재 가입 완료 여부·역할을 읽어 경로 권한을 판단한다. 그래서 승인·역할 변경은 기존 Access Token에도 다음 요청부터 반영되고, 화면은 토큰 갱신(`POST /api/auth/refresh`) 또는 재로그인 뒤 `GET /api/users/me`의 `role`로 최신 역할을 받는다.
+- **경로 권한**: `/api/admin/**`은 `ADMIN`, `/api/partner/**`는 `PARTNER`, 그 밖의 `/api/**`(신청 API 포함)는 가입 완료 회원이다. 역할이 부족하면 `403 AUTH_ADMIN_403`·`AUTH_PARTNER_403`이다.
+- **소유 관계**: 신청·업체 API는 경로에 업체 ID를 받지 않고 로그인 회원(`manager_id`)으로 업체를 찾는다. 증빙 조회도 본인 업체 ID를 조건에 넣으므로 다른 업체 문서는 `404`다. 관리자 API만 업체 ID를 받는다.
+- **회원당 신청 1건**: `moving_company.manager_id` UNIQUE. 신청 시작을 반복·동시에 보내도 하나만 만들고 기존 신청을 돌려준다. `ADMIN`·`PARTNER`는 새로 신청할 수 없다(`409 PARTNER_ROLE_409`).
+- **상태 분리**(노션 24. 업체 가입 상태를 아래처럼 나눴다)
+
+| 구분 | 값 | 바꾸는 사람 | 전이 |
+| --- | --- | --- | --- |
+| 가입 승인 `approvalStatus` | `DRAFT`·`PENDING`·`APPROVED`·`REJECTED` | 신청자(제출)·관리자(승인·반려) | `DRAFT→PENDING`, `PENDING→APPROVED/REJECTED`, `REJECTED→PENDING`(수정 후 재제출) |
+| 영업 `businessStatus` | `OPEN`·`PAUSED` | 승인된 업체 | 자유 전환. 승인·이용 상태 불변 |
+| 서비스 이용 `serviceStatus` | `ACTIVE`·`SUSPENDED`(원문 `SUSPENDED`) | 관리자 | 승인된 업체만. 정지 시 사유 필수. 승인 결과·역할 유지, 업체는 조회만 가능(`403 PARTNER_SUSPENDED`) |
+
+- **심사 정합성**: 승인·반려는 업체 행을 `FOR UPDATE`로 잠근 뒤 `PENDING`일 때만 결정한다. 같은 결정을 반복하면 현재 결과를 `200`으로 돌려주고, 이미 다른 결과면 `409 PARTNER_REVIEW_409`다. 승인과 `USER→PARTNER` 변경은 한 트랜잭션이며, 회원이 `USER`가 아니면 승인도 되돌린다.
+- **반려·재신청**: 반려 사유(1~500자)는 필수이며 신청자에게 그대로 보인다. 반려된 신청은 `editable`·`resubmittable`이 `true`이고 정보·증빙을 고쳐 다시 제출할 수 있다(횟수 제한 없음). 재제출 때 이전 사유는 다음 심사 결과로 바뀐다.
+- **사업자등록번호**: 숫자 10자리와 국세청 검증번호 규칙을 확인하고 하이픈·공백은 무시해 숫자만 저장한다. 휴·폐업 조회는 관리자 심사에서 한다. **전체 업체에서 유일**하며 이미 쓰인 번호는 `409 PARTNER_BN_409`다(반려된 신청이 가진 번호도 포함, 분쟁은 운영자가 처리). 승인 후에는 바꿀 수 없다.
+- **증빙 파일**: 본문이 파일 그대로인 업로드(멀티파트 아님). PDF·JPG·PNG를 파일 앞부분으로 판별하고 10MB, 업체당 5개까지다. 기존 비공개 저장소(`FileStorage`, `partner-documents/{업체 ID}/{UUID}.{확장자}`)에 저장하며 공개 URL이 없다. 파일을 먼저 저장하고 업체 행을 잠근 트랜잭션에서 연결하며, 실패하면 저장한 파일만 지워 기존 신청·증빙 연결을 보존한다. 조회는 신청자 본인(`/api/partner-applications/me/documents/{id}`)과 관리자(`/api/admin/...`)만 가능하고 `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`로 내려준다. 저장 위치·사업자 정보는 응답(다른 업체)과 로그에 남기지 않는다.
+- **제출 조건**: 사업자 정보(업체명·사업자등록번호·대표자·연락처·주소)와 사업자등록증(`BUSINESS_REGISTRATION`) 1개 이상. 응답 `missing`에 부족한 항목(`BUSINESS_INFO`, `BUSINESS_REGISTRATION`)을 준다.
+- **서비스 지역·제공 서비스**: 저장소에 지역 모델이 없어 시·도 17개 코드를 쓴다. 이사 유형 5개·부가 서비스 8개 코드와 함께 `GET /api/partner-options`가 표시 이름을 준다. 저장은 보낸 목록으로 전체 교체(중복 제거, 빈 목록 허용)한다.
+- 견적 요청·제출·매칭과 관리자 화면은 이후 단계다. 이번 단계의 관리자 기능은 API만 제공한다.
+## 12단계 이삿짐 목록·예상 부피 계약 (확장)
+
+### 적용 결정
+
+- 이삿짐 목록은 프로젝트(=워크스페이스)에 속한다. 조회는 OWNER·EDITOR·VIEWER 모두, 가져오기·추가·수정·포함 여부 변경·삭제는 OWNER·EDITOR만 할 수 있다. 응답의 `editable`이 이 권한을 나타낸다. 견적 요청·업체 역할은 후속 단계에서 정한다.
+- 자동 생성 출처는 `workspace_document.pages[].furniture[]` 중 `status = OWNED`인 가구다. 별도 보유 가구 원장이 없으므로 가구 `id`를 보유 실물 ID로 쓴다. 같은 ID가 여러 페이지(복제 페이지)에 있으면 첫 페이지의 배치만 한 번 가져오고, 같은 모델·이름이라도 ID가 다르면 각각 수량 1로 가져온다. 이름·모델명으로는 중복을 판단하지 않는다.
+- 방은 가져올 때의 배치에서 가구 중심점이 들어 있는 방을 스냅샷(`roomId`, `roomName`)으로 저장한다. 방 안에 없으면 `roomId: null`이며 응답에서 `roomKey: "UNCLASSIFIED"`, `roomName: "미분류"`다.
+- 가져오기는 프로젝트 행을 잠그고 `(project_id, source_furniture_id)` UNIQUE에 없는 원본만 추가한다. 반복·동시 실행해도 원본당 한 행이며, 기존 품목의 수정값·제외 상태·수동 품목은 바꾸지 않는다.
+- **삭제 후 재생성 정책**: 품목 삭제는 소프트 삭제다. 자동 생성 품목을 삭제하면 tombstone이 남아 이후 가져오기에서 같은 원본 ID를 다시 만들지 않는다. 이사에서 잠시 빼려면 삭제 대신 제외(`included: false`)를 쓴다.
+- 워크스페이스에서 가구를 지우거나 상태를 바꿔도 이미 가져온 품목은 자동으로 바뀌거나 지워지지 않는다.
+- 치수 단위는 워크스페이스 가구와 같은 mm(`가로 × 깊이 × 높이`)다. 입력 치수는 선택이며 각각 0 초과 1,000,000 이하, 소수 셋째 자리까지다. 가져온 원본 치수는 소수 셋째 자리로 반올림해 저장한다. 수량은 1~9,999 정수다.
+- 부피는 `가로 × 깊이 × 높이 × 수량`(mm³)을 1,000,000,000으로 나눈 m³다. 서버는 BigDecimal로 반올림 없이 계산해 JSON 숫자로 반환하고, 화면이 표시할 때 반올림한다.
+- 품목의 세 치수가 모두 있어야 `volumeEstimated: true`이고 `volumeM3`를 가진다. 하나라도 없으면 목록에는 남고 `volumeM3: null`이다.
+- 집계(`summary`)의 `totalVolumeM3`에는 이사 대상(`included: true`)이고 부피가 산정된 품목만 더한다. `unestimatedCount`는 이사 대상이지만 치수가 없는 품목 수다. 제외한 품목은 `excludedCount`에만 센다.
+- `rooms[]`는 현재 워크스페이스 방(`available: true`, 품목이 없어도 포함), 지금은 없는 스냅샷 방(`available: false`), `미분류` 순서이며 `미분류`는 항상 있다. 각 방은 `summary`와 종류별 `kinds[]`를 가진다. `kinds[]`는 `FURNITURE`, `BOX`, `OTHER`를 항상 모두 담는다. 화면은 필터 조합에 맞는 서버 집계를 그대로 표시한다.
+- 모든 변경 API는 같은 트랜잭션에서 계산한 최신 목록·집계를 반환한다. 품목 ID는 경로의 프로젝트에 속할 때만 찾으며, 다른 프로젝트 품목은 `404 MOVING_ITEM_404`다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 내 정보(역할 포함) | `GET /api/users/me` | 로그인 | `200`, `role` 추가 |
+| 선택 항목 | `GET /api/partner-options` | 가입 완료 | `200`, 지역·이사 유형·부가 서비스 |
+| 내 신청 조회 | `GET /api/partner-applications/me` | 가입 완료 | `200`, 없으면 `data: null` |
+| 신청 시작 | `POST /api/partner-applications/me` | 가입 완료 `USER` | `200`, 있으면 기존 신청 |
+| 사업자 정보 저장 | `PUT /api/partner-applications/me` | 신청자(`DRAFT`·`REJECTED`) | `200` |
+| 증빙 업로드 | `POST /api/partner-applications/me/documents?type=&fileName=` | 신청자(`DRAFT`·`REJECTED`) | `200`, 신청 전체 |
+| 증빙 받기 | `GET /api/partner-applications/me/documents/{documentId}` | 신청자 본인 | `200`, 파일 |
+| 증빙 삭제 | `DELETE /api/partner-applications/me/documents/{documentId}` | 신청자(`DRAFT`·`REJECTED`) | `200` |
+| 제출 | `POST /api/partner-applications/me/submit` | 신청자 | `200`, `PENDING`(이미 심사 중이면 그대로) |
+| 심사 목록 | `GET /api/admin/partner-applications?status=&page=&size=` | `ADMIN` | `200`, `status` 생략 시 `DRAFT` 제외 전체 |
+| 심사 상세 | `GET /api/admin/partner-applications/{companyId}` | `ADMIN` | `200` |
+| 심사용 증빙 받기 | `GET /api/admin/partner-applications/{companyId}/documents/{documentId}` | `ADMIN` | `200`, 파일 |
+| 승인 | `POST /api/admin/partner-applications/{companyId}/approve` | `ADMIN` | `200`, 회원 역할 `PARTNER` |
+| 반려 | `POST /api/admin/partner-applications/{companyId}/reject` | `ADMIN` | `200` |
+| 서비스 이용 상태 | `PATCH /api/admin/partners/{companyId}/service-status` | `ADMIN` | `200` |
+| 내 업체 프로필 | `GET /api/partner/me` | `PARTNER` | `200` |
+| 프로필 수정 | `PUT /api/partner/me/profile` | `PARTNER`, 이용 중 | `200` |
+| 서비스 지역 | `PUT /api/partner/me/regions` | `PARTNER`, 이용 중 | `200` |
+| 제공 서비스 | `PUT /api/partner/me/services` | `PARTNER`, 이용 중 | `200` |
+| 영업 상태 | `PATCH /api/partner/me/business-status` | `PARTNER`, 이용 중 | `200` |
+| 목록·집계 조회 | `GET /api/projects/{projectId}/moving-items` | 참여자 | `200`, 목록 응답 |
+| 보유 가구 가져오기 | `POST /api/projects/{projectId}/moving-items/imports` | OWNER·EDITOR | `200`, `{ createdCount, inventory }` |
+| 박스·기타 품목 추가 | `POST /api/projects/{projectId}/moving-items` | OWNER·EDITOR | `200`, 목록 응답 |
+| 품목 수정 | `PUT /api/projects/{projectId}/moving-items/{itemId}` | OWNER·EDITOR | `200`, 목록 응답 |
+| 이사 포함·제외 | `PATCH /api/projects/{projectId}/moving-items/{itemId}/inclusion` | OWNER·EDITOR | `200`, 목록 응답 |
+| 품목 삭제 | `DELETE /api/projects/{projectId}/moving-items/{itemId}` | OWNER·EDITOR | `200`, 목록 응답 |
+
+### 요청
+
+```json
+// POST /api/partner-applications/me
+{ "companyName": "튼튼이사" }
+
+// PUT /api/partner-applications/me  (introduction 선택)
+{ "name": "튼튼이사", "businessNumber": "124-81-00998", "representativeName": "김대표",
+  "phone": "010-1234-5678", "businessAddress": "서울시 강남구 테헤란로 1", "introduction": "꼼꼼한 포장이사" }
+
+// POST /api/partner-applications/me/documents?type=BUSINESS_REGISTRATION&fileName=사업자등록증.pdf
+// Content-Type: application/octet-stream, 본문 = 파일 바이트
+
+// POST /api/admin/partner-applications/12/reject
+{ "reason": "사업자등록증이 흐립니다. 다시 올려 주세요." }
+
+// PATCH /api/admin/partners/12/service-status  (SUSPENDED면 reason 필수)
+{ "status": "SUSPENDED", "reason": "민원 확인 중" }
+
+// PUT /api/partner/me/profile  (사업자등록번호·상태 필드 없음)
+{ "name": "튼튼이사 강남점", "representativeName": "김대표", "phone": "02-555-1234",
+  "businessAddress": "서울시 강남구 2", "introduction": "새 소개" }
+
+// PUT /api/partner/me/regions
+{ "regions": ["SEOUL", "GYEONGGI"] }
+
+// PUT /api/partner/me/services
+{ "moveTypes": ["HOME", "OFFICE"], "serviceOptions": ["FULL_PACKING", "CLEANING"] }
+
+// PATCH /api/partner/me/business-status
+{ "status": "PAUSED" }
+```
+
+### 응답
+
+```json
+// 신청(본인·관리자 공통). 저장 위치(objectKey)는 없다.
+{
+  "id": 12, "managerId": 7, "name": "튼튼이사", "businessNumber": "1248100998",
+  "representativeName": "김대표", "phone": "010-1234-5678", "businessAddress": "서울시 강남구 테헤란로 1",
+  "introduction": "꼼꼼한 포장이사", "approvalStatus": "REJECTED", "serviceStatus": "ACTIVE",
+  "rejectionReason": "사업자등록증이 흐립니다.", "editable": true, "resubmittable": true, "missing": [],
+  "documents": [{ "id": 31, "type": "BUSINESS_REGISTRATION", "originalName": "사업자등록증.pdf",
+                  "mimeType": "application/pdf", "sizeBytes": 183022, "createdAt": "2026-12-17T01:00:00" }],
+  "submittedAt": "2026-12-17T01:02:00", "reviewedAt": "2026-12-17T02:00:00",
+  "createdAt": "2026-12-17T00:58:00", "updatedAt": "2026-12-17T02:00:00"
+}
+
+// 업체 프로필 (GET /api/partner/me 및 업체 변경 API)
+{
+  "id": 12, "name": "튼튼이사", "businessNumber": "1248100998", "representativeName": "김대표",
+  "phone": "010-1234-5678", "businessAddress": "서울시 강남구 테헤란로 1", "introduction": "꼼꼼한 포장이사",
+  "approvalStatus": "APPROVED", "businessStatus": "OPEN", "serviceStatus": "ACTIVE", "serviceStatusReason": null,
+  "editable": true, "regions": ["GYEONGGI", "SEOUL"], "moveTypes": ["HOME"], "serviceOptions": ["FULL_PACKING"],
+  "updatedAt": "2026-12-17T03:00:00"
+}
+
+// 선택 항목 (GET /api/partner-options)
+{ "regions": [{ "code": "SEOUL", "label": "서울특별시" }],
+  "moveTypes": [{ "code": "HOME", "label": "가정 이사" }],
+  "serviceOptions": [{ "code": "FULL_PACKING", "label": "포장 이사" }] }
+```
+
+심사 목록은 `{ content: [{ id, managerId, name, businessNumber, representativeName, approvalStatus, submittedAt, reviewedAt }], page, size, totalElements, totalPages }`이며 제출 시각이 이른 순이다. 시각은 UTC다.
+
+### 이사업체 오류
+
+| HTTP | 코드 | 조건·복구 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 필수값·길이, 사업자등록번호 형식·검증번호, 연락처 형식, 알 수 없는 지역·서비스 코드, 반려·정지 사유 누락 |
+| `400` | `PARTNER_SUBMIT_400` | 사업자 정보 또는 사업자등록증 없이 제출 |
+| `400` | `PARTNER_DOC_400` | PDF·JPG·PNG가 아니거나 빈 파일 |
+| `403` | `AUTH_PARTNER_403` / `AUTH_ADMIN_403` | 역할 부족. 화면은 신청·상태 화면으로 안내 |
+| `403` | `PARTNER_SUSPENDED` | 서비스 이용 정지 업체의 변경 요청 |
+| `404` | `PARTNER_404` | 신청이 없음(관리자에게는 작성 중 신청도 없음으로 보임) |
+| `404` | `PARTNER_DOC_404` | 증빙이 없거나 다른 업체의 것 |
+| `404` | `PARTNER_COMPANY_404` | 승인된 업체가 없음 |
+| `409` | `PARTNER_ROLE_409` | `ADMIN`·`PARTNER`의 신규 신청 |
+| `409` | `PARTNER_409` | 심사 중·승인된 신청 수정·증빙 변경 |
+| `409` | `PARTNER_BN_409` | 이미 등록된 사업자등록번호 |
+| `409` | `PARTNER_DOC_409` | 증빙 5개 초과 |
+| `409` | `PARTNER_REVIEW_409` | 이미 다른 결과로 심사됨, 작성 중 신청 심사, 승인 대상이 일반 회원이 아님 |
+| `413` | `PARTNER_DOC_413` | 증빙 10MB 초과 |
+// POST /api/projects/7/moving-items — kind는 BOX 또는 OTHER, roomId·치수는 선택
+{ "kind": "BOX", "name": "책 박스", "roomId": "room-bed", "quantity": 3,
+  "widthMm": 400.5, "depthMm": 300, "heightMm": 250 }
+
+// PUT /api/projects/7/moving-items/41 — 전체 값을 보낸다. 생략한 치수·roomId는 비운다
+{ "kind": "FURNITURE", "name": "분해한 소파", "roomId": "room-living", "quantity": 1,
+  "widthMm": 1800, "depthMm": 800, "heightMm": 900 }
+
+// PATCH /api/projects/7/moving-items/41/inclusion
+{ "included": false }
+```
+
+- 이름은 앞뒤 공백을 지운 뒤 1~100자다. 가져온 품목(`OWNED_FURNITURE`)의 `kind`는 `FURNITURE`, 수동 품목(`MANUAL`)은 `BOX`·`OTHER`만 허용한다.
+- `roomId`는 현재 워크스페이스 방이어야 한다. 단, 수정 시 기존과 같은 `roomId`를 보내면 방이 워크스페이스에서 지워졌어도 스냅샷을 유지한다.
+
+### 목록 응답
+
+```json
+{
+  "projectId": 7,
+  "editable": true,
+  "units": { "dimension": "MM", "volume": "M3" },
+  "summary": {
+    "itemCount": 4, "includedCount": 3, "excludedCount": 1, "unestimatedCount": 1,
+    "includedQuantity": 5, "totalVolumeM3": 1.3861125
+  },
+  "rooms": [{
+    "roomKey": "room-living", "roomId": "room-living", "roomName": "거실",
+    "unclassified": false, "available": true,
+    "summary": { "itemCount": 2, "includedCount": 1, "excludedCount": 1, "unestimatedCount": 0,
+                 "includedQuantity": 1, "totalVolumeM3": 1.296 },
+    "kinds": [{ "kind": "FURNITURE", "summary": { "...": "..." } }, { "kind": "BOX", "summary": {} }, { "kind": "OTHER", "summary": {} }]
+  }, {
+    "roomKey": "UNCLASSIFIED", "roomId": null, "roomName": "미분류",
+    "unclassified": true, "available": false, "summary": {}, "kinds": []
+  }],
+  "kinds": [{ "kind": "FURNITURE", "summary": {} }, { "kind": "BOX", "summary": {} }, { "kind": "OTHER", "summary": {} }],
+  "items": [{
+    "id": 41, "source": "OWNED_FURNITURE", "sourceFurnitureId": "sofa-a", "sourceFurnitureKind": "sofa",
+    "kind": "FURNITURE", "name": "3인 소파",
+    "roomKey": "room-living", "roomId": "room-living", "roomName": "거실",
+    "quantity": 1, "widthMm": 1800.000, "depthMm": 800.000, "heightMm": 900.000,
+    "included": true, "volumeEstimated": true, "volumeM3": 1.296,
+    "createdAt": "2026-12-17T01:00:00", "updatedAt": "2026-12-17T01:00:00"
+  }, {
+    "id": 44, "source": "MANUAL", "sourceFurnitureId": null, "sourceFurnitureKind": null,
+    "kind": "OTHER", "name": "화분",
+    "roomKey": "UNCLASSIFIED", "roomId": null, "roomName": "미분류",
+    "quantity": 2, "widthMm": 300.000, "depthMm": null, "heightMm": null,
+    "included": true, "volumeEstimated": false, "volumeM3": null,
+    "createdAt": "2026-12-17T01:05:00", "updatedAt": "2026-12-17T01:05:00"
+  }]
+}
+```
+
+예시의 `"...": "..."`와 빈 `{}`·`[]`는 같은 형식을 줄여 쓴 것이다. 시각은 UTC다. 목록은 품목 ID 오름차순이다.
+
+### 이삿짐 오류
+
+| HTTP | 코드 | 조건·복구 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 필수값 누락, 이름 길이, 수량·치수 범위·소수 자릿수, 출처에 맞지 않는 `kind` |
+| `403` | `PROJECT_403` | 참여자가 아니거나 VIEWER가 변경을 요청함 |
+| `404` | `PROJECT_404` | 프로젝트가 없거나 삭제됨 |
+| `404` | `MOVING_ITEM_404` | 품목이 없거나 삭제됐거나 다른 프로젝트에 속함 |
+| `404` | `MOVING_ROOM_404` | 요청한 `roomId`가 현재 워크스페이스에 없음 |
+
+## 14단계 관리자 페이지·업체 승인 계약 (확장)
+
+13단계 계약(가입 신청·승인·반려·`PARTNER` 부여·증빙 저장)을 그대로 쓰고 아래를 더하거나 바꿨다.
+
+### 적용 결정
+
+- **관리자 권한**: 서비스 역할 `ADMIN`만 쓴다. 워크스페이스 역할(`OWNER`·`EDITOR`·`VIEWER`)과 독립이다. `/api/admin/**` 경로에서 한 번, 각 관리자 유스케이스(목록·상세·승인·반려·이용 상태·감사 로그·대시보드)에서 한 번 더 DB의 현재 역할을 확인한다. 화면의 관리자 라우터 가드는 진입만 제어한다.
+- **검토 이력**: `partner_review_event`에 제출(`SUBMITTED`)·승인(`APPROVED`)·반려(`REJECTED`)를 시간순으로 모두 남긴다. `moving_company.rejection_reason`은 마지막 결과만 담는다. 신청자 응답 `reviewHistory`에는 종류·사유·시각만, 관리자 상세 `history`에는 처리자 ID까지 담는다.
+- **재신청**: 반려(`REJECTED`)된 신청은 같은 신청 행을 고쳐 다시 제출한다(`REJECTED→PENDING`). 회원당 신청은 하나이고 이전 반려 사유는 이력에 남는다.
+- **이용 정지**: `/api/partner/**`는 `PARTNER` 역할에 더해 업체가 승인·이용 중(`ACTIVE`)이어야 한다. 요청마다 DB의 현재 업체 상태를 보므로 **정지 전에 발급된 JWT로도 업체 기능을 쓸 수 없다**(`403 PARTNER_SUSPENDED`). 정지 사유를 볼 수 있게 `GET /api/partner/me`만 열어 둔다. 해제(`ACTIVE`)하면 다음 요청부터 승인 상태대로 복구된다. 정지는 승인 결과·역할·영업 상태를 바꾸지 않는다.
+- **같은 요청 반복**: 같은 승인·반려·이용 상태 요청은 현재 결과를 `200`으로 돌려주고 이력·감사 로그를 더 남기지 않는다(정지 사유도 처음 값 유지).
+- **감사 로그**: `admin_audit_log`에 처리 관리자, 작업(`PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME`), 대상(`PARTNER_COMPANY`, 업체 ID, 대상 회원 ID), 변경 전후 상태·역할, 사유, 처리 시각(UTC)을 남긴다. 상태를 바꾸는 같은 트랜잭션에서 기록해 변경이 되돌려지면 로그도 남지 않는다. 증빙 파일 내용·저장 위치·인증 토큰은 남기지 않는다.
+
+### API 목록 (추가·변경)
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 대시보드 | `GET /api/admin/dashboard` | `ADMIN` | `200`, `{ pendingApplications, rejectedApplications, activePartners, suspendedPartners }` |
+| 신청 목록 | `GET /api/admin/partner-applications?status=&q=&page=&size=` | `ADMIN` | `200`, `q`는 업체명·사업자등록번호 부분 일치(하이픈 무시) |
+| 신청 상세 | `GET /api/admin/partner-applications/{companyId}` | `ADMIN` | `200`, `{ application, applicant, history }` (13단계 응답에서 변경) |
+| 등록 업체 목록 | `GET /api/admin/partners?serviceStatus=&q=&page=&size=` | `ADMIN` | `200`, 승인 업체, 최근 승인 순 |
+| 이용 정지·해제 | `PATCH /api/admin/partners/{companyId}/service-status` | `ADMIN` | `200`, 같은 상태면 변경 없음 |
+| 감사 로그 | `GET /api/admin/audit-logs?targetType=&targetId=&page=&size=` | `ADMIN` | `200`, 최근 순 |
+| 내 신청 | `GET /api/partner-applications/me` | 가입 완료 | `reviewHistory` 추가 |
+
+### 응답
+
+```json
+// GET /api/admin/partner-applications/12
+{
+  "application": { "id": 12, "name": "튼튼이사", "approvalStatus": "PENDING", "reviewHistory": [], "...": "13단계 신청 응답" },
+  "applicant": { "id": 7, "displayName": "민지", "email": "a@example.com", "role": "USER" },
+  "history": [
+    { "id": 1, "companyId": 12, "eventType": "SUBMITTED", "actorId": 7, "reason": null, "createdAt": "2026-12-17T01:00:00" },
+    { "id": 2, "companyId": 12, "eventType": "REJECTED", "actorId": 3, "reason": "사업자등록증이 흐립니다.", "createdAt": "2026-12-17T02:00:00" }
+  ]
+}
+
+// GET /api/admin/partners  의 content[]
+{ "id": 12, "managerId": 7, "name": "튼튼이사", "businessNumber": "1248100998", "businessStatus": "OPEN",
+  "serviceStatus": "SUSPENDED", "serviceStatusReason": "민원 확인 중", "approvedAt": "2026-12-17T03:00:00",
+  "updatedAt": "2026-12-17T04:00:00" }
+
+// GET /api/admin/audit-logs  의 content[]
+{ "id": 9, "adminId": 3, "action": "PARTNER_APPROVE", "targetType": "PARTNER_COMPANY", "targetId": 12,
+  "targetUserId": 7, "beforeState": "PENDING", "afterState": "APPROVED", "beforeRole": "USER", "afterRole": "PARTNER",
+  "reason": null, "createdAt": "2026-12-17T03:00:00" }
+
+// GET /api/partner-applications/me 의 reviewHistory[] (처리자 없음)
+{ "type": "REJECTED", "reason": "사업자등록증이 흐립니다.", "createdAt": "2026-12-17T02:00:00" }
+```
+
+목록은 모두 `{ content, page, size, totalElements, totalPages }`이다.
+
+### 관리자 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `403` | `AUTH_ADMIN_403` | `ADMIN`이 아닌 회원의 관리자 API(경로·서비스 모두) |
+| `403` | `PARTNER_SUSPENDED` | 이용 정지 업체의 업체 기능 요청(정지 전 발급 토큰 포함) |
+| `404` | `PARTNER_404` / `PARTNER_COMPANY_404` | 신청·승인 업체 없음 |
+| `409` | `PARTNER_REVIEW_409` | 반대 결정, 작성 중 신청 심사 |
+
+## 15단계 사용자 이사 견적 요청 계약 (확장)
+
+### 적용 결정
+
+- **권한(프로젝트 권한 재사용)**: 조회는 프로젝트 참여자 모두, 작성 시작·임시 저장은 `OWNER`·`EDITOR`, 게시·취소·재요청은 `OWNER`만 한다(업체에 이사 조건을 보내는 결정이라 프로젝트 관리 권한과 같게 둠). 요청은 항상 경로의 프로젝트에서 찾으므로 다른 프로젝트 요청은 `404 QUOTE_404`, 비참여자는 `403 PROJECT_403`이다.
+- **상태**: `DRAFT`(작성 중) → `OPEN`(모집 중) → `CLOSED`(마감). `DRAFT`·`OPEN`·`CLOSED`에서 `CANCELLED`로 취소할 수 있다. 원문 `OPEN / CLOSED / CANCELLED`에 노션의 작성 단계 `DRAFT`를 더했고, 업체 선택·매칭(`MATCHING`·`MATCHED`)과 `EXPIRED`는 이후 단계다.
+- **진행 중 요청 1개**: 프로젝트마다 `DRAFT`·`OPEN` 요청은 하나다. 프로젝트 행을 잠근 뒤 확인하며, 작성 시작 시 작성 중 요청이 있으면 그것을 돌려주고(이어서 작성), 모집 중이면 `409 QUOTE_ACTIVE_409`다.
+- **중복 방지**: 작성 시작·재요청은 `createKey`(UUID)를 받아 `UK(project_id, create_key)`로 같은 요청을 다시 만들지 않는다(ERD 원문 정책). 게시는 요청 행을 잠그고 이미 `OPEN`이면 그대로 돌려준다.
+- **임시 저장**: `PUT`은 보낸 항목(출발지·도착지·작업 환경·일정·서비스·첨부·요청 사항)만 바꾸고, 항목 안은 보낸 값으로 덮어쓴다. 작성 중에는 비워 둘 수 있고, 값이 있으면 형식을 확인한다. 응답 `missing`이 게시에 아직 필요한 항목이다.
+- **주소·지역**: 우편번호(숫자 5자리)·도로명 기본 주소·상세 주소와 지역 코드(13단계 시·도 17개)를 받는다. 주소 검색은 화면이 카카오(다음) 우편번호 서비스로 하며 서버는 형식만 확인한다(별도 키 불필요). 업체 필터에는 지역 코드만 쓴다.
+- **일정**: 이사 예정일(KST 날짜)은 오늘 ~ 1년 안, 희망 시간대는 `MORNING`·`AFTERNOON`·`FLEXIBLE`.
+- **작업 환경**: 출발지·도착지마다 층수(-5~99, 0 제외, 지하는 음수), 엘리베이터 여부, 주차(`AVAILABLE`·`LIMITED`·`UNAVAILABLE`).
+- **이사 유형·부가 서비스**: 13단계 업체 설정과 같은 코드(`GET /api/partner-options`의 `moveTypes`·`serviceOptions`)를 분류별로 검증한다.
+- **게시 시점 고정**: 게시는 한 트랜잭션에서 ① 필수 항목 ② 첨부 상태(이삿짐 첨부 시 이사 대상 품목 1개 이상) ③ 일정(마감까지 12시간 이상)을 확인하고, 이삿짐 고정본(이사 대상 품목·치수·수량·미산정 여부·서버 집계 JSON)과 배치도 고정(지금 배치를 이름 붙인 저장 버전 `견적 요청 #{id} 첨부`로 저장, 자동 정리 대상 아님)을 만든 뒤 상태를 `OPEN`으로 바꾼다. 하나라도 실패하면 모두 되돌린다. 이후 원본 이삿짐·배치를 바꿔도 게시된 첨부는 바뀌지 않는다.
+- **마감**: `closesAt = min(게시 + 72시간, 이사 전날 18:00 KST)`(UTC로 저장). 마감까지 12시간이 안 되면 게시를 거부한다(`QUOTE_SCHEDULE_400`). 마감 시각이 지난 `OPEN`은 조회할 때마다(해당 프로젝트)와 1분마다(전체) `CLOSED`로 바뀐다. 마감 뒤에는 고칠 수 없고 취소·재요청만 할 수 있다.
+- **재요청**: `CLOSED`·`CANCELLED` 요청에서만 한다. 조건(주소·작업 환경·희망 시간·유형·서비스·첨부 여부·요청 사항)을 복사한 새 `DRAFT`를 만들고 `previousRequestId`로 이전 요청을 잇는다. 이전 요청과 고정본은 그대로 남는다. 지난 이사일은 복사하지 않고, 이삿짐·배치도는 새로 게시할 때 다시 고정한다.
+- **대상 업체**: 승인(`APPROVED`)·이용 중(`ACTIVE`)·영업 중(`OPEN`)이고 **출발지 지역 코드**를 서비스 지역에 둔 업체다(작업을 시작하는 곳 기준. 기존 명세에 기준이 없어 정했다). 이사 유형을 하나라도 설정한 업체는 요청 유형을 제공해야 하고, 유형을 설정하지 않은 업체는 지역만 본다. 업체 상태는 조회 시점 값으로 계산하므로 정지·휴업 업체는 바로 빠진다.
+- **열람 범위**: 이 단계 API는 프로젝트 참여자만 쓴다. 업체에는 이후 단계에서 지역 코드·이삿짐 고정본·고정 배치만 공개하고, 상세 주소·연락처·비공개 배치는 매칭 확정 전에는 공개하지 않는다. 기존 공개 배치도 링크(`/api/public/layout-shares`)와 견적 첨부 열람은 서로 다른 권한으로 검증한다.
+
+### API 목록
+
+| 기능 | 메서드·경로 | 권한 | 성공 |
+| --- | --- | --- | --- |
+| 목록 | `GET /api/projects/{projectId}/quote-requests` | 참여자 | `200`, 최근 순 요약 |
+| 작성 시작 | `POST /api/projects/{projectId}/quote-requests` | OWNER·EDITOR | `200`, `{ createKey }` |
+| 이어서 작성 | `GET /api/projects/{projectId}/quote-requests/draft` | 참여자 | `200`, 없으면 `data: null` |
+| 상세 | `GET /api/projects/{projectId}/quote-requests/{requestId}` | 참여자 | `200` |
+| 임시 저장 | `PUT /api/projects/{projectId}/quote-requests/{requestId}` | OWNER·EDITOR, `DRAFT` | `200` |
+| 이삿짐 첨부 | `GET .../{requestId}/inventory` | 참여자 | `200`, 작성 중이면 현재(`live: true`), 게시 뒤 고정본, 미첨부면 `null` |
+| 배치도 첨부 | `GET .../{requestId}/layout` | 참여자 | `200`, 작성 중이면 현재 배치(`pinned: false`), 게시 뒤 고정 버전 |
+| 대상 업체 | `GET .../{requestId}/targets` | 참여자 | `200` |
+| 게시 | `POST .../{requestId}/publish` | OWNER | `200`, 이미 `OPEN`이면 그대로 |
+| 취소 | `POST .../{requestId}/cancel` | OWNER | `200`, `{ reason? }` |
+| 재요청 | `POST .../{requestId}/re-request` | OWNER, `CLOSED`·`CANCELLED` | `200`, `{ createKey }`, 새 `DRAFT` |
+
+### 요청
+
+```json
+// PUT /api/projects/7/quote-requests/21  (보낸 항목만 바꿈)
+{
+  "origin": { "postalCode": "06236", "address": "서울 강남구 테헤란로 152", "addressDetail": "1201호", "regionCode": "SEOUL" },
+  "destination": { "postalCode": "13529", "address": "경기 성남시 분당구 판교역로 166", "addressDetail": null, "regionCode": "GYEONGGI" },
+  "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+  "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+  "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+  "services": { "moveType": "HOME", "serviceOptions": ["FULL_PACKING", "CLEANING"] },
+  "attachments": { "includeInventory": true, "attachLayout": true },
+  "memo": "피아노 있음"
+}
+```
+
+### 응답
+
+```json
+// 상세 (GET/PUT/publish/cancel/re-request)
+{
+  "id": 21, "projectId": 7, "createdBy": 3, "status": "OPEN", "previousRequestId": null,
+  "origin": { "postalCode": "06236", "address": "서울 강남구 테헤란로 152", "addressDetail": "1201호", "regionCode": "SEOUL" },
+  "destination": { "...": "..." },
+  "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+  "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+  "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+  "services": { "moveType": "HOME", "serviceOptions": ["CLEANING", "FULL_PACKING"] },
+  "memo": "피아노 있음", "includeInventory": true, "attachLayout": true, "layoutVersionId": 55,
+  "missing": [],
+  "publishedAt": "2026-12-18T01:00:00", "closesAt": "2026-12-21T01:00:00",
+  "cancelledAt": null, "cancelReason": null,
+  "createdAt": "2026-12-18T00:40:00", "updatedAt": "2026-12-18T01:00:00"
+}
+
+// GET .../inventory  (게시 뒤 고정본: 이사 대상 품목만, 12단계 형식)
+{ "live": false, "capturedAt": "2026-12-18T01:00:00", "units": { "dimension": "MM", "volume": "M3" },
+  "summary": { "itemCount": 2, "includedCount": 1, "excludedCount": 1, "unestimatedCount": 0, "includedQuantity": 1, "totalVolumeM3": 1.296 },
+  "rooms": [ { "roomKey": "room-living", "...": "..." } ], "items": [ { "name": "3인 소파", "volumeM3": 1.296, "...": "..." } ] }
+
+// GET .../layout
+{ "pinned": true, "versionId": 55, "versionNo": 4, "versionName": "견적 요청 #21 첨부", "pinnedAt": "2026-12-18T01:00:00",
+  "pageCount": 1, "pages": [ { "id": "page-1", "rooms": [], "furniture": [] } ] }
+
+// GET .../targets
+{ "basis": "ORIGIN_REGION", "regionCode": "SEOUL", "moveType": "HOME", "count": 2,
+  "companies": [ { "id": 12, "name": "튼튼이사" }, { "id": 15, "name": "바른이사" } ] }
+```
+
+`missing` 값: `ORIGIN_ADDRESS`, `ORIGIN_REGION`, `DESTINATION_ADDRESS`, `DESTINATION_REGION`, `ORIGIN_CONDITION`, `DESTINATION_CONDITION`, `MOVE_DATE`, `PREFERRED_TIME`, `MOVE_TYPE`. 시각은 UTC다.
+
+### 견적 요청 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 우편번호·지역·층수·주차·시간대·서비스 코드·길이·createKey 형식 |
+| `400` | `QUOTE_INCOMPLETE` | 필수 항목 누락, 이삿짐 첨부인데 이사 대상 품목 없음 |
+| `400` | `QUOTE_SCHEDULE_400` | 지난 날짜·1년 초과, 마감까지 12시간 미만 |
+| `403` | `PROJECT_403` | 비참여자, VIEWER의 작성, OWNER가 아닌 게시·취소·재요청 |
+| `404` | `QUOTE_404` | 요청이 없거나 다른 프로젝트 요청 |
+| `409` | `QUOTE_409` | 게시·종료된 요청 임시 저장 |
+| `409` | `QUOTE_ACTIVE_409` | 진행 중 요청이 있는데 새로 시작·재요청 |
+| `409` | `QUOTE_STATE_409` | 마감·취소된 요청 게시, 모집 중 요청 재요청 |
+| `409` | `VERSION_409` | 배치도 고정 실패(이름 붙인 버전 한도). 게시 전체가 되돌려짐 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.
@@ -539,6 +1022,7 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
     "displayName": "카카오 닉네임",
     "email": "user@example.com",
     "signupCompleted": false,
+    "role": "USER",
     "provider": "KAKAO",
     "createdAt": "2026-12-10T09:30:00",
     "mibtOnboardingStatus": "PENDING",
@@ -546,6 +1030,9 @@ REST API 키의 Client Secret이 활성화된 앱은 `KAKAO_CLIENT_SECRET`을 �
   }
 }
 ```
+
+`role`은 서비스 계정 역할(`USER`·`PARTNER`·`ADMIN`)이다. 화면 안내용이며 서버는 요청마다 DB 값으로 권한을 다시 확인한다([13단계 계약](#13단계-이사업체-회원권한-계약-확장)).
+
 
 `PUT /api/users/me` 요청은 다음과 같다. 변경 가능한 필드는 표시 이름 하나이며 공백이 아니고 60자 이하여야 한다.
 
