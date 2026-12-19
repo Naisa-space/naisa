@@ -18,6 +18,8 @@ public record MatchView(
 	Long requestId,
 	Long offerId,
 	OfferCompany company,
+	MatchOffer offer,
+	MatchMove move,
 	MatchState state,
 	List<MatchAction> actions,
 	LocalDateTime selectedAt,
@@ -28,9 +30,10 @@ public record MatchView(
 	MatchCloseReason closeReason,
 	String rejectReason) {
 
-	static MatchView of(MovingMatch match, String companyName, List<MatchAction> actions) {
+	static MatchView of(MovingMatch match, String companyName, MatchOffer offer, MatchMove move,
+		List<MatchAction> actions) {
 		return new MatchView(match.getId(), match.getProjectId(), match.getRequestId(), match.getOfferId(),
-			new OfferCompany(companyName, null), match.getState(), actions, match.getSelectedAt(),
+			new OfferCompany(companyName, null), offer, move, match.getState(), actions, match.getSelectedAt(),
 			match.getConfirmedAt(), match.getStartedAt(), match.getCompletedAt(), match.getClosedAt(),
 			match.getCloseReason(), match.getRejectReason());
 	}

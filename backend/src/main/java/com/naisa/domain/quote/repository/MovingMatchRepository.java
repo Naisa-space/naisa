@@ -21,9 +21,10 @@ public interface MovingMatchRepository {
 	String SELECT = "SELECT m.*, o.company_id FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id ";
 
 	@Insert("""
-		INSERT INTO moving_match (project_id, request_id, offer_id, select_key, state, selected_by, selected_at, updated_at)
-		VALUES (#{row.projectId}, #{row.requestId}, #{row.offerId}, #{row.selectKey}, 'PENDING', #{row.userId},
-			#{row.now}, #{row.now})
+		INSERT INTO moving_match (project_id, request_id, offer_id, offer_revision, offer_total_won, offer_valid_until,
+			offer_content, select_key, state, selected_by, selected_at, updated_at)
+		VALUES (#{row.projectId}, #{row.requestId}, #{row.offerId}, #{row.offerRevision}, #{row.offerTotalWon},
+			#{row.offerValidUntil}, #{row.offerContent}, #{row.selectKey}, 'PENDING', #{row.userId}, #{row.now}, #{row.now})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") MatchRow row);
@@ -65,6 +66,10 @@ public interface MovingMatchRepository {
 		public Long projectId;
 		public Long requestId;
 		public Long offerId;
+		public int offerRevision;
+		public long offerTotalWon;
+		public LocalDateTime offerValidUntil;
+		public String offerContent;
 		public String selectKey;
 		public Long userId;
 		public LocalDateTime now;

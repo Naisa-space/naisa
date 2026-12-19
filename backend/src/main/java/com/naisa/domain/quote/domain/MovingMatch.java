@@ -20,6 +20,13 @@ public class MovingMatch {
 	private Long offerId;
 	private Long companyId;
 	private String selectKey;
+
+	/** 선택할 때 확인한 견적 조건. 이후 견적 원본이 바뀌어도 그대로다. */
+	private int offerRevision;
+	private long offerTotalWon;
+	private LocalDateTime offerValidUntil;
+	private String offerContent;
+
 	private MatchState state;
 	private Long selectedBy;
 	private LocalDateTime selectedAt;

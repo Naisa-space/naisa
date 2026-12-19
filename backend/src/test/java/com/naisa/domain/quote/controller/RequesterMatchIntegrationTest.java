@@ -44,6 +44,27 @@ class RequesterMatchIntegrationTest extends MatchTestSupport {
 		select(owner, projectId, requestId, offerId, 2, PartnerOfferIntegrationTest.key()).andExpect(status().isOk());
 	}
 
+	/** 선택한 뒤 업체가 견적을 고쳐도 매칭은 선택 당시 조건을 보여 준다. */
+	@Test
+	void keepsOfferTermsChosenAtSelection() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		long matchId = selected(requestId, offerId);
+		update(partnerA, offerId, 1, offerBody(2_000_000)).andExpect(status().isOk());
+		String body = read(owner, matches(projectId) + matchId).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.offer.revision").value(1))
+			.andExpect(jsonPath("$.data.offer.baseWon").value(800_000))
+			.andExpect(jsonPath("$.data.offer.totalWon").value(1_000_000))
+			.andExpect(jsonPath("$.data.offer.details[0].amountWon").value(150_000))
+			.andExpect(jsonPath("$.data.offer.conditionalExtras[0].condition").value("엘리베이터 사용 불가 시"))
+			.andExpect(jsonPath("$.data.offer.includedServices.length()").value(2))
+			.andExpect(jsonPath("$.data.offer.transport.crewCount").value(3))
+			.andExpect(jsonPath("$.data.offer.validUntilDate").value(today().plusDays(5).toString()))
+			.andExpect(jsonPath("$.data.move.schedule.moveDate").value(today().plusDays(10).toString()))
+			.andReturn().getResponse().getContentAsString();
+		assertThat(body).doesNotContain("비밀로", "1201호", "06236", "010-1234-5678");
+	}
+
 	@Test
 	void rejectsUnavailableOffers() throws Exception {
 		long requestId = publishedRequest();

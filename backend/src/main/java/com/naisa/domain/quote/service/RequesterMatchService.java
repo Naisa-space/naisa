@@ -1,7 +1,6 @@
 package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -10,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.service.ProjectService;
-import com.naisa.domain.quote.domain.MatchAction;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
@@ -40,6 +38,7 @@ public class RequesterMatchService {
 	private final QuoteOfferRepository offerRepository;
 	private final MovingMatchRepository matchRepository;
 	private final PartnerDirectoryService directoryService;
+	private final MatchViews matchViews;
 
 	/**
 	 * 받은 견적 하나를 골라 업체의 답을 기다린다. 같은 selectKey로 다시 보내면 처음 만든 매칭을 돌려준다.
@@ -60,7 +59,7 @@ public class RequesterMatchService {
 		MatchRow row = new MatchRow();
 		row.projectId = projectId;
 		row.requestId = requestId;
-		row.offerId = offer.id();
+		matchViews.pin(row, offer);
 		row.selectKey = key;
 		row.userId = userId;
 		row.now = now;
@@ -112,8 +111,6 @@ public class RequesterMatchService {
 	}
 
 	private MatchView view(MovingMatch match, Long userId) {
-		String company = directoryService.findNames(List.of(match.getCompanyId())).get(match.getCompanyId());
-		return MatchView.of(match, company, isOwner(match.getProjectId(), userId)
-			? MatchAction.allowedFor(match, MatchSide.REQUESTER) : List.of());
+		return matchViews.view(match, isOwner(match.getProjectId(), userId) ? MatchSide.REQUESTER : null);
 	}
 }
