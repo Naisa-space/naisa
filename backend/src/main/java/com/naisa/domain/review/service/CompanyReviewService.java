@@ -1,0 +1,78 @@
+package com.naisa.domain.review.service;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.naisa.domain.project.domain.ProjectRole;
+import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.review.domain.CompanyReview;
+import com.naisa.domain.review.repository.CompanyReviewRepository;
+import com.naisa.domain.review.repository.CompanyReviewRepository.NewReview;
+import com.naisa.domain.review.repository.CompanyReviewRepository.ReviewedMatch;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
+
+import lombok.RequiredArgsConstructor;
+
+/** 요청자가 이사를 마친 매칭에 남기는 업체 리뷰 */
+@Service
+@RequiredArgsConstructor
+public class CompanyReviewService {
+
+	private final ProjectService projectService;
+	private final CompanyReviewRepository reviewRepository;
+
+	/** 프로젝트 참여자가 보는 매칭의 리뷰 */
+	@Transactional(readOnly = true)
+	public MatchReview getOfMatch(Long projectId, Long matchId, Long userId) {
+		boolean owner = projectService.getProject(projectId, userId).role() == ProjectRole.OWNER;
+		ReviewedMatch match = findMatch(projectId, matchId);
+		ReviewView review = reviewRepository.findByMatch(matchId).map(ReviewView::of).orElse(null);
+		return new MatchReview(review, review == null && owner && match.completed());
+	}
+
+	/**
+	 * 작성. 그 매칭의 요청자(프로젝트 OWNER)가 이사 완료 뒤 한 번만 쓴다. 업체는 요청이 아니라 매칭에서 정한다.
+	 * 동시에 보내도 UK(match_id)가 하나만 남기고 나머지는 409다.
+	 */
+	@Transactional
+	public ReviewView write(Long projectId, Long matchId, Long userId, ReviewInput input) {
+		if (projectService.getProject(projectId, userId).role() != ProjectRole.OWNER) {
+			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "견적을 요청한 프로젝트 소유자만 리뷰를 쓸 수 있습니다.");
+		}
+		ReviewInput review = input.validated();
+		ReviewedMatch match = findMatch(projectId, matchId);
+		if (!match.completed()) throw new BusinessException(ErrorCode.REVIEW_NOT_COMPLETED);
+		NewReview row = new NewReview();
+		row.matchId = matchId;
+		row.companyId = match.companyId();
+		row.authorId = userId;
+		row.content = review.content();
+		row.now = now();
+		try {
+			reviewRepository.insert(row);
+		}
+		catch (DuplicateKeyException exception) {
+			throw new BusinessException(ErrorCode.REVIEW_EXISTS);
+		}
+		return ReviewView.of(find(row.id));
+	}
+
+	private CompanyReview find(Long reviewId) {
+		return reviewRepository.findById(reviewId).orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+	}
+
+	private ReviewedMatch findMatch(Long projectId, Long matchId) {
+		return reviewRepository.findMatch(projectId, matchId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.MATCH_NOT_FOUND));
+	}
+
+	private static LocalDateTime now() {
+		return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
+	}
+}

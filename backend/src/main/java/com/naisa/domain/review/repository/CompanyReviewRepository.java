@@ -1,8 +1,12 @@
 package com.naisa.domain.review.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import com.naisa.domain.review.domain.CompanyReview;
@@ -16,4 +20,35 @@ public interface CompanyReviewRepository {
 
 	@Select(SELECT + "WHERE match_id = #{matchId}")
 	Optional<CompanyReview> findByMatch(Long matchId);
+
+	@Select(SELECT + "WHERE id = #{id}")
+	Optional<CompanyReview> findById(Long id);
+
+	/** 리뷰 대상이 되는 실제 매칭. 프로젝트 ID를 조건에 넣어 남의 매칭에 닿지 않게 한다. */
+	@Select("""
+		SELECT o.company_id, m.state = 'COMPLETED' AS completed
+		FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id
+		WHERE m.id = #{matchId} AND m.project_id = #{projectId}
+		""")
+	Optional<ReviewedMatch> findMatch(@Param("projectId") Long projectId, @Param("matchId") Long matchId);
+
+	record ReviewedMatch(Long companyId, boolean completed) {
+	}
+
+	@Insert("""
+		INSERT INTO company_review (match_id, company_id, author_id, content, created_at)
+		VALUES (#{row.matchId}, #{row.companyId}, #{row.authorId}, #{row.content}, #{row.now})
+		""")
+	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
+	int insert(@Param("row") NewReview row);
+
+	/** 새 리뷰. 넣은 뒤 {@code id}가 채워진다. */
+	final class NewReview {
+		public Long id;
+		public Long matchId;
+		public Long companyId;
+		public Long authorId;
+		public String content;
+		public LocalDateTime now;
+	}
 }

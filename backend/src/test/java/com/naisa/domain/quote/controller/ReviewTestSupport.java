@@ -1,0 +1,40 @@
+package com.naisa.domain.quote.controller;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.naisa.domain.user.domain.AppUser;
+
+/** 리뷰 테스트의 공통 동작 */
+abstract class ReviewTestSupport extends MatchTestSupport {
+
+	static String reviewBody(String content) {
+		return "{\"content\":\"" + content + "\"}";
+	}
+
+	static String reviewPath(Long project, long matchId) {
+		return "/api/projects/" + project + "/matches/" + matchId + "/review";
+	}
+
+	ResultActions write(AppUser user, Long project, long matchId, String body) throws Exception {
+		return mockMvc.perform(json(post(reviewPath(project, matchId)), user, body));
+	}
+
+	/** 새 프로젝트에서 그 업체와 이사를 마친 매칭 */
+	Completed completedWith(AppUser partner) throws Exception {
+		Long project = createProject(owner);
+		long requestId = publishedRequest(project, "SEOUL", HOME, 10);
+		long offerId = submitted(partner, requestId, 800_000);
+		long matchId = data(select(owner, project, requestId, offerId, 1, PartnerOfferIntegrationTest.key())
+			.andExpect(status().isOk())).get("id").asLong();
+		for (String action : new String[] { "/accept", "/start", "/complete" }) {
+			act(partner, PARTNER_MATCHES + matchId + action).andExpect(status().isOk());
+		}
+		return new Completed(project, matchId);
+	}
+
+	record Completed(Long project, long matchId) {
+	}
+}

@@ -75,6 +75,9 @@ public enum ErrorCode {
 	OFFER_REQUEST_CLOSED(HttpStatus.CONFLICT, "OFFER_CLOSED_409", "견적 모집이 끝난 요청입니다."),
 	OFFER_TOTAL_MISMATCH(HttpStatus.BAD_REQUEST, "OFFER_TOTAL_400", "견적 총액이 비용 항목의 합과 다릅니다."),
 	OFFER_VALIDITY_INVALID(HttpStatus.BAD_REQUEST, "OFFER_VALIDITY_400", "견적 유효기간은 오늘부터 이사 예정일까지 고를 수 있습니다."),
+	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW_404", "리뷰를 찾을 수 없습니다."),
+	REVIEW_EXISTS(HttpStatus.CONFLICT, "REVIEW_409", "이 이사에는 이미 리뷰를 썼습니다. 쓴 리뷰를 수정해 주세요."),
+	REVIEW_NOT_COMPLETED(HttpStatus.CONFLICT, "REVIEW_STATE_409", "이사를 마친 뒤에 리뷰를 쓸 수 있습니다."),
 
 	MATCH_NOT_FOUND(HttpStatus.NOT_FOUND, "MATCH_404", "매칭을 찾을 수 없습니다."),
 	MATCH_ACTIVE_EXISTS(HttpStatus.CONFLICT, "MATCH_ACTIVE_409", "이미 선택했거나 확정한 업체가 있습니다."),
