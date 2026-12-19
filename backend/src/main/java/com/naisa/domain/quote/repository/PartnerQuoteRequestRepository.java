@@ -3,17 +3,19 @@ package com.naisa.domain.quote.repository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import com.naisa.domain.partner.service.PartnerCoverage;
+import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.service.PartnerRequestFilter;
 
 /**
  * 업체가 보는 견적 요청. 프로젝트 참여자가 아니므로 프로젝트 ID로 찾지 않고,
- * 게시된 요청만 다루며 삭제된 프로젝트의 요청은 뺀다. 주소·프로젝트·작성자 열은 읽지 않는다.
+ * 게시된 요청만 다루며 삭제된 프로젝트의 요청은 뺀다. 주소·프로젝트·작성자는 응답에 담지 않는다.
  */
 @Mapper
 public interface PartnerQuoteRequestRepository {
@@ -51,6 +53,14 @@ public interface PartnerQuoteRequestRepository {
 	@Select("<script>SELECT COUNT(*) " + NEW_REQUESTS + "</script>")
 	long countNew(@Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
 		@Param("now") LocalDateTime now);
+
+	/** 한 번이라도 게시된 요청. 작성 중인 요청과 게시 전에 취소한 요청은 업체에 없는 것으로 본다. */
+	@Select("""
+		SELECT r.* FROM quote_request r
+		JOIN move_project p ON p.id = r.project_id AND p.deleted_at IS NULL
+		WHERE r.id = #{id} AND r.published_at IS NOT NULL
+		""")
+	Optional<QuoteRequest> findPublished(Long id);
 
 	/** 목록 한 줄. 지역은 시·도 코드까지만 담는다. 시각은 UTC */
 	record NewRequestRow(Long id, String fromRegion, String toRegion, LocalDate moveDate, String preferredTime,

@@ -1,5 +1,6 @@
 package com.naisa.domain.quote.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -8,8 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.partner.service.PartnerCoverage;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
+import com.naisa.domain.quote.domain.QuoteRequest;
+import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository.NewRequestRow;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +29,7 @@ public class PartnerQuoteRequestService {
 	private final PartnerAccessService accessService;
 	private final PartnerDirectoryService directoryService;
 	private final PartnerQuoteRequestRepository requestRepository;
+	private final QuoteRequestService quoteRequestService;
 
 	/** 지금 견적을 낼 수 있는 신규 요청. 휴업 중이거나 서비스 지역이 없으면 빈 목록이다. */
 	@Transactional(readOnly = true)
@@ -35,6 +41,26 @@ public class PartnerQuoteRequestService {
 		long total = requestRepository.countNew(coverage, filter, now);
 		return new RequestPage(requestRepository.findNew(coverage, filter, now, size, (long) page * size), page, size,
 			total, (int) ((total + size - 1) / size));
+	}
+
+	@Transactional(readOnly = true)
+	public PartnerQuoteRequestDetail get(Long userId, Long requestId) {
+		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
+		return PartnerQuoteRequestDetail.of(quoteRequestService.view(request), statusAt(request, QuoteRequestService.now()));
+	}
+
+	/** 모집 중이고 지금 대상인 업체만 본다. 그 밖에는 요청이 있다는 사실도 알리지 않는다. */
+	QuoteRequest findVisible(Long companyId, Long requestId) {
+		return requestRepository.findPublished(requestId)
+			.filter(request -> statusAt(request, QuoteRequestService.now()) == QuoteRequestStatus.OPEN)
+			.filter(request -> directoryService.isEligible(companyId, request.getFromRegion(), request.getMoveType()))
+			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+	}
+
+	/** 마감 정리 작업이 돌기 전이라도 마감 시각이 지났으면 CLOSED로 본다. */
+	static QuoteRequestStatus statusAt(QuoteRequest request, LocalDateTime now) {
+		return request.getStatus() == QuoteRequestStatus.OPEN && !request.getClosesAt().isAfter(now)
+			? QuoteRequestStatus.CLOSED : request.getStatus();
 	}
 
 	public record RequestPage(List<NewRequestRow> content, int page, int size, long totalElements, int totalPages) {

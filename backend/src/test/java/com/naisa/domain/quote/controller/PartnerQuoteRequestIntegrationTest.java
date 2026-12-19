@@ -76,6 +76,33 @@ class PartnerQuoteRequestIntegrationTest extends PartnerQuoteTestSupport {
 			.andExpect(jsonPath("$.data.content[0].id").value(id));
 	}
 
+	@Test
+	void detailHidesAddressesAndInternalIds() throws Exception {
+		long id = publishedRequest();
+		String body = read(partnerA, REQUESTS + "/" + id).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.status").value("OPEN"))
+			.andExpect(jsonPath("$.data.fromRegion").value("SEOUL"))
+			.andExpect(jsonPath("$.data.originCondition.floor").value(12))
+			.andExpect(jsonPath("$.data.destinationCondition.parking").value("LIMITED"))
+			.andExpect(jsonPath("$.data.schedule.preferredTime").value("MORNING"))
+			.andExpect(jsonPath("$.data.services.serviceOptions[0]").value("FULL_PACKING"))
+			.andExpect(jsonPath("$.data.memo").value("피아노 있음"))
+			.andReturn().getResponse().getContentAsString();
+		assertThat(body).doesNotContain("비밀", "1201호", "06236", "projectId", "createdBy", "layoutVersionId", "소유자");
+	}
+
+	@Test
+	void detailIsHiddenFromNonTargetsAndUnpublishedRequests() throws Exception {
+		long id = publishedRequest();
+		AppUser jeju = partner("제주", List.of("JEJU"), List.of());
+		read(jeju, REQUESTS + "/" + id).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("QUOTE_404"));
+		read(partnerA, REQUESTS + "/" + (id + 999)).andExpect(status().isNotFound());
+		read(owner, REQUESTS + "/" + id).andExpect(status().isForbidden());
+		jdbcTemplate.update("UPDATE quote_request SET status = 'DRAFT', published_at = NULL WHERE id = ?", id);
+		read(partnerA, REQUESTS + "/" + id).andExpect(status().isNotFound());
+	}
+
 	/** 업체 목록과 요청자가 보는 대상 업체 목록이 같은 규칙인지 확인한다. */
 	@Test
 	void listAgreesWithTargetCompanies() throws Exception {

@@ -6,12 +6,14 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.partner.domain.MovingServiceType;
 import com.naisa.domain.partner.domain.ServiceRegion;
+import com.naisa.domain.quote.service.PartnerQuoteRequestDetail;
 import com.naisa.domain.quote.service.PartnerQuoteRequestService;
 import com.naisa.domain.quote.service.PartnerQuoteRequestService.RequestPage;
 import com.naisa.domain.quote.service.PartnerRequestFilter;
@@ -20,6 +22,7 @@ import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 
 /** 업체가 받은 견적 요청. /api/partner/** 는 승인·이용 중인 PARTNER만 들어온다(SecurityConfig). */
@@ -43,5 +46,12 @@ public class PartnerQuoteRequestController {
 		@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
 		return ApiResponse.ok(requestService.list(principal.userId(),
 			new PartnerRequestFilter(fromRegion, toRegion, moveDateFrom, moveDateTo, moveType), page, size));
+	}
+
+	/** 요청 상세. 대상이 아니거나 마감된 요청은 404다. 주소는 시·도까지만 준다. */
+	@GetMapping("/{requestId}")
+	public ApiResponse<PartnerQuoteRequestDetail> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(requestService.get(principal.userId(), requestId));
 	}
 }
