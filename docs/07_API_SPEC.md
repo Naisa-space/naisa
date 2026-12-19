@@ -1164,7 +1164,7 @@
   "destination": { "postalCode": "13529", "address": "…", "addressDetail": null, "regionCode": "GYEONGGI" } }
 ```
 
-`closeReason`: `REJECTED`·`SELECTION_CANCELLED`·`REQUEST_CANCELLED`·`OFFER_WITHDRAWN`·`OFFER_EXPIRED`·`CANCEL_AGREED`. `history[].type`은 `SELECT`, 위 동작 이름 또는 자동 종료 이유다.
+`closeReason`: `REJECTED`·`SELECTION_CANCELLED`·`REQUEST_CANCELLED`·`OFFER_WITHDRAWN`·`OFFER_EXPIRED`·`CANCEL_AGREED`. `history[].type`은 `SELECT`, 위 동작 이름 또는 자동 종료 이유다. `cancelRequest.requestedBy`와 `history[].actor`는 `REQUESTER`(요청자)·`COMPANY`(업체)이며, 자동으로 끝난 기록의 `actor`는 `null`이다.
 
 ### 매칭 오류
 
