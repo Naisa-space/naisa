@@ -13,7 +13,9 @@ import {
   type PartnerRequestDetail,
 } from '@/entities/quote-offer'
 import { quoteStatusLabels } from '@/entities/quote-request'
+import { ReadOnlyLayoutViewer } from '@/widgets/layout-canvas'
 import { PartnerRequestSummaryCard } from '@/widgets/partner-request-summary'
+import { QuoteAttachments } from '@/widgets/quote-attachments'
 
 /** 업체용 요청 상세. 모집 상태·마감과 내 견적 상태를 따로 보여 준다. */
 const props = defineProps<{ requestId: string }>()
@@ -70,6 +72,9 @@ const open = computed(() => request.value?.status === 'OPEN')
         <PartnerRequestSummaryCard class="mt-4" :request="request" :options="store.options" />
         <p class="mt-4 text-gray500-small">상세 주소와 연락처는 업체가 확정된 뒤에 공개돼요.</p>
       </section>
+      <QuoteAttachments class="mt-4" :request-id="request.id">
+        <template #layout="{ page }"><ReadOnlyLayoutViewer :key="page.id" :page="page" /></template>
+      </QuoteAttachments>
     </template>
   </section>
 </template>
