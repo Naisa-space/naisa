@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -12,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.quote.domain.MoveOutline;
 import com.naisa.domain.quote.domain.QuoteRequest;
+import com.naisa.domain.quote.domain.QuoteRequestPublished;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.QuoteRequestRepository;
 import com.naisa.domain.quote.repository.QuoteRequestRepository.NewRequest;
@@ -34,6 +37,7 @@ public class QuoteRequestService {
 	private final QuoteRequestRepository requestRepository;
 	private final QuoteSnapshotService snapshotService;
 	private final MatchLifecycle lifecycle;
+	private final ApplicationEventPublisher events;
 
 	/**
 	 * 작성을 시작한다. 같은 createKey로 다시 보내면 처음 만든 요청을 돌려준다.
@@ -159,6 +163,7 @@ public class QuoteRequestService {
 		if (requestRepository.publish(requestId, snapshot, layoutVersionId, closesAt, now) != 1) {
 			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT);
 		}
+		events.publishEvent(new QuoteRequestPublished(requestId, request.getMoveType(), MoveOutline.of(request)));
 		return view(find(projectId, requestId));
 	}
 

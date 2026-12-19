@@ -39,6 +39,19 @@ public interface PartnerDirectoryRepository {
 		""")
 	List<EligiblePartner> findNames(@Param("ids") List<Long> ids);
 
+	/** 업체마다 관리 회원. 승인·이용 상태는 보지 않는다. */
+	@Select("""
+		<script>
+		SELECT id, manager_id FROM moving_company WHERE id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+		ORDER BY manager_id
+		</script>
+		""")
+	List<PartnerManager> findManagers(@Param("ids") List<Long> ids);
+
 	record EligiblePartner(Long id, String name) {
+	}
+
+	record PartnerManager(Long companyId, Long managerId) {
 	}
 }

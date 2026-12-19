@@ -1,0 +1,48 @@
+package com.naisa.domain.quote.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import com.naisa.domain.user.domain.AppUser;
+
+/** 견적·매칭 사건이 누구에게 어떤 화면으로 가는 알림을 남기는지 */
+class QuoteNotificationTest extends MatchTestSupport {
+
+	@Test
+	void publishedRequestReachesEligibleCompaniesOnce() throws Exception {
+		AppUser jeju = partner("제주이사", List.of("JEJU"), List.of());
+		AppUser closed = partner("휴업이사", List.of("SEOUL"), List.of());
+		AppUser suspended = partner("정지이사", List.of("SEOUL"), List.of());
+		setCompany(closed, "business_status", "PAUSED");
+		setCompany(suspended, "service_status", "SUSPENDED");
+		long requestId = publishedRequest();
+		mockMvc.perform(bearer(post("/api/projects/" + projectId + "/quote-requests/" + requestId + "/publish"), owner)
+			.with(csrf())).andExpect(status().isOk());
+		for (AppUser company : List.of(partnerA, partnerB)) {
+			Map<String, Object> row = only(company, "QUOTE_REQUEST_RECEIVED");
+			assertThat(row).containsEntry("SCREEN", "PARTNER_REQUEST").containsEntry("REQUEST_ID", requestId)
+				.containsEntry("PROJECT_ID", null);
+			assertThat(row.get("BODY").toString()).startsWith("서울특별시 → 경기도").doesNotContain("비밀로", "1201호");
+		}
+		for (AppUser other : List.of(jeju, closed, suspended, owner)) assertThat(typesOf(other)).isEmpty();
+	}
+
+	/** 받은 알림 종류(먼저 온 순) */
+	List<String> typesOf(AppUser user) {
+		return jdbcTemplate.queryForList("SELECT type FROM service_notification WHERE recipient_id = ? ORDER BY id",
+			String.class, user.getId());
+	}
+
+	/** 그 종류의 알림이 하나뿐인지 확인하고 돌려준다. */
+	Map<String, Object> only(AppUser user, String type) {
+		return jdbcTemplate.queryForMap("SELECT * FROM service_notification WHERE recipient_id = ? AND type = ?",
+			user.getId(), type);
+	}
+}
