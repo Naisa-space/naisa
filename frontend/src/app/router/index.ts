@@ -80,6 +80,14 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 고른 업체의 수락 대기·확정·취소·진행 상태
+      path: '/work-spaces/:id(\\d+)/matches/:matchId(\\d+)',
+      name: 'match-detail',
+      component: () => import('@/pages/match-detail').then((m) => m.MatchDetailPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',

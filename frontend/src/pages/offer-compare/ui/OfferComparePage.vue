@@ -2,9 +2,9 @@
 import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
-import { CurrentMatchNotice } from '@/entities/moving-match'
+import { CurrentMatchNotice, type MovingMatch } from '@/entities/moving-match'
 import { fetchPartnerOptions, type PartnerOption } from '@/entities/partner'
 import { fetchOfferComparison, OfferCompareTable, type ReceivedOffer } from '@/entities/quote-offer'
 import { useAuthStore } from '@/entities/user'
@@ -13,6 +13,7 @@ import { SelectPartnerButton, useSelectable } from '@/features/select-partner'
 /** 고른 견적 비교. 고른 견적은 주소의 ids에 있어 새로고침해도 같은 비교를 본다. */
 const props = defineProps<{ id: string; requestId: string }>()
 const route = useRoute()
+const router = useRouter()
 const offers = ref<ReceivedOffer[]>([])
 const serviceOptions = ref<PartnerOption[]>([])
 const status = ref<'loading' | 'ready' | 'error'>('loading')
@@ -44,6 +45,7 @@ watch(() => [props.id, props.requestId, route.query.ids], () => {
   notice.value = ''
   void load()
 }, { immediate: true })
+const selected = (next: MovingMatch) => router.push(`/work-spaces/${props.id}/matches/${next.id}`)
 /** 다른 곳에서 먼저 바뀌었으면 최신 견적과 매칭을 다시 읽어 보여 준다. */
 function stale(message: string): void {
   notice.value = message
@@ -66,13 +68,13 @@ function stale(message: string): void {
     </UiAlert>
     <UiSkeleton v-else-if="status === 'loading'" class="mt-6 h-96" />
     <template v-else>
-      <CurrentMatchNotice v-if="match" class="mt-6" :match="match" />
+      <CurrentMatchNotice v-if="match" class="mt-6" :match="match" :to="`/work-spaces/${id}/matches/${match.id}`" />
       <OfferCompareTable class="mt-6" :offers="offers" :service-options="serviceOptions">
         <template v-if="offers.some(selectable)" #actions="{ offer }">
           <SelectPartnerButton
             v-if="selectable(offer)"
             :project-id="Number(id)" :request-id="Number(requestId)" :offer="offer" :default-name="auth.user?.displayName"
-            :service-options="serviceOptions" @selected="load" @stale="stale"
+            :service-options="serviceOptions" @selected="selected" @stale="stale"
           />
         </template>
       </OfferCompareTable>

@@ -2,7 +2,7 @@ import type { BadgeVariant } from '@naisa/ui'
 
 import { ApiClientError } from '@/shared/api'
 
-import type { MatchState } from '../model/types'
+import type { MatchCloseReason, MatchEvent, MatchSide, MatchState } from '../model/types'
 
 export const matchStateLabels: Record<MatchState, string> = {
   PENDING: '수락 대기',
@@ -24,6 +24,36 @@ export const matchStateBadges: Record<MatchState, BadgeVariant> = {
   REJECTED: 'neutral',
   CANCELLED: 'neutral',
   EXPIRED: 'neutral',
+}
+
+export const matchSideLabels: Record<MatchSide, string> = { REQUESTER: '고객', COMPANY: '업체' }
+
+export const matchEventLabels: Record<MatchEvent['type'], string> = {
+  SELECT: '업체 선택',
+  CANCEL_SELECTION: '선택 취소',
+  ACCEPT: '매칭 수락',
+  REJECT: '매칭 거절',
+  REQUEST_CANCEL: '취소 요청',
+  ACCEPT_CANCEL: '취소 동의',
+  REJECT_CANCEL: '취소 거절',
+  START: '이사 시작',
+  COMPLETE: '이사 완료',
+  REJECTED: '매칭 거절',
+  SELECTION_CANCELLED: '선택 취소',
+  REQUEST_CANCELLED: '견적 요청 취소',
+  OFFER_WITHDRAWN: '견적 철회로 만료',
+  OFFER_EXPIRED: '견적 유효기간 만료',
+  CANCEL_AGREED: '취소 확정',
+}
+
+/** 완료 없이 끝난 이유. 고객과 업체 화면이 함께 쓴다. */
+export const matchEndTexts: Record<MatchCloseReason, string> = {
+  REJECTED: '업체가 매칭을 거절했어요.',
+  SELECTION_CANCELLED: '고객이 업체 선택을 취소했어요.',
+  REQUEST_CANCELLED: '견적 요청이 취소되어 매칭도 끝났어요.',
+  OFFER_WITHDRAWN: '업체가 견적을 철회해 매칭이 끝났어요.',
+  OFFER_EXPIRED: '견적 유효기간 안에 수락되지 않아 매칭이 끝났어요.',
+  CANCEL_AGREED: '양쪽이 동의해 확정된 매칭을 취소했어요.',
 }
 
 /** 다른 곳에서 먼저 바뀌어 화면이 최신 상태를 다시 읽어야 하는 오류 */

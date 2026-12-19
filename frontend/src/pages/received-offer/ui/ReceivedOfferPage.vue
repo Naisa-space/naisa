@@ -2,8 +2,9 @@
 import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
-import { CurrentMatchNotice } from '@/entities/moving-match'
+import { CurrentMatchNotice, type MovingMatch } from '@/entities/moving-match'
 import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
 import { fetchReceivedOffer, offerStateBadges, offerStateLabels, OfferTermsList, type ReceivedOffer } from '@/entities/quote-offer'
 import { useAuthStore } from '@/entities/user'
@@ -12,6 +13,7 @@ import { SelectPartnerButton, useSelectable } from '@/features/select-partner'
 
 /** 받은 견적 상세. 확정 총액의 구성과 조건부 추가 비용을 나눠 보여 준다. */
 const props = defineProps<{ id: string; requestId: string; offerId: string }>()
+const router = useRouter()
 const offer = ref<ReceivedOffer | null>(null)
 const serviceOptions = ref<PartnerOption[]>([])
 const failed = ref(false)
@@ -39,6 +41,7 @@ watch(() => [props.id, props.requestId, props.offerId], () => {
   notice.value = ''
   void load()
 }, { immediate: true })
+const selected = (next: MovingMatch) => router.push(`/work-spaces/${props.id}/matches/${next.id}`)
 /** 다른 곳에서 먼저 바뀌었으면 최신 견적과 매칭을 다시 읽어 보여 준다. */
 function stale(message: string): void {
   notice.value = message
@@ -70,14 +73,14 @@ function stale(message: string): void {
       <UiAlert v-if="offer.state === 'WITHDRAWN'" variant="danger" class="mt-4">업체가 {{ formatDateTime(offer.withdrawnAt) }}에 철회한 견적이에요. 아래 내용은 기록이에요.</UiAlert>
       <UiAlert v-else-if="offer.state === 'EXPIRED'" variant="warning" class="mt-4">유효기간({{ offer.validUntilDate }})이 지난 견적이에요. 이 금액은 보장되지 않아요.</UiAlert>
       <UiAlert v-else-if="offer.state === 'CLOSED'" variant="warning" class="mt-4">업체 매칭이 끝나 마감된 견적이에요.</UiAlert>
-      <CurrentMatchNotice v-if="match" class="mt-4" :match="match" />
+      <CurrentMatchNotice v-if="match" class="mt-4" :match="match" :to="`/work-spaces/${id}/matches/${match.id}`" />
       <section class="card-white-base mt-4 p-5" aria-label="견적 내용">
         <OfferTermsList :terms="offer" :service-options="serviceOptions" />
       </section>
       <div v-if="selectable(offer)" class="mt-4 flex justify-end">
         <SelectPartnerButton
           :project-id="Number(id)" :request-id="Number(requestId)" :offer="offer" :default-name="auth.user?.displayName"
-          :service-options="serviceOptions" @selected="load" @stale="stale"
+          :service-options="serviceOptions" @selected="selected" @stale="stale"
         />
       </div>
     </template>

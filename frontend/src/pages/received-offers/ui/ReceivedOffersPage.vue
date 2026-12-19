@@ -114,7 +114,7 @@ const compare = () =>
         <UiBadge :variant="result.requestStatus === 'OPEN' ? 'confirmed' : 'neutral'" data-testid="request-status">{{ quoteStatusLabels[result.requestStatus] }}</UiBadge>
         <template v-if="result.closesAt">모집 마감 {{ formatDateTime(result.closesAt) }} {{ result.requestStatus === 'OPEN' ? formatRemaining(result.closesAt) : '' }}</template>
       </p>
-      <CurrentMatchNotice v-if="match" class="mt-6" :match="match" />
+      <CurrentMatchNotice v-if="match" class="mt-6" :match="match" :to="`/work-spaces/${id}/matches/${match.id}`" />
       <UiEmptyState
         v-if="result.offers.length === 0"
         class="card-white-base mt-6 p-10"

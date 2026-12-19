@@ -13,6 +13,9 @@ export async function selectPartner(projectId: number, requestId: number, input:
   return (await apiClient.post<ApiSuccessResponse<MovingMatch>>(url, input, await csrf())).data.data
 }
 
+export const fetchProjectMatch = async (projectId: number, matchId: number): Promise<MovingMatch> =>
+  (await apiClient.get<ApiSuccessResponse<MovingMatch>>(`${base(projectId)}/${matchId}`)).data.data
+
 export async function fetchProjectMatches(projectId: number, query: MatchQuery = {}): Promise<Page<MatchSummary>> {
   return (await apiClient.get<ApiSuccessResponse<Page<MatchSummary>>>(base(projectId), { params: matchParams(query) })).data.data
 }

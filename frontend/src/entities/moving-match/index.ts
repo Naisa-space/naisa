@@ -1,5 +1,6 @@
-export { fetchCurrentMatch, fetchProjectMatches, selectPartner } from './api/requesterMatchApi'
-export { isStaleMatchError, matchErrorMessage, matchStateBadges, matchStateLabels } from './lib/labels'
+export { runMatchAction } from './api/matchActionApi'
+export { fetchCurrentMatch, fetchProjectMatch, fetchProjectMatches, selectPartner } from './api/requesterMatchApi'
+export { isStaleMatchError, matchEndTexts, matchErrorMessage, matchStateBadges, matchStateLabels } from './lib/labels'
 export type {
   MatchAction,
   MatchCloseReason,
@@ -11,4 +12,6 @@ export type {
   MatchSummary,
   MovingMatch,
 } from './model/types'
+export { useMatch } from './model/useMatch'
 export { default as CurrentMatchNotice } from './ui/CurrentMatchNotice.vue'
+export { default as MatchHistory } from './ui/MatchHistory.vue'
