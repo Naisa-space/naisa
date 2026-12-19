@@ -124,6 +124,12 @@ export const router = createRouter({
           component: () => import('@/pages/partner-offer').then((m) => m.PartnerOfferPage),
           props: true,
         },
+        {
+          path: 'offers/:offerId(\\d+)/edit',
+          name: 'partner-offer-edit',
+          component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
+        },
       ],
     },
     {

@@ -21,7 +21,7 @@ const places = computed(() => [
       <dd class="mt-1">{{ codeLabel(options?.regions, place.region) }}</dd>
       <dd>
         {{ floor(place.condition.floor) }} · 엘리베이터 {{ place.condition.elevator ? '사용 가능' : '없음·사용 불가' }} ·
-        {{ place.condition.parking ? parkingLabels[place.condition.parking] : '주차 -' }}
+        주차 {{ place.condition.parking ? parkingLabels[place.condition.parking].replace(/^주차 /, '') : '-' }}
       </dd>
     </div>
     <div>

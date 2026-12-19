@@ -12,7 +12,7 @@ onMounted(() => void store.load())
 const links = [
   { to: { name: 'partner-home' }, label: '대시보드', icon: LayoutDashboard },
   { to: '/partner/console/requests', label: '신규 견적 요청', icon: ClipboardList },
-  { to: '/partner/console/offers', label: '제출한 견적', icon: FileText },
+  { to: '/partner/console/offers', label: '견적 관리', icon: FileText },
   { to: { name: 'partner-profile' }, label: '업체 프로필', icon: Building2 },
   { to: { name: 'partner-settings' }, label: '서비스 설정', icon: MapPinned },
 ]

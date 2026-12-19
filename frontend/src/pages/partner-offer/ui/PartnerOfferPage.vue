@@ -17,6 +17,7 @@ import {
   type PartnerOfferRevision,
 } from '@/entities/quote-offer'
 import { quoteStatusLabels } from '@/entities/quote-request'
+import { WithdrawOfferButton } from '@/features/withdraw-quote-offer'
 
 /** 낸 견적의 현재 내용과 변경 이력 */
 const props = defineProps<{ offerId: string }>()
@@ -76,6 +77,11 @@ watch(() => props.offerId, () => {
       <section class="card-white-base mt-4 p-5" aria-label="견적 내용">
         <OfferTermsList :terms="offer" :service-options="store.options?.serviceOptions" />
       </section>
+
+      <div v-if="offer.editable || offer.withdrawable" class="mt-4 flex flex-wrap justify-end gap-2">
+        <WithdrawOfferButton v-if="offer.withdrawable" :offer-id="offer.id" @withdrawn="load" />
+        <RouterLink v-if="offer.editable" :to="`/partner/console/offers/${offer.id}/edit`" class="btn btn-md btn-evergreen-primary">견적 수정</RouterLink>
+      </div>
 
       <section class="card-white-base mt-4 p-5" aria-labelledby="offer-history-title">
         <h2 id="offer-history-title" class="text-black-h3">변경 이력</h2>

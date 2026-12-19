@@ -3,6 +3,7 @@ export {
   kstToday,
   type OfferErrors,
   type OfferForm as OfferFormValue,
+  offerFormOf,
   offerInputOf,
   validateOffer,
 } from './model/offerForm'
