@@ -7,23 +7,27 @@ import { useRoute, useRouter } from 'vue-router'
 import { formatDateTime, usePartnerProfileStore } from '@/entities/partner'
 import { codeLabel, fetchPartnerRequests, formatRemaining, type Page, type PartnerRequestSummary } from '@/entities/quote-offer'
 import { preferredTimeLabels } from '@/entities/quote-request'
+import { filterFromQuery, filterToQuery, isFiltered, type RequestFilter, RequestFilterForm } from '@/features/filter-partner-requests'
 
-/** 지금 견적을 낼 수 있는 신규 요청. 페이지는 주소에 두어 상세에서 돌아와도 유지한다. */
+/** 지금 견적을 낼 수 있는 신규 요청. 검색 조건과 페이지는 주소에 두어 상세에서 돌아와도 유지한다. */
 const route = useRoute()
 const router = useRouter()
 const store = usePartnerProfileStore()
 const result = ref<Page<PartnerRequestSummary> | null>(null)
 const status = ref<'loading' | 'ready' | 'error'>('loading')
 const page = computed(() => Math.max(0, Number(route.query.page) || 0))
+const filter = computed(() => filterFromQuery(route.query))
 let generation = 0
 
 const navigate = (query: Record<string, string | undefined>) => router.replace({ query: { ...route.query, ...query } })
+
+const search = (next: RequestFilter) => navigate({ ...filterToQuery(next), page: undefined })
 
 async function load(): Promise<void> {
   const current = ++generation
   status.value = 'loading'
   try {
-    const loaded = await fetchPartnerRequests({ page: page.value, size: 20 })
+    const loaded = await fetchPartnerRequests({ ...filterToQuery(filter.value), page: page.value, size: 20 })
     if (current !== generation) return
     result.value = loaded
     status.value = 'ready'
@@ -40,6 +44,7 @@ const region = (code: string) => codeLabel(store.options?.regions, code)
   <section aria-labelledby="partner-requests-title">
     <h1 id="partner-requests-title" class="text-black-h1">신규 견적 요청</h1>
     <p class="mt-2 text-gray700-sub">서비스 지역과 이사 유형에 맞고 아직 견적을 내지 않은 요청이에요.</p>
+    <RequestFilterForm class="mt-6" :applied="filter" :options="store.options" @search="search" />
 
     <UiAlert v-if="status === 'error'" variant="danger" class="mt-6">
       견적 요청을 불러오지 못했어요.
@@ -52,8 +57,8 @@ const region = (code: string) => codeLabel(store.options?.regions, code)
         v-if="result.content.length === 0"
         class="card-white-base mt-2 p-10"
         :image="characterClipboard"
-        title="견적을 낼 수 있는 요청이 없어요"
-        description="새 요청이 올라오면 여기에 보여요."
+        :title="isFiltered(filter) ? '조건에 맞는 요청이 없어요' : '견적을 낼 수 있는 요청이 없어요'"
+        :description="isFiltered(filter) ? '검색 조건을 바꿔 보세요.' : '새 요청이 올라오면 여기에 보여요.'"
       />
       <ul v-else class="mt-2 grid gap-3" :aria-busy="status === 'loading'">
         <li v-for="item in result.content" :key="item.id">
