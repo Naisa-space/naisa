@@ -19,6 +19,8 @@ const props = defineProps<{
   emptyTitle: string
   emptyDescription: string
 }>()
+/** 카드 아래에 놓을 동작(리뷰 쓰기 등) */
+defineSlots<{ actions?(props: { match: MatchSummary }): unknown }>()
 const route = useRoute()
 const router = useRouter()
 const result = ref<Page<MatchSummary> | null>(null)
@@ -68,7 +70,10 @@ watch([() => props.fetcher, filter, page], load, { immediate: true })
         :description="emptyDescription"
       />
       <ul v-else class="mt-2 grid gap-3" :aria-busy="status === 'loading'">
-        <li v-for="match in result.content" :key="match.id"><MatchCard :match="match" :to="linkOf(match)" :regions="regions" /></li>
+        <li v-for="match in result.content" :key="match.id">
+          <MatchCard :match="match" :to="linkOf(match)" :regions="regions" />
+          <slot name="actions" :match="match" />
+        </li>
       </ul>
       <nav v-if="result.totalPages > 1" class="mt-4 flex items-center justify-center gap-3" aria-label="매칭 목록 페이지">
         <UiButton size="sm" variant="outline" :disabled="page === 0" @click="navigate({ page: String(page - 1) })">이전</UiButton>

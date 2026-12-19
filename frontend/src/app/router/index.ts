@@ -101,6 +101,22 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 이사를 마친 매칭의 업체 리뷰
+      path: '/work-spaces/:id(\\d+)/matches/:matchId(\\d+)/review',
+      name: 'company-review',
+      component: () => import('@/pages/company-review').then((m) => m.CompanyReviewPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      // 로그인한 회원이 보는 이사업체 프로필과 리뷰
+      path: '/partners/:companyId(\\d+)',
+      name: 'company-profile',
+      component: () => import('@/pages/company-profile').then((m) => m.CompanyProfilePage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
@@ -187,6 +203,11 @@ export const router = createRouter({
           path: 'history',
           name: 'partner-match-history',
           component: () => import('@/pages/partner-match-history').then((m) => m.PartnerMatchHistoryPage),
+        },
+        {
+          path: 'reviews',
+          name: 'partner-reviews',
+          component: () => import('@/pages/partner-reviews').then((m) => m.PartnerReviewsPage),
         },
         {
           path: 'matches/:matchId(\\d+)',
