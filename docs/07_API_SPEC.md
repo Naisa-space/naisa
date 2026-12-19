@@ -922,6 +922,92 @@
   "floorPlan": null, "rooms": [], "furniture": [] } ] }
 ```
 
+### 견적 적용 결정
+
+- **비용의 뜻과 총액**: 금액은 모두 원 단위 정수(1 ~ 10억)다.
+
+| 항목 | 뜻 | 총액 |
+| --- | --- | --- |
+| `baseWon` 기본 비용 | 차량·기본 인력 운임 | 포함 |
+| `details` 상세 항목 | 포장·분해 조립처럼 기본 비용과 따로 값을 매긴 작업(20개까지) | 포함 |
+| `fixedExtras` 확정 추가 비용 | 이 요청 조건에서 반드시 붙는 할증(계단 운반, 주말 등, 20개까지) | 포함 |
+| `conditionalExtras` 조건부 추가 비용 | 적어 둔 `condition`이 생길 때만 받는 비용(20개까지, 조건 필수) | **제외**, 따로 표시 |
+
+  **비교 기준 총액** `totalWon = baseWon + Σdetails + ΣfixedExtras`. 화면도 확인한 `totalWon`을 보내며, 서버 계산과 다르면 `400 OFFER_TOTAL_400`으로 저장하지 않는다. 저장·응답은 서버가 계산한 값이다.
+- **차량·인원·서비스**: `vehicleSize`는 `TON_1`·`TON_2_5`·`TON_3_5`·`TON_5`·`TON_8`·`TON_11`, `vehicleCount` 1~10, `crewCount` 1~30. 차량 규모는 업체가 고르며 이삿짐 부피에서 환산하지 않는다. `includedServices`는 총액에 포함된 부가 서비스로 13단계 `serviceOptions` 코드다.
+- **유효기간과 모집 마감**: `validUntilDate`(KST 날짜)는 오늘 ~ 이사 예정일이고 그날 23:59:59 KST까지 유효하다(`validUntil`은 UTC). 요청의 `closesAt`과 별개라 모집이 끝나도 유효기간이 남으면 유효하다.
+- **두 가지 상태**: 요청 상태 `request.status`(`OPEN`·`CLOSED`·`CANCELLED`)와 견적 상태 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`)를 따로 준다. 만료는 저장하지 않고 조회 시각으로 계산한다. 원문의 `RECEIVED`는 신규 요청 목록, `CLOSED`는 요청 상태가 대신한다.
+- **요청·업체마다 견적 하나**: 업체 행을 잠근 뒤 확인하고 DB `UK(request_id, company_id)`가 한 번 더 막는다. 같은 `submitKey`(UUID) 재시도는 마감 뒤라도 처음 낸 견적을 돌려주고, 다른 키면 `409 OFFER_DUPLICATE_409`다.
+- **상태별 허용 작업**: 기존 명세에 수정·철회 조건이 없어 아래처럼 정했다.
+
+| 작업 | 요청 `OPEN`·마감 전 | 요청 `CLOSED` | 요청 `CANCELLED` | 철회한 견적 |
+| --- | --- | --- | --- | --- |
+| 신규 제출 | 대상 업체만 | `409 OFFER_CLOSED_409` | `409 OFFER_CLOSED_409` | `409 OFFER_DUPLICATE_409` |
+| 수정 | 가능(만료 견적도 새 기간으로) | `409 OFFER_CLOSED_409` | `409 OFFER_CLOSED_409` | `409 OFFER_STATE_409` |
+| 철회 | 가능 | 가능 | `409 QUOTE_STATE_409` | `200` 그대로(멱등) |
+
+  모집이 끝난 뒤 금액을 바꾸면 비교하던 조건이 흔들리므로 수정은 막고, 이행할 수 없는 견적이 남지 않도록 철회는 허용한다. 철회는 되돌리거나 다시 제출할 수 없다.
+- **수정과 이력**: 내용 전체와 화면이 본 `revision`을 보낸다. 그 사이 바뀌었으면 `409 OFFER_REVISION_409`, 지금과 같은 내용이면 이력을 늘리지 않고 그대로 돌려준다. 제출·수정·철회마다 그때의 내용 전체를 `quote_offer_revision`에 남긴다.
+
+### 견적 API
+
+| 기능 | 메서드·경로 | 성공 |
+| --- | --- | --- |
+| 제출 | `POST /api/partner/quote-requests/{requestId}/offers` | `200`, `{ submitKey, offer }` |
+| 내 견적 목록 | `GET /api/partner/quote-offers?state=&page=&size=` | `200`, 최근 변경 순 페이지 |
+| 내 견적 상세 | `GET /api/partner/quote-offers/{offerId}` | `200` |
+| 수정 | `PUT /api/partner/quote-offers/{offerId}` | `200`, `{ revision, offer }` |
+| 철회 | `POST /api/partner/quote-offers/{offerId}/withdraw` | `200`, `{ reason? }` |
+| 변경 이력 | `GET /api/partner/quote-offers/{offerId}/revisions` | `200`, 최근 순 |
+
+```json
+// POST .../offers
+{ "submitKey": "4f7c…(UUID)",
+  "offer": { "baseWon": 800000, "details": [ { "name": "포장", "amountWon": 150000 } ],
+    "fixedExtras": [ { "name": "계단 운반", "amountWon": 50000 } ], "totalWon": 1000000,
+    "conditionalExtras": [ { "name": "사다리차", "amountWon": 120000, "condition": "엘리베이터 사용 불가 시" } ],
+    "includedServices": ["FULL_PACKING"], "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3,
+    "validUntilDate": "2026-12-28" } }
+
+// 견적 (제출·상세·수정·철회 응답)
+{ "id": 31, "request": { "id": 21, "status": "OPEN", "fromRegion": "SEOUL", "toRegion": "GYEONGGI",
+    "moveDate": "2027-03-01", "moveType": "HOME", "closesAt": "2026-12-21T01:00:00" },
+  "state": "VALID", "revision": 1, "editable": true, "withdrawable": true,
+  "baseWon": 800000, "details": [ { "name": "포장", "amountWon": 150000 } ],
+  "fixedExtras": [ { "name": "계단 운반", "amountWon": 50000 } ], "totalWon": 1000000,
+  "conditionalExtras": [ { "name": "사다리차", "amountWon": 120000, "condition": "엘리베이터 사용 불가 시" } ],
+  "includedServices": ["FULL_PACKING"], "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },
+  "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59",
+  "submittedAt": "2026-12-19T01:00:00", "updatedAt": "2026-12-19T01:00:00" }
+
+// 목록 content[]
+{ "id": 31, "request": { "id": 21, "...": "위와 같음" }, "state": "VALID", "revision": 1, "totalWon": 1000000,
+  "validUntil": "2026-12-28T14:59:59", "submittedAt": "2026-12-19T01:00:00", "updatedAt": "2026-12-19T01:00:00" }
+
+// 변경 이력 []
+{ "revision": 1, "changeType": "SUBMITTED", "totalWon": 1000000, "createdAt": "2026-12-19T01:00:00",
+  "content": { "price": { "baseWon": 800000, "details": [], "fixedExtras": [], "totalWon": 1000000 },
+    "transport": { "...": "위와 같음" }, "terms": { "includedServices": [], "conditionalExtras": [] },
+    "validUntilDate": "2026-12-28" } }
+```
+
+요청 상세에는 이미 낸 견적이 있으면 `myOffer: { id, state }`가 붙는다. 값이 없는 항목(`myOffer`·`withdrawnAt`·`withdrawReason`)의 표기는 공통 응답 규칙을 따른다.
+
+### 견적 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 금액·개수·코드·길이·`submitKey` 형식, 조건부 비용의 발생 조건 누락 |
+| `400` | `OFFER_TOTAL_400` | `totalWon`이 서버 계산과 다름 |
+| `400` | `OFFER_VALIDITY_400` | 유효기간이 오늘보다 이르거나 이사일보다 늦음 |
+| `403` | `AUTH_PARTNER_403` / `PARTNER_SUSPENDED` | 업체 회원이 아님 / 이용 정지(정지 전 발급 토큰 포함) |
+| `404` | `QUOTE_404` / `OFFER_404` | 대상이 아닌 요청 / 본인 업체 견적이 아님 |
+| `409` | `OFFER_DUPLICATE_409` | 이미 낸 요청에 다른 `submitKey`로 제출 |
+| `409` | `OFFER_CLOSED_409` | 모집이 끝난 요청에 제출·수정 |
+| `409` | `OFFER_STATE_409` | 철회한 견적 수정 |
+| `409` | `OFFER_REVISION_409` | 다른 곳에서 먼저 수정함 |
+| `409` | `QUOTE_STATE_409` | 취소된 요청의 견적 철회 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.

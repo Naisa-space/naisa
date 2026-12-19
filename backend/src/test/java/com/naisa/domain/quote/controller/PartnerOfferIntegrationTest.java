@@ -163,6 +163,62 @@ class PartnerOfferIntegrationTest extends PartnerQuoteTestSupport {
 			.andExpect(jsonPath("$.data.content[0].state").value(state));
 	}
 
+	@Test
+	void retryWithSameKeyReturnsFirstOfferEvenAfterDeadline() throws Exception {
+		long requestId = publishedRequest();
+		String key = key();
+		long offerId = data(submit(partnerA, requestId, key, offerBody(800_000))).get("id").asLong();
+		jdbcTemplate.update("UPDATE quote_request SET closes_at = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", requestId);
+		submit(partnerA, requestId, key.toUpperCase(), offerBody(800_000)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.id").value(offerId)).andExpect(jsonPath("$.data.revision").value(1));
+		assertThat(count("SELECT COUNT(*) FROM quote_offer_revision")).isEqualTo(1);
+	}
+
+	@Test
+	void concurrentSubmitsKeepOneOffer() throws Exception {
+		long requestId = publishedRequest();
+		List<Integer> statuses = together(6, i -> submit(partnerA, requestId, key(), offerBody(800_000 + i)));
+		assertThat(statuses).containsOnly(200, 409).containsOnlyOnce(200);
+		assertThat(count("SELECT COUNT(*) FROM quote_offer")).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM quote_offer_revision")).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM quote_offer_cost")).isEqualTo(3);
+
+		String sameKey = key();
+		assertThat(together(6, i -> submit(partnerB, requestId, sameKey, offerBody(800_000)))).containsOnly(200);
+		assertThat(count("SELECT COUNT(*) FROM quote_offer")).isEqualTo(2);
+	}
+
+	/** 업체 행 잠금을 거치지 않아도 DB가 같은 업체의 두 번째 견적을 막는다. */
+	@Test
+	void databaseRejectsSecondOfferOfSameCompany() throws Exception {
+		submitted(partnerA, publishedRequest(), 800_000);
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbcTemplate.update("""
+			INSERT INTO quote_offer (request_id, company_id, submit_key, base_won, total_won, vehicle_size, vehicle_count,
+			  crew_count, valid_until, submitted_by, submitted_at, updated_at)
+			SELECT request_id, company_id, ?, base_won, total_won, vehicle_size, vehicle_count, crew_count, valid_until,
+			  submitted_by, submitted_at, updated_at FROM quote_offer""", key()))
+			.isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+	}
+
+	interface Call {
+		org.springframework.test.web.servlet.ResultActions run(int index) throws Exception;
+	}
+
+	/** 같은 순간에 시작하도록 맞춰 보내고 상태 코드를 모은다. */
+	static List<Integer> together(int threads, Call call) throws Exception {
+		var start = new java.util.concurrent.CountDownLatch(1);
+		try (var pool = java.util.concurrent.Executors.newFixedThreadPool(threads)) {
+			var futures = java.util.stream.IntStream.range(0, threads).mapToObj(i -> pool.submit(() -> {
+				start.await();
+				return call.run(i).andReturn().getResponse().getStatus();
+			})).toList();
+			start.countDown();
+			List<Integer> statuses = new java.util.ArrayList<>();
+			for (var future : futures) statuses.add(future.get(30, java.util.concurrent.TimeUnit.SECONDS));
+			return statuses;
+		}
+	}
+
 	static String key() {
 		return UUID.randomUUID().toString();
 	}

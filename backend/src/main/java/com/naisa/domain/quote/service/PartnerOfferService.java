@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,7 +45,11 @@ public class PartnerOfferService {
 	private final QuoteOfferRepository offerRepository;
 	private final ObjectMapper objectMapper;
 
-	/** 신규 제출. 모집 중이고 마감 전이며 지금 대상인 업체만, 요청마다 한 번 낼 수 있다. */
+	/**
+	 * 신규 제출. 모집 중이고 마감 전이며 지금 대상인 업체만, 요청마다 한 번 낼 수 있다.
+	 * 같은 submitKey로 다시 보내면(응답을 못 받은 재시도) 처음 낸 견적을 돌려주고, 다른 키면 409다.
+	 * 동시 제출은 업체 행 잠금으로 한 줄로 세우고, DB의 UK(request_id, company_id)가 한 번 더 막는다.
+	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public PartnerOfferView submit(Long userId, Long requestId, String submitKey, OfferContent input, long totalWon) {
 		String key = QuoteRequestService.normalizeKey(submitKey, "submitKey");
@@ -52,8 +57,10 @@ public class PartnerOfferService {
 		content.price().requireTotal(totalWon);
 		Long companyId = accessService.lockOperable(userId).id();
 		QuoteRequest request = lockRequest(requestId);
-		if (offerRepository.findByRequest(requestId, companyId).isPresent()) {
-			throw new BusinessException(ErrorCode.OFFER_DUPLICATE);
+		var existing = offerRepository.findByRequest(requestId, companyId);
+		if (existing.isPresent()) {
+			if (!existing.get().submitKey().equals(key)) throw new BusinessException(ErrorCode.OFFER_DUPLICATE);
+			return view(existing.get(), request, QuoteRequestService.now());
 		}
 		// 대상이 아닌 업체에는 마감 여부도 알리지 않는다.
 		if (!directoryService.isEligible(companyId, request.getFromRegion(), request.getMoveType())) {
@@ -65,7 +72,12 @@ public class PartnerOfferService {
 		row.requestId = requestId;
 		row.companyId = companyId;
 		row.submitKey = key;
-		offerRepository.insert(row);
+		try {
+			offerRepository.insert(row);
+		}
+		catch (DuplicateKeyException exception) {
+			throw new BusinessException(ErrorCode.OFFER_DUPLICATE);
+		}
 		saveLines(row.id, content);
 		record(row.id, OfferChangeType.SUBMITTED, content, userId, now);
 		return view(offerRepository.findByRequest(requestId, companyId).orElseThrow(), request, now);
