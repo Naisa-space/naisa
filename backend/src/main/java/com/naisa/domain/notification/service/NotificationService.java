@@ -2,14 +2,18 @@ package com.naisa.domain.notification.service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.notification.domain.NotificationTarget;
 import com.naisa.domain.notification.domain.NotificationType;
+import com.naisa.domain.notification.domain.ServiceNotification;
 import com.naisa.domain.notification.repository.ServiceNotificationRepository;
 import com.naisa.domain.notification.repository.ServiceNotificationRepository.NewNotification;
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,6 +40,41 @@ public class NotificationService {
 		row.body = body;
 		row.now = now();
 		repository.insert(row);
+	}
+
+	/** 본인 알림(최근 순). 새 알림이 와도 밀리지 않도록 쪽 번호 대신 마지막 ID로 이어 본다. */
+	@Transactional(readOnly = true)
+	public NotificationSlice list(Long userId, boolean unreadOnly, Long before, int size) {
+		List<ServiceNotification> found = repository.findAll(userId, unreadOnly, before, size + 1);
+		List<NotificationView> content = found.stream().limit(size).map(NotificationView::of).toList();
+		return new NotificationSlice(content, found.size() > size ? content.getLast().id() : null);
+	}
+
+	@Transactional(readOnly = true)
+	public UnreadCount unreadCount(Long userId) {
+		return new UnreadCount(repository.countUnread(userId));
+	}
+
+	/** 읽음으로 바꾸고 남은 미확인 개수를 돌려준다. */
+	@Transactional
+	public UnreadCount read(Long userId, Long notificationId) {
+		if (repository.read(userId, notificationId, now()) == 0 && !repository.existsOf(userId, notificationId)) {
+			throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
+		}
+		return unreadCount(userId);
+	}
+
+	@Transactional
+	public UnreadCount readUpTo(Long userId, Long upToId) {
+		repository.readUpTo(userId, upToId, now());
+		return unreadCount(userId);
+	}
+
+	/** nextBefore가 null이면 마지막이다. */
+	public record NotificationSlice(List<NotificationView> content, Long nextBefore) {
+	}
+
+	public record UnreadCount(long count) {
 	}
 
 	private static LocalDateTime now() {

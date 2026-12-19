@@ -1181,6 +1181,70 @@
 | `409` | `OFFER_REVISION_409` | 확인한 뒤 견적이 바뀜 |
 | `409` | `QUOTE_STATE_409` | 선택할 수 없는 상태의 요청 |
 
+## 19단계 견적·매칭 알림 계약 (확장)
+
+### 알림 종류와 이동 화면
+
+원문에 견적·매칭 알림 명세가 없어 팀 적용 결정으로 정한다. 업체는 관리 회원, 요청자는 프로젝트 `OWNER`가 받는다. 업체를 고르고 매칭을 바꿀 수 있는 사람이 소유자뿐이라 `EDITOR`·`VIEWER`에게는 보내지 않는다.
+
+| `type` | 사건 | 받는 사람 | `target.screen` |
+| --- | --- | --- | --- |
+| `QUOTE_REQUEST_RECEIVED` | 견적 요청 게시 | 15단계 대상 업체 전체 | `PARTNER_REQUEST` |
+| `QUOTE_REQUEST_CLOSED` | 모집 마감 시각이 지나 `CLOSED`가 됨 | 요청자 | `QUOTE_REQUEST` |
+| `OFFER_RECEIVED` | 업체의 신규 견적 제출(수정은 제외) | 요청자 | `OFFER` |
+| `OFFER_EXPIRED` | 개별 견적의 유효기간이 지남 | 낸 업체 / 요청자 | `PARTNER_OFFER` / `OFFER` |
+| `MATCH_REQUESTED` | 요청자가 업체를 선택 | 선택된 업체 | `PARTNER_MATCH` |
+| `MATCH_ACCEPTED`·`MATCH_REJECTED` | 업체의 수락·거절 | 요청자 | `MATCH` |
+| `MATCH_CANCEL_REQUESTED`·`MATCH_CANCEL_REJECTED` | 확정 뒤 취소 요청·거절 | 상대 당사자 | `MATCH` 또는 `PARTNER_MATCH` |
+| `MATCH_CANCELLED` | 선택 취소, 견적 요청 취소, 견적 철회, 취소 동의 | 상대 당사자 | `MATCH` 또는 `PARTNER_MATCH` |
+| `MATCH_EXPIRED` | 답을 받기 전에 선택한 견적의 유효기간이 지남 | 양쪽 | `MATCH`, `PARTNER_MATCH` |
+| `MATCH_STARTED`·`MATCH_COMPLETED` | 업체의 이사 시작·완료 처리 | 요청자 | `MATCH` |
+| `MOVE_REMINDER` | 확정된 이사의 예정일이 다가옴 | 양쪽 | `MATCH`, `PARTNER_MATCH` |
+
+| `target.screen` | 화면 | 채워지는 ID |
+| --- | --- | --- |
+| `QUOTE_REQUEST` | 요청자의 견적 요청 상세 | `projectId`, `requestId` |
+| `OFFER` | 받은 견적 상세 | `projectId`, `requestId`, `offerId` |
+| `MATCH` | 요청자의 매칭 상세 | `projectId`, `matchId` |
+| `PARTNER_REQUEST` / `PARTNER_OFFER` / `PARTNER_MATCH` | 업체 콘솔의 요청 / 견적 / 매칭 상세 | `requestId` / `offerId` / `matchId` |
+
+### 알림 적용 결정
+
+- **저장이 먼저**: 알림은 상태를 바꾼 트랜잭션에서 수신자마다 저장한다. 상태 변경이 되돌려지면 알림도 남지 않는다. 접속하지 않았거나 실시간 전송에 실패해도 목록에서 볼 수 있다.
+- **중복 방지**: `UK(수신자, 종류, 사건 키)`로 한 번만 저장한다. 사건 키는 요청 ID, 견적 ID, 매칭 이력 ID, `견적 ID + 유효기간`, `매칭 ID + 이사일`이다. 같은 요청의 재시도, 겹친 실행, 스케줄러 재실행에도 늘지 않는다.
+- **마감과 만료**: 요청의 모집 마감과 개별 견적의 만료는 따로 알린다. 만료는 1분마다 지난 24시간을 확인한다. 업체가 유효기간을 늘린 견적이 다시 만료되면 새 사건이다. 업체의 답을 기다리던 견적은 `MATCH_EXPIRED`로만 알리고, 취소·확정된 요청의 견적은 알리지 않는다.
+- **이사 리마인드**: 시각 명세가 없어 이사 예정일 **1일 전 09:00(한국 시간)** 으로 정했다. `MOVE_REMINDER_DAYS_BEFORE`, `MOVE_REMINDER_TIME`으로 바꾼다. 그날 안이면 늦게 확정된 이사에도 보낸다. 보내기 직전에 요청 행을 잠그고 매칭이 `CONFIRMED`인지와 이사일을 다시 확인한다.
+- **개인정보**: 본문에는 업체 이름, 시·도, 이사일, 견적 총액만 담고 요청자 이름·연락처·주소·취소 사유는 담지 않는다. 업체 알림에는 `projectId`도 없다. 알림을 받았다는 사실이 접근 권한을 주지 않으며, 이동한 화면의 API가 지금 권한을 다시 확인한다.
+- **이용 정지된 업체**: 새 요청 알림은 받지 않고 이미 진행 중인 매칭의 알림은 받는다. 정지 중에도 알림 목록은 볼 수 있지만 업체 콘솔 화면은 열리지 않는다.
+
+### 알림 API
+
+모두 로그인 회원 본인의 알림만 다룬다. 수신자 ID는 요청에서 받지 않는다.
+
+| 기능 | 메서드·경로 | 응답 `data` |
+| --- | --- | --- |
+| 목록(최근 순) | `GET /api/notifications?unreadOnly=false&before=&size=20` | `{ content, nextBefore }` |
+| 미확인 개수 | `GET /api/notifications/unread-count` | `{ count }` |
+| 읽음 | `POST /api/notifications/{notificationId}/read` | 남은 `{ count }` |
+| 본 것까지 모두 읽음 | `POST /api/notifications/read-all` `{ upToId }` | 남은 `{ count }` |
+
+`before`에는 앞 응답의 `nextBefore`를 보낸다. `nextBefore`가 없으면 마지막이다. `size`는 1~100이다. 이미 읽은 알림을 다시 읽어도 `200`이다. `upToId`는 화면에서 본 가장 큰 알림 ID이며, 그 뒤에 온 알림은 읽지 않은 채로 남는다.
+
+```json
+// 목록 content[]. createdAt은 UTC
+{ "id": 91, "type": "MATCH_ACCEPTED", "title": "업체가 매칭을 수락했어요", "body": "가온이사 · 이사가 확정됐어요.",
+  "target": { "screen": "MATCH", "projectId": 7, "requestId": null, "offerId": null, "matchId": 41 },
+  "read": false, "createdAt": "2026-12-20T02:00:00" }
+```
+
+### 알림 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | `before`·`size`·`upToId` 형식 |
+| `401` | `COMMON_401` | 로그인하지 않음 |
+| `404` | `NOTIFICATION_404` | 없거나 다른 회원의 알림 |
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.

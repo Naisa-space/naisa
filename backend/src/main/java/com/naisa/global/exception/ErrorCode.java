@@ -81,6 +81,7 @@ public enum ErrorCode {
 	MATCH_STATE_CONFLICT(HttpStatus.CONFLICT, "MATCH_STATE_409", "매칭 상태가 바뀌어 처리할 수 없습니다. 최신 상태를 확인해 주세요."),
 	MATCH_OFFER_UNAVAILABLE(HttpStatus.CONFLICT, "MATCH_OFFER_409", "지금 선택할 수 없는 견적입니다."),
 	MATCH_CONTACT_FORBIDDEN(HttpStatus.FORBIDDEN, "MATCH_CONTACT_403", "매칭이 확정된 당사자만 볼 수 있습니다."),
+	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_404", "알림을 찾을 수 없습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 
