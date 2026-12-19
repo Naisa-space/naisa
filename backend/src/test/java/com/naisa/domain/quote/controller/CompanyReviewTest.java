@@ -76,6 +76,37 @@ class CompanyReviewTest extends ReviewTestSupport {
 			.andExpect(jsonPath("$.data.content.length()").value(1));
 	}
 
+	@Test
+	void reviewedCompanyAnswers() throws Exception {
+		Completed done = completedWith(partnerA);
+		long reviewId = written(done, 3);
+		read(partnerA, "/api/partner/reviews?answered=false").andExpect(jsonPath("$.data.content[0].id").value(reviewId));
+		answer(partnerA, reviewId, "<b>감사합니다</b>").andExpect(jsonPath("$.data.answer.content").value("<b>감사합니다</b>"))
+			.andExpect(jsonPath("$.data.answer.updatedAt").isEmpty()).andExpect(jsonPath("$.data.updatedAt").isEmpty());
+		answer(partnerA, reviewId, "고친 답변").andExpect(jsonPath("$.data.answer.updatedAt").isNotEmpty());
+		answer(partnerA, reviewId, " ").andExpect(status().isBadRequest());
+		edit(owner, reviewId, reviewBody(5, "고침")).andExpect(jsonPath("$.data.answer.content").value("고친 답변"));
+		read(partnerA, "/api/partner/reviews?answered=false").andExpect(jsonPath("$.data.totalElements").value(0));
+		read(partnerB, "/api/partner/reviews").andExpect(jsonPath("$.data.totalElements").value(0));
+		read(owner, "/api/partner-companies/" + companyId(partnerA) + "/reviews")
+			.andExpect(jsonPath("$.data.content[0].answer.content").value("고친 답변"));
+		remove(owner, reviewId).andExpect(status().isOk());
+		written(done, 4);
+		read(owner, reviewPath(done.project(), done.matchId())).andExpect(jsonPath("$.data.review.answer").isEmpty());
+	}
+
+	@Test
+	void onlyTheReviewedOperableCompanyAnswers() throws Exception {
+		long reviewId = written(completedWith(partnerA), 3);
+		answer(partnerB, reviewId, "남의 리뷰").andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("REVIEW_404"));
+		answer(owner, reviewId, "요청자").andExpect(status().isForbidden());
+		setCompany(partnerA, "service_status", "SUSPENDED");
+		answer(partnerA, reviewId, "정지 중").andExpect(status().isForbidden());
+		read(partnerA, "/api/partner/reviews").andExpect(status().isForbidden());
+		assertThat(count("SELECT COUNT(*) FROM company_review WHERE answer IS NULL")).isEqualTo(1);
+	}
+
 	/** 프로필과 리뷰에는 요청자와 이사, 업체 담당자를 알 수 있는 값이 없다. */
 	@Test
 	void publicProfileHidesPrivateInformation() throws Exception {

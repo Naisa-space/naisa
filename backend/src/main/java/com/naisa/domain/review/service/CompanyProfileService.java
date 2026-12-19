@@ -26,7 +26,7 @@ public class CompanyProfileService {
 	@Transactional(readOnly = true)
 	public ReviewPage reviews(Long companyId, int page, int size) {
 		directoryService.requirePublic(companyId);
-		return ReviewPage.of(reviewRepository.findOfCompany(companyId, size, (long) page * size).stream()
-			.map(ReviewView::of).toList(), page, size, reviewRepository.countOfCompany(companyId));
+		return ReviewPage.of(reviewRepository.findOfCompany(companyId, null, size, (long) page * size).stream()
+			.map(ReviewView::of).toList(), page, size, reviewRepository.countOfCompany(companyId, null));
 	}
 }

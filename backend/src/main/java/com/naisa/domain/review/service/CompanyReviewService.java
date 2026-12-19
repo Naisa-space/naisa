@@ -96,7 +96,7 @@ public class CompanyReviewService {
 			.orElseThrow(() -> new BusinessException(ErrorCode.MATCH_NOT_FOUND));
 	}
 
-	private static LocalDateTime now() {
+	static LocalDateTime now() {
 		return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
 	}
 }

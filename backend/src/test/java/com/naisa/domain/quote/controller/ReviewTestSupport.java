@@ -37,6 +37,10 @@ abstract class ReviewTestSupport extends MatchTestSupport {
 		return mockMvc.perform(bearer(delete("/api/reviews/" + reviewId), user).with(csrf()));
 	}
 
+	ResultActions answer(AppUser user, long reviewId, String content) throws Exception {
+		return mockMvc.perform(json(put("/api/partner/reviews/" + reviewId + "/answer"), user, "{\"content\":\"" + content + "\"}"));
+	}
+
 	/** 요청자가 쓴 리뷰 ID */
 	long written(Completed done, int rating) throws Exception {
 		return data(write(owner, done.project(), done.matchId(), reviewBody(rating, "리뷰 " + rating))

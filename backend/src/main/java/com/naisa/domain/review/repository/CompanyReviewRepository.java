@@ -19,7 +19,8 @@ import com.naisa.domain.review.domain.CompanyReview;
 public interface CompanyReviewRepository {
 
 	/** {@link CompanyReview}의 항목 순서와 같아야 한다. */
-	String SELECT = "SELECT id, match_id, company_id, author_id, rating, content, created_at, updated_at FROM company_review ";
+	String SELECT = "SELECT id, match_id, company_id, author_id, rating, content, answer, answered_at, answer_updated_at, "
+		+ "created_at, updated_at FROM company_review ";
 
 	@Select(SELECT + "WHERE match_id = #{matchId}")
 	Optional<CompanyReview> findByMatch(Long matchId);
@@ -27,13 +28,29 @@ public interface CompanyReviewRepository {
 	@Select(SELECT + "WHERE id = #{id}")
 	Optional<CompanyReview> findById(Long id);
 
-	/** 최근에 쓴 순 */
-	@Select(SELECT + "WHERE company_id = #{companyId} ORDER BY id DESC LIMIT #{size} OFFSET #{offset}")
-	List<CompanyReview> findOfCompany(@Param("companyId") Long companyId, @Param("size") int size,
-		@Param("offset") long offset);
+	String OF_COMPANY = """
+		WHERE company_id = #{companyId}
+		<if test="answered != null and answered">AND answer IS NOT NULL</if>
+		<if test="answered != null and !answered">AND answer IS NULL</if>
+		""";
 
-	@Select("SELECT COUNT(*) FROM company_review WHERE company_id = #{companyId}")
-	long countOfCompany(Long companyId);
+	/** 최근에 쓴 순. answered가 null이면 답변 여부를 가리지 않는다. */
+	@Select("<script>" + SELECT + OF_COMPANY + "ORDER BY id DESC LIMIT #{size} OFFSET #{offset}</script>")
+	List<CompanyReview> findOfCompany(@Param("companyId") Long companyId, @Param("answered") Boolean answered,
+		@Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) FROM company_review " + OF_COMPANY + "</script>")
+	long countOfCompany(@Param("companyId") Long companyId, @Param("answered") Boolean answered);
+
+	/** 리뷰를 받은 업체만 답한다. 처음이면 답변 시각을, 고치면 수정 시각을 남긴다. */
+	@Update("""
+		UPDATE company_review
+		SET answer_updated_at = CASE WHEN answered_at IS NULL THEN NULL ELSE #{now} END,
+		    answered_at = COALESCE(answered_at, #{now}), answer = #{answer}, answered_by = #{userId}
+		WHERE id = #{id} AND company_id = #{companyId}
+		""")
+	int answer(@Param("id") Long id, @Param("companyId") Long companyId, @Param("answer") String answer,
+		@Param("userId") Long userId, @Param("now") LocalDateTime now);
 
 	/** 업체별 평점 합계와 리뷰 수. 리뷰가 없는 업체는 빠진다. */
 	@Select("""
