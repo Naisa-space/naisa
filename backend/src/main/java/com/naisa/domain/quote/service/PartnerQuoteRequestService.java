@@ -13,6 +13,7 @@ import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository.NewRequestRow;
+import com.naisa.domain.workspace.service.LayoutVersionSnapshotService;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
@@ -30,6 +31,8 @@ public class PartnerQuoteRequestService {
 	private final PartnerDirectoryService directoryService;
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteRequestService quoteRequestService;
+	private final QuoteSnapshotService snapshotService;
+	private final LayoutVersionSnapshotService layoutService;
 
 	/** 지금 견적을 낼 수 있는 신규 요청. 휴업 중이거나 서비스 지역이 없으면 빈 목록이다. */
 	@Transactional(readOnly = true)
@@ -47,6 +50,24 @@ public class PartnerQuoteRequestService {
 	public PartnerQuoteRequestDetail get(Long userId, Long requestId) {
 		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
 		return PartnerQuoteRequestDetail.of(quoteRequestService.view(request), statusAt(request, QuoteRequestService.now()));
+	}
+
+	/** 게시 시점에 고정한 이삿짐. 첨부하지 않은 요청이면 null */
+	@Transactional(readOnly = true)
+	public PartnerQuoteInventory inventory(Long userId, Long requestId) {
+		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
+		QuoteInventory snapshot = request.isIncludeInventory()
+			? snapshotService.readInventory(request.getInventorySnapshot()) : null;
+		return snapshot == null ? null : PartnerQuoteInventory.of(snapshot);
+	}
+
+	/** 게시 시점에 고정한 배치도. 첨부하지 않은 요청이면 null. 지금 워크스페이스 배치는 읽지 않는다. */
+	@Transactional(readOnly = true)
+	public PartnerQuoteLayout layout(Long userId, Long requestId) {
+		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
+		if (!request.isAttachLayout() || request.getLayoutVersionId() == null) return null;
+		var snapshot = layoutService.getSharedSnapshot(request.getProjectId(), request.getLayoutVersionId());
+		return PartnerQuoteLayout.of(snapshot.version().createdAt(), snapshot.pages());
 	}
 
 	/** 모집 중이고 지금 대상인 업체만 본다. 그 밖에는 요청이 있다는 사실도 알리지 않는다. */

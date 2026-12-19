@@ -103,6 +103,40 @@ class PartnerQuoteRequestIntegrationTest extends PartnerQuoteTestSupport {
 		read(partnerA, REQUESTS + "/" + id).andExpect(status().isNotFound());
 	}
 
+	@Test
+	void attachmentsStayAtPublishedSnapshotWithoutInternalIds() throws Exception {
+		long id = publishedRequest();
+		String inventory = data(read(partnerA, REQUESTS + "/" + id + "/inventory")).toString();
+		String layout = data(read(partnerA, REQUESTS + "/" + id + "/layout")).toString();
+		// 게시 뒤 원본 이삿짐과 배치를 바꿔도 업체가 보는 내용은 그대로다.
+		jdbcTemplate.update("UPDATE moving_item SET name = '바뀐 품목', quantity = 9");
+		jdbcTemplate.update("UPDATE workspace_document SET pages = '[]'");
+		read(partnerA, REQUESTS + "/" + id + "/inventory").andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.summary.itemCount").value(1))
+			.andExpect(jsonPath("$.data.summary.totalVolumeM3").value(1.296))
+			.andExpect(jsonPath("$.data.items[0].name").value("3인 소파"))
+			.andExpect(jsonPath("$.data.items[0].quantity").value(1));
+		assertThat(data(read(partnerA, REQUESTS + "/" + id + "/inventory")).toString()).isEqualTo(inventory);
+		assertThat(data(read(partnerA, REQUESTS + "/" + id + "/layout")).toString()).isEqualTo(layout);
+		assertThat(layout).contains("거실", "3인 소파").doesNotContain("versionId", "projectId");
+		assertThat(inventory).doesNotContain("\"id\"", "roomId", "sourceFurnitureId", "createdAt");
+
+		read(partner("제주", List.of("JEJU"), List.of()), REQUESTS + "/" + id + "/inventory").andExpect(status().isNotFound());
+		read(owner, REQUESTS + "/" + id + "/layout").andExpect(status().isForbidden());
+	}
+
+	@Test
+	void missingAttachmentsAreNull() throws Exception {
+		long id = publishedRequest();
+		jdbcTemplate.update("""
+			UPDATE quote_request SET include_inventory = FALSE, inventory_snapshot = NULL, attach_layout = FALSE,
+			  layout_version_id = NULL WHERE id = ?""", id);
+		for (String name : List.of("inventory", "layout")) {
+			read(partnerA, REQUESTS + "/" + id + "/" + name).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data").doesNotExist());
+		}
+	}
+
 	/** 업체 목록과 요청자가 보는 대상 업체 목록이 같은 규칙인지 확인한다. */
 	@Test
 	void listAgreesWithTargetCompanies() throws Exception {

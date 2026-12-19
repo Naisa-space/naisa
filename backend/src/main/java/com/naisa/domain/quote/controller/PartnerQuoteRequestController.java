@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.partner.domain.MovingServiceType;
 import com.naisa.domain.partner.domain.ServiceRegion;
+import com.naisa.domain.quote.service.PartnerQuoteInventory;
+import com.naisa.domain.quote.service.PartnerQuoteLayout;
 import com.naisa.domain.quote.service.PartnerQuoteRequestDetail;
 import com.naisa.domain.quote.service.PartnerQuoteRequestService;
 import com.naisa.domain.quote.service.PartnerQuoteRequestService.RequestPage;
@@ -53,5 +55,19 @@ public class PartnerQuoteRequestController {
 	public ApiResponse<PartnerQuoteRequestDetail> get(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(requestService.get(principal.userId(), requestId));
+	}
+
+	/** 게시 시점에 고정한 이삿짐. 첨부하지 않았으면 data: null */
+	@GetMapping("/{requestId}/inventory")
+	public ApiResponse<PartnerQuoteInventory> inventory(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(requestService.inventory(principal.userId(), requestId));
+	}
+
+	/** 게시 시점에 고정한 배치도. 첨부하지 않았으면 data: null */
+	@GetMapping("/{requestId}/layout")
+	public ApiResponse<PartnerQuoteLayout> layout(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long requestId) {
+		return ApiResponse.ok(requestService.layout(principal.userId(), requestId));
 	}
 }

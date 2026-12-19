@@ -875,6 +875,53 @@
 | `409` | `QUOTE_STATE_409` | 마감·취소된 요청 게시, 모집 중 요청 재요청 |
 | `409` | `VERSION_409` | 배치도 고정 실패(이름 붙인 버전 한도). 게시 전체가 되돌려짐 |
 
+## 16단계 이사업체 견적 플랫폼 계약 (확장)
+
+### 요청 조회 적용 결정
+
+- **권한**: `/api/partner/**`는 승인·이용 중인 `PARTNER`만 쓴다(13·14단계). 업체는 로그인한 회원의 `moving_company.manager_id`로만 찾으며 업체 ID를 요청에서 받지 않는다. 경로 권한과 별개로 서비스에서도 승인·이용 상태를 다시 확인한다.
+- **대상 업체**: 15단계 대상 업체 규칙(승인·이용·영업 중, 출발지 지역, 이사 유형)을 목록·상세·첨부마다 지금 상태로 다시 판단한다. 대상이 아니거나 게시된 적 없는 요청, 삭제된 프로젝트의 요청은 존재를 알리지 않고 `404 QUOTE_404`다.
+- **신규 요청**: 모집 중(`OPEN`)이고 `closesAt`이 지나지 않은 요청이다. 상태 정리 작업 전이라도 시각으로 판단한다. 최근 게시 순, 같은 시각이면 ID가 큰 순이다.
+- **공개 범위**: 지역 코드(시·도), 작업 환경(층·엘리베이터·주차), 일정, 이사 유형·부가 서비스, 요청 사항(`memo`), 고정 이삿짐·배치도만 준다. 주소·상세 주소·우편번호·연락처와 프로젝트·작성자·저장 버전 ID는 매칭 전이라 담지 않는다. `memo`는 요청자가 업체에 전하는 글이라 그대로 공개한다.
+- **첨부**: 게시할 때 고정한 값만 읽는다. 이삿짐은 품목·가구·방 ID와 제외 품목 수를 빼고, 배치도는 공개 배치도 링크와 같은 항목만 담는다(평면도 원본 이미지 제외). 첨부하지 않았으면 응답에 `data`가 없다(공통 응답이 null을 생략).
+
+### 요청 조회 API
+
+| 기능 | 메서드·경로 | 성공 |
+| --- | --- | --- |
+| 신규 요청 목록 | `GET /api/partner/quote-requests?fromRegion=&toRegion=&moveDateFrom=&moveDateTo=&moveType=&page=&size=` | `200`, `{ content, page, size, totalElements, totalPages }` |
+| 요청 상세 | `GET /api/partner/quote-requests/{requestId}` | `200` |
+| 고정 이삿짐 | `GET /api/partner/quote-requests/{requestId}/inventory` | `200`, 미첨부면 `data` 없음 |
+| 고정 배치도 | `GET /api/partner/quote-requests/{requestId}/layout` | `200`, 미첨부면 `data` 없음 |
+
+지역·이사 유형은 `GET /api/partner-options` 코드, 이사일은 양 끝을 포함하는 KST 날짜(`yyyy-MM-dd`)다. 알 수 없는 코드나 시작이 끝보다 늦은 날짜는 `400 COMMON_400`이다.
+
+```json
+// 목록 content[]
+{ "id": 21, "fromRegion": "SEOUL", "toRegion": "GYEONGGI", "moveDate": "2027-03-01", "preferredTime": "MORNING",
+  "moveType": "HOME", "includeInventory": true, "attachLayout": true,
+  "publishedAt": "2026-12-18T01:00:00", "closesAt": "2026-12-21T01:00:00" }
+
+// 상세
+{ "id": 21, "status": "OPEN", "fromRegion": "SEOUL", "toRegion": "GYEONGGI",
+  "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+  "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+  "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+  "services": { "moveType": "HOME", "serviceOptions": ["FULL_PACKING"] }, "memo": "피아노 있음",
+  "includeInventory": true, "attachLayout": true,
+  "publishedAt": "2026-12-18T01:00:00", "closesAt": "2026-12-21T01:00:00" }
+
+// 이삿짐
+{ "capturedAt": "2026-12-18T01:00:00", "units": { "dimension": "MM", "volume": "M3" },
+  "summary": { "itemCount": 1, "totalQuantity": 1, "unestimatedCount": 0, "totalVolumeM3": 1.296 },
+  "items": [ { "kind": "FURNITURE", "name": "3인 소파", "roomName": "거실", "quantity": 1,
+    "widthMm": 1800, "depthMm": 800, "heightMm": 900, "volumeM3": 1.296 } ] }
+
+// 배치도 (pages는 공개 배치도와 같은 형식)
+{ "pinnedAt": "2026-12-18T01:00:00", "pageCount": 1, "pages": [ { "id": "page-1", "name": "집", "wallpaper": "ivory",
+  "floorPlan": null, "rooms": [], "furniture": [] } ] }
+```
+
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 
 REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 SockJS 없이 WebSocket 위에서 JSON 텍스트 메시지를 주고받는다. 이유는 [결정 기록](13_PHASE0_DECISIONS.md)에 있다.
