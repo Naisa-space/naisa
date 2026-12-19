@@ -117,6 +117,14 @@ public interface MovingMatchRepository {
 		+ "WHERE id = #{id} AND state = 'CANCEL_PENDING'")
 	int rejectCancel(@Param("id") Long id, @Param("now") LocalDateTime now);
 
+	@Update("UPDATE moving_match SET state = 'IN_PROGRESS', started_at = #{now}, updated_at = #{now} "
+		+ "WHERE id = #{id} AND state = 'CONFIRMED'")
+	int start(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+	@Update("UPDATE moving_match SET state = 'COMPLETED', completed_at = #{now}, updated_at = #{now} "
+		+ "WHERE id = #{id} AND state = 'IN_PROGRESS'")
+	int complete(@Param("id") Long id, @Param("now") LocalDateTime now);
+
 	@Update("""
 		UPDATE moving_match SET state = #{to}, close_reason = #{closeReason}, reject_reason = #{rejectReason},
 		    contact_name = NULL, contact_phone = NULL, closed_at = #{now}, updated_at = #{now}

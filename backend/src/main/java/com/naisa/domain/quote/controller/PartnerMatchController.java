@@ -101,6 +101,19 @@ public class PartnerMatchController {
 		return act(principal, matchId, MatchAction.REJECT_CANCEL, request);
 	}
 
+	/** 이사 시작. 시작한 뒤에는 취소할 수 없다. */
+	@PostMapping("/{matchId}/start")
+	public ApiResponse<MatchView> start(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId) {
+		return act(principal, matchId, MatchAction.START, null);
+	}
+
+	@PostMapping("/{matchId}/complete")
+	public ApiResponse<MatchView> complete(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId) {
+		return act(principal, matchId, MatchAction.COMPLETE, null);
+	}
+
 	private ApiResponse<MatchView> act(NaisaOAuth2User principal, Long matchId, MatchAction action, ReasonRequest request) {
 		return ApiResponse.ok(matchService.act(principal.userId(), matchId, action,
 			request == null ? null : request.reason()));

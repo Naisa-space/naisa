@@ -48,7 +48,8 @@ class MatchLifecycle {
 			case REQUEST_CANCEL -> matchRepository.requestCancel(id, side, userId, requireReason(reason), now);
 			case ACCEPT_CANCEL -> approveCancel(match, userId, now);
 			case REJECT_CANCEL -> matchRepository.rejectCancel(id, now);
-			default -> throw conflict();
+			case START -> matchRepository.start(id, now);
+			case COMPLETE -> matchRepository.complete(id, now);
 		};
 		if (changed != 1) throw conflict();
 		matchRepository.insertEvent(id, action.name(), action.to(), side, userId, reason, now);

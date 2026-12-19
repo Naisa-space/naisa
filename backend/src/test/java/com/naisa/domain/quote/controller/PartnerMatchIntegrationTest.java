@@ -108,4 +108,35 @@ class PartnerMatchIntegrationTest extends MatchTestSupport {
 			.andExpect(jsonPath("$.error.code").value("QUOTE_STATE_409"));
 		select(requestId, offerB).andExpect(jsonPath("$.error.code").value("MATCH_ACTIVE_409"));
 	}
+
+	@Test
+	void companyStartsThenCompletes() throws Exception {
+		long requestId = publishedRequest();
+		long matchId = confirmed(requestId);
+		String path = PARTNER_MATCHES + matchId;
+		act(partnerA, path + "/complete").andExpect(status().isConflict());
+		act(partnerB, path + "/start").andExpect(status().isNotFound());
+		for (int i = 0; i < 2; i++) {
+			act(partnerA, path + "/start").andExpect(status().isOk()).andExpect(jsonPath("$.data.state").value("IN_PROGRESS"));
+		}
+		// 시작한 이사는 어느 쪽도 취소할 수 없다.
+		act(partnerA, path + "/cancel-request").andExpect(status().isConflict());
+		act(owner, matches(projectId) + matchId + "/cancel-request").andExpect(status().isConflict());
+		for (int i = 0; i < 2; i++) {
+			act(partnerA, path + "/complete").andExpect(status().isOk()).andExpect(jsonPath("$.data.state").value("COMPLETED"))
+				.andExpect(jsonPath("$.data.completedAt").isNotEmpty());
+		}
+		read(owner, matches(projectId) + matchId).andExpect(jsonPath("$.data.state").value("COMPLETED"))
+			.andExpect(jsonPath("$.data.actions.length()").value(0));
+		assertThat(requestStatus(requestId)).isEqualTo("MATCHED");
+	}
+
+	/** 취소 답을 기다리는 동안에는 이사를 시작할 수 없다. */
+	@Test
+	void cannotStartWhileCancelIsPending() throws Exception {
+		long matchId = confirmed(publishedRequest());
+		act(owner, matches(projectId) + matchId + "/cancel-request").andExpect(status().isOk());
+		act(partnerA, PARTNER_MATCHES + matchId + "/start").andExpect(status().isConflict());
+		assertThat(stateOf(matchId)).isEqualTo("CANCEL_PENDING");
+	}
 }
