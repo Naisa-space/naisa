@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.quote.domain.OfferCost;
 import com.naisa.domain.quote.domain.QuoteOffer;
+import com.naisa.domain.quote.domain.QuoteOfferState;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.repository.QuoteOfferRepository;
 import com.naisa.domain.quote.repository.QuoteOfferRepository.ReceivedCost;
@@ -45,8 +46,9 @@ public class ReceivedOfferService {
 	public ReceivedOfferList list(Long projectId, Long requestId, Long userId) {
 		QuoteRequest request = requestService.findVisible(projectId, requestId, userId);
 		LocalDateTime now = QuoteRequestService.now();
-		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(), received(requestId).stream()
-			.map(offer -> ReceivedOfferSummary.of(offer, now)).toList());
+		List<ReceivedOfferSummary> offers = received(requestId).stream()
+			.map(offer -> ReceivedOfferSummary.of(offer, now)).toList();
+		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(), stats(offers), offers);
 	}
 
 	/** 그 요청이 받은 견적 하나. 다른 요청의 견적이면 없는 것으로 본다. */
@@ -75,6 +77,11 @@ public class ReceivedOfferService {
 		if (!offers.keySet().containsAll(ids)) throw new BusinessException(ErrorCode.OFFER_NOT_FOUND);
 		LocalDateTime now = QuoteRequestService.now();
 		return ids.stream().map(id -> ReceivedOfferView.of(offers.get(id), now)).toList();
+	}
+
+	private static OfferPriceStats stats(List<ReceivedOfferSummary> offers) {
+		return OfferPriceStats.of(offers.stream().filter(offer -> offer.state() == QuoteOfferState.VALID)
+			.map(ReceivedOfferSummary::totalWon).toList());
 	}
 
 	/** 요청이 받은 견적 전체. 비용·서비스·업체 이름은 한 번씩만 읽는다. */

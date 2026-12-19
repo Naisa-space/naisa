@@ -1018,6 +1018,7 @@
 - **공개 범위**: 업체 이름·평점과 견적 내용만 준다. 사업자 번호·연락처·담당자·심사 문서·변경 이력·제출 키·업체 ID·철회 사유는 담지 않는다.
 - **평점**: 업체 평점을 모으는 기능이 아직 없어 `company.rating`은 항상 `null`(평점 없음)이다. 임의 값을 넣지 않는다.
 - **두 가지 상태**: `requestStatus`는 요청의 모집 상태, 견적의 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`)는 견적 자체의 상태다. 모집이 끝나도 유효기간이 남은 견적은 `VALID`다.
+- **가격 통계**: `stats`의 최저·최고·평균은 모두 **조회 시각에 `VALID`인 견적의 확정 총액(`totalWon`)** 한 집합에서 구한다. 만료·철회한 견적과 조건부 추가 비용은 넣지 않는다. 평균은 원 단위 반올림이다. 유효한 견적이 없으면 `validCount: 0`이고 금액은 `null`이다.
 - **비교**: 서로 다른 견적 2~4개를 고른다. 만료·철회한 견적도 상태와 함께 준다. 하나라도 그 요청의 견적이 아니면 전체를 `404 OFFER_404`로 거절한다.
 
 ### 받은 견적 API
@@ -1033,6 +1034,7 @@
 ```json
 // 목록
 { "requestStatus": "OPEN", "closesAt": "2026-12-21T01:00:00",
+  "stats": { "validCount": 1, "minWon": 1000000, "maxWon": 1000000, "averageWon": 1000000 },
   "offers": [ { "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID",
     "totalWon": 1000000, "conditionalExtraCount": 1, "includedServices": ["FULL_PACKING"],
     "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },

@@ -24,6 +24,8 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 		long requestId = publishedRequest();
 		read(owner, offers(requestId)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.requestStatus").value("OPEN"))
+			.andExpect(jsonPath("$.data.stats.validCount").value(0))
+			.andExpect(jsonPath("$.data.stats.minWon").isEmpty())
 			.andExpect(jsonPath("$.data.offers.length()").value(0));
 		long offerA = submitted(partnerA, requestId, 800_000);
 		submitted(partnerB, requestId, 700_000);
@@ -83,6 +85,24 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 		long foreign = submitted(partnerA, publishedRequest(other, "SEOUL", HOME, 10), 800_000);
 		read(owner, compare + offerA + "," + foreign).andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.error.code").value("OFFER_404"));
+	}
+
+	@Test
+	void statsUseOnlyValidConfirmedTotals() throws Exception {
+		long requestId = publishedRequest();
+		submitted(partnerA, requestId, 800_000);
+		submitted(partnerB, requestId, 700_000);
+		long offerC = submitted(partner("다이사", java.util.List.of("SEOUL"), java.util.List.of()), requestId, 100_000);
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.stats.validCount").value(3))
+			.andExpect(jsonPath("$.data.stats.minWon").value(300_000))
+			.andExpect(jsonPath("$.data.stats.maxWon").value(1_000_000))
+			.andExpect(jsonPath("$.data.stats.averageWon").value(733_333));
+		// 만료한 최저가는 최저·최고·평균에서 함께 빠진다.
+		jdbcTemplate.update("UPDATE quote_offer SET valid_until = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", offerC);
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.offers.length()").value(3))
+			.andExpect(jsonPath("$.data.stats.validCount").value(2))
+			.andExpect(jsonPath("$.data.stats.minWon").value(900_000))
+			.andExpect(jsonPath("$.data.stats.averageWon").value(950_000));
 	}
 
 	@Test
