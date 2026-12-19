@@ -36,7 +36,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
-| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `move_condition`, `quote_request`, `quote_offer`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
+| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`(16단계 구현), `move_condition`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -554,21 +554,32 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 `PK(request_id, service_code)`. 코드는 13단계 `MovingServiceType`의 `SERVICE_OPTION`.
 
-#### `quote_offer` — 업체 견적 제안
+#### `quote_offer` — 업체 견적 제안 (16단계 구현, V21)
 
-| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 제안 ID |
-| `request_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `quote_request.id`, UK 구성 | 대상 요청 |
-| `company_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `moving_company.id`, UK·INDEX 구성 | 제안 업체 |
-| `state` | `VARCHAR(12)` | NOT NULL | `RECEIVED` | INDEX 구성 | `RECEIVED`, `SUBMITTED`, `WITHDRAWN`, `CLOSED` |
-| `base_won` | `BIGINT UNSIGNED` | NULL | `NULL` | — | 기본 견적 금액(원) |
-| `included_services` | `TEXT` | NULL | `NULL` | — | 포함 서비스 |
-| `extra_terms` | `TEXT` | NULL | `NULL` | — | 추가 조건 |
-| `valid_until` | `DATETIME(3)` | NULL | `NULL` | — | 유효 시각 |
-| `submitted_at` | `DATETIME(3)` | NULL | `NULL` | — | 제출 시각 |
+원문의 `state` 중 `RECEIVED`(아직 내지 않음)는 행을 만들지 않고, `CLOSED`(모집 종료)는 견적 요청의 상태로 본다. 원문의 `included_services`·`extra_terms` TEXT는 비교할 수 있게 `quote_offer_service`·`quote_offer_cost` 행으로 나눴다.
 
-제약: `UK(request_id, company_id)`, `INDEX(company_id, state)`.
+| 컬럼 | 규칙 |
+| --- | --- |
+| `id` | PK |
+| `request_id`, `company_id` | FK → `quote_request.id`, `moving_company.id`. **`UK(request_id, company_id)`**: 요청 하나에 업체마다 견적 하나 |
+| `submit_key` | 제출 요청 UUID. 같은 키 재시도 구분 |
+| `status` | `SUBMITTED`·`WITHDRAWN`. 만료는 저장하지 않고 `valid_until`로 계산 |
+| `revision` | 1부터. 수정·철회마다 1씩 오른다 |
+| `base_won`, `total_won` | 기본 비용과 확정 총액(원). `total_won = base_won + DETAIL 합 + FIXED_EXTRA 합`. 서버가 계산해 저장 |
+| `vehicle_size`, `vehicle_count`, `crew_count` | 차량 규모 코드, 차량 대수, 작업 인원 |
+| `valid_until` | 견적 유효기간의 마지막 순간(KST 날짜 23:59:59를 UTC로 저장). 요청의 `closes_at`과 별개 |
+| `submitted_by`, `submitted_at`, `updated_at` | 제출 회원, 첫 제출·마지막 변경 시각(UTC) |
+| `withdrawn_at`, `withdraw_reason` | 철회 |
+
+인덱스: `(company_id, status, submitted_at)`. 확인 제약: `base_won > 0`, `total_won >= base_won`.
+
+#### `quote_offer_cost` — 견적 비용 항목 (16단계 구현)
+
+`PK(offer_id, kind, sort_order)`. `kind`는 `DETAIL`(상세 항목)·`FIXED_EXTRA`(확정 추가 비용)·`CONDITIONAL`(조건부 추가 비용), `name(50)`, `amount_won > 0`, `condition_text(200)`는 `CONDITIONAL`에서 필수다. `CONDITIONAL`은 총액에 넣지 않는다.
+
+#### `quote_offer_service` — 견적에 포함된 서비스 (16단계 구현)
+
+`PK(offer_id, service_code)`. 코드는 13단계 `MovingServiceType`의 `SERVICE_OPTION`.
 
 #### `moving_match` — 업체 매칭
 
