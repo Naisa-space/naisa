@@ -37,8 +37,8 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
 | 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `quote_offer_favorite`(17단계 구현), `moving_match`·`moving_match_event`(18단계 구현), `move_condition` | 확장 | 업체 견적 요청·제안·매칭 |
-| 업체 리뷰 | `company_review`(20단계 구현) | 확장 | 완료한 매칭의 리뷰·평점과 업체 답변 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
+| 업체 리뷰 | `company_review`(20단계 구현) | 확장 | 완료한 매칭의 리뷰·평점과 업체 답변 |
 
 ## 4. 테이블 명세
 
