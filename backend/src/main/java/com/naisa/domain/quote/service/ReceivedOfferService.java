@@ -1,8 +1,10 @@
 package com.naisa.domain.quote.service;
 
+import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toMap;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -31,6 +33,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ReceivedOfferService {
 
+	static final int MIN_COMPARE = 2;
+	static final int MAX_COMPARE = 4;
+
 	private final QuoteRequestService requestService;
 	private final QuoteOfferRepository offerRepository;
 	private final PartnerDirectoryService directoryService;
@@ -51,6 +56,25 @@ public class ReceivedOfferService {
 		return received(requestId).stream().filter(received -> received.offer().id().equals(offerId)).findFirst()
 			.map(received -> ReceivedOfferView.of(received, QuoteRequestService.now()))
 			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
+	}
+
+	/**
+	 * 고른 견적의 비용·서비스·조건을 나란히 볼 수 있게 한꺼번에 준다. 고른 순서를 지키고 만료·철회한 견적도 상태와 함께 담는다.
+	 * 하나라도 그 요청의 견적이 아니면 404다.
+	 */
+	@Transactional
+	public List<ReceivedOfferView> compare(Long projectId, Long requestId, List<Long> offerIds, Long userId) {
+		requestService.findVisible(projectId, requestId, userId);
+		List<Long> ids = offerIds.stream().distinct().toList();
+		if (ids.size() < MIN_COMPARE || ids.size() > MAX_COMPARE) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT,
+				"견적은 " + MIN_COMPARE + "개 이상 " + MAX_COMPARE + "개 이하로 비교할 수 있습니다.");
+		}
+		Map<Long, ReceivedOffer> offers = received(requestId).stream()
+			.collect(toMap(received -> received.offer().id(), identity()));
+		if (!offers.keySet().containsAll(ids)) throw new BusinessException(ErrorCode.OFFER_NOT_FOUND);
+		LocalDateTime now = QuoteRequestService.now();
+		return ids.stream().map(id -> ReceivedOfferView.of(offers.get(id), now)).toList();
 	}
 
 	/** 요청이 받은 견적 전체. 비용·서비스·업체 이름은 한 번씩만 읽는다. */

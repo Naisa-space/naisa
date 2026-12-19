@@ -63,6 +63,29 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 	}
 
 	@Test
+	void comparesChosenOffersOfOneRequest() throws Exception {
+		long requestId = publishedRequest();
+		long offerA = submitted(partnerA, requestId, 800_000);
+		long offerB = submitted(partnerB, requestId, 700_000);
+		String compare = offers(requestId) + "/compare?offerIds=";
+		read(owner, compare + offerB + "," + offerA + "," + offerB).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(2))
+			.andExpect(jsonPath("$.data[0].id").value(offerB)).andExpect(jsonPath("$.data[0].company.name").value("나이사"))
+			.andExpect(jsonPath("$.data[0].totalWon").value(900_000))
+			.andExpect(jsonPath("$.data[1].conditionalExtras.length()").value(1))
+			.andExpect(jsonPath("$.data[1].transport.vehicleSize").value("TON_5"))
+			.andExpect(jsonPath("$.data[1].includedServices.length()").value(2));
+		for (String ids : new String[] {"" + offerA, offerA + "," + offerA, "1,2,3,4,5", "a,b", ""}) {
+			read(owner, compare + ids).andExpect(status().isBadRequest());
+		}
+
+		Long other = createProject(owner);
+		long foreign = submitted(partnerA, publishedRequest(other, "SEOUL", HOME, 10), 800_000);
+		read(owner, compare + offerA + "," + foreign).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("OFFER_404"));
+	}
+
+	@Test
 	void onlyProjectMembersReadOffersOfThatRequest() throws Exception {
 		long requestId = publishedRequest();
 		submitted(partnerA, requestId, 800_000);

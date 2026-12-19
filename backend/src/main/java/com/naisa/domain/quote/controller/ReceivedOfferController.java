@@ -1,10 +1,13 @@
 package com.naisa.domain.quote.controller;
 
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.domain.quote.service.ReceivedOfferList;
@@ -29,6 +32,14 @@ public class ReceivedOfferController {
 	public ApiResponse<ReceivedOfferList> list(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId) {
 		return ApiResponse.ok(offerService.list(projectId, requestId, principal.userId()));
+	}
+
+	/** 고른 견적 2~4개를 고른 순서대로 나란히 준다. */
+	@GetMapping("/compare")
+	public ApiResponse<List<ReceivedOfferView>> compare(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long requestId,
+		@RequestParam List<Long> offerIds) {
+		return ApiResponse.ok(offerService.compare(projectId, requestId, offerIds, principal.userId()));
 	}
 
 	@GetMapping("/{offerId}")
