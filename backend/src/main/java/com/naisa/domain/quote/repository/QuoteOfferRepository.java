@@ -1,11 +1,13 @@
 package com.naisa.domain.quote.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -25,6 +27,16 @@ public interface QuoteOfferRepository {
 
 	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.request_id = #{requestId} AND o.company_id = #{companyId}")
 	Optional<QuoteOffer> findByRequest(@Param("requestId") Long requestId, @Param("companyId") Long companyId);
+
+	@Insert("""
+		INSERT INTO quote_offer (request_id, company_id, submit_key, status, revision, base_won, total_won, vehicle_size,
+			vehicle_count, crew_count, valid_until, submitted_by, submitted_at, updated_at)
+		VALUES (#{row.requestId}, #{row.companyId}, #{row.submitKey}, 'SUBMITTED', 1, #{row.baseWon}, #{row.totalWon},
+			#{row.vehicleSize}, #{row.vehicleCount}, #{row.crewCount}, #{row.validUntil}, #{row.userId}, #{row.now},
+			#{row.now})
+		""")
+	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
+	int insert(@Param("row") OfferRow row);
 
 	/** 입력한 순서대로. 종류마다 순번이 따로다. */
 	@Select("""
@@ -59,4 +71,20 @@ public interface QuoteOfferRepository {
 		</script>
 		""")
 	int insertServices(@Param("offerId") Long offerId, @Param("codes") List<String> codes);
+
+	/** 저장할 견적 값. 넣은 뒤 {@code id}가 채워진다. */
+	final class OfferRow {
+		public Long id;
+		public Long requestId;
+		public Long companyId;
+		public String submitKey;
+		public long baseWon;
+		public long totalWon;
+		public String vehicleSize;
+		public int vehicleCount;
+		public int crewCount;
+		public LocalDateTime validUntil;
+		public Long userId;
+		public LocalDateTime now;
+	}
 }

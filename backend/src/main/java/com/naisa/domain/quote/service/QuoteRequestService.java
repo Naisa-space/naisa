@@ -41,7 +41,7 @@ public class QuoteRequestService {
 	@Transactional
 	public QuoteRequestView create(Long projectId, Long userId, String createKey) {
 		requireEditor(projectId, userId);
-		String key = normalizeKey(createKey);
+		String key = normalizeKey(createKey, "createKey");
 		projectService.lockActiveProject(projectId);
 		var existing = requestRepository.findByCreateKey(projectId, key);
 		if (existing.isPresent()) {
@@ -181,7 +181,7 @@ public class QuoteRequestService {
 	@Transactional
 	public QuoteRequestView reRequest(Long projectId, Long requestId, Long userId, String createKey) {
 		requireOwner(projectId, userId);
-		String key = normalizeKey(createKey);
+		String key = normalizeKey(createKey, "createKey");
 		projectService.lockActiveProject(projectId);
 		closeExpired(projectId);
 		var existing = requestRepository.findByCreateKey(projectId, key);
@@ -271,12 +271,12 @@ public class QuoteRequestService {
 		}
 	}
 
-	private static String normalizeKey(String createKey) {
+	static String normalizeKey(String value, String field) {
 		try {
-			return UUID.fromString(createKey).toString();
+			return UUID.fromString(value).toString();
 		}
 		catch (IllegalArgumentException | NullPointerException exception) {
-			throw new BusinessException(ErrorCode.INVALID_INPUT, "createKey는 UUID여야 합니다.");
+			throw new BusinessException(ErrorCode.INVALID_INPUT, field + "는 UUID여야 합니다.");
 		}
 	}
 

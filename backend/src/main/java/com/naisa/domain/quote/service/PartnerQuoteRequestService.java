@@ -13,6 +13,7 @@ import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository.NewRequestRow;
+import com.naisa.domain.quote.repository.QuoteOfferRepository;
 import com.naisa.domain.workspace.service.LayoutVersionSnapshotService;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
@@ -32,24 +33,30 @@ public class PartnerQuoteRequestService {
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteRequestService quoteRequestService;
 	private final QuoteSnapshotService snapshotService;
+	private final QuoteOfferRepository offerRepository;
 	private final LayoutVersionSnapshotService layoutService;
 
-	/** 지금 견적을 낼 수 있는 신규 요청. 휴업 중이거나 서비스 지역이 없으면 빈 목록이다. */
+	/** 지금 견적을 낼 수 있는 신규 요청(이미 낸 요청은 내 견적 목록에서 본다). 휴업 중이거나 서비스 지역이 없으면 빈 목록이다. */
 	@Transactional(readOnly = true)
 	public RequestPage list(Long userId, PartnerRequestFilter condition, int page, int size) {
 		PartnerRequestFilter filter = condition.validated();
-		PartnerCoverage coverage = directoryService.findCoverage(accessService.requireOperable(userId).id());
+		Long companyId = accessService.requireOperable(userId).id();
+		PartnerCoverage coverage = directoryService.findCoverage(companyId);
 		if (coverage.regions().isEmpty()) return new RequestPage(List.of(), page, size, 0, 0);
 		var now = QuoteRequestService.now();
-		long total = requestRepository.countNew(coverage, filter, now);
-		return new RequestPage(requestRepository.findNew(coverage, filter, now, size, (long) page * size), page, size,
-			total, (int) ((total + size - 1) / size));
+		long total = requestRepository.countNew(companyId, coverage, filter, now);
+		return new RequestPage(requestRepository.findNew(companyId, coverage, filter, now, size, (long) page * size),
+			page, size, total, (int) ((total + size - 1) / size));
 	}
 
 	@Transactional(readOnly = true)
 	public PartnerQuoteRequestDetail get(Long userId, Long requestId) {
-		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
-		return PartnerQuoteRequestDetail.of(quoteRequestService.view(request), statusAt(request, QuoteRequestService.now()));
+		Long companyId = accessService.requireOperable(userId).id();
+		QuoteRequest request = findVisible(companyId, requestId);
+		LocalDateTime now = QuoteRequestService.now();
+		return PartnerQuoteRequestDetail.of(quoteRequestService.view(request), statusAt(request, now),
+			offerRepository.findByRequest(requestId, companyId)
+				.map(offer -> new PartnerQuoteRequestDetail.MyOffer(offer.id(), offer.stateAt(now))).orElse(null));
 	}
 
 	/** 게시 시점에 고정한 이삿짐. 첨부하지 않은 요청이면 null */

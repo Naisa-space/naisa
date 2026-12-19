@@ -20,7 +20,7 @@ import com.naisa.domain.quote.service.PartnerRequestFilter;
 @Mapper
 public interface PartnerQuoteRequestRepository {
 
-	/** 모집 중이고 마감 전이며 업체의 서비스 지역·이사 유형에 드는 요청. regions가 비면 부르지 않는다. */
+	/** 모집 중이고 마감 전이며 업체의 서비스 지역·이사 유형에 들고 아직 견적을 내지 않은 요청. regions가 비면 부르지 않는다. */
 	String NEW_REQUESTS = """
 		FROM quote_request r
 		JOIN move_project p ON p.id = r.project_id AND p.deleted_at IS NULL
@@ -31,6 +31,7 @@ public interface PartnerQuoteRequestRepository {
 		  AND r.move_type IN
 		  <foreach collection="coverage.moveTypes" item="code" open="(" separator="," close=")">#{code}</foreach>
 		  </if>
+		  AND NOT EXISTS (SELECT 1 FROM quote_offer o WHERE o.request_id = r.id AND o.company_id = #{companyId})
 		  <if test="filter.fromRegion != null">AND r.from_region = #{filter.fromRegion}</if>
 		  <if test="filter.toRegion != null">AND r.to_region = #{filter.toRegion}</if>
 		  <if test="filter.moveDateFrom != null">AND r.move_date &gt;= #{filter.moveDateFrom}</if>
@@ -47,11 +48,11 @@ public interface PartnerQuoteRequestRepository {
 		ORDER BY r.published_at DESC, r.id DESC LIMIT #{size} OFFSET #{offset}
 		</script>
 		""")
-	List<NewRequestRow> findNew(@Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
+	List<NewRequestRow> findNew(@Param("companyId") Long companyId, @Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
 		@Param("now") LocalDateTime now, @Param("size") int size, @Param("offset") long offset);
 
 	@Select("<script>SELECT COUNT(*) " + NEW_REQUESTS + "</script>")
-	long countNew(@Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
+	long countNew(@Param("companyId") Long companyId, @Param("coverage") PartnerCoverage coverage, @Param("filter") PartnerRequestFilter filter,
 		@Param("now") LocalDateTime now);
 
 	/** 한 번이라도 게시된 요청. 작성 중인 요청과 게시 전에 취소한 요청은 업체에 없는 것으로 본다. */
@@ -61,6 +62,10 @@ public interface PartnerQuoteRequestRepository {
 		WHERE r.id = #{id} AND r.published_at IS NOT NULL
 		""")
 	Optional<QuoteRequest> findPublished(Long id);
+
+	/** 제출·변경 동안 요청자의 취소와 마감 정리를 기다리게 한다. */
+	@Select("SELECT * FROM quote_request WHERE id = #{id} AND published_at IS NOT NULL FOR UPDATE")
+	Optional<QuoteRequest> lock(Long id);
 
 	/** 목록 한 줄. 지역은 시·도 코드까지만 담는다. 시각은 UTC */
 	record NewRequestRow(Long id, String fromRegion, String toRegion, LocalDate moveDate, String preferredTime,

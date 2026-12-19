@@ -13,8 +13,6 @@ import com.naisa.domain.user.domain.AppUser;
 /** 16단계 업체용 견적 요청 조회. 대상 업체 규칙과 공개 범위를 HTTP로 확인한다. */
 class PartnerQuoteRequestIntegrationTest extends PartnerQuoteTestSupport {
 
-	static final String REQUESTS = "/api/partner/quote-requests";
-
 	@Test
 	void listShowsOnlyRequestsTheCompanyIsEligibleFor() throws Exception {
 		long seoulHome = publishedRequest();

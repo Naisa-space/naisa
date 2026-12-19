@@ -2,6 +2,7 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
 
+import com.naisa.domain.quote.domain.QuoteOfferState;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 
 /**
@@ -21,12 +22,17 @@ public record PartnerQuoteRequestDetail(
 	boolean includeInventory,
 	boolean attachLayout,
 	LocalDateTime publishedAt,
-	LocalDateTime closesAt) {
+	LocalDateTime closesAt,
+	MyOffer myOffer) {
 
-	static PartnerQuoteRequestDetail of(QuoteRequestView view, QuoteRequestStatus status) {
+	/** 이 업체가 이미 낸 견적. 없으면 null */
+	public record MyOffer(Long id, QuoteOfferState state) {
+	}
+
+	static PartnerQuoteRequestDetail of(QuoteRequestView view, QuoteRequestStatus status, MyOffer myOffer) {
 		return new PartnerQuoteRequestDetail(view.id(), status, view.origin().regionCode(),
 			view.destination().regionCode(), view.originCondition(), view.destinationCondition(), view.schedule(),
 			view.services(), view.memo(), view.includeInventory(), view.attachLayout(), view.publishedAt(),
-			view.closesAt());
+			view.closesAt(), myOffer);
 	}
 }

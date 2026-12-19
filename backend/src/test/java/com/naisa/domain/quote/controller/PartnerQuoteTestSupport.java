@@ -91,6 +91,32 @@ abstract class PartnerQuoteTestSupport {
 		return publishedRequest(projectId, "SEOUL", HOME, 10);
 	}
 
+	static final String REQUESTS = "/api/partner/quote-requests";
+	static final String OFFERS = "/api/partner/quote-offers";
+
+	/** 기본 80만 + 상세 15만 + 확정 추가 5만 = 총액 100만(base를 바꾸면 총액도 따라간다). 조건부 12만은 총액 밖 */
+	static String offerBody(long base, long total, LocalDate validUntil) {
+		return """
+			{"baseWon":%d,"details":[{"name":"포장","amountWon":150000}],"fixedExtras":[{"name":"계단 운반","amountWon":50000}],
+			 "totalWon":%d,"conditionalExtras":[{"name":"사다리차","amountWon":120000,"condition":"엘리베이터 사용 불가 시"}],
+			 "includedServices":["FULL_PACKING","CLEANING"],"vehicleSize":"TON_5","vehicleCount":1,"crewCount":3,
+			 "validUntilDate":"%s"}""".formatted(base, total, validUntil);
+	}
+
+	static String offerBody(long base) {
+		return offerBody(base, base + 200_000, today().plusDays(5));
+	}
+
+	ResultActions submit(AppUser user, long requestId, String key, String offer) throws Exception {
+		return mockMvc.perform(json(post(REQUESTS + "/" + requestId + "/offers"), user,
+			"{\"submitKey\":\"" + key + "\",\"offer\":" + offer + "}"));
+	}
+
+	long submitted(AppUser user, long requestId, long base) throws Exception {
+		return data(submit(user, requestId, UUID.randomUUID().toString(), offerBody(base)).andExpect(status().isOk()))
+			.get("id").asLong();
+	}
+
 	ResultActions read(AppUser user, String path) throws Exception {
 		return mockMvc.perform(bearer(get(path), user));
 	}

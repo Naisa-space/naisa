@@ -1,0 +1,81 @@
+package com.naisa.domain.quote.controller;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.naisa.domain.quote.domain.VehicleSize;
+import com.naisa.domain.quote.service.OfferContent;
+import com.naisa.domain.quote.service.OfferPrice;
+import com.naisa.domain.quote.service.OfferTerms;
+import com.naisa.domain.quote.service.OfferTransport;
+import com.naisa.domain.quote.service.PartnerOfferService;
+import com.naisa.domain.quote.service.PartnerOfferView;
+import com.naisa.global.response.ApiResponse;
+import com.naisa.global.security.NaisaOAuth2User;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+
+/** 업체의 본인 견적. 업체는 로그인한 회원으로 정하며 업체 ID를 받지 않는다. */
+@RestController
+@RequestMapping("/api/partner")
+@RequiredArgsConstructor
+@Validated
+public class PartnerOfferController {
+
+	private final PartnerOfferService offerService;
+
+	/** 견적 제출. 요청마다 한 번 낼 수 있고 그 뒤에는 수정한다. */
+	@PostMapping("/quote-requests/{requestId}/offers")
+	public ApiResponse<PartnerOfferView> submit(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long requestId, @Valid @RequestBody SubmitRequest request) {
+		return ApiResponse.ok(offerService.submit(principal.userId(), requestId, request.submitKey(),
+			request.offer().toContent(), request.offer().totalWon()));
+	}
+
+	public record SubmitRequest(@NotBlank String submitKey, @NotNull @Valid OfferBody offer) {
+	}
+
+	public record LineBody(@NotBlank @Size(max = 50) String name, @NotNull Long amountWon) {
+
+		OfferPrice.Line toLine() {
+			return new OfferPrice.Line(name, amountWon);
+		}
+	}
+
+	public record ConditionalBody(@NotBlank @Size(max = 50) String name, @NotNull Long amountWon,
+		@NotBlank @Size(max = 200) String condition) {
+	}
+
+	/** totalWon은 화면에서 확인한 총액이다. 서버 계산과 다르면 저장하지 않는다. 금액은 원 단위 정수 */
+	public record OfferBody(@NotNull Long baseWon, @Size(max = 20) List<@NotNull @Valid LineBody> details,
+		@Size(max = 20) List<@NotNull @Valid LineBody> fixedExtras, @NotNull Long totalWon,
+		@Size(max = 20) List<@NotNull @Valid ConditionalBody> conditionalExtras,
+		@Size(max = 20) List<@NotNull String> includedServices, @NotNull VehicleSize vehicleSize,
+		@NotNull Integer vehicleCount, @NotNull Integer crewCount, @NotNull LocalDate validUntilDate) {
+
+		OfferContent toContent() {
+			return new OfferContent(new OfferPrice(baseWon, lines(details), lines(fixedExtras)),
+				new OfferTransport(vehicleSize, vehicleCount, crewCount),
+				new OfferTerms(includedServices, conditionalExtras == null ? List.of() : conditionalExtras.stream()
+					.map(extra -> new OfferTerms.Conditional(extra.name(), extra.amountWon(), extra.condition())).toList()),
+				validUntilDate);
+		}
+
+		private static List<OfferPrice.Line> lines(List<LineBody> lines) {
+			return lines == null ? List.of() : lines.stream().map(LineBody::toLine).toList();
+		}
+	}
+}

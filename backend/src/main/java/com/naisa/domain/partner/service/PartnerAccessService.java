@@ -38,6 +38,12 @@ public class PartnerAccessService {
 		return check(companyRepository.findByManager(userId));
 	}
 
+	/** 업체 행을 잠그고 확인한다. 커밋할 때까지 이용 정지·영업 상태·지역 변경과 같은 업체의 다른 제출이 기다린다. */
+	@Transactional
+	public OperablePartner lockOperable(Long userId) {
+		return check(companyRepository.lockByManager(userId));
+	}
+
 	private static OperablePartner check(Optional<MovingCompany> found) {
 		MovingCompany company = found.filter(item -> item.approvalStatus() == PartnerApprovalStatus.APPROVED)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_ROLE_REQUIRED));

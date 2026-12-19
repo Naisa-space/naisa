@@ -68,6 +68,8 @@ public enum ErrorCode {
 	QUOTE_STATE_CONFLICT(HttpStatus.CONFLICT, "QUOTE_STATE_409", "지금 상태에서는 할 수 없는 작업입니다."),
 	QUOTE_INCOMPLETE(HttpStatus.BAD_REQUEST, "QUOTE_INCOMPLETE", "게시에 필요한 정보가 빠졌습니다."),
 	QUOTE_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "QUOTE_SCHEDULE_400", "이사 날짜가 견적을 받기에 너무 가깝거나 멉니다."),
+	OFFER_DUPLICATE(HttpStatus.CONFLICT, "OFFER_DUPLICATE_409", "이 요청에는 이미 견적을 냈습니다. 낸 견적을 수정해 주세요."),
+	OFFER_REQUEST_CLOSED(HttpStatus.CONFLICT, "OFFER_CLOSED_409", "견적 모집이 끝난 요청입니다."),
 	OFFER_TOTAL_MISMATCH(HttpStatus.BAD_REQUEST, "OFFER_TOTAL_400", "견적 총액이 비용 항목의 합과 다릅니다."),
 	OFFER_VALIDITY_INVALID(HttpStatus.BAD_REQUEST, "OFFER_VALIDITY_400", "견적 유효기간은 오늘부터 이사 예정일까지 고를 수 있습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
