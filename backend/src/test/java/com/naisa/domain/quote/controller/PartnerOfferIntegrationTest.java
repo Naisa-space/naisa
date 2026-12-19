@@ -67,6 +67,43 @@ class PartnerOfferIntegrationTest extends PartnerQuoteTestSupport {
 			.andExpect(jsonPath("$.error.code").value("OFFER_CLOSED_409"));
 	}
 
+	@Test
+	void updateReplacesContentAndKeepsEveryRevision() throws Exception {
+		long offerId = submitted(partnerA, publishedRequest(), 800_000);
+		String cheaper = offerBody(700_000).replace("\"includedServices\":[\"FULL_PACKING\",\"CLEANING\"]", "\"includedServices\":[]");
+		update(partnerA, offerId, 1, cheaper).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.revision").value(2))
+			.andExpect(jsonPath("$.data.totalWon").value(900_000))
+			.andExpect(jsonPath("$.data.includedServices.length()").value(0))
+			.andExpect(jsonPath("$.data.editable").value(true));
+		// 같은 내용을 다시 보내면 이력이 늘지 않는다(응답을 못 받은 재시도는 예전 revision으로 온다).
+		update(partnerA, offerId, 1, cheaper).andExpect(status().isOk()).andExpect(jsonPath("$.data.revision").value(2));
+		update(partnerA, offerId, 1, offerBody(600_000)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("OFFER_REVISION_409"));
+		update(partnerA, offerId, 2, offerBody(600_000, 1, today())).andExpect(status().isBadRequest());
+		read(partnerA, OFFERS + "/" + offerId + "/revisions").andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.length()").value(2))
+			.andExpect(jsonPath("$.data[0].changeType").value("UPDATED"))
+			.andExpect(jsonPath("$.data[1].changeType").value("SUBMITTED"))
+			.andExpect(jsonPath("$.data[1].content.price.baseWon").value(800_000))
+			.andExpect(jsonPath("$.data[1].content.terms.includedServices.length()").value(2));
+	}
+
+	@Test
+	void updateIsAllowedOnlyWhileRequestIsOpen() throws Exception {
+		long requestId = publishedRequest();
+		long offerId = submitted(partnerA, requestId, 800_000);
+		// 유효기간이 지난 견적도 모집 중이면 새 기간으로 살릴 수 있다.
+		jdbcTemplate.update("UPDATE quote_offer SET valid_until = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", offerId);
+		update(partnerA, offerId, 1, offerBody(800_000)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.state").value("VALID"));
+		jdbcTemplate.update("UPDATE quote_request SET closes_at = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", requestId);
+		update(partnerA, offerId, 2, offerBody(1)).andExpect(status().isConflict())
+			.andExpect(jsonPath("$.error.code").value("OFFER_CLOSED_409"));
+		update(partnerB, offerId, 2, offerBody(1)).andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.error.code").value("OFFER_404"));
+	}
+
 	static String key() {
 		return UUID.randomUUID().toString();
 	}

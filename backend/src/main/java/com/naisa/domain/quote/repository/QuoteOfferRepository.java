@@ -10,7 +10,9 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
+import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.OfferCost;
 import com.naisa.domain.quote.domain.QuoteOffer;
 
@@ -37,6 +39,36 @@ public interface QuoteOfferRepository {
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") OfferRow row);
+
+	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.id = #{id} AND o.company_id = #{companyId}")
+	Optional<QuoteOffer> findOwned(@Param("id") Long id, @Param("companyId") Long companyId);
+
+	/** 내용을 바꾸고 revision을 올린다. 화면이 본 revision과 다르거나 철회됐으면 0행이다. */
+	@Update("""
+		UPDATE quote_offer
+		SET base_won = #{row.baseWon}, total_won = #{row.totalWon}, vehicle_size = #{row.vehicleSize},
+		    vehicle_count = #{row.vehicleCount}, crew_count = #{row.crewCount}, valid_until = #{row.validUntil},
+		    revision = revision + 1, updated_at = #{row.now}
+		WHERE id = #{row.id} AND status = 'SUBMITTED' AND revision = #{revision}
+		""")
+	int update(@Param("row") OfferRow row, @Param("revision") int revision);
+
+	@Insert("""
+		INSERT INTO quote_offer_revision (offer_id, revision, change_type, total_won, content, changed_by, created_at)
+		SELECT id, revision, #{type}, total_won, #{content}, #{userId}, #{now} FROM quote_offer WHERE id = #{offerId}
+		""")
+	int insertRevision(@Param("offerId") Long offerId, @Param("type") OfferChangeType type,
+		@Param("content") String content, @Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+	/** 최근 변경부터 */
+	@Select("""
+		SELECT revision, change_type, total_won, content, created_at FROM quote_offer_revision
+		WHERE offer_id = #{offerId} ORDER BY revision DESC
+		""")
+	List<RevisionRow> findRevisions(Long offerId);
+
+	record RevisionRow(int revision, OfferChangeType changeType, long totalWon, String content, LocalDateTime createdAt) {
+	}
 
 	/** 입력한 순서대로. 종류마다 순번이 따로다. */
 	@Select("""

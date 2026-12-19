@@ -5,8 +5,10 @@ import java.util.List;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,6 +18,7 @@ import com.naisa.domain.quote.service.OfferContent;
 import com.naisa.domain.quote.service.OfferPrice;
 import com.naisa.domain.quote.service.OfferTerms;
 import com.naisa.domain.quote.service.OfferTransport;
+import com.naisa.domain.quote.service.PartnerOfferRevision;
 import com.naisa.domain.quote.service.PartnerOfferService;
 import com.naisa.domain.quote.service.PartnerOfferView;
 import com.naisa.global.response.ApiResponse;
@@ -43,6 +46,23 @@ public class PartnerOfferController {
 		@PathVariable @Positive Long requestId, @Valid @RequestBody SubmitRequest request) {
 		return ApiResponse.ok(offerService.submit(principal.userId(), requestId, request.submitKey(),
 			request.offer().toContent(), request.offer().totalWon()));
+	}
+
+	/** 견적 수정. 전체 내용과 화면에서 본 revision을 보낸다. */
+	@PutMapping("/quote-offers/{offerId}")
+	public ApiResponse<PartnerOfferView> update(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long offerId, @Valid @RequestBody UpdateRequest request) {
+		return ApiResponse.ok(offerService.update(principal.userId(), offerId, request.revision(),
+			request.offer().toContent(), request.offer().totalWon()));
+	}
+
+	@GetMapping("/quote-offers/{offerId}/revisions")
+	public ApiResponse<List<PartnerOfferRevision>> revisions(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long offerId) {
+		return ApiResponse.ok(offerService.revisions(principal.userId(), offerId));
+	}
+
+	public record UpdateRequest(@NotNull @Positive Integer revision, @NotNull @Valid OfferBody offer) {
 	}
 
 	public record SubmitRequest(@NotBlank String submitKey, @NotNull @Valid OfferBody offer) {

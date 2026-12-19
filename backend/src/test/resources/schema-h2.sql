@@ -434,3 +434,17 @@ CREATE TABLE IF NOT EXISTS quote_offer_service (
     PRIMARY KEY (offer_id, service_code),
     CONSTRAINT fk_quote_offer_service_offer FOREIGN KEY (offer_id) REFERENCES quote_offer (id)
 );
+
+CREATE TABLE IF NOT EXISTS quote_offer_revision (
+    offer_id BIGINT NOT NULL,
+    revision INT NOT NULL,
+    change_type VARCHAR(12) NOT NULL,
+    total_won BIGINT NOT NULL,
+    content CLOB NOT NULL,
+    changed_by BIGINT NOT NULL,
+    created_at TIMESTAMP(3) NOT NULL,
+    PRIMARY KEY (offer_id, revision),
+    CONSTRAINT chk_quote_offer_revision_type CHECK (change_type IN ('SUBMITTED', 'UPDATED', 'WITHDRAWN')),
+    CONSTRAINT fk_quote_offer_revision_offer FOREIGN KEY (offer_id) REFERENCES quote_offer (id),
+    CONSTRAINT fk_quote_offer_revision_user FOREIGN KEY (changed_by) REFERENCES app_user (id)
+);

@@ -36,7 +36,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
-| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`(16단계 구현), `move_condition`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
+| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `move_condition`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -580,6 +580,10 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 #### `quote_offer_service` — 견적에 포함된 서비스 (16단계 구현)
 
 `PK(offer_id, service_code)`. 코드는 13단계 `MovingServiceType`의 `SERVICE_OPTION`.
+
+#### `quote_offer_revision` — 견적 변경 이력 (16단계 구현, V22)
+
+`PK(offer_id, revision)`. `change_type`(`SUBMITTED`·`UPDATED`·`WITHDRAWN`), 그때의 `total_won`과 내용 전체 `content`(JSON), `changed_by` FK → `app_user.id`, `created_at`(UTC). 추가만 하고 고치거나 지우지 않는다.
 
 #### `moving_match` — 업체 매칭
 

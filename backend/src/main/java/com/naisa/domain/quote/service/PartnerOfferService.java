@@ -2,14 +2,19 @@ package com.naisa.domain.quote.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import tools.jackson.databind.ObjectMapper;
+
 import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
+import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.QuoteOffer;
+import com.naisa.domain.quote.domain.QuoteOfferStatus;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
@@ -33,6 +38,7 @@ public class PartnerOfferService {
 	private final PartnerDirectoryService directoryService;
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteOfferRepository offerRepository;
+	private final ObjectMapper objectMapper;
 
 	/** 신규 제출. 모집 중이고 마감 전이며 지금 대상인 업체만, 요청마다 한 번 낼 수 있다. */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -57,7 +63,52 @@ public class PartnerOfferService {
 		row.submitKey = key;
 		offerRepository.insert(row);
 		saveLines(row.id, content);
+		record(row.id, OfferChangeType.SUBMITTED, content, userId, now);
 		return view(offerRepository.findByRequest(requestId, companyId).orElseThrow(), request, now);
+	}
+
+	/**
+	 * 수정. 모집 중인 요청의 철회하지 않은 본인 견적만 바꾼다. 유효기간이 지난 견적도 모집 중이면 새 기간으로 고칠 수 있다.
+	 * 내용이 지금과 같으면 이력을 남기지 않고 그대로 돌려준다(재시도 포함). 화면이 본 revision이 오래됐으면 409다.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public PartnerOfferView update(Long userId, Long offerId, int revision, OfferContent input, long totalWon) {
+		OfferContent content = input.normalized();
+		content.price().requireTotal(totalWon);
+		Long companyId = accessService.lockOperable(userId).id();
+		QuoteOffer offer = findOwned(offerId, companyId);
+		QuoteRequest request = lockRequest(offer.requestId());
+		LocalDateTime now = QuoteRequestService.now();
+		if (offer.status() == QuoteOfferStatus.WITHDRAWN) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
+		if (contentOf(offer).equals(content)) return view(offer, request, now);
+		requireOpen(request, now);
+		OfferRow row = row(content, request, userId, now);
+		row.id = offerId;
+		if (offerRepository.update(row, revision) != 1) throw new BusinessException(ErrorCode.OFFER_REVISION_CONFLICT);
+		offerRepository.deleteCosts(offerId);
+		offerRepository.deleteServices(offerId);
+		saveLines(offerId, content);
+		record(offerId, OfferChangeType.UPDATED, content, userId, now);
+		return view(findOwned(offerId, companyId), request, now);
+	}
+
+	/** 본인 견적의 변경 이력(최근 순) */
+	@Transactional(readOnly = true)
+	public List<PartnerOfferRevision> revisions(Long userId, Long offerId) {
+		findOwned(offerId, accessService.requireOperable(userId).id());
+		return offerRepository.findRevisions(offerId).stream().map(row -> new PartnerOfferRevision(row.revision(),
+			row.changeType(), row.totalWon(), objectMapper.readValue(row.content(), OfferContent.class),
+			row.createdAt())).toList();
+	}
+
+	/** 다른 업체의 견적은 없는 것으로 본다. */
+	private QuoteOffer findOwned(Long offerId, Long companyId) {
+		return offerRepository.findOwned(offerId, companyId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
+	}
+
+	private void record(Long offerId, OfferChangeType type, OfferContent content, Long userId, LocalDateTime now) {
+		offerRepository.insertRevision(offerId, type, objectMapper.writeValueAsString(content), userId, now);
 	}
 
 	private QuoteRequest lockRequest(Long requestId) {
