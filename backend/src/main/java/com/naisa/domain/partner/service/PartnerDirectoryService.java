@@ -8,12 +8,16 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.MovingServiceType;
 import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.repository.CompanyOfferingRepository;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository;
 import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePartner;
+
+import com.naisa.global.exception.BusinessException;
+import com.naisa.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,6 +54,23 @@ public class PartnerDirectoryService {
 	public Map<Long, String> findNames(List<Long> companyIds) {
 		return companyIds.isEmpty() ? Map.of() : directoryRepository.findNames(companyIds).stream()
 			.collect(Collectors.toMap(EligiblePartner::id, EligiblePartner::name));
+	}
+
+	/** 업체 연락처. 매칭이 확정된 요청자인지는 부르는 쪽이 확인한다. */
+	@Transactional(readOnly = true)
+	public PartnerContact findContact(Long companyId) {
+		return companyRepository.findById(companyId)
+			.map(company -> new PartnerContact(company.name(), company.representativeName(), company.phone()))
+			.orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_NOT_FOUND));
+	}
+
+	public record PartnerContact(String name, String representativeName, String phone) {
+	}
+
+	/** 승인되고 이용 정지가 아닌 업체인지. 휴업 여부는 보지 않는다. */
+	@Transactional(readOnly = true)
+	public boolean isOperable(Long companyId) {
+		return companyRepository.findById(companyId).map(MovingCompany::operable).orElse(false);
 	}
 
 	/** 이 업체가 그 요청의 대상인지. 대상 업체 목록({@link #findEligible})으로 판단해 기준이 갈리지 않게 한다. */

@@ -4,7 +4,7 @@ import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
 
 /** 업체 입력값 정리. 앞뒤 공백을 지우고 빈 값·길이를 확인한다. */
-final class PartnerInput {
+public final class PartnerInput {
 
 	private PartnerInput() {
 	}
@@ -18,7 +18,7 @@ final class PartnerInput {
 	}
 
 	/** 국내 전화번호: 0으로 시작하는 숫자 9~11자리, 하이픈 허용. 하이픈을 넣어 저장한다. */
-	static String phone(String value) {
+	public static String phone(String value) {
 		String digits = value == null ? "" : value.replaceAll("[\\s-]", "");
 		if (!digits.matches("0\\d{8,10}")) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "연락처는 0으로 시작하는 9~11자리 숫자로 입력해 주세요.");

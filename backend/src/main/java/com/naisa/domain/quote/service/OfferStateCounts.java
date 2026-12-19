@@ -4,11 +4,12 @@ import java.util.List;
 
 import com.naisa.domain.quote.domain.QuoteOfferState;
 
-/** 받은 견적의 상태별 개수. 세 값의 합이 받은 견적 전체다. */
-public record OfferStateCounts(int valid, int expired, int withdrawn) {
+/** 받은 견적의 상태별 개수. 모두 더하면 받은 견적 전체다. */
+public record OfferStateCounts(int matched, int valid, int expired, int closed, int withdrawn) {
 
 	static OfferStateCounts of(List<QuoteOfferState> states) {
-		return new OfferStateCounts(count(states, QuoteOfferState.VALID), count(states, QuoteOfferState.EXPIRED),
+		return new OfferStateCounts(count(states, QuoteOfferState.MATCHED), count(states, QuoteOfferState.VALID),
+			count(states, QuoteOfferState.EXPIRED), count(states, QuoteOfferState.CLOSED),
 			count(states, QuoteOfferState.WITHDRAWN));
 	}
 

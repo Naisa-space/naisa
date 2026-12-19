@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.project.domain.ProjectRole;
@@ -32,13 +33,14 @@ public class QuoteRequestService {
 	private final ProjectService projectService;
 	private final QuoteRequestRepository requestRepository;
 	private final QuoteSnapshotService snapshotService;
+	private final MatchLifecycle lifecycle;
 
 	/**
 	 * 작성을 시작한다. 같은 createKey로 다시 보내면 처음 만든 요청을 돌려준다.
 	 * 프로젝트 행을 잠가 진행 중 요청을 하나로 유지한다. 작성 중 요청이 있으면 그것을 이어서 쓰고,
 	 * 게시된 요청이 있으면 409다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuoteRequestView create(Long projectId, Long userId, String createKey) {
 		requireEditor(projectId, userId);
 		String key = normalizeKey(createKey, "createKey");
@@ -51,6 +53,7 @@ public class QuoteRequestService {
 			if (active.getStatus() == QuoteRequestStatus.DRAFT) return view(active);
 			throw new BusinessException(ErrorCode.QUOTE_ACTIVE_EXISTS);
 		}
+		lifecycle.requireNoMatch(projectId);
 		NewRequest row = new NewRequest(projectId, userId, key, null, now());
 		requestRepository.insertDraft(row);
 		return view(requestRepository.find(projectId, row.id).orElseThrow());
@@ -125,14 +128,16 @@ public class QuoteRequestService {
 	 * 모두 한 트랜잭션이라 하나라도 실패하면 고정본·배치 버전·상태 변경이 함께 되돌려진다.
 	 * 요청 행을 잠그므로 동시에·반복해서 눌러도 한 번만 게시되고, 이미 게시됐으면 그대로 돌려준다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuoteRequestView publish(Long projectId, Long requestId, Long userId) {
 		requireOwner(projectId, userId);
+		projectService.lockActiveProject(projectId);
 		closeExpired(projectId);
 		QuoteRequest request = requestRepository.lock(projectId, requestId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
 		if (request.getStatus() == QuoteRequestStatus.OPEN) return view(request);
 		if (request.getStatus() != QuoteRequestStatus.DRAFT) throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT);
+		lifecycle.requireNoMatch(projectId);
 		List<String> missing = QuoteRequestView.missing(request, List.of());
 		if (!missing.isEmpty()) {
 			throw new BusinessException(ErrorCode.QUOTE_INCOMPLETE, "게시에 필요한 항목이 빠졌습니다: " + String.join(", ", missing));
@@ -161,14 +166,19 @@ public class QuoteRequestService {
 	 * 취소(OWNER). 작성 중·모집 중·마감 요청을 취소한다. 이미 취소됐으면 그대로 돌려준다.
 	 * 게시 당시 고정본은 지우지 않고 기록으로 남긴다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuoteRequestView cancel(Long projectId, Long requestId, Long userId, String reason) {
 		requireOwner(projectId, userId);
 		closeExpired(projectId);
 		QuoteRequest request = requestRepository.lock(projectId, requestId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
+		if (request.getStatus() == QuoteRequestStatus.MATCHED) {
+			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "업체와 확정된 요청입니다. 매칭 취소를 요청해 주세요.");
+		}
 		if (request.getStatus() != QuoteRequestStatus.CANCELLED) {
-			requestRepository.cancel(requestId, QuoteInput.optionalText(reason, 255, "취소 사유"), now());
+			LocalDateTime now = now();
+			requestRepository.cancel(requestId, QuoteInput.optionalText(reason, 255, "취소 사유"), now);
+			lifecycle.endByRequestCancel(requestId, userId, now);
 		}
 		return view(find(projectId, requestId));
 	}
@@ -176,9 +186,10 @@ public class QuoteRequestService {
 	/**
 	 * 재요청(OWNER). 마감·취소된 요청의 조건을 복사해 새 작성 중 요청을 만들고 이전 요청을 previousRequestId로 잇는다.
 	 * 이전 요청과 그 고정본은 그대로 남는다. 진행 중 요청이 있으면 409, 같은 createKey 재시도는 처음 만든 요청을 돌려준다.
+	 * 업체의 답을 기다리거나 확정·완료한 매칭이 있어도 409다.
 	 * 지난 이사일은 복사하지 않는다. 이삿짐·배치도는 새로 게시할 때 그 시점으로 다시 고정한다.
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public QuoteRequestView reRequest(Long projectId, Long requestId, Long userId, String createKey) {
 		requireOwner(projectId, userId);
 		String key = normalizeKey(createKey, "createKey");
@@ -190,6 +201,7 @@ public class QuoteRequestService {
 		if (source.getStatus() != QuoteRequestStatus.CLOSED && source.getStatus() != QuoteRequestStatus.CANCELLED) {
 			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "마감되거나 취소된 요청만 다시 요청할 수 있습니다.");
 		}
+		lifecycle.requireNoMatch(projectId);
 		if (!requestRepository.findActive(projectId).isEmpty()) throw new BusinessException(ErrorCode.QUOTE_ACTIVE_EXISTS);
 		LocalDateTime now = now();
 		NewRequest row = new NewRequest(projectId, userId, key, requestId, now);

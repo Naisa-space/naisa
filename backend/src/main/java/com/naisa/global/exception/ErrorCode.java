@@ -69,12 +69,18 @@ public enum ErrorCode {
 	QUOTE_INCOMPLETE(HttpStatus.BAD_REQUEST, "QUOTE_INCOMPLETE", "게시에 필요한 정보가 빠졌습니다."),
 	QUOTE_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "QUOTE_SCHEDULE_400", "이사 날짜가 견적을 받기에 너무 가깝거나 멉니다."),
 	OFFER_NOT_FOUND(HttpStatus.NOT_FOUND, "OFFER_404", "견적을 찾을 수 없습니다."),
-	OFFER_STATE_CONFLICT(HttpStatus.CONFLICT, "OFFER_STATE_409", "철회한 견적은 바꿀 수 없습니다."),
+	OFFER_STATE_CONFLICT(HttpStatus.CONFLICT, "OFFER_STATE_409", "철회했거나 매칭이 끝난 견적은 바꿀 수 없습니다."),
 	OFFER_REVISION_CONFLICT(HttpStatus.CONFLICT, "OFFER_REVISION_409", "다른 곳에서 먼저 수정한 견적입니다. 최신 내용을 확인해 주세요."),
 	OFFER_DUPLICATE(HttpStatus.CONFLICT, "OFFER_DUPLICATE_409", "이 요청에는 이미 견적을 냈습니다. 낸 견적을 수정해 주세요."),
 	OFFER_REQUEST_CLOSED(HttpStatus.CONFLICT, "OFFER_CLOSED_409", "견적 모집이 끝난 요청입니다."),
 	OFFER_TOTAL_MISMATCH(HttpStatus.BAD_REQUEST, "OFFER_TOTAL_400", "견적 총액이 비용 항목의 합과 다릅니다."),
 	OFFER_VALIDITY_INVALID(HttpStatus.BAD_REQUEST, "OFFER_VALIDITY_400", "견적 유효기간은 오늘부터 이사 예정일까지 고를 수 있습니다."),
+
+	MATCH_NOT_FOUND(HttpStatus.NOT_FOUND, "MATCH_404", "매칭을 찾을 수 없습니다."),
+	MATCH_ACTIVE_EXISTS(HttpStatus.CONFLICT, "MATCH_ACTIVE_409", "이미 선택했거나 확정한 업체가 있습니다."),
+	MATCH_STATE_CONFLICT(HttpStatus.CONFLICT, "MATCH_STATE_409", "매칭 상태가 바뀌어 처리할 수 없습니다. 최신 상태를 확인해 주세요."),
+	MATCH_OFFER_UNAVAILABLE(HttpStatus.CONFLICT, "MATCH_OFFER_409", "지금 선택할 수 없는 견적입니다."),
+	MATCH_CONTACT_FORBIDDEN(HttpStatus.FORBIDDEN, "MATCH_CONTACT_403", "매칭이 확정된 당사자만 볼 수 있습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

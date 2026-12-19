@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
  * 업체가 닿을 수 있는 요청과 견적. 업체 ID는 부르는 쪽이 로그인한 회원에서 구한 값이다.
  * 닿을 수 없는 대상은 모두 404로 답해 다른 업체·요청의 존재를 알리지 않는다.
  * <ul>
- * <li>요청·첨부: 모집 중이고 지금 대상인 업체, 또는 철회하지 않은 견적을 낸 업체(요청이 취소되면 닫힌다)
+ * <li>요청·첨부: 모집 중이고 지금 대상인 업체, 또는 살아 있는 견적을 낸 업체(철회·매칭 마감·요청 취소로 닫힌다)
  * <li>제출: 지금 대상인 업체. 마감 여부는 그다음에 본다
  * <li>견적·이력: 그 견적을 낸 업체
  * </ul>
@@ -38,7 +38,8 @@ class PartnerQuoteAccess {
 		QuoteRequestStatus status = statusAt(request, now);
 		if (status == QuoteRequestStatus.OPEN && eligible(companyId, request)) return request;
 		if (status != QuoteRequestStatus.CANCELLED && offerRepository.findByRequest(requestId, companyId)
-			.filter(offer -> offer.status() == QuoteOfferStatus.SUBMITTED).isPresent()) {
+			.filter(offer -> offer.status() == QuoteOfferStatus.SUBMITTED
+				|| offer.status() == QuoteOfferStatus.MATCHED).isPresent()) {
 			return request;
 		}
 		throw requestNotFound();

@@ -42,6 +42,7 @@ public class PartnerOfferService {
 	private final PartnerQuoteAccess access;
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteOfferRepository offerRepository;
+	private final MatchLifecycle lifecycle;
 	private final ObjectMapper objectMapper;
 
 	/**
@@ -92,7 +93,7 @@ public class PartnerOfferService {
 		QuoteOffer offer = access.requireOwned(companyId, offerId);
 		QuoteRequest request = lockRequest(offer.requestId());
 		LocalDateTime now = QuoteRequestService.now();
-		if (offer.status() == QuoteOfferStatus.WITHDRAWN) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
+		if (offer.status() != QuoteOfferStatus.SUBMITTED) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
 		if (contentOf(offer).equals(content)) return view(offer, request, now);
 		requireOpen(request, now);
 		OfferRow row = row(content, request, userId, now);
@@ -117,10 +118,13 @@ public class PartnerOfferService {
 		QuoteRequest request = lockRequest(offer.requestId());
 		LocalDateTime now = QuoteRequestService.now();
 		if (offer.status() == QuoteOfferStatus.WITHDRAWN) return view(offer, request, now);
+		if (offer.status() != QuoteOfferStatus.SUBMITTED) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
 		if (request.getStatus() == QuoteRequestStatus.CANCELLED) {
 			throw new BusinessException(ErrorCode.QUOTE_STATE_CONFLICT, "요청자가 취소한 요청입니다.");
 		}
 		offerRepository.withdraw(offerId, text, now);
+		// 업체의 답을 기다리던 선택이면 함께 끝낸다. 확정된 견적은 위에서 막혔다.
+		lifecycle.endByWithdrawal(request.getId(), offerId, userId, now);
 		record(offerId, OfferChangeType.WITHDRAWN, contentOf(offer), userId, now);
 		return view(access.requireOwned(companyId, offerId), request, now);
 	}
