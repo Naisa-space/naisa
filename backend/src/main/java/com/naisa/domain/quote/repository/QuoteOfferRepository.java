@@ -45,4 +45,18 @@ public interface QuoteOfferRepository {
 		</script>
 		""")
 	int insertCosts(@Param("offerId") Long offerId, @Param("costs") List<OfferCost> costs);
+
+	@Select("SELECT service_code FROM quote_offer_service WHERE offer_id = #{offerId} ORDER BY service_code")
+	List<String> findServices(Long offerId);
+
+	@Delete("DELETE FROM quote_offer_service WHERE offer_id = #{offerId}")
+	int deleteServices(Long offerId);
+
+	@Insert("""
+		<script>
+		INSERT INTO quote_offer_service (offer_id, service_code) VALUES
+		<foreach collection="codes" item="code" separator=",">(#{offerId}, #{code})</foreach>
+		</script>
+		""")
+	int insertServices(@Param("offerId") Long offerId, @Param("codes") List<String> codes);
 }
