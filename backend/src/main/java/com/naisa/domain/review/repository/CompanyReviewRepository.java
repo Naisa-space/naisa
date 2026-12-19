@@ -16,7 +16,7 @@ import com.naisa.domain.review.domain.CompanyReview;
 public interface CompanyReviewRepository {
 
 	/** {@link CompanyReview}의 항목 순서와 같아야 한다. */
-	String SELECT = "SELECT id, match_id, company_id, author_id, content, created_at, updated_at FROM company_review ";
+	String SELECT = "SELECT id, match_id, company_id, author_id, rating, content, created_at, updated_at FROM company_review ";
 
 	@Select(SELECT + "WHERE match_id = #{matchId}")
 	Optional<CompanyReview> findByMatch(Long matchId);
@@ -36,8 +36,8 @@ public interface CompanyReviewRepository {
 	}
 
 	@Insert("""
-		INSERT INTO company_review (match_id, company_id, author_id, content, created_at)
-		VALUES (#{row.matchId}, #{row.companyId}, #{row.authorId}, #{row.content}, #{row.now})
+		INSERT INTO company_review (match_id, company_id, author_id, rating, content, created_at)
+		VALUES (#{row.matchId}, #{row.companyId}, #{row.authorId}, #{row.rating}, #{row.content}, #{row.now})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") NewReview row);
@@ -48,6 +48,7 @@ public interface CompanyReviewRepository {
 		public Long matchId;
 		public Long companyId;
 		public Long authorId;
+		public int rating;
 		public String content;
 		public LocalDateTime now;
 	}

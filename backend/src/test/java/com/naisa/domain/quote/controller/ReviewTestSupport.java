@@ -11,7 +11,11 @@ import com.naisa.domain.user.domain.AppUser;
 abstract class ReviewTestSupport extends MatchTestSupport {
 
 	static String reviewBody(String content) {
-		return "{\"content\":\"" + content + "\"}";
+		return reviewBody(5, content);
+	}
+
+	static String reviewBody(Object rating, String content) {
+		return "{\"rating\":" + rating + ",\"content\":\"" + content + "\"}";
 	}
 
 	static String reviewPath(Long project, long matchId) {

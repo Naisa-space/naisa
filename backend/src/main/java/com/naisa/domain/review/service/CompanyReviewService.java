@@ -52,6 +52,7 @@ public class CompanyReviewService {
 		row.matchId = matchId;
 		row.companyId = match.companyId();
 		row.authorId = userId;
+		row.rating = review.rating();
 		row.content = review.content();
 		row.now = now();
 		try {

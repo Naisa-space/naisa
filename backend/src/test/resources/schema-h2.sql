@@ -519,10 +519,12 @@ CREATE TABLE IF NOT EXISTS company_review (
     match_id BIGINT NOT NULL,
     company_id BIGINT NOT NULL,
     author_id BIGINT NOT NULL,
+    rating TINYINT NOT NULL,
     content VARCHAR(1000) NOT NULL,
     created_at TIMESTAMP(3) NOT NULL,
     updated_at TIMESTAMP(3),
     CONSTRAINT uk_company_review_match UNIQUE (match_id),
+    CONSTRAINT chk_company_review_rating CHECK (rating BETWEEN 1 AND 5),
     CONSTRAINT fk_company_review_match FOREIGN KEY (match_id) REFERENCES moving_match (id),
     CONSTRAINT fk_company_review_company FOREIGN KEY (company_id) REFERENCES moving_company (id),
     CONSTRAINT fk_company_review_author FOREIGN KEY (author_id) REFERENCES app_user (id)

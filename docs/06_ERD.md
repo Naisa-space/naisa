@@ -620,7 +620,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`·`CLOSED`를 더했다.
 
-#### `company_review` — 이사업체 리뷰 (20단계 구현, V30)
+#### `company_review` — 이사업체 리뷰 (20단계 구현, V30·V31)
 
 원문에 없는 테이블이다. 이사를 마친(`COMPLETED`) 매칭마다 한 건이며, 지우면 행을 없애 같은 매칭에 다시 쓸 수 있다.
 
@@ -630,6 +630,7 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 | `match_id` | `BIGINT UNSIGNED` | NOT NULL | UK, FK → `moving_match.id` | 이사를 마친 매칭. UK가 동시 작성을 하나로 만든다 |
 | `company_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `moving_company.id` | 리뷰를 받은 업체. 매칭의 업체를 옮겨 적는다(목록·집계용) |
 | `author_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 작성한 요청자(프로젝트 소유자) |
+| `rating` | `TINYINT` | NOT NULL | CHECK | 서비스 평점. 1~5 정수(V31) |
 | `content` | `VARCHAR(1000)` | NOT NULL | — | 서식 없는 본문 |
 | `created_at`·`updated_at` | `DATETIME(3)` | NOT NULL·NULL | — | 작성·마지막 수정 시각(UTC). 고친 적 없으면 NULL |
 

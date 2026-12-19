@@ -17,12 +17,24 @@ class CompanyReviewTest extends ReviewTestSupport {
 		String path = reviewPath(done.project(), done.matchId());
 		read(owner, path).andExpect(jsonPath("$.data.review").isEmpty()).andExpect(jsonPath("$.data.canWrite").value(true));
 		write(owner, done.project(), done.matchId(), reviewBody(" 친절했어요 ")).andExpect(status().isOk())
-			.andExpect(jsonPath("$.data.content").value("친절했어요")).andExpect(jsonPath("$.data.updatedAt").isEmpty());
+			.andExpect(jsonPath("$.data.content").value("친절했어요")).andExpect(jsonPath("$.data.rating").value(5))
+			.andExpect(jsonPath("$.data.updatedAt").isEmpty());
 		write(owner, done.project(), done.matchId(), reviewBody("또 써요")).andExpect(status().isConflict())
 			.andExpect(jsonPath("$.error.code").value("REVIEW_409"));
 		read(owner, path).andExpect(jsonPath("$.data.review.content").value("친절했어요"))
 			.andExpect(jsonPath("$.data.canWrite").value(false));
 		assertThat(count("SELECT COUNT(*) FROM company_review WHERE company_id = ?", companyId(partnerA))).isEqualTo(1);
+	}
+
+	/** 평점은 1~5점 정수다. */
+	@Test
+	void ratingIsAnIntegerFromOneToFive() throws Exception {
+		Completed done = completedWith(partnerA);
+		for (Object rating : new Object[] { 0, 6, -1, 4.5, "null", "\"높음\"" }) {
+			write(owner, done.project(), done.matchId(), reviewBody(rating, "평점")).andExpect(status().isBadRequest());
+		}
+		assertThat(count("SELECT COUNT(*) FROM company_review")).isZero();
+		write(owner, done.project(), done.matchId(), reviewBody(1, "평점")).andExpect(jsonPath("$.data.rating").value(1));
 	}
 
 	@Test

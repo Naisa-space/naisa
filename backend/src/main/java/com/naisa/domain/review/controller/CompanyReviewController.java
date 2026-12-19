@@ -1,5 +1,7 @@
 package com.naisa.domain.review.controller;
 
+import java.math.BigDecimal;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.review.domain.Rating;
 import com.naisa.domain.review.domain.ReviewText;
 import com.naisa.domain.review.service.CompanyReviewService;
 import com.naisa.domain.review.service.MatchReview;
@@ -18,7 +21,11 @@ import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
@@ -47,10 +54,12 @@ public class CompanyReviewController {
 		return ApiResponse.ok(reviewService.write(projectId, matchId, principal.userId(), request.toInput()));
 	}
 
-	public record ReviewRequest(@NotBlank @Size(max = ReviewText.MAX_LENGTH) String content) {
+	/** 평점을 정수로 바로 받으면 4.5가 4로 잘려 저장되므로, 소수로 받아 정수인지 확인한다. */
+	public record ReviewRequest(@NotNull @Digits(integer = 1, fraction = 0) @Min(Rating.MIN) @Max(Rating.MAX) BigDecimal rating,
+		@NotBlank @Size(max = ReviewText.MAX_LENGTH) String content) {
 
 		ReviewInput toInput() {
-			return new ReviewInput(content);
+			return new ReviewInput(rating.intValueExact(), content);
 		}
 	}
 }
