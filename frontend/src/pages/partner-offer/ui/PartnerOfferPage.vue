@@ -70,6 +70,7 @@ watch(() => props.offerId, () => {
       <UiAlert v-if="offer.state === 'WITHDRAWN'" variant="warning" class="mt-4">
         {{ formatDateTime(offer.withdrawnAt) }}에 철회한 견적이에요.<template v-if="offer.withdrawReason"> 사유: {{ offer.withdrawReason }}</template>
       </UiAlert>
+      <UiAlert v-else-if="offer.state === 'CLOSED'" variant="warning" class="mt-4">업체 매칭이 끝나 마감된 견적이에요.</UiAlert>
       <UiAlert v-else-if="offer.state === 'EXPIRED'" variant="warning" class="mt-4">
         유효기간이 지난 견적이에요.<template v-if="offer.editable"> 모집이 끝나기 전에 유효기간을 고치면 다시 유효해져요.</template>
       </UiAlert>

@@ -4,7 +4,7 @@ import type { MovingInventory, MovingItemKind } from '@/entities/moving-inventor
 import type { PreferredTime, QuoteRequestStatus, QuoteSiteCondition } from '@/entities/quote-request'
 
 /** 개별 견적의 상태. 요청의 모집 상태(QuoteRequestStatus)와 다른 값이다. */
-export type OfferState = 'VALID' | 'EXPIRED' | 'WITHDRAWN'
+export type OfferState = 'MATCHED' | 'VALID' | 'EXPIRED' | 'CLOSED' | 'WITHDRAWN'
 export type VehicleSize = 'TON_1' | 'TON_2_5' | 'TON_3_5' | 'TON_5' | 'TON_8' | 'TON_11'
 
 export interface Page<T> {

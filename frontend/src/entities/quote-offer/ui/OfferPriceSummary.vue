@@ -17,7 +17,7 @@ defineProps<{ stats: OfferPriceStats }>()
           <dd class="text-black-h2">{{ formatWon(item.won ?? 0) }}</dd>
         </div>
       </dl>
-      <p class="mt-3 text-gray500-small">지금 유효한 견적 {{ stats.validCount }}개의 확정 총액 기준이에요. 만료·철회한 견적과 조건부 추가 비용은 빠져 있어요.</p>
+      <p class="mt-3 text-gray500-small">지금 유효한 견적 {{ stats.validCount }}개의 확정 총액 기준이에요. 만료·마감·철회한 견적과 조건부 추가 비용은 빠져 있어요.</p>
     </template>
   </section>
 </template>

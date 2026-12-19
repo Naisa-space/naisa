@@ -10,6 +10,8 @@ import type { ConditionalCost, CostLine } from '../model/types'
 
 /** 고른 견적을 업체별 열로 나란히 보여 준다. 최저가는 유효한 견적 사이에서만 표시한다. */
 const props = defineProps<{ offers: ReceivedOffer[]; serviceOptions?: { code: string; label: string }[] }>()
+/** 열마다 놓을 동작(업체 선택 등) */
+defineSlots<{ actions?(props: { offer: ReceivedOffer }): unknown }>()
 
 const lowest = computed(() => Math.min(...props.offers.filter((offer) => offer.state === 'VALID').map((offer) => offer.totalWon)))
 const isLowest = (offer: ReceivedOffer) => offer.state === 'VALID' && offer.totalWon === lowest.value
@@ -56,6 +58,10 @@ const rows: { label: string; values: (offer: ReceivedOffer) => string[] }[] = [
             <span v-if="row.values(offer).length === 0" class="text-gray500-small">없음</span>
             <span v-for="(value, index) in row.values(offer)" :key="index" class="block">{{ value }}</span>
           </td>
+        </tr>
+        <tr v-if="$slots.actions" class="align-top">
+          <td></td>
+          <td v-for="offer in offers" :key="offer.id" class="py-3 pr-3"><slot name="actions" :offer="offer" /></td>
         </tr>
       </tbody>
     </table>

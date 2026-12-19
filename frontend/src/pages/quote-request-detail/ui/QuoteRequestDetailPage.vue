@@ -61,7 +61,7 @@ const remaining = computed(() => {
   return hours >= 24 ? `${Math.floor(hours / 24)}일 ${hours % 24}시간 남음` : `${hours}시간 ${Math.floor((ms % 3600_000) / 60_000)}분 남음`
 })
 const badge = (status: QuoteRequest['status']) =>
-  status === 'OPEN' ? 'confirmed' : status === 'DRAFT' ? 'planned' : status === 'CANCELLED' ? 'danger' : 'neutral'
+  status === 'OPEN' || status === 'MATCHED' ? 'confirmed' : status === 'DRAFT' ? 'planned' : status === 'CANCELLED' ? 'danger' : 'neutral'
 </script>
 
 <template>

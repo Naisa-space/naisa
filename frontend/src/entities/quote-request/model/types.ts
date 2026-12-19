@@ -1,7 +1,7 @@
 /** 계약: docs/07_API_SPEC.md `15단계 사용자 이사 견적 요청 계약` */
 import type { MovingInventory } from '@/entities/moving-inventory'
 
-export type QuoteRequestStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'CANCELLED'
+export type QuoteRequestStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'MATCHED' | 'CANCELLED'
 export type PreferredTime = 'MORNING' | 'AFTERNOON' | 'FLEXIBLE'
 export type ParkingCondition = 'AVAILABLE' | 'LIMITED' | 'UNAVAILABLE'
 export type QuoteMissing =

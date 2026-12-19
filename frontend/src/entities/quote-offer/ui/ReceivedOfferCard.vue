@@ -22,7 +22,7 @@ defineProps<{ offer: ReceivedOfferSummary; to: string; serviceOptions?: { code: 
       </div>
       <p class="text-right">
         <span class="block text-gray500-small">확정 총액</span>
-        <strong :class="offer.state === 'VALID' ? 'text-black-h2' : 'text-black-h2 line-through decoration-1'" data-testid="offer-total">{{ formatWon(offer.totalWon) }}</strong>
+        <strong :class="offer.state === 'VALID' || offer.state === 'MATCHED' ? 'text-black-h2' : 'text-black-h2 line-through decoration-1'" data-testid="offer-total">{{ formatWon(offer.totalWon) }}</strong>
       </p>
     </header>
     <dl class="grid gap-x-6 gap-y-1 text-gray700-psm sm:grid-cols-2">

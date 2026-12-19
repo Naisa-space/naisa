@@ -73,7 +73,7 @@ const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/$
       <ul class="mt-3 divide-y divide-gray200">
         <li v-for="item in requests" :key="item.id" class="flex flex-wrap items-center gap-3 py-3">
           <RouterLink :to="linkOf(item)" class="text-evergreen-a font-medium">요청 #{{ item.id }}</RouterLink>
-          <UiBadge :variant="item.status === 'OPEN' ? 'confirmed' : item.status === 'CANCELLED' ? 'danger' : 'neutral'">
+          <UiBadge :variant="item.status === 'OPEN' || item.status === 'MATCHED' ? 'confirmed' : item.status === 'CANCELLED' ? 'danger' : 'neutral'">
             {{ quoteStatusLabels[item.status] }}
           </UiBadge>
           <span class="text-gray700-psm">{{ item.moveDate ?? '날짜 미정' }} · {{ item.fromRegion ?? '-' }} → {{ item.toRegion ?? '-' }}</span>
