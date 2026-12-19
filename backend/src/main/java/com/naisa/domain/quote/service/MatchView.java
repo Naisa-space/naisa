@@ -29,13 +29,14 @@ public record MatchView(
 	LocalDateTime completedAt,
 	LocalDateTime closedAt,
 	MatchCloseReason closeReason,
-	String rejectReason) {
+	String rejectReason,
+	List<MatchEvent> history) {
 
 	static MatchView of(MovingMatch match, Long projectId, String companyName, MatchOffer offer, MatchMove move,
-		List<MatchAction> actions) {
+		List<MatchAction> actions, List<MatchEvent> history) {
 		return new MatchView(match.getId(), projectId, match.getRequestId(), match.getOfferId(),
 			new OfferCompany(companyName, null), offer, move, match.getState(), actions, MatchCancelRequest.of(match), match.getSelectedAt(),
 			match.getConfirmedAt(), match.getStartedAt(), match.getCompletedAt(), match.getClosedAt(),
-			match.getCloseReason(), match.getRejectReason());
+			match.getCloseReason(), match.getRejectReason(), history);
 	}
 }

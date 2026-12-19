@@ -10,6 +10,7 @@ import com.naisa.domain.quote.domain.MatchAction;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MovingMatch;
 import com.naisa.domain.quote.domain.QuoteOffer;
+import com.naisa.domain.quote.repository.MovingMatchRepository;
 import com.naisa.domain.quote.repository.MovingMatchRepository.MatchRow;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.domain.quote.repository.QuoteOfferRepository;
@@ -29,6 +30,7 @@ class MatchViews {
 	private final QuoteRequestService requestService;
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteOfferRepository offerRepository;
+	private final MovingMatchRepository matchRepository;
 	private final PartnerDirectoryService directoryService;
 	private final ObjectMapper objectMapper;
 
@@ -39,7 +41,7 @@ class MatchViews {
 			requestRepository.findByIds(List.of(match.getRequestId())).getFirst()));
 		MatchOffer offer = MatchOffer.of(match, objectMapper.readValue(match.getOfferContent(), OfferContent.class));
 		return MatchView.of(match, actor == MatchSide.COMPANY ? null : match.getProjectId(), company, offer, move,
-			actor == null ? List.of() : MatchAction.allowedFor(match, actor));
+			actor == null ? List.of() : MatchAction.allowedFor(match, actor), matchRepository.findEvents(match.getId()));
 	}
 
 	/** 확정된 매칭인지. 확정 전·종료된 매칭과 삭제된 프로젝트는 연락처·주소·배치도를 열지 않는다. */

@@ -40,9 +40,9 @@ Notion 기능명세의 1차 완료 기준은 “두 사람이 같은 집의 가�
 - 가구 상태: `OWNED / PLANNED / DISPOSAL`; `OWNED`만 운송 대상으로 선택할 수 있다.
 - 멤버 역할: `EDITOR / VIEWER`; 소유자는 프로젝트 행으로 표현한다.
 - 초대: `PENDING / ACCEPTED / REVOKED / EXPIRED`.
-- 견적 요청: `OPEN / CLOSED / CANCELLED`.
+- 견적 요청: `OPEN / CLOSED / CANCELLED`(15단계 `DRAFT`, 18단계 `MATCHED` 추가).
 - 업체 수신/견적: `RECEIVED / SUBMITTED / WITHDRAWN / CLOSED`.
-- 매칭: `PENDING / CONFIRMED / CANCEL_PENDING / REJECTED / CANCELLED / COMPLETED / EXPIRED`.
+- 매칭: `PENDING / CONFIRMED / CANCEL_PENDING / REJECTED / CANCELLED / COMPLETED / EXPIRED`(18단계 `IN_PROGRESS` 추가).
 - 저장본과 견적 요청은 이후 라이브 데이터를 바꾸어도 당시 값이 변하지 않는 고정본이다.
 - 치수는 mm, 가구 순서는 가로×깊이×높이. 부피는 mm³를 m³로 변환해 합산하고 소수 둘째 자리로 반올림하며 톤수로 환산하지 않는다.
 

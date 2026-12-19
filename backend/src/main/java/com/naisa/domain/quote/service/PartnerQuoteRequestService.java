@@ -70,7 +70,7 @@ public class PartnerQuoteRequestService {
 	/** 게시 시점에 고정한 배치도. 첨부하지 않은 요청이면 null. 지금 워크스페이스 배치는 읽지 않는다. */
 	@Transactional(readOnly = true)
 	public PartnerQuoteLayout layout(Long userId, Long requestId) {
-				return pinnedLayout(access.requireReadable(accessService.requireOperable(userId).id(), requestId,
+		return pinnedLayout(access.requireReadable(accessService.requireOperable(userId).id(), requestId,
 			QuoteRequestService.now()));
 	}
 

@@ -36,7 +36,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 계정·워크스페이스 | `app_user`, `oauth_identity`, `mibt_result`, `move_project`, `project_member`, `project_invite_link`·`project_invite_attempt`(원문 `project_invite` 대신) | MVP | 사용자, 선호도 검사 이력, 프로젝트, 멤버와 초대 |
 | 도면·가구 배치 | `file_asset`, `floor_plan`, `furniture_model`, `furniture_item`, `furniture_placement` | MVP | 파일, 평면도, 가구 원장과 실제 배치 |
 | 편집·공유 | `manual_cargo`, `workspace_document`(원문에 없음), `edit_event`, `layout_version`, `share_link` | 혼합 | 편집 이력, 저장본, 공유와 수동 이삿짐 |
-| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `quote_offer_favorite`(17단계 구현), `move_condition`, `moving_match` | 확장 | 업체 견적 요청·제안·매칭 |
+| 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `quote_offer_favorite`(17단계 구현), `moving_match`·`moving_match_event`(18단계 구현), `move_condition` | 확장 | 업체 견적 요청·제안·매칭 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 
 ## 4. 테이블 명세
@@ -534,7 +534,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `project_id` | FK → `move_project.id`. `UK(project_id, create_key)` |
 | `created_by` | FK → `app_user.id` |
 | `create_key` | UUID. 작성 시작·재요청 중복 방지 |
-| `status` | `DRAFT`·`OPEN`·`CLOSED`·`CANCELLED`. 프로젝트마다 `DRAFT`·`OPEN`은 하나(서비스에서 프로젝트 행 잠금) |
+| `status` | `DRAFT`·`OPEN`·`CLOSED`·`MATCHED`(18단계)·`CANCELLED`. 프로젝트마다 `DRAFT`·`OPEN`은 하나(서비스에서 프로젝트 행 잠금) |
 | `previous_request_id` | 재요청의 이전 요청. FK → `quote_request.id` |
 | `from_*`, `to_*` | `postal_code CHAR(5)`, `address(255)`, `address_detail(100)`, `region(16, 시·도 코드)`, `floor SMALLINT(-5~99, 0 제외)`, `elevator BOOLEAN`, `parking(AVAILABLE·LIMITED·UNAVAILABLE)` |
 | `move_date` | KST 날짜 |
@@ -563,7 +563,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `id` | PK |
 | `request_id`, `company_id` | FK → `quote_request.id`, `moving_company.id`. **`UK(request_id, company_id)`**: 요청 하나에 업체마다 견적 하나 |
 | `submit_key` | 제출 요청 UUID. 같은 키 재시도 구분 |
-| `status` | `SUBMITTED`·`WITHDRAWN`. 만료는 저장하지 않고 `valid_until`로 계산 |
+| `status` | `SUBMITTED`·`MATCHED`·`CLOSED`(18단계, 매칭 확정·마감)·`WITHDRAWN`. 만료는 저장하지 않고 `valid_until`로 계산 |
 | `revision` | 1부터. 수정·철회마다 1씩 오른다 |
 | `base_won`, `total_won` | 기본 비용과 확정 총액(원). `total_won = base_won + DETAIL 합 + FIXED_EXTRA 합`. 서버가 계산해 저장 |
 | `vehicle_size`, `vehicle_count`, `crew_count` | 차량 규모 코드, 차량 대수, 작업 인원 |
@@ -589,24 +589,35 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 `PK(offer_id, user_id)`. FK → `quote_offer.id`, `app_user.id`, `created_at`(UTC). 요청을 볼 수 있는 참여자마다 따로 표시한다. 해제하면 행을 지운다.
 
-#### `moving_match` — 업체 매칭
+#### `moving_match` — 업체 매칭 (18단계 구현, V24·V25·V27·V28)
 
-| 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 매칭 ID |
-| `project_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `move_project.id` | 대상 프로젝트 |
-| `request_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `quote_request.id` | 선택 요청 |
-| `offer_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `quote_offer.id` | 선택 견적 |
-| `state` | `VARCHAR(18)` | NOT NULL | `PENDING` | — | `PENDING`, `CONFIRMED`, `CANCEL_PENDING`, `REJECTED`, `CANCELLED`, `COMPLETED`, `EXPIRED` |
-| `occupied_project_id` | `BIGINT UNSIGNED` | NULL | `NULL` | UK | 활성·완료면 `project_id`, 그 외 NULL |
-| `selected_at` | `DATETIME(3)` | NOT NULL | 현재 시각 | — | 선택 시각 |
-| `confirmed_at` | `DATETIME(3)` | NULL | `NULL` | — | 확정 시각 |
-| `cancel_requested_by` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `app_user.id` | 취소 요청자 |
-| `cancel_reason` | `VARCHAR(255)` | NULL | `NULL` | — | 취소 사유 |
-| `cancel_approved_by` | `BIGINT UNSIGNED` | NULL | `NULL` | FK → `app_user.id` | 취소 승인자 |
-| `closed_at` | `DATETIME(3)` | NULL | `NULL` | — | 종료 시각 |
+원문에 이사 진행 상태(`IN_PROGRESS`)와 선택 조건 고정본·취소 요청 결과·연락처를 더했다. 업체는 `quote_offer.company_id`로 정해져 따로 저장하지 않는다.
 
-제약: `UK(occupied_project_id)`로 프로젝트당 활성 또는 완료 선택을 1건으로 제한한다.
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | 매칭 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `move_project.id` | 대상 프로젝트 |
+| `request_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `quote_request.id` | 선택 요청. 고정 배치도·이삿짐은 이 요청의 것을 쓴다 |
+| `offer_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `quote_offer.id` | 선택 견적 |
+| `offer_revision`·`offer_total_won`·`offer_valid_until`·`offer_content` | `INT`·`BIGINT`·`DATETIME(3)`·`MEDIUMTEXT` | NOT NULL | — | 선택할 때 고정한 견적 버전·확정 총액·유효기간(UTC)·내용 전체(JSON, `quote_offer_revision.content`와 같은 형식) |
+| `select_key` | `CHAR(36)` | NOT NULL | UK 구성 | 선택 중복 방지 키(UUID) |
+| `state` | `VARCHAR(16)` | NOT NULL | CHECK | `PENDING`·`CONFIRMED`·`CANCEL_PENDING`·`IN_PROGRESS`·`COMPLETED`·`REJECTED`·`CANCELLED`·`EXPIRED` |
+| `occupied_project_id` | `BIGINT UNSIGNED` | NULL | UK | `state`로 계산하는 생성 열(STORED). 진행 중·완료면 `project_id`, 그 외 NULL |
+| `selected_by`·`selected_at` | `BIGINT UNSIGNED`·`DATETIME(3)` | NOT NULL | FK → `app_user.id` | 선택한 회원·시각 |
+| `contact_name`·`contact_phone` | `VARCHAR(50)`·`VARCHAR(20)` | NULL | — | 요청자 연락처. 완료 없이 끝나면 지운다 |
+| `confirmed_at`·`started_at`·`completed_at`·`closed_at` | `DATETIME(3)` | NULL | — | 확정·이사 시작·완료·종료 시각(UTC) |
+| `cancel_requested_side`·`cancel_requested_by`·`cancel_requested_at`·`cancel_reason` | `VARCHAR(12)`·`BIGINT UNSIGNED`·`DATETIME(3)`·`VARCHAR(255)` | NULL | FK → `app_user.id` | 마지막 취소 요청(`REQUESTER`·`COMPANY`) |
+| `cancel_approved_by`·`cancel_rejected_at` | `BIGINT UNSIGNED`·`DATETIME(3)` | NULL | FK → `app_user.id` | 취소 요청의 결과 |
+| `close_reason`·`reject_reason` | `VARCHAR(24)`·`VARCHAR(255)` | NULL | — | 완료 없이 끝난 이유, 업체가 적은 거절 사유 |
+| `updated_at` | `DATETIME(3)` | NOT NULL | — | 마지막 변경(UTC) |
+
+제약: `UK(occupied_project_id)`로 프로젝트당 진행 중이거나 완료한 매칭을 1건으로 제한하고, `UK(request_id, select_key)`로 선택 재시도를 하나로 만든다. `INDEX(project_id, state, id)`, `INDEX(offer_id, state)`, `INDEX(state, id)`.
+
+#### `moving_match_event` — 매칭 변경 이력 (18단계 구현, V24)
+
+`id` PK, `match_id` FK → `moving_match.id`, `type`(선택·동작·자동 종료 이유), 바뀐 뒤의 `state`, `actor_side`, `actor_id` FK → `app_user.id`(자동 만료면 둘 다 NULL), `reason`, `created_at`(UTC). 추가만 하고 고치거나 지우지 않는다.
+
+V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`·`CLOSED`를 더했다.
 
 ### 4.5 처분과 사진 (확장)
 

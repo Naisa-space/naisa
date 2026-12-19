@@ -780,7 +780,7 @@
 ### 적용 결정
 
 - **권한(프로젝트 권한 재사용)**: 조회는 프로젝트 참여자 모두, 작성 시작·임시 저장은 `OWNER`·`EDITOR`, 게시·취소·재요청은 `OWNER`만 한다(업체에 이사 조건을 보내는 결정이라 프로젝트 관리 권한과 같게 둠). 요청은 항상 경로의 프로젝트에서 찾으므로 다른 프로젝트 요청은 `404 QUOTE_404`, 비참여자는 `403 PROJECT_403`이다.
-- **상태**: `DRAFT`(작성 중) → `OPEN`(모집 중) → `CLOSED`(마감). `DRAFT`·`OPEN`·`CLOSED`에서 `CANCELLED`로 취소할 수 있다. 원문 `OPEN / CLOSED / CANCELLED`에 노션의 작성 단계 `DRAFT`를 더했고, 업체 선택·매칭(`MATCHING`·`MATCHED`)과 `EXPIRED`는 이후 단계다.
+- **상태**: `DRAFT`(작성 중) → `OPEN`(모집 중) → `CLOSED`(마감). `DRAFT`·`OPEN`·`CLOSED`에서 `CANCELLED`로 취소할 수 있다. 원문 `OPEN / CLOSED / CANCELLED`에 노션의 작성 단계 `DRAFT`를 더했고, 18단계에서 매칭이 확정된 `MATCHED`를 더했다(업체의 답을 기다리는 동안에는 상태를 바꾸지 않는다).
 - **진행 중 요청 1개**: 프로젝트마다 `DRAFT`·`OPEN` 요청은 하나다. 프로젝트 행을 잠근 뒤 확인하며, 작성 시작 시 작성 중 요청이 있으면 그것을 돌려주고(이어서 작성), 모집 중이면 `409 QUOTE_ACTIVE_409`다.
 - **중복 방지**: 작성 시작·재요청은 `createKey`(UUID)를 받아 `UK(project_id, create_key)`로 같은 요청을 다시 만들지 않는다(ERD 원문 정책). 게시는 요청 행을 잠그고 이미 `OPEN`이면 그대로 돌려준다.
 - **임시 저장**: `PUT`은 보낸 항목(출발지·도착지·작업 환경·일정·서비스·첨부·요청 사항)만 바꾸고, 항목 안은 보낸 값으로 덮어쓴다. 작성 중에는 비워 둘 수 있고, 값이 있으면 형식을 확인한다. 응답 `missing`이 게시에 아직 필요한 항목이다.
@@ -880,7 +880,7 @@
 ### 요청 조회 적용 결정
 
 - **권한**: `/api/partner/**`는 승인·이용 중인 `PARTNER`만 쓴다(13·14단계). 업체는 로그인한 회원의 `moving_company.manager_id`로만 찾으며 업체 ID를 요청에서 받지 않는다. 경로 권한과 별개로 서비스에서도 승인·이용 상태를 다시 확인한다.
-- **대상 업체**: 15단계 대상 업체 규칙(승인·이용·영업 중, 출발지 지역, 이사 유형)을 목록·상세·첨부마다 지금 상태로 다시 판단한다. 견적을 낸 업체는 철회하지 않는 한 대상 조건이 바뀌거나 모집이 끝난 뒤에도 그 요청의 상세·첨부를 볼 수 있고, 요청이 취소되면 닫힌다. 그 밖에 대상이 아니거나 게시된 적 없는 요청, 삭제된 프로젝트의 요청은 존재를 알리지 않고 `404 QUOTE_404`다.
+- **대상 업체**: 15단계 대상 업체 규칙(승인·이용·영업 중, 출발지 지역, 이사 유형)을 목록·상세·첨부마다 지금 상태로 다시 판단한다. 견적을 낸 업체는 철회하지 않는 한 대상 조건이 바뀌거나 모집이 끝난 뒤에도 그 요청의 상세·첨부를 볼 수 있고, 요청이 취소되거나 다른 업체와 매칭이 확정되면(18단계) 닫힌다. 그 밖에 대상이 아니거나 게시된 적 없는 요청, 삭제된 프로젝트의 요청은 존재를 알리지 않고 `404 QUOTE_404`다.
 - **신규 요청**: 모집 중(`OPEN`)이고 `closesAt`이 지나지 않은 요청이다. 상태 정리 작업 전이라도 시각으로 판단한다. 최근 게시 순, 같은 시각이면 ID가 큰 순이다.
 - **공개 범위**: 지역 코드(시·도), 작업 환경(층·엘리베이터·주차), 일정, 이사 유형·부가 서비스, 요청 사항(`memo`), 고정 이삿짐·배치도만 준다. 주소·상세 주소·우편번호·연락처와 프로젝트·작성자·저장 버전 ID는 매칭 전이라 담지 않는다. `memo`는 요청자가 업체에 전하는 글이라 그대로 공개한다.
 - **첨부**: 게시할 때 고정한 값만 읽는다. 이삿짐은 품목·가구·방 ID와 제외 품목 수를 빼고, 배치도는 공개 배치도 링크와 같은 항목만 담는다(평면도 원본 이미지 제외). 첨부하지 않았으면 응답에 `data`가 없다(공통 응답이 null을 생략).
@@ -936,7 +936,7 @@
   **비교 기준 총액** `totalWon = baseWon + Σdetails + ΣfixedExtras`. 화면도 확인한 `totalWon`을 보내며, 서버 계산과 다르면 `400 OFFER_TOTAL_400`으로 저장하지 않는다. 저장·응답은 서버가 계산한 값이다.
 - **차량·인원·서비스**: `vehicleSize`는 `TON_1`·`TON_2_5`·`TON_3_5`·`TON_5`·`TON_8`·`TON_11`, `vehicleCount` 1~10, `crewCount` 1~30. 차량 규모는 업체가 고르며 이삿짐 부피에서 환산하지 않는다. `includedServices`는 총액에 포함된 부가 서비스로 13단계 `serviceOptions` 코드다.
 - **유효기간과 모집 마감**: `validUntilDate`(KST 날짜)는 오늘 ~ 이사 예정일이고 그날 23:59:59 KST까지 유효하다(`validUntil`은 UTC). 요청의 `closesAt`과 별개라 모집이 끝나도 유효기간이 남으면 유효하다.
-- **두 가지 상태**: 요청 상태 `request.status`(`OPEN`·`CLOSED`·`CANCELLED`)와 견적 상태 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`)를 따로 준다. 만료는 저장하지 않고 조회 시각으로 계산한다. 원문의 `RECEIVED`는 신규 요청 목록, `CLOSED`는 요청 상태가 대신한다.
+- **두 가지 상태**: 요청 상태 `request.status`(`OPEN`·`CLOSED`·`CANCELLED`)와 견적 상태 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`, 18단계부터 `MATCHED`·`CLOSED`)를 따로 준다. 만료는 저장하지 않고 조회 시각으로 계산한다. 원문의 `RECEIVED`는 신규 요청 목록, `CLOSED`는 요청 상태가 대신한다.
 - **요청·업체마다 견적 하나**: 업체 행을 잠근 뒤 확인하고 DB `UK(request_id, company_id)`가 한 번 더 막는다. 같은 `submitKey`(UUID) 재시도는 마감 뒤라도 처음 낸 견적을 돌려주고, 다른 키면 `409 OFFER_DUPLICATE_409`다.
 - **상태별 허용 작업**: 기존 명세에 수정·철회 조건이 없어 아래처럼 정했다.
 
@@ -945,6 +945,8 @@
 | 신규 제출 | 대상 업체만 | `409 OFFER_CLOSED_409` | `409 OFFER_CLOSED_409` | `409 OFFER_DUPLICATE_409` |
 | 수정 | 가능(만료 견적도 새 기간으로) | `409 OFFER_CLOSED_409` | `409 OFFER_CLOSED_409` | `409 OFFER_STATE_409` |
 | 철회 | 가능 | 가능 | `409 QUOTE_STATE_409` | `200` 그대로(멱등) |
+
+  18단계에서 매칭이 확정된 요청의 견적(`MATCHED`·`CLOSED`)은 수정·철회가 모두 `409 OFFER_STATE_409`다.
 
   모집이 끝난 뒤 금액을 바꾸면 비교하던 조건이 흔들리므로 수정은 막고, 이행할 수 없는 견적이 남지 않도록 철회는 허용한다. 철회는 되돌리거나 다시 제출할 수 없다.
 - **수정과 이력**: 내용 전체와 화면이 본 `revision`을 보낸다. 그 사이 바뀌었으면 `409 OFFER_REVISION_409`, 지금과 같은 내용이면 이력을 늘리지 않고 그대로 돌려준다. 제출·수정·철회마다 그때의 내용 전체를 `quote_offer_revision`에 남긴다.
@@ -1019,7 +1021,7 @@
 - **평점**: 업체 평점을 모으는 기능이 아직 없어 `company.rating`은 항상 `null`(평점 없음)이다. 임의 값을 넣지 않는다.
 - **두 가지 상태**: `requestStatus`는 요청의 모집 상태, 견적의 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`)는 견적 자체의 상태다. 모집이 끝나도 유효기간이 남은 견적은 `VALID`다. 만료·철회한 견적도 지우지 않고 목록에 남기며 `stateCounts`로 개수를 나눠 준다. 철회 시각은 `withdrawnAt`(아니면 `null`)이다.
 - **가격 통계**: `stats`의 최저·최고·평균은 모두 **조회 시각에 `VALID`인 견적의 확정 총액(`totalWon`)** 한 집합에서 구한다. 만료·철회한 견적과 조건부 추가 비용은 넣지 않는다. 평균은 원 단위 반올림이다. 유효한 견적이 없으면 `validCount: 0`이고 금액은 `null`이다.
-- **정렬**: `PRICE`(기본, 확정 총액 낮은 순), `SUBMITTED`(최근 제출 순, 수정은 순서를 바꾸지 않음), `RATING`(평점 높은 순, 평점 없음은 뒤). 어떤 기준이든 `VALID` → `EXPIRED` → `WITHDRAWN`으로 먼저 나누고 그 안에서 정렬한다. 값이 같으면 낮은 총액 → 먼저 제출 → 작은 ID 순이다. 지금은 모든 업체가 평점 없음이라 `RATING`은 총액순과 같다.
+- **정렬**: `PRICE`(기본, 확정 총액 낮은 순), `SUBMITTED`(최근 제출 순, 수정은 순서를 바꾸지 않음), `RATING`(평점 높은 순, 평점 없음은 뒤). 어떤 기준이든 `MATCHED` → `VALID` → `EXPIRED` → `CLOSED` → `WITHDRAWN`으로 먼저 나누고 그 안에서 정렬한다. 값이 같으면 낮은 총액 → 먼저 제출 → 작은 ID 순이다. 지금은 모든 업체가 평점 없음이라 `RATING`은 총액순과 같다.
 - **관심 견적**: 로그인한 회원마다 따로 표시하고 응답의 `favorite`도 본인 표시만 나타낸다. 견적을 볼 수 있는 참여자면 VIEWER도 자기 표시를 바꿀 수 있다. 등록·해제는 반복·동시 요청에도 결과가 같고(PK), 만료·철회한 견적의 표시도 남는다.
 - **비교**: 서로 다른 견적 2~4개를 고른다. 만료·철회한 견적도 상태와 함께 준다. 하나라도 그 요청의 견적이 아니면 전체를 `404 OFFER_404`로 거절한다.
 
@@ -1037,7 +1039,7 @@
 ```json
 // 목록
 { "requestStatus": "OPEN", "closesAt": "2026-12-21T01:00:00",
-  "stateCounts": { "valid": 1, "expired": 0, "withdrawn": 0 },
+  "stateCounts": { "matched": 0, "valid": 1, "expired": 0, "closed": 0, "withdrawn": 0 },
   "stats": { "validCount": 1, "minWon": 1000000, "maxWon": 1000000, "averageWon": 1000000 },
   "offers": [ { "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID", "favorite": false,
     "totalWon": 1000000, "conditionalExtraCount": 1, "includedServices": ["FULL_PACKING"],
@@ -1045,8 +1047,8 @@
     "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59",
     "submittedAt": "2026-12-19T01:00:00", "updatedAt": "2026-12-19T01:00:00", "withdrawnAt": null } ] }
 
-// 상세. 목록 항목에서 conditionalExtraCount 대신 비용 내역을 담는다
-{ "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID", "favorite": false,
+// 상세. 목록 항목에서 conditionalExtraCount 대신 비용 내역을 담는다. revision은 업체를 선택할 때 보낸다
+{ "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID", "revision": 1, "favorite": false,
   "baseWon": 800000, "details": [ { "name": "포장", "amountWon": 150000 } ],
   "fixedExtras": [ { "name": "계단 운반", "amountWon": 50000 } ], "totalWon": 1000000,
   "conditionalExtras": [ { "name": "사다리차", "amountWon": 120000, "condition": "엘리베이터 사용 불가 시" } ],
@@ -1061,6 +1063,123 @@
 | `404` | `QUOTE_404` | 그 프로젝트의 요청이 아님 |
 | `404` | `OFFER_404` | 그 요청이 받은 견적이 아님 |
 | `400` | `COMMON_400` | 비교할 견적이 2~4개가 아님, 알 수 없는 `sort` |
+
+## 18단계 이사업체 선택·매칭 계약 (확장)
+
+### 상태와 처리 주체
+
+원문 상태(`PENDING`·`CONFIRMED`·`CANCEL_PENDING`·`REJECTED`·`CANCELLED`·`COMPLETED`·`EXPIRED`)에 이사 진행 중인 `IN_PROGRESS`를 더했다. 요청자 쪽 동작은 프로젝트 `OWNER`, 업체 쪽 동작은 선택된 업체의 관리 회원만 한다.
+
+| 동작(`actions`) | 할 수 있는 쪽 | 이전 → 이후 | 함께 바뀌는 것 |
+| --- | --- | --- | --- |
+| 선택 | 요청자 | 없음 → `PENDING` | 견적 조건을 매칭에 고정. 요청·견적 상태는 그대로 |
+| `CANCEL_SELECTION` | 요청자 | `PENDING` → `CANCELLED` | 없음 |
+| `ACCEPT` | 업체 | `PENDING` → `CONFIRMED` | 요청 `MATCHED`, 선택 견적 `MATCHED`, 나머지 제출 견적 `CLOSED` |
+| `REJECT` | 업체 | `PENDING` → `REJECTED` | 없음 |
+| `REQUEST_CANCEL` | 양쪽 | `CONFIRMED` → `CANCEL_PENDING` | 없음 |
+| `ACCEPT_CANCEL` | 취소를 요청받은 쪽 | `CANCEL_PENDING` → `CANCELLED` | 요청 `CANCELLED`, 선택 견적 `CLOSED` |
+| `REJECT_CANCEL` | 취소를 요청받은 쪽 | `CANCEL_PENDING` → `CONFIRMED` | 없음 |
+| `START` | 업체 | `CONFIRMED` → `IN_PROGRESS` | 없음 |
+| `COMPLETE` | 업체 | `IN_PROGRESS` → `COMPLETED` | 없음 |
+| (자동) | — | `PENDING` → `EXPIRED` | 선택한 견적의 유효기간이 지나거나 업체가 견적을 철회함 |
+
+응답의 `actions`는 보는 사람이 지금 할 수 있는 동작이다. 화면은 이 값으로 버튼을 보이고 서버는 같은 표로 다시 검사한다. `EDITOR`·`VIEWER`에게는 비어 있다.
+
+### 매칭 적용 결정
+
+- **선택 조건**: 요청이 `OPEN`·`CLOSED`이고 그 요청이 받은 `VALID` 견적이며 업체가 이용 정지가 아니어야 한다. 상세·비교 응답의 `revision`을 `offerRevision`으로 보내고, 그 사이 견적이 바뀌었으면 `409 OFFER_REVISION_409`로 막아 최신 견적을 다시 확인하게 한다.
+- **고정한 조건**: 선택할 때 견적 버전·총액·비용 항목·포함 서비스·차량·인원·조건부 비용·유효기간을 매칭에 옮겨 적는다. 이후 업체가 견적을 고쳐도 매칭은 이 값으로 확정하고 보여 준다.
+- **답을 기다리는 동안**: 다른 업체는 모집이 끝나기 전까지 견적을 내고 고칠 수 있다. 업체가 선택된 견적을 철회하면 매칭은 바로 `EXPIRED`(`OFFER_WITHDRAWN`)다. 선택 당시 유효기간이 지나면 수락할 수 없고 `EXPIRED`(`OFFER_EXPIRED`)가 된다(조회할 때와 1분마다 정리). 요청자가 견적 요청을 취소하면 `CANCELLED`(`REQUEST_CANCELLED`)다.
+- **다시 선택**: 거절·선택 취소·만료로 끝나면 같은 요청의 `VALID` 견적에서 바로 다시 고를 수 있다. 업체가 거절한 견적만 다시 고를 수 없다.
+- **확정 뒤 취소**: 원문대로 양측이 동의해야 한다. 취소 요청에는 사유가 필요하고, 거절되면 확정으로 돌아가며 다시 요청할 수 있다. 취소가 확정되면 요청도 `CANCELLED`로 끝나고 마감한 견적은 되살리지 않는다. 다시 모집하려면 15단계 재요청을 쓴다. 이사를 시작한 뒤에는 취소할 수 없다.
+- **진행·완료 처리**: 원문에 주체가 없어 현장에서 작업하는 업체가 처리하도록 정했다. 이사일과 시각은 서버에서 제한하지 않는다.
+- **하나만 확정**: 프로젝트마다 진행 중이거나 완료한 매칭은 하나다. 선택은 프로젝트 → 요청 행을, 그 밖의 동작은 (업체 →) 요청 행을 잠가 한 줄로 세우고, 상태 변경 UPDATE는 이전 상태를 조건으로 건다. DB의 `UK(occupied_project_id)`가 마지막으로 막는다.
+- **재시도**: 선택은 같은 `selectKey`면 처음 만든 매칭을, 나머지 동작은 같은 쪽이 이미 마친 동작이면 지금 상태를 `200`으로 돌려준다.
+- **다른 기능과의 관계**: `PENDING` 이후 매칭이 있으면 새 견적 요청 작성·게시·재요청이 `409 MATCH_ACTIVE_409`다. 완료 전 매칭이 있으면 프로젝트를 지울 수 없다. 확정된 요청은 견적 요청 취소로 끝낼 수 없다(`409 QUOTE_STATE_409`).
+- **이용 정지된 업체**: 정지되면 모든 업체 동작과 연락처 조회가 막힌다(`403 PARTNER_SUSPENDED`). 답을 기다리던 선택은 요청자가 취소할 수 있다. 확정 뒤에는 업체가 답할 수 없어 정지가 풀리거나 운영팀이 처리할 때까지 취소가 확정되지 않는다.
+
+### 정보 공개 조건
+
+| 정보 | 볼 수 있는 사람 | 상태 |
+| --- | --- | --- |
+| 업체 대표자명·연락처 | 프로젝트 `OWNER` | `CONFIRMED`·`CANCEL_PENDING`·`IN_PROGRESS`·`COMPLETED` |
+| 요청자 연락처, 출발지·도착지 상세 주소, 현장 배치도 | 확정된 업체 | 위와 같음 |
+
+요청할 때마다 업체·매칭 상태·프로젝트 삭제 여부를 다시 확인한다. 조건에 맞지 않으면 `403 MATCH_CONTACT_403`이고 다른 업체의 매칭은 `404 MATCH_404`다. 매칭 목록·상세·이력에는 담지 않는다. 회원 정보에 전화번호가 없어 요청자 연락처는 선택할 때 받으며, 매칭이 완료 없이 끝나면 지운다. 현장 배치도는 견적 요청을 게시할 때 고정한 배치다.
+
+### 매칭 API
+
+| 기능 | 메서드·경로 | 권한 |
+| --- | --- | --- |
+| 업체 선택 | `POST /api/projects/{projectId}/quote-requests/{requestId}/matches` | OWNER |
+| 내 매칭 목록 | `GET /api/matches?state=&sort=&page=&size=` | 로그인 회원(소유한 프로젝트) |
+| 프로젝트 매칭 목록 | `GET /api/projects/{projectId}/matches?state=&sort=&page=&size=` | 참여자 |
+| 매칭 상세·이력 | `GET /api/projects/{projectId}/matches/{matchId}` | 참여자 |
+| 업체 연락처 | `GET /api/projects/{projectId}/matches/{matchId}/contact` | OWNER |
+| 선택 취소 | `POST /api/projects/{projectId}/matches/{matchId}/cancel-selection` | OWNER |
+| 취소 요청 / 수락 / 거절 | `POST …/matches/{matchId}/cancel-request`, `…/cancel-request/accept`, `…/cancel-request/reject` | OWNER |
+| 받은 매칭 목록 | `GET /api/partner/matches?state=&sort=&page=&size=` | 업체 |
+| 받은 매칭 상세·이력 | `GET /api/partner/matches/{matchId}` | 선택된 업체 |
+| 고객 연락처·상세 주소 | `GET /api/partner/matches/{matchId}/contact` | 확정된 업체 |
+| 현장 배치도 | `GET /api/partner/matches/{matchId}/layout` | 확정된 업체, 미첨부면 `data` 없음 |
+| 수락 / 거절 | `POST /api/partner/matches/{matchId}/accept`, `…/reject` | 선택된 업체 |
+| 취소 요청 / 수락 / 거절 | `POST /api/partner/matches/{matchId}/cancel-request`, `…/cancel-request/accept`, `…/cancel-request/reject` | 선택된 업체 |
+| 이사 시작 / 완료 | `POST /api/partner/matches/{matchId}/start`, `…/complete` | 선택된 업체 |
+
+모두 `200`이고 변경 동작은 바뀐 매칭 상세를 돌려준다. `state`는 여러 번 줄 수 있고(`state=REJECTED&state=CANCELLED`) 비우면 전체다. `sort`는 `RECENT`(기본, 최근 변경 순)·`MOVE_DATE`(이사일 순)다. `reject`·`cancel-request/reject`의 `{ reason? }`은 선택, `cancel-request`의 `{ reason }`은 필수이며 255자까지다.
+
+```json
+// POST …/matches
+{ "selectKey": "4f7c…(UUID)", "offerId": 31, "offerRevision": 1, "contactName": "고객", "contactPhone": "010-0000-0000" }
+
+// 매칭 상세. 업체에는 projectId가 null이다
+{ "id": 41, "projectId": 7, "requestId": 21, "offerId": 31, "company": { "name": "가온이사", "rating": null },
+  "offer": { "revision": 1, "baseWon": 800000, "details": [], "fixedExtras": [], "totalWon": 800000, "conditionalExtras": [],
+    "includedServices": ["FULL_PACKING"], "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },
+    "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59" },
+  "move": { "fromRegion": "SEOUL", "toRegion": "GYEONGGI",
+    "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+    "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+    "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+    "services": { "moveType": "HOME", "serviceOptions": ["FULL_PACKING"] }, "memo": "피아노 있음",
+    "includeInventory": true, "attachLayout": true },
+  "state": "CANCEL_PENDING", "actions": ["ACCEPT_CANCEL", "REJECT_CANCEL"],
+  "cancelRequest": { "requestedBy": "REQUESTER", "status": "PENDING", "reason": "일정 변경", "requestedAt": "2026-12-19T05:00:00" },
+  "selectedAt": "2026-12-19T01:00:00", "confirmedAt": "2026-12-19T02:00:00", "startedAt": null, "completedAt": null,
+  "closedAt": null, "closeReason": null, "rejectReason": null,
+  "history": [ { "type": "SELECT", "state": "PENDING", "actor": "REQUESTER", "reason": null, "createdAt": "2026-12-19T01:00:00" } ] }
+
+// 목록 content[]. projectId·projectName은 요청자 목록에만 있다
+{ "id": 41, "projectId": 7, "projectName": "새집 이사", "requestId": 21, "state": "CONFIRMED", "companyName": "가온이사",
+  "totalWon": 800000, "fromRegion": "SEOUL", "toRegion": "GYEONGGI", "moveDate": "2027-03-01", "preferredTime": "MORNING",
+  "moveType": "HOME", "offerValidUntil": "2026-12-28T14:59:59", "selectedAt": "2026-12-19T01:00:00",
+  "confirmedAt": "2026-12-19T02:00:00", "updatedAt": "2026-12-19T02:00:00", "closeReason": null }
+
+// 업체 연락처 (요청자)
+{ "companyName": "가온이사", "representativeName": "대표", "phone": "010-0000-0000" }
+
+// 고객 연락처·상세 주소 (업체)
+{ "name": "고객", "phone": "010-0000-0000",
+  "origin": { "postalCode": "06236", "address": "…", "addressDetail": "…", "regionCode": "SEOUL" },
+  "destination": { "postalCode": "13529", "address": "…", "addressDetail": null, "regionCode": "GYEONGGI" } }
+```
+
+`closeReason`: `REJECTED`·`SELECTION_CANCELLED`·`REQUEST_CANCELLED`·`OFFER_WITHDRAWN`·`OFFER_EXPIRED`·`CANCEL_AGREED`. `history[].type`은 `SELECT`, 위 동작 이름 또는 자동 종료 이유다.
+
+### 매칭 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | `selectKey`·연락처 형식, 취소 사유 누락, 알 수 없는 `state`·`sort` |
+| `403` | `PROJECT_403` | 참여자가 아님, OWNER가 아닌 참여자의 변경·연락처 조회 |
+| `403` | `AUTH_PARTNER_403` / `PARTNER_SUSPENDED` | 업체 회원이 아님 / 이용 정지 |
+| `403` | `MATCH_CONTACT_403` | 확정 전이거나 취소·거절·만료된 매칭의 연락처·배치도 |
+| `404` | `MATCH_404` / `QUOTE_404` / `OFFER_404` | 본인 매칭이 아님 / 그 프로젝트의 요청이 아님 / 그 요청의 견적이 아님 |
+| `409` | `MATCH_ACTIVE_409` | 이미 선택했거나 확정·완료한 업체가 있음 |
+| `409` | `MATCH_STATE_409` | 지금 상태에서 할 수 없는 동작(다른 쪽이 먼저 처리함) |
+| `409` | `MATCH_OFFER_409` | 만료·철회·거절된 견적이거나 업체가 이용 정지됨 |
+| `409` | `OFFER_REVISION_409` | 확인한 뒤 견적이 바뀜 |
+| `409` | `QUOTE_STATE_409` | 선택할 수 없는 상태의 요청 |
 
 ## 워크스페이스 공동 편집 계약 (WebSocket)
 

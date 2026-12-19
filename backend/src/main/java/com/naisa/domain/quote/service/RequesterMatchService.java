@@ -1,6 +1,7 @@
 package com.naisa.domain.quote.service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -89,6 +90,28 @@ public class RequesterMatchService {
 		projectService.getProject(projectId, userId);
 		lifecycle.expireOverdue();
 		return view(find(projectId, matchId), userId);
+	}
+
+	/** 내가 소유한 모든 프로젝트의 매칭. 상태를 비우면 이력 전체 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public MatchPage<RequesterMatchSummary> listMine(Long userId, List<MatchState> states, MatchSort sort, int page,
+		int size) {
+		return list(null, userId, states, sort, page, size);
+	}
+
+	/** 한 프로젝트의 매칭. 참여자 모두 본다. */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public MatchPage<RequesterMatchSummary> listOfProject(Long projectId, Long userId, List<MatchState> states,
+		MatchSort sort, int page, int size) {
+		projectService.getProject(projectId, userId);
+		return list(projectId, null, states, sort, page, size);
+	}
+
+	private MatchPage<RequesterMatchSummary> list(Long projectId, Long ownerId, List<MatchState> states, MatchSort sort,
+		int page, int size) {
+		lifecycle.expireOverdue();
+		return MatchPage.of(matchRepository.findAllOfRequester(projectId, ownerId, states, sort, size, (long) page * size),
+			page, size, matchRepository.countOfRequester(projectId, ownerId, states));
 	}
 
 	/** 확정된 업체의 연락처(OWNER). 확정 전이거나 취소·거절된 매칭이면 403이다. */

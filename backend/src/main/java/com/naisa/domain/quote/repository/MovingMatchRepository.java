@@ -15,8 +15,10 @@ import com.naisa.domain.quote.domain.MatchCloseReason;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
+import com.naisa.domain.quote.service.MatchEvent;
 import com.naisa.domain.quote.service.MatchSort;
 import com.naisa.domain.quote.service.MatchSummary;
+import com.naisa.domain.quote.service.RequesterMatchSummary;
 
 /** 업체 매칭. 요청자는 프로젝트 ID, 업체는 업체 ID를 항상 조건에 넣어 남의 매칭에 닿지 않게 한다. */
 @Mapper
@@ -48,9 +50,9 @@ public interface MovingMatchRepository {
 	@Select(SELECT + "WHERE m.occupied_project_id = #{projectId}")
 	Optional<MovingMatch> findOccupying(Long projectId);
 
-	/** {@link MatchSummary}의 항목 순서와 같아야 한다. */
+	/** {@link MatchSummary}와 {@link RequesterMatchSummary}의 공통 항목 순서와 같아야 한다. */
 	String SUMMARY = """
-		SELECT m.id, m.request_id, m.state, c.name, m.offer_total_won, r.from_region, r.to_region, r.move_date,
+		m.request_id, m.state, c.name AS company_name, m.offer_total_won, r.from_region, r.to_region, r.move_date,
 		       r.preferred_time, r.move_type, m.offer_valid_until, m.selected_at, m.confirmed_at, m.updated_at, m.close_reason
 		FROM moving_match m
 		JOIN quote_offer o ON o.id = m.offer_id
@@ -73,13 +75,28 @@ public interface MovingMatchRepository {
 		""";
 
 	/** 업체가 받은 매칭. states가 비면 전체 */
-	@Select("<script>" + SUMMARY + "WHERE o.company_id = #{companyId} " + STATES + PAGE + "</script>")
+	@Select("<script>SELECT m.id, " + SUMMARY + "WHERE o.company_id = #{companyId} " + STATES + PAGE + "</script>")
 	List<MatchSummary> findAllOfCompany(@Param("companyId") Long companyId, @Param("states") List<MatchState> states,
 		@Param("sort") MatchSort sort, @Param("size") int size, @Param("offset") long offset);
 
 	@Select("<script>SELECT COUNT(*) FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id "
 		+ "WHERE o.company_id = #{companyId} " + STATES + "</script>")
 	long countOfCompany(@Param("companyId") Long companyId, @Param("states") List<MatchState> states);
+
+	String OF_PROJECTS = """
+		JOIN move_project p ON p.id = m.project_id AND p.deleted_at IS NULL
+		WHERE <choose><when test="projectId != null">m.project_id = #{projectId}</when><otherwise>p.owner_id = #{ownerId}</otherwise></choose>
+		""";
+
+	/** projectId를 주면 그 프로젝트의 매칭, 비우면 ownerId가 소유한 모든 프로젝트의 매칭 */
+	@Select("<script>SELECT m.id, m.project_id, p.name AS project_name, " + SUMMARY + OF_PROJECTS + STATES + PAGE + "</script>")
+	List<RequesterMatchSummary> findAllOfRequester(@Param("projectId") Long projectId, @Param("ownerId") Long ownerId,
+		@Param("states") List<MatchState> states, @Param("sort") MatchSort sort, @Param("size") int size,
+		@Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) FROM moving_match m " + OF_PROJECTS + STATES + "</script>")
+	long countOfRequester(@Param("projectId") Long projectId, @Param("ownerId") Long ownerId,
+		@Param("states") List<MatchState> states);
 
 	/* 상태 변경은 모두 지금 상태를 조건으로 건다. 먼저 바뀐 매칭이면 0행이다. */
 
@@ -147,10 +164,7 @@ public interface MovingMatchRepository {
 
 	/** 먼저 일어난 순 */
 	@Select("SELECT type, state, actor_side, reason, created_at FROM moving_match_event WHERE match_id = #{matchId} ORDER BY id")
-	List<EventRow> findEvents(Long matchId);
-
-	record EventRow(String type, MatchState state, MatchSide actorSide, String reason, LocalDateTime createdAt) {
-	}
+	List<MatchEvent> findEvents(Long matchId);
 
 	/** 새 매칭. 넣은 뒤 {@code id}가 채워진다. */
 	final class MatchRow {
