@@ -1,0 +1,60 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiClientError } from '@/shared/api'
+
+import * as api from '../api/notificationApi'
+import { useNotificationStore } from './notificationStore'
+import type { ServiceNotification } from './types'
+
+vi.mock('../api/notificationApi')
+
+const item = (id: number, read = false): ServiceNotification => ({
+  id, read, type: 'OFFER_RECEIVED', title: '새 견적', body: '본문', createdAt: '2026-12-20T00:00:00',
+  target: { screen: 'OFFER', projectId: 1, requestId: 2, offerId: id, matchId: null },
+})
+const ids = (items: ServiceNotification[]) => items.map(({ id }) => id)
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  setActivePinia(createPinia())
+})
+
+describe('알림 저장소', () => {
+  it('이어서 읽은 알림을 ID로 합친다', async () => {
+    const store = useNotificationStore()
+    vi.mocked(api.fetchNotifications)
+      .mockResolvedValueOnce({ content: [item(5), item(4)], nextBefore: 4 })
+      .mockResolvedValueOnce({ content: [item(4), item(3)], nextBefore: null })
+    await store.load()
+    await store.load(true)
+    expect(api.fetchNotifications).toHaveBeenLastCalledWith({ unreadOnly: false, before: 4, size: 20 })
+    expect(ids(store.items)).toEqual([5, 4, 3])
+    expect(store.nextBefore).toBeNull()
+  })
+
+  it('서버가 받아들인 알림만 읽음으로 바꾼다', async () => {
+    const store = useNotificationStore()
+    vi.mocked(api.fetchNotifications).mockResolvedValue({ content: [item(2), item(1)], nextBefore: null })
+    await store.load()
+    vi.mocked(api.readNotification).mockRejectedValueOnce(new ApiClientError('NOTIFICATION_404', '없음', 404))
+    await expect(store.read(2)).rejects.toThrow()
+    expect(store.items[0]?.read).toBe(false)
+    await store.readAll()
+    expect(api.readNotificationsUpTo).toHaveBeenCalledWith(2)
+    expect(store.items.every(({ read }) => read)).toBe(true)
+  })
+
+  it('필터를 바꾼 뒤 늦게 온 이전 응답은 버린다', async () => {
+    const store = useNotificationStore()
+    let resolveFirst!: (value: { content: ServiceNotification[]; nextBefore: null }) => void
+    vi.mocked(api.fetchNotifications)
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ content: [item(9)], nextBefore: null })
+    const first = store.load()
+    await store.filter(true)
+    resolveFirst({ content: [item(1)], nextBefore: null })
+    await first
+    expect(ids(store.items)).toEqual([9])
+  })
+})

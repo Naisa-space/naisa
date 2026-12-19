@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Bell } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { UiIconNav } from '@naisa/ui'
@@ -35,6 +36,15 @@ const links = [
           class="group rounded-card"
         >
           <UiIconNav :src="link.icon" :label="link.label" :active="$route.path === link.to" />
+        </RouterLink>
+        <RouterLink
+          v-if="auth.user?.signupCompleted"
+          to="/notifications"
+          aria-label="알림"
+          class="flex size-9 items-center justify-center rounded-button text-gray700 hover:bg-gray100"
+          active-class="text-evergreen"
+        >
+          <Bell class="size-5" aria-hidden="true" />
         </RouterLink>
         <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline">관리자</RouterLink>
         <RouterLink :to="accountPath" class="btn btn-sm btn-gray700-ghost">{{ accountLabel }}</RouterLink>
