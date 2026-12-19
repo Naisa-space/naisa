@@ -149,6 +149,8 @@ node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
 `--spring.sql.init.data-locations`에 `,file:<경로>`로 더한 뒤 `node tools/e2e/partner.mjs http://127.0.0.1:4173 http://127.0.0.1:8080 1 3`을 실행합니다.
 14단계 관리자 화면 흐름은 같은 준비로 `node tools/e2e/admin.mjs http://127.0.0.1:4173 http://127.0.0.1:8080 1 3`을 실행합니다.
 15단계 견적 요청 흐름은 `node tools/e2e/quote.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`으로 확인합니다(주소 검색 팝업은 막고 직접 입력 경로를 확인).
+16단계 업체 견적 흐름은 `--spring.sql.init.data-locations`에 `,file:../frontend/tools/e2e/fixtures/quote-partners.sql`을 더한 뒤
+`node tools/e2e/offer.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`으로 확인합니다.
 
 ```sql
 INSERT INTO app_user (id, email, display_name, signup_completed, mibt_onboarding_status, role, created_at)
