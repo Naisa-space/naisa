@@ -3,6 +3,7 @@ import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
+import { RatingSummary } from '@/entities/company-review'
 import {
   CancelRequestNotice,
   fetchCompanyContact,
@@ -58,7 +59,7 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
         <h1 id="match-title" class="text-black-h1">{{ match.company.name }}</h1>
         <UiBadge :variant="matchStateBadges[match.state]" data-testid="match-state" aria-live="polite">{{ matchStateLabels[match.state] }}</UiBadge>
       </header>
-      <p class="mt-2 text-gray700-sub">선택 {{ formatDateTime(match.selectedAt) }} · 견적 요청 #{{ match.requestId }} · <RouterLink :to="`/work-spaces/${id}/matches`" class="text-evergreen-a">매칭 이력</RouterLink> · <RouterLink :to="`/partners/${match.company.id}`" class="text-evergreen-a">업체 프로필·리뷰</RouterLink></p>
+      <p class="mt-2 text-gray700-sub">선택 {{ formatDateTime(match.selectedAt) }} · 견적 요청 #{{ match.requestId }} · <RouterLink :to="`/work-spaces/${id}/matches`" class="text-evergreen-a">매칭 이력</RouterLink> · <RouterLink :to="`/partners/${match.company.id}`" class="text-evergreen-a">업체 프로필·리뷰</RouterLink> · <RatingSummary :company="match.company" class="align-middle" /></p>
       <UiAlert v-if="notice" variant="warning" class="mt-4" data-testid="stale-notice">{{ notice }}</UiAlert>
 
       <MatchProgress v-if="!match.closeReason" class="mt-4" :match="match" />

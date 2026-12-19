@@ -4,6 +4,7 @@ import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { RatingSummary } from '@/entities/company-review'
 import { CurrentMatchNotice, type MovingMatch } from '@/entities/moving-match'
 import { fetchPartnerOptions, formatDateTime, type PartnerOption } from '@/entities/partner'
 import { fetchReceivedOffer, offerStateBadges, offerStateLabels, OfferTermsList, type ReceivedOffer } from '@/entities/quote-offer'
@@ -67,7 +68,7 @@ function stale(message: string): void {
         <FavoriteOfferButton v-model="offer.favorite" :project-id="Number(id)" :request-id="Number(requestId)" :offer-id="offer.id" :company-name="offer.company.name" />
       </header>
       <p class="mt-2 text-gray700-sub">
-        {{ offer.company.rating === null ? '평점 없음' : `평점 ${offer.company.rating.toFixed(1)}` }} · 제출 {{ formatDateTime(offer.submittedAt) }}
+        <RatingSummary :company="offer.company" class="align-middle" /> · 제출 {{ formatDateTime(offer.submittedAt) }}
         <template v-if="offer.updatedAt !== offer.submittedAt && !offer.withdrawnAt"> · 마지막 수정 {{ formatDateTime(offer.updatedAt) }}</template>
         · <RouterLink :to="`/partners/${offer.company.id}`" class="text-evergreen-a">업체 프로필·리뷰</RouterLink>
       </p>

@@ -1,4 +1,5 @@
 /** 계약: docs/07_API_SPEC.md `17단계 사용자 견적 비교 계약`. 요청자가 받은 견적이다. */
+import type { CompanyRating } from '@/entities/company-review'
 import type { QuoteRequestStatus } from '@/entities/quote-request'
 
 import type { OfferState, OfferTermsView } from './types'
@@ -10,8 +11,8 @@ interface ReceivedOfferBase extends Pick<
   'totalWon' | 'includedServices' | 'transport' | 'validUntilDate' | 'validUntil'
 > {
   id: number
-  /** 평점을 모으는 기능이 아직 없어 rating은 항상 null(평점 없음)이다. */
-  company: { id: number; name: string; rating: number | null }
+  /** 평점과 리뷰 수는 조회할 때마다 최신이다. */
+  company: { id: number; name: string } & CompanyRating
   state: OfferState
   /** 로그인한 회원 본인의 관심 표시 */
   favorite: boolean

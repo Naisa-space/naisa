@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { UiBadge } from '@naisa/ui'
 
+import { RatingSummary } from '@/entities/company-review'
 import { formatDateTime } from '@/entities/partner'
 
 import { codeLabel, formatWon, offerStateBadges, offerStateLabels, vehicleSizeLabels } from '../lib/labels'
@@ -18,7 +19,7 @@ defineProps<{ offer: ReceivedOfferSummary; to: string; serviceOptions?: { code: 
           {{ offer.company.name }}
           <UiBadge :variant="offerStateBadges[offer.state]" data-testid="offer-state">{{ offerStateLabels[offer.state] }}</UiBadge>
         </h3>
-        <p class="mt-1 text-gray500-small">{{ offer.company.rating === null ? '평점 없음' : `평점 ${offer.company.rating.toFixed(1)}` }}</p>
+        <p class="mt-1 text-gray500-small"><RatingSummary :company="offer.company" /></p>
       </div>
       <p class="text-right">
         <span class="block text-gray500-small">확정 총액</span>

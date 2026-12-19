@@ -1,4 +1,5 @@
 /** 계약: docs/07_API_SPEC.md `18단계 이사업체 선택·매칭 계약`. 금액은 원, 시각은 시간대 표시 없는 UTC다. */
+import type { CompanyRating } from '@/entities/company-review'
 import type { OfferTermsView } from '@/entities/quote-offer'
 import type { PreferredTime, QuoteSiteCondition } from '@/entities/quote-request'
 
@@ -47,7 +48,7 @@ export interface MovingMatch {
   projectId: number | null
   requestId: number
   offerId: number
-  company: { id: number; name: string; rating: number | null }
+  company: { id: number; name: string } & CompanyRating
   /** 선택할 때 고정한 견적. 업체가 원본을 고쳐도 바뀌지 않는다. */
   offer: OfferTermsView & { revision: number }
   move: {

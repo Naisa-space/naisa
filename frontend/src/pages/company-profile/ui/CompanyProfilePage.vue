@@ -4,7 +4,7 @@ import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { type CompanyProfile, fetchCompanyProfile, fetchCompanyReviews, reviewErrorMessage } from '@/entities/company-review'
+import { type CompanyProfile, fetchCompanyProfile, fetchCompanyReviews, RatingSummary, reviewErrorMessage } from '@/entities/company-review'
 import { fetchPartnerOptions, type PartnerOption, type PartnerOptions } from '@/entities/partner'
 import { ReviewList } from '@/widgets/review-list'
 
@@ -57,6 +57,7 @@ const back = () => (window.history.state?.back ? router.back() : router.push('/w
     <UiSkeleton v-else-if="!profile" class="mt-6 h-64" />
     <template v-else>
       <h1 id="company-profile-title" class="mt-4 text-black-h1 break-words">{{ profile.name }}</h1>
+      <p class="mt-2 text-gray700-sub"><RatingSummary :company="profile" /></p>
       <section class="card-white-base mt-6 p-5" aria-label="업체 소개">
         <p class="text-gray700-psm break-words whitespace-pre-wrap">{{ profile.introduction || '등록된 소개가 없어요.' }}</p>
         <dl class="mt-4 grid gap-4 text-gray700-psm sm:grid-cols-3">
