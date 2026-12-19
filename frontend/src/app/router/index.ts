@@ -58,6 +58,28 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 17단계 받은 견적. 요청 상세에서 들어온다.
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/offers',
+      name: 'received-offers',
+      component: () => import('@/pages/received-offers').then((m) => m.ReceivedOffersPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/offers/compare',
+      name: 'offer-compare',
+      component: () => import('@/pages/offer-compare').then((m) => m.OfferComparePage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/work-spaces/:id(\\d+)/quotes/:requestId(\\d+)/offers/:offerId(\\d+)',
+      name: 'received-offer',
+      component: () => import('@/pages/received-offer').then((m) => m.ReceivedOfferPage),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       // 일반 사용자·이사업체 진입. 로그인 없이 볼 수 있다.
       path: '/partner',
       name: 'partner-entry',
@@ -95,6 +117,40 @@ export const router = createRouter({
           path: 'settings',
           name: 'partner-settings',
           component: () => import('@/pages/partner-settings').then((m) => m.PartnerSettingsPage),
+        },
+        {
+          path: 'requests',
+          name: 'partner-requests',
+          component: () => import('@/pages/partner-requests').then((m) => m.PartnerRequestsPage),
+        },
+        {
+          path: 'requests/:requestId(\\d+)',
+          name: 'partner-request-detail',
+          component: () => import('@/pages/partner-request-detail').then((m) => m.PartnerRequestDetailPage),
+          props: true,
+        },
+        {
+          path: 'requests/:requestId(\\d+)/offer',
+          name: 'partner-offer-create',
+          component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
+        },
+        {
+          path: 'offers',
+          name: 'partner-offers',
+          component: () => import('@/pages/partner-offers').then((m) => m.PartnerOffersPage),
+        },
+        {
+          path: 'offers/:offerId(\\d+)',
+          name: 'partner-offer',
+          component: () => import('@/pages/partner-offer').then((m) => m.PartnerOfferPage),
+          props: true,
+        },
+        {
+          path: 'offers/:offerId(\\d+)/edit',
+          name: 'partner-offer-edit',
+          component: () => import('@/pages/partner-offer-edit').then((m) => m.PartnerOfferEditPage),
+          props: true,
         },
       ],
     },

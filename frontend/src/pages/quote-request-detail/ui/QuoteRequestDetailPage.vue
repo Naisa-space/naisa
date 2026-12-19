@@ -79,6 +79,7 @@ const badge = (status: QuoteRequest['status']) =>
         <h1 id="quote-detail-title" class="text-black-h1">견적 요청 #{{ request.id }}</h1>
         <UiBadge :variant="badge(request.status)" data-testid="quote-status">{{ quoteStatusLabels[request.status] }}</UiBadge>
         <RouterLink v-if="request.status === 'DRAFT'" :to="`/work-spaces/${id}/quotes/${request.id}/edit`" class="btn btn-sm btn-evergreen-primary">이어서 작성</RouterLink>
+        <RouterLink v-else :to="`/work-spaces/${id}/quotes/${request.id}/offers`" class="btn btn-sm btn-evergreen-primary">받은 견적 보기</RouterLink>
       </header>
 
       <UiAlert v-if="notice" variant="success" class="mt-4">{{ notice }}</UiAlert>
