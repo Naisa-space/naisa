@@ -11,6 +11,7 @@ import com.naisa.domain.partner.repository.PartnerDirectoryRepository.EligiblePa
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.quote.domain.MatchChanged;
+import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.OfferSubmitted;
 import com.naisa.domain.quote.domain.QuoteRequestPublished;
 
@@ -46,12 +47,19 @@ class QuoteNotificationListener {
 			companyName(event.companyId()) + "의 견적 " + NotificationText.won(event.totalWon()));
 	}
 
-	/** 요청자가 선택한 업체에 답을 요청한다. */
+	/** 바꾼 쪽의 상대에게 알린다. 자동 만료처럼 바꾼 사람이 없으면 양쪽 모두에게 알린다. */
 	@EventListener
 	void onMatchChanged(MatchChanged event) {
-		if (!event.type().equals(MatchChanged.SELECT)) return;
-		toCompany(event.companyId(), NotificationType.MATCH_REQUESTED, "match-event:" + event.eventId(),
-			NotificationTarget.partnerMatch(event.matchId()), NotificationText.move(event.move()));
+		MatchNotice notice = MatchNotice.of(event);
+		String key = "match-event:" + event.eventId();
+		if (event.actor() != MatchSide.COMPANY) {
+			toCompany(event.companyId(), notice.type(), key, NotificationTarget.partnerMatch(event.matchId()),
+				notice.body(NotificationText.move(event.move())));
+		}
+		if (event.actor() != MatchSide.REQUESTER) {
+			toRequester(event.projectId(), notice.type(), key, NotificationTarget.match(event.projectId(), event.matchId()),
+				notice.body(companyName(event.companyId())));
+		}
 	}
 
 	/** 업체의 관리 회원에게 알린다. 매칭 당사자에게는 휴업·이용 정지 중에도 남긴다. */

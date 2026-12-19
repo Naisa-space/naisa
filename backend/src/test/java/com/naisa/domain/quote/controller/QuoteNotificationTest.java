@@ -62,6 +62,64 @@ class QuoteNotificationTest extends MatchTestSupport {
 		assertThat(typesOf(partnerB)).containsExactly("QUOTE_REQUEST_RECEIVED");
 	}
 
+	@Test
+	void matchChangesReachTheCounterpart() throws Exception {
+		long requestId = publishedRequest();
+		long offerA = submitted(partnerA, requestId, 800_000);
+		long offerB = submitted(partnerB, requestId, 700_000);
+		long matchId = selected(requestId, offerB);
+		act(partnerB, PARTNER_MATCHES + matchId + "/reject").andExpect(status().isOk());
+		only(owner, "MATCH_REJECTED");
+		act(owner, matches(projectId) + selected(requestId, offerA) + "/cancel-selection").andExpect(status().isOk());
+		assertThat(only(partnerA, "MATCH_CANCELLED").get("BODY").toString()).contains("요청자가 선택을 취소");
+		matchId = selected(requestId, offerA);
+		clear();
+		String own = matches(projectId) + matchId;
+		String partner = PARTNER_MATCHES + matchId;
+		act(partnerA, partner + "/accept").andExpect(status().isOk());
+		act(partnerA, partner + "/accept").andExpect(status().isOk());
+		assertThat(only(owner, "MATCH_ACCEPTED")).containsEntry("SCREEN", "MATCH").containsEntry("PROJECT_ID", projectId)
+			.containsEntry("MATCH_ID", matchId);
+		act(owner, own + "/cancel-request").andExpect(status().isOk());
+		assertThat(only(partnerA, "MATCH_CANCEL_REQUESTED").get("BODY").toString()).doesNotContain("일정이 바뀌었습니다");
+		act(partnerA, partner + "/cancel-request/reject").andExpect(status().isOk());
+		act(partnerA, partner + "/start").andExpect(status().isOk());
+		act(partnerA, partner + "/complete").andExpect(status().isOk());
+		assertThat(typesOf(owner)).containsExactly("MATCH_ACCEPTED", "MATCH_CANCEL_REJECTED", "MATCH_STARTED",
+			"MATCH_COMPLETED");
+		assertThat(typesOf(partnerA)).containsExactly("MATCH_CANCEL_REQUESTED");
+		assertThat(typesOf(partnerB)).isEmpty();
+	}
+
+	@Test
+	void agreedCancelAndAutomaticEndsAreNotified() throws Exception {
+		long requestId = publishedRequest();
+		long matchId = confirmed(requestId);
+		act(partnerA, PARTNER_MATCHES + matchId + "/cancel-request").andExpect(status().isOk());
+		clear();
+		act(owner, matches(projectId) + matchId + "/cancel-request/accept").andExpect(status().isOk());
+		assertThat(typesOf(partnerA)).containsExactly("MATCH_CANCELLED");
+		assertThat(typesOf(owner)).isEmpty();
+
+		Long other = createProject(owner);
+		long second = publishedRequest(other, "SEOUL", HOME, 10);
+		long offerId = submitted(partnerA, second, 800_000);
+		clear();
+		select(owner, other, second, offerId, 1, PartnerOfferIntegrationTest.key()).andExpect(status().isOk());
+		withdraw(partnerA, offerId).andExpect(status().isOk());
+		assertThat(only(owner, "MATCH_CANCELLED").get("BODY").toString()).contains("업체가 견적을 철회");
+		long offerB = submitted(partnerB, second, 700_000);
+		select(owner, other, second, offerB, 1, PartnerOfferIntegrationTest.key()).andExpect(status().isOk());
+		jdbcTemplate.update("UPDATE moving_match SET offer_valid_until = TIMESTAMP '2020-01-01 00:00:00' WHERE state = 'PENDING'");
+		for (int i = 0; i < 2; i++) read(owner, "/api/matches").andExpect(status().isOk());
+		only(owner, "MATCH_EXPIRED");
+		only(partnerB, "MATCH_EXPIRED");
+	}
+
+	void clear() {
+		jdbcTemplate.update("DELETE FROM service_notification");
+	}
+
 	/** 받은 알림 종류(먼저 온 순) */
 	List<String> typesOf(AppUser user) {
 		return jdbcTemplate.queryForList("SELECT type FROM service_notification WHERE recipient_id = ? ORDER BY id",
