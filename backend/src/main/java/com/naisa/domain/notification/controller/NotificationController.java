@@ -1,5 +1,8 @@
 package com.naisa.domain.notification.controller;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -9,10 +12,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.naisa.domain.notification.service.NotificationService;
 import com.naisa.domain.notification.service.NotificationService.NotificationSlice;
 import com.naisa.domain.notification.service.NotificationService.UnreadCount;
+import com.naisa.domain.notification.service.NotificationStreamService;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
@@ -31,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 public class NotificationController {
 
 	private final NotificationService notificationService;
+	private final NotificationStreamService streamService;
 
 	/** 최근 알림부터. 이어서 볼 때는 앞 응답의 nextBefore를 before로 보낸다. */
 	@GetMapping
@@ -57,6 +63,14 @@ public class NotificationController {
 	public ApiResponse<UnreadCount> readAll(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@Valid @RequestBody ReadAllRequest request) {
 		return ApiResponse.ok(notificationService.readUpTo(principal.userId(), request.upToId()));
+	}
+
+	/** 새 알림의 실시간 전송. 연결되면 ready, 이후 알림마다 notification 이벤트를 보낸다. */
+	@GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+	public ResponseEntity<SseEmitter> stream(@AuthenticationPrincipal NaisaOAuth2User principal) {
+		// nginx가 이벤트를 모았다가 보내지 않게 한다.
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Accel-Buffering", "no")
+			.body(streamService.connect(principal.userId()));
 	}
 
 	public record ReadAllRequest(@NotNull @Positive Long upToId) {

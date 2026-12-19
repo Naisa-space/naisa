@@ -1227,8 +1227,9 @@
 | 미확인 개수 | `GET /api/notifications/unread-count` | `{ count }` |
 | 읽음 | `POST /api/notifications/{notificationId}/read` | 남은 `{ count }` |
 | 본 것까지 모두 읽음 | `POST /api/notifications/read-all` `{ upToId }` | 남은 `{ count }` |
+| 실시간 수신 | `GET /api/notifications/stream` (`text/event-stream`) | 아래 참고 |
 
-`before`에는 앞 응답의 `nextBefore`를 보낸다. `nextBefore`가 없으면 마지막이다. `size`는 1~100이다. 이미 읽은 알림을 다시 읽어도 `200`이다. `upToId`는 화면에서 본 가장 큰 알림 ID이며, 그 뒤에 온 알림은 읽지 않은 채로 남는다.
+`before`에는 앞 응답의 `nextBefore`를 보낸다. `nextBefore`가 `null`이면 마지막이다. `size`는 1~100이다. 이미 읽은 알림을 다시 읽어도 `200`이다. `upToId`는 화면에서 본 가장 큰 알림 ID이며, 그 뒤에 온 알림은 읽지 않은 채로 남는다.
 
 ```json
 // 목록 content[]. createdAt은 UTC
@@ -1236,6 +1237,20 @@
   "target": { "screen": "MATCH", "projectId": 7, "requestId": null, "offerId": null, "matchId": 41 },
   "read": false, "createdAt": "2026-12-20T02:00:00" }
 ```
+
+### 실시간 수신
+
+기존 AI 답변과 같은 SSE를 쓴다. `Authorization` 헤더가 필요하므로 화면은 `EventSource` 대신 `fetch`로 읽는다.
+
+| 이벤트 | `data` | 화면 처리 |
+| --- | --- | --- |
+| `ready` | `{}` | 구독이 시작됨. 목록과 미확인 개수를 다시 읽어 끊긴 동안의 알림을 채운다 |
+| `notification` | 목록의 알림 한 건과 같은 형식 | `id`로 중복을 거르고 미확인 개수를 다시 읽는다 |
+| 주석 `ping` | — | 25초마다 연결 유지 |
+
+- 저장을 커밋한 뒤에만 보낸다. 전송 순서는 보장하지 않으므로 화면은 `id` 순으로 정렬한다.
+- 서버는 Access Token 유효 시간(3분)마다 연결을 끊는다. 화면은 새 토큰으로 다시 연결한다. 회원마다 동시에 10개까지 열 수 있고, 넘으면 가장 오래된 연결을 끊는다.
+- 연결 정보는 서버 메모리에 있어 서버 한 대를 전제로 한다. 여러 대로 늘릴 때는 공동 편집과 함께 브로커를 검토한다([Phase 0 결정](13_PHASE0_DECISIONS.md)).
 
 ### 알림 오류
 

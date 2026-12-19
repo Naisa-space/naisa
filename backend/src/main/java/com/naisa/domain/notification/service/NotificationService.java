@@ -2,8 +2,10 @@ package com.naisa.domain.notification.service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class NotificationService {
 
 	private final ServiceNotificationRepository repository;
+	private final ApplicationEventPublisher events;
 
 	/**
 	 * 수신자 한 명에게 알림을 저장한다. 부르는 쪽 트랜잭션에 참여해 업무 변경이 되돌려지면 알림도 남지 않는다.
@@ -39,7 +42,11 @@ public class NotificationService {
 		row.target = target;
 		row.body = body;
 		row.now = now();
-		repository.insert(row);
+		if (repository.insert(row) == 1) {
+			events.publishEvent(new NotificationCreated(recipientId, NotificationView.of(new ServiceNotification(row.id, type,
+				body, target.screen(), target.projectId(), target.requestId(), target.offerId(), target.matchId(), row.now,
+				null))));
+		}
 	}
 
 	/** 본인 알림(최근 순). 새 알림이 와도 밀리지 않도록 쪽 번호 대신 마지막 ID로 이어 본다. */
@@ -78,6 +85,6 @@ public class NotificationService {
 	}
 
 	private static LocalDateTime now() {
-		return LocalDateTime.now(ZoneOffset.UTC);
+		return LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
 	}
 }
