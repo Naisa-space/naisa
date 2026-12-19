@@ -42,7 +42,7 @@ public record PartnerOfferView(
 		LocalDate moveDate, String moveType, LocalDateTime closesAt) {
 
 		static RequestInfo of(QuoteRequest request, LocalDateTime now) {
-			return new RequestInfo(request.getId(), PartnerQuoteRequestService.statusAt(request, now),
+			return new RequestInfo(request.getId(), PartnerQuoteAccess.statusAt(request, now),
 				request.getFromRegion(), request.getToRegion(), request.getMoveDate(), request.getMoveType(),
 				request.getClosesAt());
 		}

@@ -10,13 +10,10 @@ import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.partner.service.PartnerCoverage;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.quote.domain.QuoteRequest;
-import com.naisa.domain.quote.domain.QuoteRequestStatus;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository;
 import com.naisa.domain.quote.repository.PartnerQuoteRequestRepository.NewRequestRow;
 import com.naisa.domain.quote.repository.QuoteOfferRepository;
 import com.naisa.domain.workspace.service.LayoutVersionSnapshotService;
-import com.naisa.global.exception.BusinessException;
-import com.naisa.global.exception.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 public class PartnerQuoteRequestService {
 
 	private final PartnerAccessService accessService;
+	private final PartnerQuoteAccess access;
 	private final PartnerDirectoryService directoryService;
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteRequestService quoteRequestService;
@@ -52,9 +50,9 @@ public class PartnerQuoteRequestService {
 	@Transactional(readOnly = true)
 	public PartnerQuoteRequestDetail get(Long userId, Long requestId) {
 		Long companyId = accessService.requireOperable(userId).id();
-		QuoteRequest request = findVisible(companyId, requestId);
 		LocalDateTime now = QuoteRequestService.now();
-		return PartnerQuoteRequestDetail.of(quoteRequestService.view(request), statusAt(request, now),
+		QuoteRequest request = access.requireReadable(companyId, requestId, now);
+		return PartnerQuoteRequestDetail.of(quoteRequestService.view(request), PartnerQuoteAccess.statusAt(request, now),
 			offerRepository.findByRequest(requestId, companyId)
 				.map(offer -> new PartnerQuoteRequestDetail.MyOffer(offer.id(), offer.stateAt(now))).orElse(null));
 	}
@@ -62,7 +60,8 @@ public class PartnerQuoteRequestService {
 	/** 게시 시점에 고정한 이삿짐. 첨부하지 않은 요청이면 null */
 	@Transactional(readOnly = true)
 	public PartnerQuoteInventory inventory(Long userId, Long requestId) {
-		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
+		QuoteRequest request = access.requireReadable(accessService.requireOperable(userId).id(), requestId,
+			QuoteRequestService.now());
 		QuoteInventory snapshot = request.isIncludeInventory()
 			? snapshotService.readInventory(request.getInventorySnapshot()) : null;
 		return snapshot == null ? null : PartnerQuoteInventory.of(snapshot);
@@ -71,24 +70,11 @@ public class PartnerQuoteRequestService {
 	/** 게시 시점에 고정한 배치도. 첨부하지 않은 요청이면 null. 지금 워크스페이스 배치는 읽지 않는다. */
 	@Transactional(readOnly = true)
 	public PartnerQuoteLayout layout(Long userId, Long requestId) {
-		QuoteRequest request = findVisible(accessService.requireOperable(userId).id(), requestId);
+		QuoteRequest request = access.requireReadable(accessService.requireOperable(userId).id(), requestId,
+			QuoteRequestService.now());
 		if (!request.isAttachLayout() || request.getLayoutVersionId() == null) return null;
 		var snapshot = layoutService.getSharedSnapshot(request.getProjectId(), request.getLayoutVersionId());
 		return PartnerQuoteLayout.of(snapshot.version().createdAt(), snapshot.pages());
-	}
-
-	/** 모집 중이고 지금 대상인 업체만 본다. 그 밖에는 요청이 있다는 사실도 알리지 않는다. */
-	QuoteRequest findVisible(Long companyId, Long requestId) {
-		return requestRepository.findPublished(requestId)
-			.filter(request -> statusAt(request, QuoteRequestService.now()) == QuoteRequestStatus.OPEN)
-			.filter(request -> directoryService.isEligible(companyId, request.getFromRegion(), request.getMoveType()))
-			.orElseThrow(() -> new BusinessException(ErrorCode.QUOTE_NOT_FOUND));
-	}
-
-	/** 마감 정리 작업이 돌기 전이라도 마감 시각이 지났으면 CLOSED로 본다. */
-	static QuoteRequestStatus statusAt(QuoteRequest request, LocalDateTime now) {
-		return request.getStatus() == QuoteRequestStatus.OPEN && !request.getClosesAt().isAfter(now)
-			? QuoteRequestStatus.CLOSED : request.getStatus();
 	}
 
 	public record RequestPage(List<NewRequestRow> content, int page, int size, long totalElements, int totalPages) {

@@ -135,6 +135,26 @@ class PartnerQuoteRequestIntegrationTest extends PartnerQuoteTestSupport {
 		}
 	}
 
+	/** 견적을 낸 업체는 모집이 끝나도 조건을 다시 볼 수 있고, 철회하거나 요청이 취소되면 닫힌다. */
+	@Test
+	void submitterKeepsReadingUntilWithdrawalOrCancellation() throws Exception {
+		long id = publishedRequest();
+		long offerId = submitted(partnerA, id, 800_000);
+		jdbcTemplate.update("UPDATE quote_request SET status = 'CLOSED' WHERE id = ?", id);
+		jdbcTemplate.update("DELETE FROM moving_company_region WHERE company_id = ?", companyId(partnerA));
+		for (String path : List.of("", "/inventory", "/layout")) {
+			read(partnerA, REQUESTS + "/" + id + path).andExpect(status().isOk());
+			read(partnerB, REQUESTS + "/" + id + path).andExpect(status().isNotFound());
+		}
+		jdbcTemplate.update("UPDATE quote_request SET status = 'CANCELLED' WHERE id = ?", id);
+		read(partnerA, REQUESTS + "/" + id).andExpect(status().isNotFound());
+		read(partnerA, OFFERS + "/" + offerId).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.request.status").value("CANCELLED"));
+		jdbcTemplate.update("UPDATE quote_request SET status = 'CLOSED' WHERE id = ?", id);
+		withdraw(partnerA, offerId);
+		read(partnerA, REQUESTS + "/" + id + "/inventory").andExpect(status().isNotFound());
+	}
+
 	/** 업체 목록과 요청자가 보는 대상 업체 목록이 같은 규칙인지 확인한다. */
 	@Test
 	void listAgreesWithTargetCompanies() throws Exception {

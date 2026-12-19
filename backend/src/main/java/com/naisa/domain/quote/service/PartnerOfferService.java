@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.partner.service.PartnerAccessService;
-import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.QuoteOffer;
 import com.naisa.domain.quote.domain.QuoteOfferState;
@@ -40,7 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class PartnerOfferService {
 
 	private final PartnerAccessService accessService;
-	private final PartnerDirectoryService directoryService;
+	private final PartnerQuoteAccess access;
 	private final PartnerQuoteRequestRepository requestRepository;
 	private final QuoteOfferRepository offerRepository;
 	private final ObjectMapper objectMapper;
@@ -63,9 +62,7 @@ public class PartnerOfferService {
 			return view(existing.get(), request, QuoteRequestService.now());
 		}
 		// 대상이 아닌 업체에는 마감 여부도 알리지 않는다.
-		if (!directoryService.isEligible(companyId, request.getFromRegion(), request.getMoveType())) {
-			throw new BusinessException(ErrorCode.QUOTE_NOT_FOUND);
-		}
+		access.requireEligible(companyId, request);
 		LocalDateTime now = QuoteRequestService.now();
 		requireOpen(request, now);
 		OfferRow row = row(content, request, userId, now);
@@ -92,7 +89,7 @@ public class PartnerOfferService {
 		OfferContent content = input.normalized();
 		content.price().requireTotal(totalWon);
 		Long companyId = accessService.lockOperable(userId).id();
-		QuoteOffer offer = findOwned(offerId, companyId);
+		QuoteOffer offer = access.requireOwned(companyId, offerId);
 		QuoteRequest request = lockRequest(offer.requestId());
 		LocalDateTime now = QuoteRequestService.now();
 		if (offer.status() == QuoteOfferStatus.WITHDRAWN) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
@@ -105,7 +102,7 @@ public class PartnerOfferService {
 		offerRepository.deleteServices(offerId);
 		saveLines(offerId, content);
 		record(offerId, OfferChangeType.UPDATED, content, userId, now);
-		return view(findOwned(offerId, companyId), request, now);
+		return view(access.requireOwned(companyId, offerId), request, now);
 	}
 
 	/**
@@ -116,7 +113,7 @@ public class PartnerOfferService {
 	public PartnerOfferView withdraw(Long userId, Long offerId, String reason) {
 		String text = QuoteInput.optionalText(reason, 255, "철회 사유");
 		Long companyId = accessService.lockOperable(userId).id();
-		QuoteOffer offer = findOwned(offerId, companyId);
+		QuoteOffer offer = access.requireOwned(companyId, offerId);
 		QuoteRequest request = lockRequest(offer.requestId());
 		LocalDateTime now = QuoteRequestService.now();
 		if (offer.status() == QuoteOfferStatus.WITHDRAWN) return view(offer, request, now);
@@ -125,7 +122,7 @@ public class PartnerOfferService {
 		}
 		offerRepository.withdraw(offerId, text, now);
 		record(offerId, OfferChangeType.WITHDRAWN, contentOf(offer), userId, now);
-		return view(findOwned(offerId, companyId), request, now);
+		return view(access.requireOwned(companyId, offerId), request, now);
 	}
 
 	/** 본인 업체가 낸 견적(최근 변경 순). state를 비우면 전체 */
@@ -144,23 +141,17 @@ public class PartnerOfferService {
 
 	@Transactional(readOnly = true)
 	public PartnerOfferView get(Long userId, Long offerId) {
-		QuoteOffer offer = findOwned(offerId, accessService.requireOperable(userId).id());
+		QuoteOffer offer = access.requireOwned(accessService.requireOperable(userId).id(), offerId);
 		return view(offer, requestRepository.findByIds(List.of(offer.requestId())).getFirst(), QuoteRequestService.now());
 	}
 
 	/** 본인 견적의 변경 이력(최근 순) */
 	@Transactional(readOnly = true)
 	public List<PartnerOfferRevision> revisions(Long userId, Long offerId) {
-		findOwned(offerId, accessService.requireOperable(userId).id());
+		access.requireOwned(accessService.requireOperable(userId).id(), offerId);
 		return offerRepository.findRevisions(offerId).stream().map(row -> new PartnerOfferRevision(row.revision(),
 			row.changeType(), row.totalWon(), objectMapper.readValue(row.content(), OfferContent.class),
 			row.createdAt())).toList();
-	}
-
-	/** 다른 업체의 견적은 없는 것으로 본다. */
-	private QuoteOffer findOwned(Long offerId, Long companyId) {
-		return offerRepository.findOwned(offerId, companyId)
-			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
 	}
 
 	private void record(Long offerId, OfferChangeType type, OfferContent content, Long userId, LocalDateTime now) {
@@ -185,7 +176,7 @@ public class PartnerOfferService {
 	}
 
 	private static void requireOpen(QuoteRequest request, LocalDateTime now) {
-		if (PartnerQuoteRequestService.statusAt(request, now) != QuoteRequestStatus.OPEN) {
+		if (PartnerQuoteAccess.statusAt(request, now) != QuoteRequestStatus.OPEN) {
 			throw new BusinessException(ErrorCode.OFFER_REQUEST_CLOSED);
 		}
 	}
