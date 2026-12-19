@@ -214,10 +214,10 @@ try {
   log('확정 후 취소 요청 → 동의 → 접근 차단')
 
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of [matchUrl(third), `${url}/matches`]) {
+  for (const [path, loaded] of [[matchUrl(third), 'match-state'], [`${url}/matches`, `match-${third}`]]) {
     await page.goto(path)
-    await page.getByRole('heading', { level: 1 }).waitFor()
-    await page.waitForLoadState('networkidle')
+    // 알림 연결이 계속 열려 있어 networkidle 대신 내용이 그려질 때까지 기다린다.
+    await page.getByTestId(loaded).waitFor()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `모바일 가로 넘침 ${path}`)
   }
   await page.goto(matchUrl(third))

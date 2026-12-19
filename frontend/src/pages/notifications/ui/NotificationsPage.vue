@@ -3,12 +3,13 @@ import { UiAlert, UiButton, UiEmptyState, UiSegmentedControl, UiSkeleton } from 
 import characterClipboard from '@naisa/ui/assets/character-clipboard.webp'
 import { computed, onMounted, ref } from 'vue'
 
-import { NotificationItem, type ServiceNotification, useNotificationStore } from '@/entities/notification'
+import { NotificationItem, useNotificationStore } from '@/entities/notification'
+import { useOpenNotification } from '@/features/open-notification'
 import { ApiClientError } from '@/shared/api'
 
 /** 사용자와 이사업체가 함께 쓰는 알림 목록 */
 const store = useNotificationStore()
-const openingId = ref<number | null>(null)
+const { openingId, notice, open } = useOpenNotification()
 const readingAll = ref(false)
 const actionError = ref('')
 const filters = [{ value: 'all', label: '전체' }, { value: 'unread', label: '읽지 않음' }]
@@ -18,27 +19,16 @@ const filter = computed({
 })
 const hasUnread = computed(() => store.items.some((item) => !item.read))
 
-/** 실패하면 이유를 보여 주고 알림은 읽지 않은 채로 둔다. */
-async function run(action: () => Promise<void>): Promise<void> {
-  actionError.value = ''
-  try {
-    await action()
-  } catch (cause) {
-    actionError.value = cause instanceof ApiClientError ? cause.message : '잠시 후 다시 시도해 주세요.'
-  }
-}
-
-async function open(notification: ServiceNotification): Promise<void> {
-  if (openingId.value !== null) return
-  openingId.value = notification.id
-  await run(() => store.read(notification.id))
-  openingId.value = null
-}
-
 async function readAll(): Promise<void> {
   readingAll.value = true
-  await run(store.readAll)
-  readingAll.value = false
+  actionError.value = ''
+  try {
+    await store.readAll()
+  } catch (cause) {
+    actionError.value = cause instanceof ApiClientError ? cause.message : '잠시 후 다시 시도해 주세요.'
+  } finally {
+    readingAll.value = false
+  }
 }
 
 onMounted(() => void store.load())
@@ -52,6 +42,7 @@ onMounted(() => void store.load())
       <UiSegmentedControl v-model="filter" label="알림 종류" :options="filters" />
       <UiButton size="sm" variant="outline" :disabled="!hasUnread || readingAll" @click="readAll">모두 읽음</UiButton>
     </div>
+    <UiAlert v-if="notice" class="mt-4" variant="warning">{{ notice }}</UiAlert>
     <UiAlert v-if="actionError" class="mt-4" variant="danger">{{ actionError }}</UiAlert>
     <UiAlert v-if="store.status === 'error'" class="mt-4" variant="danger">
       {{ store.errorMessage }}

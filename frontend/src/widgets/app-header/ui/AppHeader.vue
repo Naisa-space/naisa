@@ -56,7 +56,12 @@ const links = [
           >{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
         <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline">관리자</RouterLink>
-        <RouterLink :to="accountPath" class="btn btn-sm btn-gray700-ghost">{{ accountLabel }}</RouterLink>
+        <!-- 좁은 화면에서는 같은 곳으로 가는 mypage 아이콘만 남겨 가로로 넘치지 않게 한다. -->
+        <RouterLink
+          :to="accountPath"
+          class="btn btn-sm btn-gray700-ghost"
+          :class="{ 'max-sm:hidden': accountPath === '/mypage' }"
+        >{{ accountLabel }}</RouterLink>
       </nav>
     </div>
   </header>
