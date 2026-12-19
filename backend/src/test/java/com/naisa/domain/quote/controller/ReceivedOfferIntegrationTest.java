@@ -122,6 +122,35 @@ class ReceivedOfferIntegrationTest extends PartnerQuoteTestSupport {
 	}
 
 	@Test
+	void keepsExpiredAndWithdrawnOffersApartFromRequestState() throws Exception {
+		long requestId = publishedRequest();
+		long offerA = submitted(partnerA, requestId, 100_000);
+		long offerB = submitted(partnerB, requestId, 800_000);
+		withdraw(partnerA, offerA).andExpect(status().isOk());
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.requestStatus").value("OPEN"))
+			.andExpect(jsonPath("$.data.stateCounts.valid").value(1))
+			.andExpect(jsonPath("$.data.stateCounts.withdrawn").value(1))
+			.andExpect(jsonPath("$.data.stats.minWon").value(1_000_000))
+			.andExpect(jsonPath("$.data.offers[0].id").value(offerB))
+			.andExpect(jsonPath("$.data.offers[0].withdrawnAt").isEmpty())
+			.andExpect(jsonPath("$.data.offers[1].state").value("WITHDRAWN"))
+			.andExpect(jsonPath("$.data.offers[1].withdrawnAt").isNotEmpty())
+			.andExpect(jsonPath("$.data.offers[1].withdrawReason").doesNotExist());
+
+		// 모집이 끝나도 유효기간이 남은 견적은 유효하고, 유효기간이 지나면 만료다.
+		jdbcTemplate.update("UPDATE quote_request SET closes_at = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", requestId);
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.requestStatus").value("CLOSED"))
+			.andExpect(jsonPath("$.data.offers[0].state").value("VALID"));
+		jdbcTemplate.update("UPDATE quote_offer SET valid_until = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", offerB);
+		read(owner, offers(requestId)).andExpect(jsonPath("$.data.stateCounts.expired").value(1))
+			.andExpect(jsonPath("$.data.stats.validCount").value(0))
+			.andExpect(jsonPath("$.data.stats.averageWon").isEmpty());
+		read(owner, offers(requestId) + "/" + offerB).andExpect(jsonPath("$.data.state").value("EXPIRED"));
+		read(owner, offers(requestId) + "/compare?offerIds=" + offerA + "," + offerB).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data[0].state").value("WITHDRAWN"));
+	}
+
+	@Test
 	void favoritesBelongToEachUserAndIgnoreRepeats() throws Exception {
 		long requestId = publishedRequest();
 		long offerId = submitted(partnerA, requestId, 800_000);

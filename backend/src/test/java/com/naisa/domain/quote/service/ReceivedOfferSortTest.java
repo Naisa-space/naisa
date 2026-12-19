@@ -14,8 +14,12 @@ class ReceivedOfferSortTest {
 
 	private static ReceivedOfferSummary offer(long id, long total, int submittedHour, Double rating) {
 		LocalDateTime at = LocalDateTime.of(2026, 12, 19, submittedHour, 0);
-		return new ReceivedOfferSummary(id, new OfferCompany("업체" + id, rating), QuoteOfferState.VALID, false, total, 0, List.of(),
-			null, null, null, at, at);
+		return offer(id, total, at, rating, QuoteOfferState.VALID);
+	}
+
+	private static ReceivedOfferSummary offer(long id, long total, LocalDateTime at, Double rating, QuoteOfferState state) {
+		return new ReceivedOfferSummary(id, new OfferCompany("업체" + id, rating), state, false, total, 0, List.of(),
+			null, null, null, at, at, null);
 	}
 
 	private static List<Long> sorted(ReceivedOfferSort sort, ReceivedOfferSummary... offers) {
@@ -32,6 +36,16 @@ class ReceivedOfferSortTest {
 	void sortsByLatestSubmissionThenPrice() {
 		assertThat(sorted(ReceivedOfferSort.SUBMITTED, offer(1, 100, 1, null), offer(2, 300, 3, null), offer(3, 200, 3, null)))
 			.containsExactly(3L, 2L, 1L);
+	}
+
+	@Test
+	void keepsUnavailableOffersBehindValidOnes() {
+		LocalDateTime at = LocalDateTime.of(2026, 12, 19, 0, 0);
+		for (ReceivedOfferSort sort : ReceivedOfferSort.values()) {
+			assertThat(sorted(sort, offer(1, 100, at, 5.0, QuoteOfferState.WITHDRAWN),
+				offer(2, 200, at, 4.0, QuoteOfferState.EXPIRED), offer(3, 300, at, 3.0, QuoteOfferState.VALID)))
+				.containsExactly(3L, 2L, 1L);
+		}
 	}
 
 	@Test

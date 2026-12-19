@@ -49,7 +49,8 @@ public class ReceivedOfferService {
 		LocalDateTime now = QuoteRequestService.now();
 		List<ReceivedOfferSummary> offers = received(requestId, userId).stream()
 			.map(offer -> ReceivedOfferSummary.of(offer, now)).sorted(sort.order()).toList();
-		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(), stats(offers), offers);
+		return new ReceivedOfferList(request.getStatus(), request.getClosesAt(),
+			OfferStateCounts.of(offers.stream().map(ReceivedOfferSummary::state).toList()), stats(offers), offers);
 	}
 
 	/** 그 요청이 받은 견적 하나. 다른 요청의 견적이면 없는 것으로 본다. */

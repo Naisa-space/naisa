@@ -22,13 +22,15 @@ public record ReceivedOfferSummary(
 	LocalDate validUntilDate,
 	LocalDateTime validUntil,
 	LocalDateTime submittedAt,
-	LocalDateTime updatedAt) {
+	LocalDateTime updatedAt,
+	LocalDateTime withdrawnAt) {
 
 	static ReceivedOfferSummary of(ReceivedOffer received, LocalDateTime now) {
 		var offer = received.offer();
 		var content = received.content();
 		return new ReceivedOfferSummary(offer.id(), received.company(), offer.stateAt(now), received.favorite(), offer.totalWon(),
 			content.terms().conditionalExtras().size(), content.terms().includedServices(), content.transport(),
-			content.validUntilDate(), offer.validUntil(), offer.submittedAt(), offer.updatedAt());
+			content.validUntilDate(), offer.validUntil(), offer.submittedAt(), offer.updatedAt(),
+			offer.withdrawnAt());
 	}
 }

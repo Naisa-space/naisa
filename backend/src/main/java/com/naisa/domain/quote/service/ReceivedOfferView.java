@@ -22,7 +22,8 @@ public record ReceivedOfferView(
 	LocalDate validUntilDate,
 	LocalDateTime validUntil,
 	LocalDateTime submittedAt,
-	LocalDateTime updatedAt) {
+	LocalDateTime updatedAt,
+	LocalDateTime withdrawnAt) {
 
 	static ReceivedOfferView of(ReceivedOffer received, LocalDateTime now) {
 		var offer = received.offer();
@@ -30,6 +31,7 @@ public record ReceivedOfferView(
 		return new ReceivedOfferView(offer.id(), received.company(), offer.stateAt(now), received.favorite(), offer.baseWon(),
 			content.price().details(), content.price().fixedExtras(), offer.totalWon(),
 			content.terms().conditionalExtras(), content.terms().includedServices(), content.transport(),
-			content.validUntilDate(), offer.validUntil(), offer.submittedAt(), offer.updatedAt());
+			content.validUntilDate(), offer.validUntil(), offer.submittedAt(), offer.updatedAt(),
+			offer.withdrawnAt());
 	}
 }
