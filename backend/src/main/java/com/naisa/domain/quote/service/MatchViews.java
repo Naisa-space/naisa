@@ -33,7 +33,7 @@ class MatchViews {
 		MatchMove move = MatchMove.of(requestService.view(
 			requestRepository.findByIds(List.of(match.getRequestId())).getFirst()));
 		MatchOffer offer = MatchOffer.of(match, objectMapper.readValue(match.getOfferContent(), OfferContent.class));
-		return MatchView.of(match, company, offer, move,
+		return MatchView.of(match, actor == MatchSide.COMPANY ? null : match.getProjectId(), company, offer, move,
 			actor == null ? List.of() : MatchAction.allowedFor(match, actor));
 	}
 

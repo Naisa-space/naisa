@@ -13,6 +13,8 @@ import org.apache.ibatis.annotations.Select;
 import com.naisa.domain.quote.domain.MatchSide;
 import com.naisa.domain.quote.domain.MatchState;
 import com.naisa.domain.quote.domain.MovingMatch;
+import com.naisa.domain.quote.service.MatchSort;
+import com.naisa.domain.quote.service.MatchSummary;
 
 /** 업체 매칭. 요청자는 프로젝트 ID, 업체는 업체 ID를 항상 조건에 넣어 남의 매칭에 닿지 않게 한다. */
 @Mapper
@@ -44,6 +46,39 @@ public interface MovingMatchRepository {
 		AND m.state IN ('PENDING', 'CONFIRMED', 'CANCEL_PENDING', 'IN_PROGRESS', 'COMPLETED')
 		""")
 	Optional<MovingMatch> findOccupying(Long projectId);
+
+	/** {@link MatchSummary}의 항목 순서와 같아야 한다. */
+	String SUMMARY = """
+		SELECT m.id, m.request_id, m.state, c.name, m.offer_total_won, r.from_region, r.to_region, r.move_date,
+		       r.preferred_time, r.move_type, m.offer_valid_until, m.selected_at, m.confirmed_at, m.updated_at, m.close_reason
+		FROM moving_match m
+		JOIN quote_offer o ON o.id = m.offer_id
+		JOIN moving_company c ON c.id = o.company_id
+		JOIN quote_request r ON r.id = m.request_id
+		""";
+
+	String STATES = """
+		<if test="states != null and !states.isEmpty()">
+		AND m.state IN <foreach collection="states" item="state" open="(" separator="," close=")">#{state}</foreach>
+		</if>
+		""";
+
+	String PAGE = """
+		<choose>
+		  <when test="sort.name() == 'MOVE_DATE'">ORDER BY r.move_date, m.id</when>
+		  <otherwise>ORDER BY m.updated_at DESC, m.id DESC</otherwise>
+		</choose>
+		LIMIT #{size} OFFSET #{offset}
+		""";
+
+	/** 업체가 받은 매칭. states가 비면 전체 */
+	@Select("<script>" + SUMMARY + "WHERE o.company_id = #{companyId} " + STATES + PAGE + "</script>")
+	List<MatchSummary> findAllOfCompany(@Param("companyId") Long companyId, @Param("states") List<MatchState> states,
+		@Param("sort") MatchSort sort, @Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) FROM moving_match m JOIN quote_offer o ON o.id = m.offer_id "
+		+ "WHERE o.company_id = #{companyId} " + STATES + "</script>")
+	long countOfCompany(@Param("companyId") Long companyId, @Param("states") List<MatchState> states);
 
 	@Insert("""
 		INSERT INTO moving_match_event (match_id, type, state, actor_side, actor_id, reason, created_at)
