@@ -1,3 +1,4 @@
+export { streamNotifications } from './api/notificationStream'
 export { useNotificationStore } from './model/notificationStore'
 export type {
   NotificationScreen,

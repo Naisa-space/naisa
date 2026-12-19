@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { ApiClientError } from '@/shared/api'
 
 import { fetchNotifications, fetchUnreadCount, readNotification, readNotificationsUpTo } from '../api/notificationApi'
-import type { ServiceNotification } from './types'
+import type { NotificationSlice, ServiceNotification } from './types'
 
 const PAGE_SIZE = 20
 
@@ -28,14 +28,38 @@ export const useNotificationStore = defineStore('notification', () => {
       const before = more ? (nextBefore.value ?? undefined) : undefined
       const slice = await fetchNotifications({ unreadOnly: unreadOnly.value, before, size: PAGE_SIZE })
       if (current !== listRequest) return
-      items.value = more ? merge(items.value, slice.content) : slice.content
-      nextBefore.value = slice.nextBefore
+      apply(slice, more)
       status.value = 'ready'
     } catch (cause) {
       if (current !== listRequest) return
       errorMessage.value = cause instanceof ApiClientError ? cause.message : '알림을 불러오지 못했어요.'
       status.value = 'error'
     }
+  }
+
+  /**
+   * 다시 읽은 첫 쪽이 지금 목록과 이어지면 합쳐서, 이어 읽은 옛 알림을 잃지 않는다.
+   * 그 사이 많이 와서 이어지지 않으면 새 목록으로 바꾸고, 읽는 동안 실시간으로 온 알림만 남긴다.
+   */
+  function apply(slice: NotificationSlice, more: boolean): void {
+    const loaded = new Set(items.value.map((item) => item.id))
+    const connected = slice.content.some((item) => loaded.has(item.id))
+    const newest = slice.content[0]?.id ?? 0
+    const kept = more || connected ? items.value : items.value.filter((item) => item.id > newest)
+    items.value = merge(kept, slice.content)
+    if (more || !connected) nextBefore.value = slice.nextBefore
+  }
+
+  /** 실시간으로 받은 알림. 같은 ID를 다시 받아도 하나로 남는다. 목록을 연 적이 없으면 개수만 바꾼다. */
+  function receive(notification: ServiceNotification): void {
+    if (status.value !== 'idle') items.value = merge(items.value, [notification])
+    void refreshCount()
+  }
+
+  /** 다시 연결한 뒤 놓친 알림을 채운다. */
+  function catchUp(): void {
+    if (status.value !== 'idle') void load()
+    void refreshCount()
   }
 
   function filter(onlyUnread: boolean): Promise<void> {
@@ -84,7 +108,7 @@ export const useNotificationStore = defineStore('notification', () => {
     status.value = 'idle'
   }
 
-  return { items, nextBefore, unreadOnly, status, errorMessage, unreadCount, load, refreshCount, filter, read, readAll, reset }
+  return { items, nextBefore, unreadOnly, status, errorMessage, unreadCount, load, refreshCount, receive, catchUp, filter, read, readAll, reset }
 })
 
 /** ID로 중복을 없애고 최근 순으로 합친다. 같은 ID면 나중 값이 이긴다. */
