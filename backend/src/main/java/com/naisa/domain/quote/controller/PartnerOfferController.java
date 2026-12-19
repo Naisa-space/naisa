@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.naisa.domain.quote.domain.QuoteOfferState;
 import com.naisa.domain.quote.domain.VehicleSize;
 import com.naisa.domain.quote.service.OfferContent;
 import com.naisa.domain.quote.service.OfferPrice;
@@ -20,11 +22,14 @@ import com.naisa.domain.quote.service.OfferTerms;
 import com.naisa.domain.quote.service.OfferTransport;
 import com.naisa.domain.quote.service.PartnerOfferRevision;
 import com.naisa.domain.quote.service.PartnerOfferService;
+import com.naisa.domain.quote.service.PartnerOfferService.OfferPage;
 import com.naisa.domain.quote.service.PartnerOfferView;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -46,6 +51,21 @@ public class PartnerOfferController {
 		@PathVariable @Positive Long requestId, @Valid @RequestBody SubmitRequest request) {
 		return ApiResponse.ok(offerService.submit(principal.userId(), requestId, request.submitKey(),
 			request.offer().toContent(), request.offer().totalWon()));
+	}
+
+	/** 본인 업체가 낸 견적. state는 VALID·EXPIRED·WITHDRAWN, 비우면 전체 */
+	@GetMapping("/quote-offers")
+	public ApiResponse<OfferPage> list(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@RequestParam(required = false) QuoteOfferState state,
+		@RequestParam(defaultValue = "0") @Min(0) int page,
+		@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+		return ApiResponse.ok(offerService.list(principal.userId(), state, page, size));
+	}
+
+	@GetMapping("/quote-offers/{offerId}")
+	public ApiResponse<PartnerOfferView> get(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long offerId) {
+		return ApiResponse.ok(offerService.get(principal.userId(), offerId));
 	}
 
 	/** 견적 수정. 전체 내용과 화면에서 본 revision을 보낸다. */

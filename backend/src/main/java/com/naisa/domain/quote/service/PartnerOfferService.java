@@ -3,6 +3,9 @@ package com.naisa.domain.quote.service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -14,6 +17,7 @@ import com.naisa.domain.partner.service.PartnerAccessService;
 import com.naisa.domain.partner.service.PartnerDirectoryService;
 import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.QuoteOffer;
+import com.naisa.domain.quote.domain.QuoteOfferState;
 import com.naisa.domain.quote.domain.QuoteOfferStatus;
 import com.naisa.domain.quote.domain.QuoteRequest;
 import com.naisa.domain.quote.domain.QuoteRequestStatus;
@@ -112,6 +116,26 @@ public class PartnerOfferService {
 		return view(findOwned(offerId, companyId), request, now);
 	}
 
+	/** 본인 업체가 낸 견적(최근 변경 순). state를 비우면 전체 */
+	@Transactional(readOnly = true)
+	public OfferPage list(Long userId, QuoteOfferState state, int page, int size) {
+		Long companyId = accessService.requireOperable(userId).id();
+		LocalDateTime now = QuoteRequestService.now();
+		long total = offerRepository.countOwned(companyId, state, now);
+		List<QuoteOffer> offers = offerRepository.findAllOwned(companyId, state, now, size, (long) page * size);
+		Map<Long, QuoteRequest> requests = offers.isEmpty() ? Map.of()
+			: requestRepository.findByIds(offers.stream().map(QuoteOffer::requestId).toList()).stream()
+				.collect(Collectors.toMap(QuoteRequest::getId, Function.identity()));
+		return new OfferPage(offers.stream().map(offer -> OfferSummary.of(offer, requests.get(offer.requestId()), now))
+			.toList(), page, size, total, (int) ((total + size - 1) / size));
+	}
+
+	@Transactional(readOnly = true)
+	public PartnerOfferView get(Long userId, Long offerId) {
+		QuoteOffer offer = findOwned(offerId, accessService.requireOperable(userId).id());
+		return view(offer, requestRepository.findByIds(List.of(offer.requestId())).getFirst(), QuoteRequestService.now());
+	}
+
 	/** 본인 견적의 변경 이력(최근 순) */
 	@Transactional(readOnly = true)
 	public List<PartnerOfferRevision> revisions(Long userId, Long offerId) {
@@ -129,6 +153,18 @@ public class PartnerOfferService {
 
 	private void record(Long offerId, OfferChangeType type, OfferContent content, Long userId, LocalDateTime now) {
 		offerRepository.insertRevision(offerId, type, objectMapper.writeValueAsString(content), userId, now);
+	}
+
+	public record OfferSummary(Long id, PartnerOfferView.RequestInfo request, QuoteOfferState state, int revision,
+		long totalWon, LocalDateTime validUntil, LocalDateTime submittedAt, LocalDateTime updatedAt) {
+
+		static OfferSummary of(QuoteOffer offer, QuoteRequest request, LocalDateTime now) {
+			return new OfferSummary(offer.id(), PartnerOfferView.RequestInfo.of(request, now), offer.stateAt(now),
+				offer.revision(), offer.totalWon(), offer.validUntil(), offer.submittedAt(), offer.updatedAt());
+		}
+	}
+
+	public record OfferPage(List<OfferSummary> content, int page, int size, long totalElements, int totalPages) {
 	}
 
 	private QuoteRequest lockRequest(Long requestId) {

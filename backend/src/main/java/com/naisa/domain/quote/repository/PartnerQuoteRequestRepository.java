@@ -63,6 +63,15 @@ public interface PartnerQuoteRequestRepository {
 		""")
 	Optional<QuoteRequest> findPublished(Long id);
 
+	/** 본인이 견적을 낸 요청들. 업체 확인은 견적을 찾을 때 끝났다. */
+	@Select("""
+		<script>
+		SELECT * FROM quote_request WHERE id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+		</script>
+		""")
+	List<QuoteRequest> findByIds(@Param("ids") List<Long> ids);
+
 	/** 제출·변경 동안 요청자의 취소와 마감 정리를 기다리게 한다. */
 	@Select("SELECT * FROM quote_request WHERE id = #{id} AND published_at IS NOT NULL FOR UPDATE")
 	Optional<QuoteRequest> lock(Long id);

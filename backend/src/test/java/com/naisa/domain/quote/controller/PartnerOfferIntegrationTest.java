@@ -136,6 +136,33 @@ class PartnerOfferIntegrationTest extends PartnerQuoteTestSupport {
 		update(partnerA, offerId, 1, offerBody(1)).andExpect(status().isConflict());
 	}
 
+	@Test
+	void listAndDetailShowOwnOffersByState() throws Exception {
+		long valid = submitted(partnerB, publishedRequest(), 800_000);
+		long expired = submitted(partnerB, publishedRequest(createProject(owner), "BUSAN", "OFFICE", 10), 500_000);
+		long withdrawn = submitted(partnerB, publishedRequest(createProject(owner), "SEOUL", HOME, 10), 400_000);
+		jdbcTemplate.update("UPDATE quote_offer SET valid_until = TIMESTAMP '2020-01-01 00:00:00' WHERE id = ?", expired);
+		withdraw(partnerB, withdrawn);
+
+		read(partnerB, OFFERS).andExpect(jsonPath("$.data.totalElements").value(3))
+			.andExpect(jsonPath("$.data.content[0].id").value(withdrawn));
+		assertState("VALID", valid);
+		assertState("EXPIRED", expired);
+		assertState("WITHDRAWN", withdrawn);
+		read(partnerB, OFFERS + "?state=RECEIVED").andExpect(status().isBadRequest());
+		read(partnerB, OFFERS + "/" + valid).andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.request.moveType").value(HOME))
+			.andExpect(jsonPath("$.data.totalWon").value(1_000_000));
+		read(partnerA, OFFERS).andExpect(jsonPath("$.data.totalElements").value(0));
+		read(partnerA, OFFERS + "/" + valid).andExpect(status().isNotFound());
+	}
+
+	void assertState(String state, long id) throws Exception {
+		read(partnerB, OFFERS + "?state=" + state).andExpect(jsonPath("$.data.totalElements").value(1))
+			.andExpect(jsonPath("$.data.content[0].id").value(id))
+			.andExpect(jsonPath("$.data.content[0].state").value(state));
+	}
+
 	static String key() {
 		return UUID.randomUUID().toString();
 	}

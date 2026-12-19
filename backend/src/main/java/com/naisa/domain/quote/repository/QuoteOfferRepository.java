@@ -15,6 +15,7 @@ import org.apache.ibatis.annotations.Update;
 import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.OfferCost;
 import com.naisa.domain.quote.domain.QuoteOffer;
+import com.naisa.domain.quote.domain.QuoteOfferState;
 
 /** 업체 견적. 업체 쪽 조회는 항상 업체 ID를 조건에 넣어 다른 업체 견적에 닿지 않게 한다. */
 @Mapper
@@ -42,6 +43,27 @@ public interface QuoteOfferRepository {
 
 	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.id = #{id} AND o.company_id = #{companyId}")
 	Optional<QuoteOffer> findOwned(@Param("id") Long id, @Param("companyId") Long companyId);
+
+	/** 본인 업체 견적. 상태는 저장값이 아니라 지금 시각으로 거른다. */
+	String OWNED_WHERE = """
+		FROM quote_offer o JOIN quote_request r ON r.id = o.request_id
+		WHERE o.company_id = #{companyId}
+		<choose>
+		  <when test="state != null and state.name() == 'WITHDRAWN'">AND o.status = 'WITHDRAWN'</when>
+		  <when test="state != null and state.name() == 'EXPIRED'">AND o.status = 'SUBMITTED' AND o.valid_until &lt; #{now}</when>
+		  <when test="state != null">AND o.status = 'SUBMITTED' AND o.valid_until &gt;= #{now}</when>
+		</choose>
+		""";
+
+	/** 최근에 바꾼 견적부터 */
+	@Select("<script>SELECT " + COLUMNS + OWNED_WHERE
+		+ " ORDER BY o.updated_at DESC, o.id DESC LIMIT #{size} OFFSET #{offset}</script>")
+	List<QuoteOffer> findAllOwned(@Param("companyId") Long companyId, @Param("state") QuoteOfferState state,
+		@Param("now") LocalDateTime now, @Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) " + OWNED_WHERE + "</script>")
+	long countOwned(@Param("companyId") Long companyId, @Param("state") QuoteOfferState state,
+		@Param("now") LocalDateTime now);
 
 	/** 내용을 바꾸고 revision을 올린다. 화면이 본 revision과 다르거나 철회됐으면 0행이다. */
 	@Update("""
