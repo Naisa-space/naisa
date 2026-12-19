@@ -20,6 +20,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /** 요청자의 업체 선택과 매칭 */
@@ -50,6 +51,30 @@ public class RequesterMatchController {
 	public ApiResponse<MatchView> cancelSelection(@AuthenticationPrincipal NaisaOAuth2User principal,
 		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId) {
 		return act(principal, projectId, matchId, MatchAction.CANCEL_SELECTION, null);
+	}
+
+	/** 확정 뒤 취소 요청(OWNER). 사유가 필요하며 업체가 받아들여야 취소된다. */
+	@PostMapping("/matches/{matchId}/cancel-request")
+	public ApiResponse<MatchView> requestCancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId,
+		@Valid @RequestBody ReasonRequest request) {
+		return act(principal, projectId, matchId, MatchAction.REQUEST_CANCEL, request.reason());
+	}
+
+	@PostMapping("/matches/{matchId}/cancel-request/accept")
+	public ApiResponse<MatchView> acceptCancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId) {
+		return act(principal, projectId, matchId, MatchAction.ACCEPT_CANCEL, null);
+	}
+
+	@PostMapping("/matches/{matchId}/cancel-request/reject")
+	public ApiResponse<MatchView> rejectCancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long projectId, @PathVariable @Positive Long matchId,
+		@Valid @RequestBody(required = false) ReasonRequest request) {
+		return act(principal, projectId, matchId, MatchAction.REJECT_CANCEL, request == null ? null : request.reason());
+	}
+
+	public record ReasonRequest(@Size(max = 255) String reason) {
 	}
 
 	private ApiResponse<MatchView> act(NaisaOAuth2User principal, Long projectId, Long matchId, MatchAction action,

@@ -138,6 +138,13 @@ public interface QuoteRequestRepository {
 		+ "WHERE id = #{id} AND status IN ('OPEN', 'CLOSED')")
 	int match(@Param("id") Long id, @Param("now") LocalDateTime now);
 
+	/** 확정한 매칭이 양측 동의로 취소되면 요청도 끝난다. 이사 조건과 고정본은 남는다. */
+	@Update("""
+		UPDATE quote_request SET status = 'CANCELLED', cancelled_at = #{now}, cancel_reason = #{reason}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'MATCHED'
+		""")
+	int cancelMatched(@Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
 	/** 취소. 작성 중·모집 중·마감 요청만 바꾼다. 고정본은 그대로 둔다. */
 	@Update("""
 		UPDATE quote_request SET status = 'CANCELLED', cancelled_at = #{now}, cancel_reason = #{reason}, updated_at = #{now}

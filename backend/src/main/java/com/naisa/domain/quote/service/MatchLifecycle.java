@@ -45,10 +45,29 @@ class MatchLifecycle {
 			case REJECT -> matchRepository.closePending(id, MatchState.REJECTED, MatchCloseReason.REJECTED, reason, now);
 			case CANCEL_SELECTION -> matchRepository.closePending(id, MatchState.CANCELLED,
 				MatchCloseReason.SELECTION_CANCELLED, null, now);
+			case REQUEST_CANCEL -> matchRepository.requestCancel(id, side, userId, requireReason(reason), now);
+			case ACCEPT_CANCEL -> approveCancel(match, userId, now);
+			case REJECT_CANCEL -> matchRepository.rejectCancel(id, now);
 			default -> throw conflict();
 		};
 		if (changed != 1) throw conflict();
 		matchRepository.insertEvent(id, action.name(), action.to(), side, userId, reason, now);
+	}
+
+	/**
+	 * 취소 확정: 매칭과 요청을 끝낸다. 다른 업체는 이미 마감 통보를 받았으므로 되살리지 않고, 요청자가 재요청으로 다시 모집한다.
+	 */
+	private int approveCancel(MovingMatch match, Long userId, LocalDateTime now) {
+		if (matchRepository.approveCancel(match.getId(), userId, now) != 1
+			|| requestRepository.cancelMatched(match.getRequestId(), match.getCancelReason(), now) != 1) {
+			return 0;
+		}
+		return offerRepository.closeMatched(match.getOfferId(), now);
+	}
+
+	private static String requireReason(String reason) {
+		if (reason == null) throw new BusinessException(ErrorCode.INVALID_INPUT, "취소 사유를 입력해 주세요.");
+		return reason;
 	}
 
 	/** 유효기간이 지난 선택을 끝낸다. 다른 잠금을 잡기 전이나 조회 전에 부른다. */

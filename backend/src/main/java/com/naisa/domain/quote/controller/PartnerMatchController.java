@@ -66,6 +66,25 @@ public class PartnerMatchController {
 		return act(principal, matchId, MatchAction.REJECT, request);
 	}
 
+	/** 확정 뒤 취소 요청. 사유가 필요하며 요청자가 받아들여야 취소된다. */
+	@PostMapping("/{matchId}/cancel-request")
+	public ApiResponse<MatchView> requestCancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId, @Valid @RequestBody ReasonRequest request) {
+		return act(principal, matchId, MatchAction.REQUEST_CANCEL, request);
+	}
+
+	@PostMapping("/{matchId}/cancel-request/accept")
+	public ApiResponse<MatchView> acceptCancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId) {
+		return act(principal, matchId, MatchAction.ACCEPT_CANCEL, null);
+	}
+
+	@PostMapping("/{matchId}/cancel-request/reject")
+	public ApiResponse<MatchView> rejectCancel(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long matchId, @Valid @RequestBody(required = false) ReasonRequest request) {
+		return act(principal, matchId, MatchAction.REJECT_CANCEL, request);
+	}
+
 	private ApiResponse<MatchView> act(NaisaOAuth2User principal, Long matchId, MatchAction action, ReasonRequest request) {
 		return ApiResponse.ok(matchService.act(principal.userId(), matchId, action,
 			request == null ? null : request.reason()));

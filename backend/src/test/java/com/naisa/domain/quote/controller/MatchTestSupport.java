@@ -43,7 +43,18 @@ abstract class MatchTestSupport extends PartnerQuoteTestSupport {
 		return mockMvc.perform(json(post(path), user, "{\"reason\":\"일정이 바뀌었습니다\"}"));
 	}
 
+	/** 요청 게시부터 partnerA의 수락까지 마친 매칭 ID */
+	long confirmed(long requestId) throws Exception {
+		long matchId = selected(requestId, submitted(partnerA, requestId, 800_000));
+		act(partnerA, PARTNER_MATCHES + matchId + "/accept").andExpect(status().isOk());
+		return matchId;
+	}
+
 	String stateOf(long matchId) {
 		return jdbcTemplate.queryForObject("SELECT state FROM moving_match WHERE id = ?", String.class, matchId);
+	}
+
+	String requestStatus(long requestId) {
+		return jdbcTemplate.queryForObject("SELECT status FROM quote_request WHERE id = ?", String.class, requestId);
 	}
 }

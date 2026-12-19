@@ -88,6 +88,10 @@ public interface QuoteOfferRepository {
 	@Update("UPDATE quote_offer SET status = 'MATCHED', updated_at = #{now} WHERE id = #{id} AND status = 'SUBMITTED'")
 	int match(@Param("id") Long id, @Param("now") LocalDateTime now);
 
+	/** 확정한 매칭이 취소된 견적 */
+	@Update("UPDATE quote_offer SET status = 'CLOSED', updated_at = #{now} WHERE id = #{id} AND status = 'MATCHED'")
+	int closeMatched(@Param("id") Long id, @Param("now") LocalDateTime now);
+
 	/** 확정하지 않은 나머지 견적을 마감한다. 철회한 견적과 내용·변경 이력은 그대로 둔다. */
 	@Update("UPDATE quote_offer SET status = 'CLOSED', updated_at = #{now} "
 		+ "WHERE request_id = #{requestId} AND status = 'SUBMITTED'")

@@ -93,6 +93,28 @@ public interface MovingMatchRepository {
 	@Select(SELECT + "WHERE m.request_id = #{requestId} AND m.state = 'PENDING'")
 	Optional<MovingMatch> findPending(Long requestId);
 
+	/** 취소를 요청한다. 이전에 거절된 요청이 있으면 새 요청으로 덮고, 지난 기록은 이력에 남는다. */
+	@Update("""
+		UPDATE moving_match SET state = 'CANCEL_PENDING', cancel_requested_side = #{side}, cancel_requested_by = #{userId},
+		    cancel_requested_at = #{now}, cancel_reason = #{reason}, cancel_rejected_at = NULL, updated_at = #{now}
+		WHERE id = #{id} AND state = 'CONFIRMED'
+		""")
+	int requestCancel(@Param("id") Long id, @Param("side") MatchSide side, @Param("userId") Long userId,
+		@Param("reason") String reason, @Param("now") LocalDateTime now);
+
+	/** 상대가 취소를 받아들였다. */
+	@Update("""
+		UPDATE moving_match SET state = 'CANCELLED', close_reason = 'CANCEL_AGREED', cancel_approved_by = #{userId},
+		    closed_at = #{now}, updated_at = #{now}
+		WHERE id = #{id} AND state = 'CANCEL_PENDING'
+		""")
+	int approveCancel(@Param("id") Long id, @Param("userId") Long userId, @Param("now") LocalDateTime now);
+
+	/** 상대가 취소를 거절해 확정 상태로 돌아간다. */
+	@Update("UPDATE moving_match SET state = 'CONFIRMED', cancel_rejected_at = #{now}, updated_at = #{now} "
+		+ "WHERE id = #{id} AND state = 'CANCEL_PENDING'")
+	int rejectCancel(@Param("id") Long id, @Param("now") LocalDateTime now);
+
 	@Update("""
 		UPDATE moving_match SET state = #{to}, close_reason = #{closeReason}, reject_reason = #{rejectReason},
 		    closed_at = #{now}, updated_at = #{now}

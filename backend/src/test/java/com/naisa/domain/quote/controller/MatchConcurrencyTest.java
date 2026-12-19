@@ -136,8 +136,4 @@ class MatchConcurrencyTest extends MatchTestSupport {
 		act(partnerA, PARTNER_MATCHES + matchId + "/reject").andExpect(status().isOk());
 		mockMvc.perform(bearer(delete("/api/projects/" + projectId), owner).with(csrf())).andExpect(status().is2xxSuccessful());
 	}
-
-	String requestStatus(long requestId) {
-		return jdbcTemplate.queryForObject("SELECT status FROM quote_request WHERE id = ?", String.class, requestId);
-	}
 }
