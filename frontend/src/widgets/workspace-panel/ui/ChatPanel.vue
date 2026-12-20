@@ -12,6 +12,7 @@ import {
   type ChatConversation,
   type ChatMessage,
 } from '@/entities/chat'
+import { useLayoutEditorStore } from '@/features/edit-layout'
 import { ApiClientError } from '@/shared/api'
 
 import { createChatTaskGate, type ChatTask } from '../model/chatTask'
@@ -21,6 +22,15 @@ const { projectId } = defineProps<{ projectId: number | null }>()
 
 interface DisplayMessage extends ChatMessage {
   pending?: boolean
+  /** 답변과 함께 온 배치 추천. 대화를 다시 불러오면 남지 않는다. */
+  suggestion?: unknown
+  suggestionError?: string
+}
+
+const editor = useLayoutEditorStore()
+
+function preview(message: DisplayMessage) {
+  message.suggestionError = editor.showSuggestion(message.suggestion)
 }
 
 const conversations = ref<ChatConversation[]>([])
@@ -198,6 +208,11 @@ async function send(content: string = draft.value, requestId: string = crypto.ra
         assistant.content += delta
         void scrollToLatest()
       },
+      onSuggestion: (value) => {
+        if (!current(task)) return
+        const assistant = messages.value.find(({ id }) => id === assistantId)
+        if (assistant) assistant.suggestion = value
+      },
       onDone: ({ messageId, inputTokens, outputTokens }) => {
         if (!current(task)) return
         const assistant = messages.value.find(({ id }) => id === assistantId)
@@ -310,6 +325,14 @@ onBeforeUnmount(() => {
           <LoaderCircle class="size-4 animate-spin" aria-hidden="true" /> 공간을 살펴보고 있어요…
         </span>
         <template v-else>{{ message.content }}</template>
+        <div v-if="message.suggestion && !message.pending" class="mt-2 flex flex-col gap-1 whitespace-normal">
+          <UiButton size="sm" variant="outline" @click="preview(message)">
+            편집 화면에서 미리보기
+          </UiButton>
+          <p v-if="message.suggestionError" class="text-red700-caption" role="alert">
+            {{ message.suggestionError }}
+          </p>
+        </div>
       </article>
     </div>
 

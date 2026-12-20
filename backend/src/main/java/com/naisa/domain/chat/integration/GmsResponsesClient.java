@@ -63,6 +63,11 @@ public class GmsResponsesClient implements AiModelClient {
 
 	@Override
 	public Answer generate(Request request, Consumer<String> onDelta) {
+		return generate(request, onDelta, ignored -> { });
+	}
+
+	@Override
+	public Answer generate(Request request, Consumer<String> onDelta, Consumer<Event> onEvent) {
 		if (!properties.enabled()) {
 			throw new BusinessException(ErrorCode.AI_PROVIDER_ERROR, "AI API 키가 설정되지 않았습니다.");
 		}
@@ -95,6 +100,11 @@ public class GmsResponsesClient implements AiModelClient {
 				if (System.nanoTime() >= deadline) throw new BusinessException(ErrorCode.AI_TIMEOUT);
 				JsonNode output = toolRegistry.execute(call.name(), call.arguments(), toolContext);
 				if (System.nanoTime() >= deadline) throw new BusinessException(ErrorCode.AI_TIMEOUT);
+				// 화면에 보낼 부분은 모델에 다시 보내지 않는다. 같은 내용을 두 번 읽히면 토큰만 는다.
+				if (output instanceof ObjectNode object && object.get(ChatTool.CLIENT_EVENT) instanceof ObjectNode event) {
+					object.remove(ChatTool.CLIENT_EVENT);
+					onEvent.accept(new Event(text(event, "name"), event.get("data")));
+				}
 				ObjectNode functionCall = input.addObject();
 				functionCall.put("type", "function_call");
 				functionCall.put("call_id", call.callId());
