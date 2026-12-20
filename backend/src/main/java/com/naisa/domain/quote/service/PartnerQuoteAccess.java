@@ -54,6 +54,12 @@ class PartnerQuoteAccess {
 			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
 	}
 
+	/** 요청을 잠근 뒤에만 부른다(잠금 순서: 업체 → 요청 → 견적). */
+	QuoteOffer lockOwned(Long companyId, Long offerId) {
+		return offerRepository.lockOwned(offerId, companyId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.OFFER_NOT_FOUND));
+	}
+
 	/** 마감 정리 작업이 돌기 전이라도 마감 시각이 지났으면 CLOSED로 본다. */
 	static QuoteRequestStatus statusAt(QuoteRequest request, LocalDateTime now) {
 		return request.getStatus() == QuoteRequestStatus.OPEN && !request.getClosesAt().isAfter(now)

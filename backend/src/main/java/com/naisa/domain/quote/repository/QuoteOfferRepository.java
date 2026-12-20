@@ -46,6 +46,10 @@ public interface QuoteOfferRepository {
 	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.id = #{id} AND o.company_id = #{companyId}")
 	Optional<QuoteOffer> findOwned(@Param("id") Long id, @Param("companyId") Long companyId);
 
+	/** 요청을 잠근 뒤 지금 저장된 견적을 다시 읽는다. 잠금을 기다리는 동안 매칭이 확정됐을 수 있다. */
+	@Select("SELECT " + COLUMNS + " FROM quote_offer o WHERE o.id = #{id} AND o.company_id = #{companyId} FOR UPDATE")
+	Optional<QuoteOffer> lockOwned(@Param("id") Long id, @Param("companyId") Long companyId);
+
 	/** 본인 업체 견적. 상태는 저장값이 아니라 지금 시각으로 거른다. */
 	String OWNED_WHERE = """
 		FROM quote_offer o JOIN quote_request r ON r.id = o.request_id
