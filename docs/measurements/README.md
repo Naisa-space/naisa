@@ -9,4 +9,4 @@
 - 실행 환경, 명령, 반복 횟수
 - 이 측정으로 알 수 없는 것
 
-최근 통합 기준은 [MVP 통합 테스트 및 안정화](68-mvp-stabilization.md)에 기록한다.
+통합 기준은 [MVP 통합 테스트 및 안정화](68-mvp-stabilization.md)와 [이사 견적·업체 매칭 통합 테스트 및 안정화](partner-quote-stabilization.md)에 기록한다.
