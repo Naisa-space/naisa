@@ -41,7 +41,7 @@ class MatchLockScopeMySqlTest extends MatchTestSupport implements MySqlQuoteData
 
 	private void acceptWhileLocked(String lock, long matchId) throws Exception {
 		CompletableFuture<Integer> accept;
-		boolean finished;
+		Integer whileLocked;
 		try (Connection holder = dataSource.getConnection()) {
 			holder.setAutoCommit(false);
 			try (var statement = holder.createStatement()) {
@@ -55,13 +55,14 @@ class MatchLockScopeMySqlTest extends MatchTestSupport implements MySqlQuoteData
 					throw new IllegalStateException(exception);
 				}
 			});
-			accept.completeOnTimeout(null, 10, TimeUnit.SECONDS).join();
-			finished = accept.isDone() && accept.join() != null;
+			// 원본은 그대로 두고 사본에만 제한 시간을 건다. 원본을 끝내면 아직 도는 수락을 기다릴 수 없다.
+			whileLocked = accept.copy().completeOnTimeout(null, 10, TimeUnit.SECONDS).join();
 			holder.rollback();
 			holder.setAutoCommit(true);
 		}
-		assertThat(finished).as("부모 행이 잠긴 동안에도 수락이 끝난다").isTrue();
-		assertThat(accept.join()).isEqualTo(200);
+		// 실패하더라도 수락이 끝난 뒤에 판정해 테스트 뒤의 DB 정리와 겹치지 않게 한다.
+		accept.get(60, TimeUnit.SECONDS);
+		assertThat(whileLocked).as("부모 행이 잠긴 동안에도 수락이 끝난다").isEqualTo(200);
 		read(partnerA, PARTNER_MATCHES + matchId).andExpect(status().isOk());
 	}
 }
