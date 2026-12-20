@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 업체 평점 집계. 값을 따로 저장하지 않고 읽을 때마다 리뷰에서 구하므로
- * 작성·수정·삭제가 프로필, 견적 비교, 평점순 정렬에 바로 반영된다.
+ * 작성·수정·삭제·관리자 숨김이 프로필, 견적 비교, 평점순 정렬에 바로 반영된다.
  */
 @Service
 @RequiredArgsConstructor

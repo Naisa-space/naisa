@@ -77,6 +77,7 @@ public enum ErrorCode {
 	OFFER_VALIDITY_INVALID(HttpStatus.BAD_REQUEST, "OFFER_VALIDITY_400", "견적 유효기간은 오늘부터 이사 예정일까지 고를 수 있습니다."),
 	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW_404", "리뷰를 찾을 수 없습니다."),
 	REVIEW_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW_403", "리뷰를 쓴 회원만 고치거나 지울 수 있습니다."),
+	REVIEW_HIDDEN(HttpStatus.CONFLICT, "REVIEW_HIDDEN_409", "운영 정책에 따라 숨겨진 리뷰는 고치거나 지울 수 없습니다."),
 	REVIEW_EXISTS(HttpStatus.CONFLICT, "REVIEW_409", "이 이사에는 이미 리뷰를 썼습니다. 쓴 리뷰를 수정해 주세요."),
 	REVIEW_NOT_COMPLETED(HttpStatus.CONFLICT, "REVIEW_STATE_409", "이사를 마친 뒤에 리뷰를 쓸 수 있습니다."),
 

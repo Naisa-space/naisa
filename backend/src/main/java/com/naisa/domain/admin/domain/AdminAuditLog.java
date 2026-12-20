@@ -22,6 +22,7 @@ public record AdminAuditLog(
 
 	public static final String TARGET_PARTNER = "PARTNER_COMPANY";
 	public static final String TARGET_REPORT = "REPORT";
+	public static final String TARGET_REVIEW = "REVIEW";
 
 	public enum Action {
 		PARTNER_APPROVE,
@@ -29,6 +30,7 @@ public record AdminAuditLog(
 		PARTNER_SUSPEND,
 		PARTNER_RESUME,
 		REPORT_RESOLVE,
-		REPORT_DISMISS
+		REPORT_DISMISS,
+		REVIEW_HIDE
 	}
 }

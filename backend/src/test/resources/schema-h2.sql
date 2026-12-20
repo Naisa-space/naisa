@@ -347,7 +347,7 @@ CREATE TABLE IF NOT EXISTS admin_audit_log (
     reason VARCHAR(500),
     created_at TIMESTAMP(3) NOT NULL,
     CONSTRAINT chk_admin_audit_action CHECK (action IN ('PARTNER_APPROVE', 'PARTNER_REJECT', 'PARTNER_SUSPEND', 'PARTNER_RESUME',
-        'REPORT_RESOLVE', 'REPORT_DISMISS')),
+        'REPORT_RESOLVE', 'REPORT_DISMISS', 'REVIEW_HIDE')),
     CONSTRAINT fk_admin_audit_admin FOREIGN KEY (admin_id) REFERENCES app_user (id)
 );
 CREATE INDEX IF NOT EXISTS idx_admin_audit_target ON admin_audit_log (target_type, target_id, id);
@@ -545,12 +545,17 @@ CREATE TABLE IF NOT EXISTS company_review (
     answer_updated_at TIMESTAMP(3),
     created_at TIMESTAMP(3) NOT NULL,
     updated_at TIMESTAMP(3),
+    hidden_at TIMESTAMP(3),
+    hidden_by BIGINT,
+    hidden_reason VARCHAR(500),
     CONSTRAINT uk_company_review_match UNIQUE (match_id),
     CONSTRAINT chk_company_review_rating CHECK (rating BETWEEN 1 AND 5),
     CONSTRAINT fk_company_review_match FOREIGN KEY (match_id) REFERENCES moving_match (id),
     CONSTRAINT fk_company_review_company FOREIGN KEY (company_id) REFERENCES moving_company (id),
     CONSTRAINT fk_company_review_author FOREIGN KEY (author_id) REFERENCES app_user (id),
-    CONSTRAINT fk_company_review_answerer FOREIGN KEY (answered_by) REFERENCES app_user (id)
+    CONSTRAINT fk_company_review_answerer FOREIGN KEY (answered_by) REFERENCES app_user (id),
+    CONSTRAINT chk_company_review_hidden CHECK (hidden_at IS NULL OR (hidden_by IS NOT NULL AND hidden_reason IS NOT NULL)),
+    CONSTRAINT fk_company_review_hider FOREIGN KEY (hidden_by) REFERENCES app_user (id)
 );
 
 CREATE TABLE IF NOT EXISTS service_report (

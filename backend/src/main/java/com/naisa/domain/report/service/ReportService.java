@@ -69,7 +69,7 @@ public class ReportService {
 	}
 
 	private void toReview(NewReport row, Long reviewId) {
-		ModeratedReview review = reviewService.find(reviewId)
+		ModeratedReview review = reviewService.find(reviewId).filter(found -> found.hiddenAt() == null)
 			.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 		row.targetId = review.id();
 		row.targetUserId = review.authorId();
