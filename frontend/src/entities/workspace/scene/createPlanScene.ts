@@ -24,7 +24,7 @@ import { type Wallpaper, wallpaperOf } from '../model/wallpaper'
 import { createFurnitureModel, isSharedGeometry, toWorld } from './createFurnitureModel'
 import { createSunBlockers, SUN_BLOCKER_LAYER } from './createSunBlockers'
 import { createWalls } from './createWalls'
-import { STATUS_TOKEN, tokenColor } from './palette'
+import { FURNITURE_TONES, STATUS_TOKEN, tokenColor } from './palette'
 
 const FLOOR_THICKNESS = 0.12
 
@@ -144,7 +144,9 @@ export function createPlanScene({
 
   const models = new Map<string, Group>()
   for (const item of furniture) {
-    const model = createFurnitureModel(item.kind, item, tokenColor(STATUS_TOKEN[item.status]))
+    // 사진으로 넣어 실물 색을 아는 가구는 그 색으로, 나머지는 보유 상태 색으로 칠한다.
+    const accent = item.tone ? FURNITURE_TONES[item.tone].color : tokenColor(STATUS_TOKEN[item.status])
+    const model = createFurnitureModel(item.kind, item, accent)
     model.userData.furnitureId = item.id
     positionFurniture(model, item)
     models.set(item.id, model)

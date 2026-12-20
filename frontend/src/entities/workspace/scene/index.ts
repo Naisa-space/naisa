@@ -8,5 +8,5 @@ export {
   type PlanSun,
   positionFurniture,
 } from './createPlanScene'
-export { tokenColor } from './palette'
+export { FURNITURE_TONES, tokenColor } from './palette'
 export { renderSnapshot } from './renderSnapshot'
