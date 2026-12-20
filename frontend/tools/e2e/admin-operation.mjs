@@ -19,7 +19,8 @@ const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.
 const today = kstDate(0)
 const period = `from=${today}&to=${today}`
 const total = async () => Number((await page.getByTestId('total').innerText()).match(/\d+/)[0])
-const stats = async () => (await admin.call('GET', `/admin/operation-stats?${period}`)).data
+const stats = async (range = period) => (await admin.call('GET', `/admin/operation-stats?${range}`)).data
+const yesterday = `from=${kstDate(-1)}&to=${kstDate(-1)}`
 
 /** 요청 → 견적 → 선택 → 수락까지 마친 매칭 */
 async function confirmMatch() {
@@ -37,6 +38,7 @@ try {
     await admin.call('POST', `/admin/reports/${id}/handle`, { result: 'DISMISSED', reason: 'E2E 준비' })
   }
   const before = await stats()
+  const beforeYesterday = await stats(yesterday)
   const { projectId, requestId, offerId, matchId, companyId } = await confirmMatch()
   const profileRating = async () => {
     await member.page.goto(`${url}/partners/${companyId}`)
@@ -236,8 +238,8 @@ try {
     await page.goBack()
     await row.waitFor()
   }
-  const outside = (await admin.call('GET', `/admin/operation-stats?from=${kstDate(-1)}&to=${kstDate(-1)}`)).data.counts
-  expect(Object.values(outside).every((value) => value === 0), '어제만 세면 0(오늘 기록은 들어가지 않는다)')
+  const outside = (await stats(yesterday)).counts
+  expect(Object.entries(outside).every(([key, value]) => value === beforeYesterday.counts[key]), '어제 통계는 그대로(오늘 기록은 들어가지 않는다)')
   await page.getByLabel('시작일').fill(kstDate(-400))
   await admin.button('조회').click()
   await page.getByText('기간은 366일까지 고를 수 있어요.').waitFor()
