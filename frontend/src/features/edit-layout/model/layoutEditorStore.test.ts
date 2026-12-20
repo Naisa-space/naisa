@@ -182,6 +182,33 @@ describe('배치 편집', () => {
     editor.removeRoom(editor.rooms[1]!.id)
     expect(editor.furniture).toHaveLength(0)
   })
+
+  it('콘센트는 벽 안쪽에 맞춰 넣고, 방 크기를 바꿔도 남으며 실행 취소로 되돌아간다', () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    const id = editor.rooms[0]!.id
+
+    editor.setOutlets(id, [
+      { wall: 'north', offset: 99999 },
+      { wall: 'west', offset: -10 },
+    ])
+    expect(editor.rooms[0]!.outlets).toEqual([
+      { wall: 'north', offset: livingRoom.width },
+      { wall: 'west', offset: 0 },
+    ])
+    expect(editor.living.checksPower).toBe(true)
+
+    editor.saveRoom({ ...livingRoom, width: 3000 }, id)
+    expect(editor.rooms[0]!.outlets).toEqual([
+      { wall: 'north', offset: 3000 },
+      { wall: 'west', offset: 0 },
+    ])
+
+    editor.undo()
+    editor.undo()
+    expect(editor.rooms[0]!.outlets).toBeUndefined()
+  })
 })
 
 describe('페이지', () => {

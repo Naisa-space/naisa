@@ -58,6 +58,12 @@ export interface Opening {
   width: number
 }
 
+/** 벽에 붙은 콘센트. 위치는 문·창처럼 벽의 왼쪽(세로 벽은 위쪽) 끝에서 잰다. */
+export interface Outlet {
+  wall: WallSide
+  offset: number
+}
+
 export interface Room extends Size {
   id: string
   name: string
@@ -65,6 +71,8 @@ export interface Room extends Size {
   x: number
   z: number
   openings: Opening[]
+  /** 넣은 콘센트. 넣지 않은 방은 없다. */
+  outlets?: Outlet[]
 }
 
 /** 등록한 평면도 이미지. 왼쪽 위가 도면 좌표 (0, 0)이고 크기는 축척을 반영한 mm다. */

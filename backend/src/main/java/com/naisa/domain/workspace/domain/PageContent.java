@@ -37,8 +37,9 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		}
 	}
 
+	/** @param outlets 넣은 콘센트. 넣지 않았으면 없다. */
 	record Room(String id, String name, Double width, Double depth, Double height, Double x, Double z,
-		List<Opening> openings) {
+		List<Opening> openings, List<Outlet> outlets) {
 
 		Room {
 			requireId(id);
@@ -49,6 +50,15 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requirePosition(x);
 			requirePosition(z);
 			requireItems(openings, 50, "문과 창 목록");
+			require(outlets == null || outlets.size() <= 30 && outlets.stream().noneMatch(Objects::isNull), "콘센트 목록");
+		}
+	}
+
+	record Outlet(String wall, Double offset) {
+
+		Outlet {
+			require(wall != null && Opening.WALLS.contains(wall), "콘센트 벽 방향");
+			requirePosition(offset);
 		}
 	}
 
