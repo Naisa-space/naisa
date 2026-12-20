@@ -9,9 +9,11 @@ export {
   rejectApplication,
   updatePartnerServiceStatus,
 } from './api/adminApi'
+export { fetchAdminMatch, fetchAdminMatches } from './api/adminMatchApi'
 export { fetchAdminQuoteOffers, fetchAdminQuoteRequest, fetchAdminQuoteRequests } from './api/adminQuoteApi'
 export { auditActionLabels, quoteStatusBadges, reviewEventLabels } from './lib/labels'
 export { type AdminFailure, pickOption } from './lib/listQuery'
+export type { AdminMatch, AdminMatchDetail, MatchBasis } from './model/match'
 export type { AdminListQuery, AdminQuoteDetail, AdminQuoteOffer, AdminQuoteRequest, AdminQuoteStatus } from './model/quote'
 export type {
   AdminDashboard,

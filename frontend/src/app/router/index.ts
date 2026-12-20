@@ -262,6 +262,17 @@ export const router = createRouter({
           component: () => import('@/pages/admin-quote').then((m) => m.AdminQuotePage),
           props: true,
         },
+        {
+          path: 'matches',
+          name: 'admin-matches',
+          component: () => import('@/pages/admin-matches').then((m) => m.AdminMatchesPage),
+        },
+        {
+          path: 'matches/:matchId(\\d+)',
+          name: 'admin-match',
+          component: () => import('@/pages/admin-match').then((m) => m.AdminMatchPage),
+          props: true,
+        },
       ],
     },
     {

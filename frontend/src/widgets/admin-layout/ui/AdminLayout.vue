@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Building2, ClipboardCheck, FileText, LayoutDashboard } from '@lucide/vue'
+import { Building2, ClipboardCheck, FileText, Handshake, LayoutDashboard } from '@lucide/vue'
 import { UiBadge } from '@naisa/ui'
 import type { Component } from 'vue'
 
@@ -12,6 +12,7 @@ const links: { to: { name: string }; label: string; icon: Component }[] = [
   { to: { name: 'admin-applications' }, label: '가입 신청', icon: ClipboardCheck },
   { to: { name: 'admin-partners' }, label: '등록 업체', icon: Building2 },
   { to: { name: 'admin-quotes' }, label: '견적 현황', icon: FileText },
+  { to: { name: 'admin-matches' }, label: '매칭 현황', icon: Handshake },
 ]
 </script>
 
