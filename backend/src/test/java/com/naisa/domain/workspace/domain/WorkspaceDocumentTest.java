@@ -93,7 +93,9 @@ class WorkspaceDocumentTest {
 		WorkspaceDocument document = WorkspaceDocument.create();
 		document.apply(insertPage("\"rooms\":[" + room + "],\"furniture\":[]"));
 
-		assertThat(document.pages().get(1).get("rooms").get(0).get("outlets")).hasSize(1);
+		JsonNode inserted = document.pages().valueStream().filter(page -> page.get("id").stringValue().equals("new"))
+			.findFirst().orElseThrow();
+		assertThat(inserted.get("rooms").get(0).get("outlets")).hasSize(1);
 	}
 
 	@ParameterizedTest

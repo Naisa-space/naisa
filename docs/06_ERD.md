@@ -353,6 +353,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `updated_at` | `DATETIME(3)` | NOT NULL | 입력 | — | 마지막 편집 시각 |
 
 처음 연결할 때 빈 페이지 하나로 만든다. 편집할 때 이 행을 잠가 순서를 정한다. 원문의 `move_project.head_seq` 대신 `seq`를 쓴다.
+방(`pages[].rooms[]`)은 선택 필드 `outlets[]`(`wall` north·east·south·west, `offset` mm, 방마다 30개 이하)로 콘센트 위치를 둔다(#106). 문·창(`openings`)과 따로 두어 벽 구멍·문 앞 검사·AI 공간 데이터에 영향을 주지 않는다. 열 추가는 없다.
 
 #### `edit_event` — 편집 이벤트 (구현)
 

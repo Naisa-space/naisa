@@ -173,21 +173,62 @@ function buildGrid(room: Room, obstacles: readonly Rect[], doorways: readonly Do
     z: room.z + (Math.floor(index / columns) + 0.5) * CELL,
   })
   // 문틀 모서리까지 재면 폭 75cm 문이 모두 좁은 통로가 된다. 문 폭은 문 자체로 정해지므로 벽은 수직 거리만 잰다.
-  const opened = (wall: WallSide, along: number) =>
-    doorways.some((door) => door.wall === wall && along >= door.from && along <= door.to)
-  for (let index = 0; index < clearance.length; index++) {
-    const point = center(index)
-    const alongX = point.x - room.x
-    const alongZ = point.z - room.z
-    let nearest = Infinity
-    if (!opened('north', alongX)) nearest = Math.min(nearest, alongZ)
-    if (!opened('south', alongX)) nearest = Math.min(nearest, room.depth - alongZ)
-    if (!opened('west', alongZ)) nearest = Math.min(nearest, alongX)
-    if (!opened('east', alongZ)) nearest = Math.min(nearest, room.width - alongX)
-    for (const rect of obstacles) nearest = Math.min(nearest, distanceToRect(point, rect))
-    clearance[index] = nearest
+  // 칸마다 문을 찾으면 느려서, 열·행마다 그 줄이 문 자리인지 먼저 구한다.
+  const opened = (wall: WallSide, count: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const along = (i + 0.5) * CELL
+      return doorways.some((door) => door.wall === wall && along >= door.from && along <= door.to)
+    })
+  const north = opened('north', columns)
+  const south = opened('south', columns)
+  const west = opened('west', rows)
+  const east = opened('east', rows)
+  for (let row = 0; row < rows; row++) {
+    const alongZ = (row + 0.5) * CELL
+    for (let column = 0; column < columns; column++) {
+      const alongX = (column + 0.5) * CELL
+      let nearest = Infinity
+      if (!north[column]) nearest = alongZ
+      if (!south[column]) nearest = Math.min(nearest, room.depth - alongZ)
+      if (!west[row]) nearest = Math.min(nearest, alongX)
+      if (!east[row]) nearest = Math.min(nearest, room.width - alongX)
+      clearance[row * columns + column] = nearest
+    }
+  }
+  // 판단에 쓰는 거리는 COMFORT_WIDTH / 2까지다. 그보다 먼 칸은 가구가 영향을 주지 않으므로
+  // 가구마다 그 거리만큼 넓힌 영역의 칸만 고친다(모든 칸 × 모든 가구를 재면 가구 100개에 26ms).
+  const reach = COMFORT_WIDTH / 2
+  for (const rect of obstacles) {
+    const [first, last, top, bottom] = cellRange(room, columns, rows, {
+      left: rect.left - reach,
+      right: rect.right + reach,
+      top: rect.top - reach,
+      bottom: rect.bottom + reach,
+    })
+    for (let row = top; row <= bottom; row++) {
+      const z = room.z + (row + 0.5) * CELL
+      const dz = Math.max(rect.top - z, 0, z - rect.bottom)
+      for (let column = first; column <= last; column++) {
+        const x = room.x + (column + 0.5) * CELL
+        const dx = Math.max(rect.left - x, 0, x - rect.right)
+        const index = row * columns + column
+        const distance = Math.sqrt(dx * dx + dz * dz)
+        if (distance < clearance[index]!) clearance[index] = distance
+      }
+    }
   }
   return { room, columns, rows, clearance, center }
+}
+
+/** 사각형과 겹치는 칸의 열·행 범위 [첫 열, 끝 열, 첫 행, 끝 행]. 겹치지 않으면 끝이 처음보다 작다. */
+function cellRange(room: Room, columns: number, rows: number, rect: Rect): [number, number, number, number] {
+  const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max)
+  return [
+    clamp(Math.floor((rect.left - room.x) / CELL), columns - 1),
+    clamp(Math.ceil((rect.right - room.x) / CELL) - 1, columns - 1),
+    clamp(Math.floor((rect.top - room.z) / CELL), rows - 1),
+    clamp(Math.ceil((rect.bottom - room.z) / CELL) - 1, rows - 1),
+  ]
 }
 
 /** 폭 width인 사람이 칸 중심에 설 수 있는지. 격자 오차만큼 너그럽게 본다. */
@@ -386,12 +427,19 @@ export function findLivingIssues({
     for (const item of inside) {
       if (!USED_FROM_FRONT.has(item.kind) && !USED_FROM_ANY_SIDE.has(item.kind)) continue
       const areas = standingArea(item, rects.get(item.id)!)
-      let reachable = false
-      for (let index = 0; index < reached.length && !reachable; index++) {
-        if (reached[index] === -2) continue
-        const point = grid.center(index)
-        reachable = areas.some((area) => insideRect(point, area))
-      }
+      // 설 자리 안의 칸만 본다.
+      const reachable = areas.some((area) => {
+        if (area.right < room.x || area.left > room.x + room.width) return false
+        if (area.bottom < room.z || area.top > room.z + room.depth) return false
+        const [first, last, top, bottom] = cellRange(room, grid.columns, grid.rows, area)
+        for (let row = top; row <= bottom; row++) {
+          for (let column = first; column <= last; column++) {
+            const index = row * grid.columns + column
+            if (reached[index] !== -2 && insideRect(grid.center(index), area)) return true
+          }
+        }
+        return false
+      })
       if (!reachable) {
         push(report.furniture, item.id, {
           type: 'access',

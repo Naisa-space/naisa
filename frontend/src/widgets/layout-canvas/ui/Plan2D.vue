@@ -7,6 +7,7 @@ import {
   type Furniture,
   type FurnitureStatus,
   type Opening,
+  outletPoint,
   planBounds,
   type Room,
   WALL_THICKNESS,
@@ -15,6 +16,39 @@ import { useLayoutEditorStore } from '@/features/edit-layout'
 
 const editor = useLayoutEditorStore()
 const svg = useTemplateRef<SVGSVGElement>('svg')
+/** 콘센트 표시 크기(mm). 벽 안쪽에 붙여 그린다. */
+const OUTLET = 160
+const outlets = computed(() =>
+  editor.rooms.flatMap((room) =>
+    (room.outlets ?? []).map((outlet, index) => {
+      const { x, z } = outletPoint(room, outlet)
+      const inward = { north: [0, 1], south: [0, -1], west: [1, 0], east: [-1, 0] }[outlet.wall]
+      return { key: `${room.id}-${index}`, x: x + (inward[0]! * OUTLET) / 2, z: z + (inward[1]! * OUTLET) / 2 }
+    }),
+  ),
+)
+/** 동선 보기를 켰을 때 그리는 선분. 좁은 구간은 다른 색으로 그린다. */
+const livingSegments = computed(() =>
+  editor.showLiving
+    ? editor.living.paths.flatMap(({ roomId, points, narrow }) =>
+        points.slice(1).map((point, index) => ({
+          key: `${roomId}-${index}`,
+          x1: points[index]!.x,
+          y1: points[index]!.z,
+          x2: point.x,
+          y2: point.z,
+          narrow: narrow[index] ?? false,
+        })),
+      )
+    : [],
+)
+const blockedRooms = computed(() =>
+  editor.showLiving
+    ? editor.rooms.filter((room) =>
+        editor.living.rooms.get(room.id)?.some(({ type }) => type === 'blocked'),
+      )
+    : [],
+)
 /** mm 좌표의 화면 중심과 1px이 나타내는 mm */
 const view = reactive({ x: 0, z: 0, scale: 10, width: 0, height: 0 })
 let fitted = false
@@ -299,6 +333,49 @@ defineExpose({ fit, zoom })
             {{ formatNumber(item.number) }}
           </text>
         </g>
+      </g>
+
+      <g class="pointer-events-none">
+        <rect
+          v-for="outlet in outlets"
+          :key="outlet.key"
+          :x="outlet.x - OUTLET / 2"
+          :y="outlet.z - OUTLET / 2"
+          :width="OUTLET"
+          :height="OUTLET"
+          rx="30"
+          class="fill-white stroke-gray700"
+          stroke-width="1.5"
+          vector-effect="non-scaling-stroke"
+        >
+          <title>콘센트</title>
+        </rect>
+        <rect
+          v-for="room in blockedRooms"
+          :key="room.id"
+          :x="room.x"
+          :y="room.z"
+          :width="room.width"
+          :height="room.depth"
+          fill="none"
+          class="stroke-red600"
+          stroke-width="3"
+          stroke-dasharray="10 6"
+          vector-effect="non-scaling-stroke"
+        />
+        <line
+          v-for="segment in livingSegments"
+          :key="segment.key"
+          :x1="segment.x1"
+          :y1="segment.y1"
+          :x2="segment.x2"
+          :y2="segment.y2"
+          :class="segment.narrow ? 'stroke-orange700' : 'stroke-evergreen'"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-dasharray="1 9"
+          vector-effect="non-scaling-stroke"
+        />
       </g>
     </g>
   </svg>

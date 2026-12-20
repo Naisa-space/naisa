@@ -74,8 +74,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const selectedId = ref<string>()
   const focusedRoomId = ref('')
   const mode = ref<ViewMode>('3d')
-  /** 도면에 문과 문 사이 길을 그린다. */
+  /** 도면에 문과 문 사이 길을 그린다. 길은 2D 도면에만 그리므로 켜면 2D로 바꾼다. */
   const showLiving = ref(false)
+  watch(showLiving, (shown) => {
+    if (shown) mode.value = '2d'
+  })
   const saveState = ref<SaveState>('empty')
   const past = shallowRef<Step[]>([])
   const future = shallowRef<Step[]>([])
