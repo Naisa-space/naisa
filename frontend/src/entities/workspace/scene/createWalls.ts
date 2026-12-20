@@ -14,8 +14,8 @@ const SIDE: Record<WallSide, { normal: Vector3; rotation: number }> = {
 }
 /** 방과 방 사이 벽은 낮게 잘라 안쪽이 보이게 한다. */
 const SHARED_WALL_HEIGHT = 900
-const OPENING_TOP = 2050
-const WINDOW_BOTTOM = 700
+export const OPENING_TOP = 2050
+export const WINDOW_BOTTOM = 700
 const FRAME = 55
 /** 콘센트 판 가로·세로·두께와 높이(mm) */
 const OUTLET_SIZE: [number, number, number] = [80, 120, 12]

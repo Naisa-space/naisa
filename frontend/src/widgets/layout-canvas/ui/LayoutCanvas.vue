@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Maximize, Minus, Plus } from '@lucide/vue'
+import { Maximize, Minus, Plus, Sun } from '@lucide/vue'
 import { UiAlert, UiButton, UiEmptyState, UiSegmentedControl, UiSkeleton } from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
 
 import type { Room } from '@/entities/workspace'
-import { useLayoutEditorStore, type ViewMode } from '@/features/edit-layout'
+import { SunlightPanel, useLayoutEditorStore, type ViewMode } from '@/features/edit-layout'
 
 import Plan2D from './Plan2D.vue'
 
@@ -144,12 +144,32 @@ function onKeydown(event: KeyboardEvent) {
             {{ room.name }}
           </option>
         </select>
-        <UiSegmentedControl
-          v-model="editor.mode"
-          class="pointer-events-auto"
-          label="보기 방식"
-          :options="failed ? modes.slice(0, 1) : modes"
-        />
+        <div class="flex flex-col items-end gap-2">
+          <div class="flex gap-2">
+            <button
+              v-if="!failed"
+              type="button"
+              class="pointer-events-auto flex h-10 items-center gap-1.5 rounded-input border px-3 text-sm font-semibold"
+              :class="
+                editor.sunlight
+                  ? 'border-evergreen bg-evergreen text-white'
+                  : 'border-gray200 bg-white text-gray700 hover:bg-gray100'
+              "
+              :aria-pressed="!!editor.sunlight"
+              @click="editor.toggleSunlight"
+            >
+              <Sun class="size-4" aria-hidden="true" />
+              채광
+            </button>
+            <UiSegmentedControl
+              v-model="editor.mode"
+              class="pointer-events-auto"
+              label="보기 방식"
+              :options="failed ? modes.slice(0, 1) : modes"
+            />
+          </div>
+          <SunlightPanel v-if="editor.sunlight && editor.mode === '3d'" />
+        </div>
       </div>
 
       <UiAlert

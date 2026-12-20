@@ -14,6 +14,12 @@ import {
   findLivingIssues,
   findPlacementIssues,
   findRoomAt,
+  koreaTime,
+  planAzimuth,
+  REGIONS,
+  regionOf,
+  sunPosition,
+  sunTimes,
   type Furniture,
   keepInRoom,
   type LoadedVersion,
@@ -79,6 +85,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   watch(showLiving, (shown) => {
     if (shown) mode.value = '2d'
   })
+  /**
+   * 채광 보기. 날짜(YYYY-MM-DD)·시각(0시부터 분, 한국 표준시)·지역은 보는 사람마다 다르다.
+   * 북쪽 방향은 집 구조라 페이지에 저장한다(page.north).
+   */
+  const sunlight = ref<{ day: string; minutes: number; regionId: string }>()
   const saveState = ref<SaveState>('empty')
   const past = shallowRef<Step[]>([])
   const future = shallowRef<Step[]>([])
@@ -132,6 +143,20 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   )
   /** 지나갈 길·가구 앞 공간·콘센트 거리. 쓰는 화면이 있을 때만 계산된다. */
   const living = computed(() => findLivingIssues({ rooms: rooms.value, furniture: furniture.value }))
+
+  /** 채광 보기의 해 위치. region·times는 패널에, plan은 3D 장면에 쓴다. */
+  const sun = computed(() => {
+    const state = sunlight.value
+    if (!state) return undefined
+    const region = REGIONS.find(({ id }) => id === state.regionId) ?? REGIONS[0]!
+    const position = sunPosition(koreaTime(state.day, state.minutes), region.latitude, region.longitude)
+    return {
+      ...position,
+      region,
+      times: sunTimes(state.day, region.latitude, region.longitude),
+      plan: { azimuth: planAzimuth(position.azimuth, page.value?.north ?? 0), altitude: position.altitude },
+    }
+  })
   const isViewer = computed(() => shared.value?.role === 'VIEWER')
   const readOnly = computed(
     () => !!preview.value || !!suggestion.value || isViewer.value || locked.value,
@@ -494,6 +519,28 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (wallpaper !== page.value?.wallpaper) commit({ wallpaper })
   }
 
+  /** 채광 보기를 켜고 끈다. 처음 켜면 오늘 오후 2시, 프로젝트 주소의 지역으로 연다. */
+  function toggleSunlight() {
+    if (sunlight.value) {
+      sunlight.value = undefined
+      return
+    }
+    // 한국 표준시 기준 오늘
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
+    sunlight.value = { day: today, minutes: 14 * 60, regionId: regionOf(shared.value?.address).id }
+    mode.value = '3d'
+  }
+
+  function setSunlight(change: Partial<{ day: string; minutes: number; regionId: string }>) {
+    if (sunlight.value) sunlight.value = { ...sunlight.value, ...change }
+  }
+
+  /** 실제 북쪽 방향(도면 위쪽에서 시계 방향 각도)을 정한다. 0~359로 맞춘다. */
+  function setNorth(north: number) {
+    const next = ((Math.round(north) % 360) + 360) % 360
+    if (next !== (page.value?.north ?? 0)) commit({ north: next })
+  }
+
   /**
    * 지난 버전을 읽기 전용으로 연다. 비우면 지금 작업으로 돌아온다.
    * 서버 버전은 페이지를 받아 온 뒤에 열고, 받지 못하면 지금 화면을 그대로 둔다.
@@ -737,6 +784,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     issues,
     living,
     showLiving,
+    sunlight,
+    sun,
     focusedRoomId,
     mode,
     saveState,
@@ -769,6 +818,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     renamePage,
     removePage,
     setWallpaper,
+    toggleSunlight,
+    setSunlight,
+    setNorth,
     showVersion,
     saveVersion,
     restoreVersion,

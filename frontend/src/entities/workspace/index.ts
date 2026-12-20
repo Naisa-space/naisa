@@ -56,6 +56,16 @@ export {
   PASS_WIDTH,
   type Point,
 } from './lib/livingChecks'
+export {
+  koreaTime,
+  planAzimuth,
+  type Region,
+  REGIONS,
+  regionOf,
+  type SunPosition,
+  sunPosition,
+  sunTimes,
+} from './lib/sun'
 export { appendOperations, applyOperations, diffPages, type EditOperation } from './lib/operations'
 export { type CatalogItem, FURNITURE_CATALOG } from './model/catalog'
 export { coverPage, createPage, nextPageName, PAGE_NAME_MAX } from './model/page'

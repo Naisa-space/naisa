@@ -47,6 +47,7 @@ const sync = () =>
     furniture: editor.furniture,
     wallpaper: editor.page?.wallpaper ?? 'ivory',
     selectedId: editor.selectedId,
+    sunlight: editor.sun?.plan,
     collisionIds: new Set(
       [...editor.issues].flatMap(([id, issues]) =>
         issues.some(({ type }) => type === 'collision') ? [id] : [],
@@ -71,7 +72,7 @@ onMounted(() => {
 onBeforeUnmount(() => viewer?.dispose())
 // 2D로 보는 동안에는 숨어 있으므로 맞추지 않는다. 3D로 돌아오면 그때 맞춘다.
 watch(
-  () => [editor.page, editor.selectedId],
+  () => [editor.page, editor.selectedId, editor.sun?.plan.azimuth, editor.sun?.plan.altitude],
   () => editor.mode === '3d' && sync(),
 )
 watch(

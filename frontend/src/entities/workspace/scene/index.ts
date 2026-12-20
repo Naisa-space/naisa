@@ -5,6 +5,7 @@ export {
   disposeObject,
   furnitureIdOf,
   type PlanScene,
+  type PlanSun,
   positionFurniture,
 } from './createPlanScene'
 export { tokenColor } from './palette'
