@@ -17,7 +17,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -46,6 +48,9 @@ import org.springframework.context.annotation.Import;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import com.naisa.domain.floorplan.service.FloorPlanCleanupService;
+import com.naisa.domain.floorplan.service.FloorPlanImageService;
+import com.naisa.domain.member.service.InviteService;
 import com.naisa.domain.member.service.MemberService;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.MoveProjectRepository;
@@ -57,6 +62,8 @@ import com.naisa.domain.user.repository.RefreshTokenRepository;
 import com.naisa.domain.user.service.TokenService;
 import com.naisa.domain.workspace.repository.EditEventRepository;
 import com.naisa.domain.workspace.repository.WorkspaceDocumentRepository;
+import com.naisa.domain.workspace.service.VersionService;
+import com.naisa.domain.workspace.service.WorkspaceAiQueryService;
 import com.naisa.domain.workspace.service.WorkspaceDocumentService;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -91,6 +98,16 @@ class WorkspaceSocketIntegrationTest {
 	@Autowired
 	private MemberService memberService;
 	@Autowired
+	private InviteService inviteService;
+	@Autowired
+	private VersionService versionService;
+	@Autowired
+	private WorkspaceAiQueryService aiQueryService;
+	@Autowired
+	private FloorPlanImageService imageService;
+	@Autowired
+	private FloorPlanCleanupService cleanupService;
+	@Autowired
 	private TokenService tokenService;
 	@Autowired
 	private RefreshTokenRepository refreshTokenRepository;
@@ -118,6 +135,102 @@ class WorkspaceSocketIntegrationTest {
 	void tearDown() {
 		clients.forEach(client -> client.socket.abort());
 		cleanDatabase();
+	}
+
+	/**
+	 * #64: A 영역 기능을 한 사용자 흐름으로 잇는다. 각 기능의 세부 경우는 기능별 테스트가 맡고,
+	 * 여기서는 기능 사이 연결(초대한 사람이 같은 문서를 편집하고, 그 편집이 버전·AI 조회·이미지 정리까지 이어지는지)을 본다.
+	 */
+	@Test
+	void wholeWorkspaceFlowFromInviteToRevoke() throws Exception {
+		Map<String, Long> took = new LinkedHashMap<>();
+		long mark = System.nanoTime();
+
+		// 1. 초대: 소유자가 편집자 링크를 만들고, 참여자가 코드로 들어온다.
+		String code = inviteService.saveLink(projectId, owner.getId(), ProjectRole.EDITOR, false, null).code();
+		assertThat(inviteService.join(code, member.getId(), null).role()).isEqualTo(ProjectRole.EDITOR);
+		mark = lap(took, "초대·수락", mark);
+
+		// 2. 공동 편집: 평면도와 방, 겹친 가구 둘이 있는 페이지를 넣고 서로에게 전달된다.
+		String planned = UUID.randomUUID().toString();
+		imageService.upload(projectId, owner.getId(), planned, png(1));
+		Client ownerSocket = connect(owner);
+		Client memberSocket = connect(member);
+		ownerSocket.edit(UUID.randomUUID(), """
+			{"type":"insert","target":"page","pageId":"flow","value":{"id":"flow","name":"흐름","wallpaper":"ivory",
+			"floorPlan":{"imageId":"%s","width":8000,"depth":6000},
+			"rooms":[{"id":"room-1","name":"거실","width":4000,"depth":3000,"height":2300,"x":0,"z":0,"openings":[]}],
+			"furniture":[%s,%s]}}""".formatted(planned, box("box-1", 1), box("box-2", 2)));
+		memberSocket.edit(UUID.randomUUID(),
+			"{\"type\":\"set\",\"target\":\"page\",\"pageId\":\"flow\",\"value\":{\"wallpaper\":\"sky\"}}");
+		for (Client client : List.of(ownerSocket, memberSocket)) {
+			assertThat(client.next("edit").get("seq").longValue()).isEqualTo(1);
+			assertThat(client.next("edit").get("seq").longValue()).isEqualTo(2);
+		}
+		mark = lap(took, "공동 편집", mark);
+
+		// 3. 이름 변경: 저장된 이름이 두 사람에게 간다.
+		projectService.updateProject(projectId, owner.getId(), "망원동 집", LocalDate.now(), null);
+		ownerSocket.send("{\"type\":\"renamed\"}");
+		for (Client client : List.of(ownerSocket, memberSocket)) {
+			assertThat(client.next("project").get("name").stringValue()).isEqualTo("망원동 집");
+		}
+		mark = lap(took, "이름 알림", mark);
+
+		// 4. 버전: 평면도를 가리키는 지금 상태를 저장한다.
+		versionService.save(projectId, owner.getId(), "1차 배치");
+		mark = lap(took, "버전 저장", mark);
+
+		// 5. AI 조회: 편집 결과와 겹침이 챗봇 Tool 결과에 보인다.
+		JsonNode spaces = page(aiQueryService.findSpaces(projectId, member.getId()), "flow");
+		assertThat(spaces.get("rooms").get(0).get("name").stringValue()).isEqualTo("거실");
+		JsonNode layout = page(aiQueryService.findLayout(projectId, member.getId()), "flow");
+		assertThat(layout.get("furniture")).hasSize(2)
+			.allSatisfy(item -> assertThat(item.get("issues")).isNotEmpty());
+		mark = lap(took, "AI 조회", mark);
+
+		// 6. 정리: 페이지를 지워도 버전이 가리키는 평면도는 남고, 아무도 안 쓰는 이미지만 지운다.
+		String unused = UUID.randomUUID().toString();
+		imageService.upload(projectId, owner.getId(), unused, png(2));
+		ownerSocket.edit(UUID.randomUUID(), "{\"type\":\"remove\",\"target\":\"page\",\"pageId\":\"flow\"}");
+		assertThat(memberSocket.next("edit").get("seq").longValue()).isEqualTo(3);
+		assertThat(cleanupService.cleanUp(LocalDateTime.now(ZoneOffset.UTC).plusHours(25))).isEqualTo(1);
+		assertThat(jdbcTemplate.queryForList("SELECT image_id FROM floor_plan_image", String.class))
+			.containsExactly(planned);
+		mark = lap(took, "이미지 정리", mark);
+
+		// 7. 권한 회수: 내보낸 참여자의 연결은 4403으로 끊기고, 소유자는 그대로다.
+		memberService.remove(projectId, owner.getId(), member.getId());
+		assertThat(memberSocket.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4403);
+		assertThat(ownerSocket.closed).isNotDone();
+		lap(took, "권한 회수", mark);
+
+		System.out.println("[#64 workspace flow] " + took);
+	}
+
+	private static long lap(Map<String, Long> took, String step, long mark) {
+		long now = System.nanoTime();
+		took.put(step, (now - mark) / 1_000_000);
+		return now;
+	}
+
+	private static JsonNode page(JsonNode result, String pageId) {
+		return result.get("pages").valueStream().filter(page -> page.get("id").stringValue().equals(pageId))
+			.findFirst().orElseThrow();
+	}
+
+	private static String box(String id, int number) {
+		return ("{\"id\":\"%s\",\"number\":%d,\"kind\":\"box\",\"name\":\"상자\",\"status\":\"OWNED\","
+			+ "\"width\":600,\"depth\":600,\"height\":600,\"x\":1000,\"z\":1000,\"rotation\":0}").formatted(id, number);
+	}
+
+	private static byte[] png(int seed) throws java.io.IOException {
+		java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(20, 10,
+			java.awt.image.BufferedImage.TYPE_INT_RGB);
+		image.setRGB(0, 0, seed);
+		java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(image, "png", output);
+		return output.toByteArray();
 	}
 
 	@Test
@@ -529,6 +642,10 @@ class WorkspaceSocketIntegrationTest {
 	}
 
 	private void cleanDatabase() {
+		jdbcTemplate.update("DELETE FROM project_invite_attempt");
+		jdbcTemplate.update("DELETE FROM project_invite_link");
+		jdbcTemplate.update("DELETE FROM floor_plan_image");
+		jdbcTemplate.update("DELETE FROM file_asset");
 		jdbcTemplate.update("DELETE FROM layout_version");
 		eventRepository.deleteAll();
 		documentRepository.deleteAll();
