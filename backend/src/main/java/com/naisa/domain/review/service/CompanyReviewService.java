@@ -28,8 +28,10 @@ public class CompanyReviewService {
 	public MatchReview getOfMatch(Long projectId, Long matchId, Long userId) {
 		ReviewAccess.Viewer viewer = access.viewer(projectId, matchId, userId);
 		return reviewRepository.findByMatch(matchId)
-			.map(review -> new MatchReview(ReviewView.of(review), false, viewer.canEdit(review)))
-			.orElseGet(() -> new MatchReview(null, viewer.canWrite(), false));
+			.map(review -> review.hidden()
+				? new MatchReview(viewer.wrote(review) ? ReviewView.of(review) : null, false, false, true)
+				: new MatchReview(ReviewView.of(review), false, viewer.wrote(review), false))
+			.orElseGet(() -> new MatchReview(null, viewer.canWrite(), false, false));
 	}
 
 	/**

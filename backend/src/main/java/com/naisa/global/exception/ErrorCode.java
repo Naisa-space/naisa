@@ -82,6 +82,7 @@ public enum ErrorCode {
 	OFFER_VALIDITY_INVALID(HttpStatus.BAD_REQUEST, "OFFER_VALIDITY_400", "견적 유효기간은 오늘부터 이사 예정일까지 고를 수 있습니다."),
 	REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW_404", "리뷰를 찾을 수 없습니다."),
 	REVIEW_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW_403", "리뷰를 쓴 회원만 고치거나 지울 수 있습니다."),
+	REVIEW_HIDDEN(HttpStatus.CONFLICT, "REVIEW_HIDDEN_409", "운영 정책에 따라 숨겨진 리뷰는 고치거나 지울 수 없습니다."),
 	REVIEW_EXISTS(HttpStatus.CONFLICT, "REVIEW_409", "이 이사에는 이미 리뷰를 썼습니다. 쓴 리뷰를 수정해 주세요."),
 	REVIEW_NOT_COMPLETED(HttpStatus.CONFLICT, "REVIEW_STATE_409", "이사를 마친 뒤에 리뷰를 쓸 수 있습니다."),
 
@@ -91,6 +92,9 @@ public enum ErrorCode {
 	MATCH_OFFER_UNAVAILABLE(HttpStatus.CONFLICT, "MATCH_OFFER_409", "지금 선택할 수 없는 견적입니다."),
 	MATCH_CONTACT_FORBIDDEN(HttpStatus.FORBIDDEN, "MATCH_CONTACT_403", "매칭이 확정된 당사자만 볼 수 있습니다."),
 	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_404", "알림을 찾을 수 없습니다."),
+	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "REPORT_404", "신고를 찾을 수 없습니다."),
+	REPORT_DUPLICATE(HttpStatus.CONFLICT, "REPORT_409", "이미 신고한 대상입니다. 처리 결과를 기다려 주세요."),
+	REPORT_STATE_CONFLICT(HttpStatus.CONFLICT, "REPORT_STATE_409", "이미 다른 결과로 처리된 신고입니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

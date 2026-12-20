@@ -23,6 +23,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AdminAuditService {
 
+	private static final int HISTORY_SIZE = 100;
+
 	private final AdminAuditLogRepository repository;
 	private final UserService userService;
 
@@ -40,6 +42,12 @@ public class AdminAuditService {
 		List<AdminAuditLog> content = repository.find(targetType, targetId, size, (long) page * size);
 		long total = repository.count(targetType, targetId);
 		return new AuditPage(content, page, size, total, (int) ((total + size - 1) / size));
+	}
+
+	/** 대상 하나의 처리 이력(최근 순). 관리자 확인은 부르는 쪽 유스케이스가 한다. */
+	@Transactional(readOnly = true)
+	public List<AdminAuditLog> history(String targetType, Long targetId) {
+		return repository.find(targetType, targetId, HISTORY_SIZE, 0);
 	}
 
 	public record AuditPage(List<AdminAuditLog> content, int page, int size, long totalElements, int totalPages) {

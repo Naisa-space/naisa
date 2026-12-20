@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
  * 리뷰 권한 규칙을 한곳에 모은다. 화면에 알려 주는 canWrite·canEdit과 실제 저장이 같은 규칙을 쓴다.
  * <ul>
  * <li>작성: 이사를 마친 실제 매칭의 요청자(프로젝트 OWNER). 자기가 관리하는 업체에는 쓰지 못한다.</li>
- * <li>수정·삭제: 쓴 사람</li>
+ * <li>수정·삭제: 쓴 사람. 관리자가 숨긴 리뷰는 원본을 남기려고 막는다</li>
  * <li>답변: 리뷰를 받은 업체의 관리 회원(이용 중인 업체)</li>
  * </ul>
  */
@@ -41,6 +41,7 @@ class ReviewAccess {
 		CompanyReview review = reviewRepository.findById(reviewId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
 		if (!review.authorId().equals(userId)) throw new BusinessException(ErrorCode.REVIEW_FORBIDDEN);
+		if (review.hidden()) throw new BusinessException(ErrorCode.REVIEW_HIDDEN);
 		return review;
 	}
 
@@ -56,7 +57,7 @@ class ReviewAccess {
 			return owner && !ownCompany() && match.completed();
 		}
 
-		boolean canEdit(CompanyReview review) {
+		boolean wrote(CompanyReview review) {
 			return review.authorId().equals(userId);
 		}
 

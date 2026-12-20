@@ -20,7 +20,7 @@ public interface CompanyReviewRepository {
 
 	/** {@link CompanyReview}의 항목 순서와 같아야 한다. */
 	String SELECT = "SELECT id, match_id, company_id, author_id, rating, content, answer, answered_at, answer_updated_at, "
-		+ "created_at, updated_at FROM company_review ";
+		+ "created_at, updated_at, hidden_at, hidden_reason FROM company_review ";
 
 	@Select(SELECT + "WHERE match_id = #{matchId}")
 	Optional<CompanyReview> findByMatch(Long matchId);
@@ -28,8 +28,9 @@ public interface CompanyReviewRepository {
 	@Select(SELECT + "WHERE id = #{id}")
 	Optional<CompanyReview> findById(Long id);
 
+	/** 관리자가 숨긴 리뷰는 공개 목록과 업체의 받은 리뷰에서 뺀다. */
 	String OF_COMPANY = """
-		WHERE company_id = #{companyId}
+		WHERE company_id = #{companyId} AND hidden_at IS NULL
 		<if test="answered != null and answered">AND answer IS NOT NULL</if>
 		<if test="answered != null and !answered">AND answer IS NULL</if>
 		""";
@@ -47,15 +48,16 @@ public interface CompanyReviewRepository {
 		UPDATE company_review
 		SET answer_updated_at = CASE WHEN answered_at IS NULL THEN NULL ELSE #{now} END,
 		    answered_at = COALESCE(answered_at, #{now}), answer = #{answer}, answered_by = #{userId}
-		WHERE id = #{id} AND company_id = #{companyId}
+		WHERE id = #{id} AND company_id = #{companyId} AND hidden_at IS NULL
 		""")
 	int answer(@Param("id") Long id, @Param("companyId") Long companyId, @Param("answer") String answer,
 		@Param("userId") Long userId, @Param("now") LocalDateTime now);
 
-	/** 업체별 평점 합계와 리뷰 수. 리뷰가 없는 업체는 빠진다. */
+	/** 업체별 공개 리뷰의 평점 합계와 수. 공개 리뷰가 없는 업체는 빠진다. */
 	@Select("""
 		<script>
-		SELECT company_id, SUM(rating) AS total, COUNT(*) AS review_count FROM company_review WHERE company_id IN
+		SELECT company_id, SUM(rating) AS total, COUNT(*) AS review_count FROM company_review
+		WHERE hidden_at IS NULL AND company_id IN
 		<foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
 		GROUP BY company_id
 		</script>
@@ -83,13 +85,20 @@ public interface CompanyReviewRepository {
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") NewReview row);
 
-	/** 작성자만 고친다. 그 사이 지워졌으면 0행이다. 업체 답변은 그대로 둔다. */
+	/** 작성자만 고친다. 그 사이 지워졌거나 숨겨졌으면 0행이다. 업체 답변은 그대로 둔다. */
 	@Update("UPDATE company_review SET rating = #{rating}, content = #{content}, updated_at = #{now} "
-		+ "WHERE id = #{id} AND author_id = #{authorId}")
+		+ "WHERE id = #{id} AND author_id = #{authorId} AND hidden_at IS NULL")
 	int update(@Param("id") Long id, @Param("authorId") Long authorId, @Param("rating") int rating,
 		@Param("content") String content, @Param("now") LocalDateTime now);
 
-	@Delete("DELETE FROM company_review WHERE id = #{id} AND author_id = #{authorId}")
+	/** 관리자가 숨긴다. 이미 숨겼으면 0행이라 처음 사유와 시각이 남는다. */
+	@Update("UPDATE company_review SET hidden_at = #{now}, hidden_by = #{adminId}, hidden_reason = #{reason} "
+		+ "WHERE id = #{id} AND hidden_at IS NULL")
+	int hide(@Param("id") Long id, @Param("adminId") Long adminId, @Param("reason") String reason,
+		@Param("now") LocalDateTime now);
+
+	/** 숨긴 리뷰는 처리 근거라 작성자도 지우지 못한다. */
+	@Delete("DELETE FROM company_review WHERE id = #{id} AND author_id = #{authorId} AND hidden_at IS NULL")
 	int delete(@Param("id") Long id, @Param("authorId") Long authorId);
 
 	/** 새 리뷰. 넣은 뒤 {@code id}가 채워진다. */

@@ -773,7 +773,7 @@
 - **재신청**: 반려(`REJECTED`)된 신청은 같은 신청 행을 고쳐 다시 제출한다(`REJECTED→PENDING`). 회원당 신청은 하나이고 이전 반려 사유는 이력에 남는다.
 - **이용 정지**: `/api/partner/**`는 `PARTNER` 역할에 더해 업체가 승인·이용 중(`ACTIVE`)이어야 한다. 요청마다 DB의 현재 업체 상태를 보므로 **정지 전에 발급된 JWT로도 업체 기능을 쓸 수 없다**(`403 PARTNER_SUSPENDED`). 정지 사유를 볼 수 있게 `GET /api/partner/me`만 열어 둔다. 해제(`ACTIVE`)하면 다음 요청부터 승인 상태대로 복구된다. 정지는 승인 결과·역할·영업 상태를 바꾸지 않는다.
 - **같은 요청 반복**: 같은 승인·반려·이용 상태 요청은 현재 결과를 `200`으로 돌려주고 이력·감사 로그를 더 남기지 않는다(정지 사유도 처음 값 유지).
-- **감사 로그**: `admin_audit_log`에 처리 관리자, 작업(`PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME`), 대상(`PARTNER_COMPANY`, 업체 ID, 대상 회원 ID), 변경 전후 상태·역할, 사유, 처리 시각(UTC)을 남긴다. 상태를 바꾸는 같은 트랜잭션에서 기록해 변경이 되돌려지면 로그도 남지 않는다. 증빙 파일 내용·저장 위치·인증 토큰은 남기지 않는다.
+- **감사 로그**: `admin_audit_log`에 처리 관리자, 작업(`PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME`, 21단계부터 `REPORT_RESOLVE`·`REPORT_DISMISS`·`REVIEW_HIDE`), 대상(`PARTNER_COMPANY`·`REPORT`·`REVIEW`, 대상 ID, 대상 회원 ID), 변경 전후 상태·역할, 사유, 처리 시각(UTC)을 남긴다. 상태를 바꾸는 같은 트랜잭션에서 기록해 변경이 되돌려지면 로그도 남지 않는다. 증빙 파일 내용·저장 위치·인증 토큰은 남기지 않는다.
 
 ### API 목록 (추가·변경)
 
@@ -1415,7 +1415,7 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 - **평점**: 1~5점 정수다. 소수는 잘라 저장하지 않고 `400`으로 거절한다. 본문은 필수이며 1~1000자다.
 - **수정·삭제**: 쓴 사람만 한다. 기간 제한은 없다. 수정해도 작성일과 업체 답변은 남고 `updatedAt`이 생긴다. 프로젝트를 지워도 리뷰는 남으며 쓴 사람은 리뷰 ID로 고치거나 지울 수 있다.
 - **지운 뒤 다시 쓰기**: 지우면 리뷰와 업체 답변을 함께 삭제한다. 같은 매칭에 새 리뷰를 쓸 수 있고, 이때도 매칭마다 하나다.
-- **집계**: 평균과 리뷰 수는 지금 남아 있는 그 업체의 리뷰 전체에서 함께 구한다. 값을 따로 저장하지 않아 작성·수정·삭제가 다음 조회부터 프로필, 받은 견적, 평점순 정렬, 매칭 상세에 반영된다. 평균은 소수 첫째 자리까지 반올림하고, 리뷰가 없으면 `null`(평점 없음)이다.
+- **집계**: 평균과 리뷰 수는 지금 남아 있는 그 업체의 공개 리뷰 전체에서 함께 구한다. 관리자가 숨긴 리뷰는 뺀다(21단계). 값을 따로 저장하지 않아 작성·수정·삭제가 다음 조회부터 프로필, 받은 견적, 평점순 정렬, 매칭 상세에 반영된다. 평균은 소수 첫째 자리까지 반올림하고, 리뷰가 없으면 `null`(평점 없음)이다.
 - **업체 답변**: 리뷰를 받은 업체의 관리 회원만 쓰고 고친다. 리뷰마다 하나이며 답변만 지우는 기능은 없다. 이용이 정지된 업체는 조회와 답변이 모두 막힌다.
 - **공개 범위**: 프로필과 리뷰는 로그인한 회원이 본다. 리뷰에는 작성자 이름·연락처·주소, 매칭·프로젝트 ID, 이사 지역·날짜를 담지 않는다. 프로필에는 대표자·연락처·사업자등록번호·사업장 주소를 담지 않는다. 승인된 업체만 보이고, 휴업·이용 정지 중에도 받은 리뷰는 보인다.
 - **본문 형식**: 리뷰와 답변은 서식 없는 글이다. HTML을 해석하지 않으며 화면은 글자 그대로 보여 준다.
@@ -1443,8 +1443,8 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
   "answer": { "content": "이용해 주셔서 감사합니다.", "answeredAt": "2026-12-20T03:00:00", "updatedAt": null },
   "createdAt": "2026-12-20T02:00:00", "updatedAt": null }
 
-// 매칭의 리뷰. 아직 없으면 review가 null. canWrite·canEdit은 보는 사람이 할 수 있는 일
-{ "review": null, "canWrite": true, "canEdit": false }
+// 매칭의 리뷰. 아직 없으면 review가 null. canWrite·canEdit은 보는 사람이 할 수 있는 일, hidden은 관리자가 숨긴 리뷰(21단계)
+{ "review": null, "canWrite": true, "canEdit": false, "hidden": false }
 
 // 업체 프로필. 지역·이사 유형·부가 서비스는 /api/partner-options의 코드
 { "id": 3, "name": "가온이사", "introduction": "꼼꼼한 포장 이사", "regions": ["SEOUL"], "moveTypes": ["HOME"],
@@ -1464,6 +1464,166 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | `404` | `MATCH_404` / `REVIEW_404` / `PARTNER_COMPANY_404` | 그 프로젝트의 매칭이 아님 / 리뷰가 없거나 다른 업체의 리뷰에 답변 / 승인된 업체가 아님 |
 | `409` | `REVIEW_409` | 이미 리뷰를 씀 |
 | `409` | `REVIEW_STATE_409` | 이사를 마치지 않은 매칭 |
+
+## 21단계 관리자 견적·매칭 운영 관리 계약 (확장)
+
+### 역할별 접근 권한
+
+| 기능 | 비로그인 | 일반 회원 | 이사업체 | 관리자(`ADMIN`) |
+| --- | --- | --- | --- | --- |
+| 업체·리뷰 신고 접수 | `401` | 가능 | 가능 | 가능 |
+| 회원 신고 접수 | `401` | `403` | 자기를 고른 요청자만 | `403` |
+| 견적·매칭 현황, 신고 처리, 리뷰 숨김, 운영 통계 | `401` | `403` | `403` | 가능 |
+
+관리자 API는 14단계와 같이 경로(`/api/admin/**`)와 각 유스케이스에서 DB의 현재 역할을 두 번 확인한다.
+
+### 운영 관리 적용 결정
+
+원문에 신고와 운영 통계 정책이 없어 팀 적용 결정으로 정한다.
+
+- **현황은 조회만**: 관리자는 견적과 매칭을 대신 바꾸지 않는다. 상태는 15~18단계의 값을 그대로 쓰고, 조회 전에 마감·만료된 요청과 매칭을 먼저 정리한다.
+- **현황의 범위**: 한 번이라도 게시된 요청만 보여 준다(작성 중·게시 전 취소 제외). 프로젝트가 지워진 요청과 매칭도 운영 기록이라 남는다.
+- **공개 범위**: 목록과 상세에 요청자·프로젝트 이름, 연락처, 주소, 요청 사항(`memo`), 첨부 내용을 담지 않는다. 지역은 시·도까지다. 신고 상세에만 신고자와 신고된 회원의 이름을 담고, 이메일·연락처는 담지 않는다. 업체 증빙은 14단계 신청 상세에서만 본다.
+- **기간**: `from`·`to`는 한국 날짜이고 양 끝을 포함한다. 서버는 `from 00:00 KST <= 시각 < to 다음 날 00:00 KST`로 비교한다.
+- **검색어 `q`**: 업체명 부분 일치다. 숫자만 적으면 번호도 찾는다(요청 목록은 요청 번호, 제출 목록은 견적·요청 번호, 매칭 목록은 매칭·요청 번호).
+
+### 신고 상태 전이
+
+| 이전 | 처리 `result` | 이후 | 함께 남는 것 |
+| --- | --- | --- | --- |
+| (없음) | 접수 | `RECEIVED` | 신고자, 대상, 사유. 리뷰면 신고한 순간의 본문 |
+| `RECEIVED` | `RESOLVED`(조치함) | `RESOLVED` | 관리자, 처리 사유, 처리 시각, 감사 로그 `REPORT_RESOLVE` |
+| `RECEIVED` | `DISMISSED`(기각) | `DISMISSED` | 관리자, 처리 사유, 처리 시각, 감사 로그 `REPORT_DISMISS` |
+
+- **대상**: `COMPANY`는 승인된 업체, `REVIEW`는 공개된 리뷰를 `targetId`로 정한다. `MEMBER`는 회원 ID를 받지 않고 `matchId`로 정한다. 그 매칭에서 선택된 업체만 요청자를 신고할 수 있다.
+- **신고자**: 인증 정보에서 정한다. 본인, 본인이 관리하는 업체, 본인이 쓴 리뷰는 신고할 수 없다.
+- **중복 접수**: 같은 회원이 같은 대상에 낸 신고가 `RECEIVED`면 `409 REPORT_409`다. 동시에 보내도 DB의 `UK(open_key)`가 하나만 남긴다. 처리된 뒤에는 다시 신고할 수 있다.
+- **중복 처리**: 신고 행을 잠그고 판단한다. 같은 결과를 다시 보내면 처음 결과(관리자·사유·시각)를 `200`으로 돌려주고 이력을 늘리지 않는다. 다른 결과면 `409 REPORT_STATE_409`다. 처리한 신고는 다시 열지 않는다.
+- **조치는 따로**: 신고 처리는 결과만 기록한다. 리뷰 숨김과 업체 이용 정지(14단계)는 각 API로 먼저 하고 그 내용을 처리 사유에 적는다.
+
+### 리뷰 숨김의 영향
+
+| 화면·기능 | 숨긴 뒤 |
+| --- | --- |
+| 업체 프로필의 리뷰 목록, 업체의 받은 리뷰 | 나오지 않는다 |
+| 평균 평점·리뷰 수(프로필, 받은 견적·비교, 평점순 정렬, 매칭 상세) | **공개 리뷰만** 센다. 남은 리뷰가 없으면 `null`(평점 없음)과 `0` |
+| 작성자의 매칭 리뷰 조회 | `hidden: true`, `canEdit: false`와 본문. 다른 참여자에게는 `review: null` |
+| 작성자의 수정·삭제·다시 쓰기 | `409`(원본 보존) |
+| 업체 답변, 새 신고 | `404 REVIEW_404` |
+| 원본·답변·처리 이력 | DB에 그대로 남는다. 감사 로그 `REVIEW_HIDE`에 관리자·사유·시각을 남긴다 |
+
+이미 숨긴 리뷰를 다시 숨기면 처음 사유와 시각을 돌려준다. 숨김을 되돌리는 API는 없다.
+
+### 운영 통계 기준
+
+저장해 둔 집계 없이 원본을 조회할 때마다 센다. 한 매칭이 기간 안에 확정되고 취소됐으면 확정과 취소에 모두 들어간다.
+
+| 지표 | 기준 시각 | 포함 상태 | 같은 수가 나오는 목록 조건 |
+| --- | --- | --- | --- |
+| `requestsPublished` | 게시 `published_at` | 게시된 요청 전체 | `/quote-requests?from&to` |
+| `offersSubmitted` | 첫 제출 `submitted_at` | 만료·철회·마감한 견적 포함. 수정은 세지 않음 | `/quote-offers?from&to` |
+| `matchesConfirmed` | 업체 수락 `confirmed_at` | 뒤에 취소·완료된 매칭 포함 | `/matches?basis=CONFIRMED&from&to` |
+| `matchesCompleted` | 이사 완료 `completed_at` | `COMPLETED` | `/matches?basis=COMPLETED&from&to` |
+| `matchesCancelled` | 종료 `closed_at` | `CANCELLED`. 확정 전 선택 취소 포함, 거절·만료 제외 | `/matches?basis=CANCELLED&from&to` |
+| `reportsReceived` | 접수 `created_at` | 신고 전체 | `/reports?basis=RECEIVED&from&to` |
+| `reportsHandled` | 처리 `handled_at` | `RESOLVED`·`DISMISSED` | `/reports?basis=HANDLED&from&to` |
+| `openReports` | 조회 시각 | 지금 `RECEIVED`(기간과 무관) | `/reports?status=RECEIVED` |
+
+- 업체별 통계는 승인된 업체 전체를 견적 제출이 많은 순으로 준다. 활동이 없으면 `0`이다. 목록에 `companyId`(신고는 `targetType=COMPANY&targetId`)를 더하면 같은 수가 나온다.
+- 업체별 신고 수는 **업체를 대상으로 한 신고만** 센다. 회원·리뷰 신고는 전체 수에만 들어가므로 업체별 합과 전체가 다를 수 있다.
+- 기간을 비우면 오늘까지 30일이고 366일까지 고를 수 있다.
+
+### 운영 관리 API
+
+| 기능 | 메서드·경로 | 권한 |
+| --- | --- | --- |
+| 신고 접수 | `POST /api/reports` | 로그인 회원(위 표) |
+| 견적 요청 현황 | `GET /api/admin/quote-requests?status=&companyId=&q=&from=&to=&page=&size=` | `ADMIN` |
+| 견적 요청 상세 | `GET /api/admin/quote-requests/{requestId}` | `ADMIN` |
+| 견적 제출 현황 | `GET /api/admin/quote-offers?state=&companyId=&q=&from=&to=&page=&size=` | `ADMIN` |
+| 매칭 현황 | `GET /api/admin/matches?state=&basis=&companyId=&q=&from=&to=&page=&size=` | `ADMIN` |
+| 매칭 상세 | `GET /api/admin/matches/{matchId}` | `ADMIN` |
+| 신고 목록 | `GET /api/admin/reports?status=&targetType=&targetId=&basis=&from=&to=&page=&size=` | `ADMIN` |
+| 신고 상세 | `GET /api/admin/reports/{reportId}` | `ADMIN` |
+| 신고 처리 | `POST /api/admin/reports/{reportId}/handle` `{ result, reason }` | `ADMIN` |
+| 리뷰 숨김 | `POST /api/admin/reviews/{reviewId}/hide` `{ reason }` | `ADMIN` |
+| 전체 운영 통계 | `GET /api/admin/operation-stats?from=&to=` | `ADMIN` |
+| 업체별 운영 통계 | `GET /api/admin/operation-stats/companies?from=&to=&q=&page=&size=` | `ADMIN` |
+
+모두 `200`이고 목록은 `{ content, page, size, totalElements, totalPages }`다. 매칭의 `state`는 여러 번 줄 수 있다. 매칭의 `basis`는 `SELECTED`(기본)·`CONFIRMED`·`COMPLETED`·`CANCELLED`, 신고의 `basis`는 `RECEIVED`(기본)·`HANDLED`이며, 그 사건이 일어난 것만 찾고 `from`·`to`도 그 시각에 적용한다. 요청 목록의 `companyId`는 그 업체가 견적을 낸 요청을 찾는다. 처리·숨김 사유는 1~500자다.
+
+```json
+// POST /api/reports. COMPANY·REVIEW는 targetId, MEMBER는 matchId. OTHER면 detail 필수(1000자)
+{ "targetType": "REVIEW", "targetId": 12, "reason": "ABUSE", "detail": "욕설이 있어요" }
+// 응답
+{ "id": 5, "targetType": "REVIEW", "reason": "ABUSE", "status": "RECEIVED", "createdAt": "2026-12-20T03:00:00" }
+
+// 견적 요청 현황 content[]. offerCount는 만료·철회를 포함한 받은 견적 수
+{ "id": 21, "status": "MATCHED", "fromRegion": "SEOUL", "toRegion": "GYEONGGI", "moveDate": "2027-03-01",
+  "preferredTime": "MORNING", "moveType": "HOME", "offerCount": 2, "publishedAt": "2026-12-18T01:00:00",
+  "closesAt": "2026-12-21T01:00:00", "cancelledAt": null }
+
+// 견적 제출 현황 content[], 견적 요청 상세의 offers[]
+{ "id": 31, "requestId": 21, "companyId": 3, "companyName": "가온이사", "state": "MATCHED", "revision": 1,
+  "totalWon": 1000000, "validUntil": "2026-12-28T14:59:59", "submittedAt": "2026-12-19T01:00:00",
+  "updatedAt": "2026-12-19T01:00:00", "withdrawnAt": null }
+
+// 견적 요청 상세
+{ "id": 21, "status": "MATCHED", "previousRequestId": null, "fromRegion": "SEOUL", "toRegion": "GYEONGGI",
+  "originCondition": { "floor": 12, "elevator": true, "parking": "AVAILABLE" },
+  "destinationCondition": { "floor": 3, "elevator": false, "parking": "LIMITED" },
+  "schedule": { "moveDate": "2027-03-01", "preferredTime": "MORNING" },
+  "services": { "moveType": "HOME", "serviceOptions": ["FULL_PACKING"] }, "includeInventory": true, "attachLayout": true,
+  "publishedAt": "2026-12-18T01:00:00", "closesAt": "2026-12-21T01:00:00", "cancelledAt": null, "offers": [] }
+
+// 매칭 현황 content[], 매칭 상세의 match
+{ "id": 41, "requestId": 21, "offerId": 31, "companyId": 3, "companyName": "가온이사", "state": "CONFIRMED",
+  "totalWon": 1000000, "fromRegion": "SEOUL", "toRegion": "GYEONGGI", "moveDate": "2027-03-01", "moveType": "HOME",
+  "selectedAt": "2026-12-19T01:00:00", "confirmedAt": "2026-12-19T02:00:00", "startedAt": null, "completedAt": null,
+  "closedAt": null, "closeReason": null, "updatedAt": "2026-12-19T02:00:00" }
+
+// 매칭 상세. cancelRequest와 history는 18단계와 같은 형식
+{ "match": { "...": "위와 같음" }, "cancelRequest": null, "rejectReason": null,
+  "history": [ { "type": "SELECT", "state": "PENDING", "actor": "REQUESTER", "reason": null, "createdAt": "2026-12-19T01:00:00" } ] }
+
+// 신고 목록 content[]. companyName은 신고된 업체나 리뷰를 받은 업체. 회원 신고이거나 리뷰가 지워졌으면 null
+{ "id": 5, "targetType": "REVIEW", "targetId": 12, "companyName": "가온이사", "reason": "ABUSE", "status": "RECEIVED",
+  "createdAt": "2026-12-20T03:00:00", "handledAt": null }
+
+// 신고 상세·처리 응답. review는 지금 리뷰(지워졌으면 null), history는 감사 로그(최근 순)
+{ "id": 5, "targetType": "REVIEW", "targetId": 12, "reporter": { "id": 8, "displayName": "민지" },
+  "targetUser": { "id": 7, "displayName": "하늘" }, "company": { "id": 3, "name": "가온이사" },
+  "review": { "id": 12, "companyId": 3, "authorId": 7, "rating": 1, "content": "…", "createdAt": "2026-12-20T02:00:00",
+    "hiddenAt": null, "hiddenReason": null },
+  "reportedContent": "…", "matchId": null, "reason": "ABUSE", "detail": "욕설이 있어요", "status": "RECEIVED",
+  "handledBy": null, "handleReason": null, "handledAt": null, "createdAt": "2026-12-20T03:00:00", "history": [] }
+
+// 리뷰 숨김 응답은 위 review와 같은 형식
+
+// 전체 운영 통계
+{ "from": "2026-11-21", "to": "2026-12-20",
+  "counts": { "requestsPublished": 12, "offersSubmitted": 30, "matchesConfirmed": 8, "matchesCompleted": 5,
+    "matchesCancelled": 1, "reportsReceived": 3, "reportsHandled": 2 }, "openReports": 1 }
+
+// 업체별 운영 통계 content[]
+{ "companyId": 3, "companyName": "가온이사", "offersSubmitted": 12, "matchesConfirmed": 4, "matchesCompleted": 3,
+  "matchesCancelled": 0, "reportsReceived": 1, "reportsHandled": 1 }
+```
+
+`reason`(신고 사유): `FRAUD`(사기·금전 요구), `FALSE_INFORMATION`(사실과 다른 정보), `NO_SHOW`(약속 불이행·연락 두절), `ABUSE`(욕설·괴롭힘), `PRIVACY`(개인정보 노출), `SPAM`(광고·도배), `OTHER`(기타).
+
+### 운영 관리 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 대상·사유 누락, 본인 신고, 시작이 끝보다 늦거나 366일을 넘는 기간, `status=DRAFT`, 알 수 없는 상태 |
+| `401` | `COMMON_401` | 로그인하지 않음 |
+| `403` | `AUTH_ADMIN_403` | `ADMIN`이 아닌 회원의 관리자 API |
+| `403` | `AUTH_PARTNER_403` / `PARTNER_SUSPENDED` | 업체가 아니거나 이용 정지된 업체의 회원 신고 |
+| `404` | `QUOTE_404` / `MATCH_404` / `REPORT_404` / `REVIEW_404` / `PARTNER_COMPANY_404` | 대상이 없음. 다른 업체의 매칭으로 회원 신고, 숨긴 리뷰 신고 포함 |
+| `409` | `REPORT_409` | 처리 전인 같은 신고가 있음 |
+| `409` | `REPORT_STATE_409` | 이미 다른 결과로 처리된 신고 |
+| `409` | `REVIEW_HIDDEN_409` | 작성자가 숨겨진 리뷰를 수정·삭제 |
 
 ## 회원·카카오 JWT 인증 계약
 

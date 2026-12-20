@@ -76,6 +76,12 @@ public class PartnerMatchService {
 		return matchViews.view(find(matchId, companyId), MatchSide.COMPANY);
 	}
 
+	/** 이 업체를 고른 요청자의 회원 ID. 신고 대상을 정할 때 쓴다. 다른 업체의 매칭이면 404다. */
+	@Transactional(readOnly = true)
+	public Long requesterOf(Long userId, Long matchId) {
+		return find(matchId, accessService.requireOperable(userId).id()).getSelectedBy();
+	}
+
 	private MovingMatch find(Long matchId, Long companyId) {
 		return matchRepository.findOfCompany(matchId, companyId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.MATCH_NOT_FOUND));
