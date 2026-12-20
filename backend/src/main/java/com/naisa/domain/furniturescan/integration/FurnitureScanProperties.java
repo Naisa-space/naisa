@@ -22,6 +22,8 @@ public class FurnitureScanProperties {
 	/** 형식 오류·일시 오류일 때 다시 묻는 횟수(처음 포함) */
 	private int maxAttempts = 2;
 	private Duration retryBackoff = Duration.ofMillis(500);
+	/** 사진 분석에만 쓸 모델. 비우면 챗봇과 같은 naisa.ai.model을 쓴다. */
+	private String model = "";
 
 	public int getDailyLimit() { return dailyLimit; }
 	public void setDailyLimit(int dailyLimit) { this.dailyLimit = dailyLimit; }
@@ -37,4 +39,6 @@ public class FurnitureScanProperties {
 	public void setMaxAttempts(int maxAttempts) { this.maxAttempts = maxAttempts; }
 	public Duration getRetryBackoff() { return retryBackoff; }
 	public void setRetryBackoff(Duration retryBackoff) { this.retryBackoff = retryBackoff; }
+	public String getModel() { return model; }
+	public void setModel(String model) { this.model = model == null ? "" : model.trim(); }
 }
