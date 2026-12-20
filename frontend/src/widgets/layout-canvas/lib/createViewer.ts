@@ -64,6 +64,7 @@ const sameShape = (a: Furniture, b?: Furniture) =>
   !!b &&
   a.kind === b.kind &&
   a.status === b.status &&
+  a.tone === b.tone &&
   a.width === b.width &&
   a.depth === b.depth &&
   a.height === b.height

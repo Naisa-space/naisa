@@ -2,6 +2,22 @@ import type { Wallpaper } from './wallpaper'
 
 /** 길이는 모두 mm. 평면 좌표는 x(오른쪽 +), z(아래쪽 +)이고 가구 x·z는 중심점이다. */
 export type FurnitureStatus = 'OWNED' | 'PLANNED' | 'DISPOSAL'
+/** 실물 색을 정해진 단계로 고른 것. 사진으로 넣은 가구에 있다(서버 FurnitureSpec.TONES와 같은 목록). */
+export const FURNITURE_TONE_IDS = [
+  'white',
+  'ivory',
+  'beige',
+  'lightwood',
+  'wood',
+  'darkwood',
+  'gray',
+  'charcoal',
+  'black',
+  'green',
+  'blue',
+  'pink',
+] as const
+export type FurnitureTone = (typeof FURNITURE_TONE_IDS)[number]
 /** 위에서 봤을 때 시계 방향 각도. 0이면 정면이 아래쪽(+z)을 본다. */
 export type Rotation = 0 | 90 | 180 | 270
 export type WallSide = 'north' | 'east' | 'south' | 'west'
@@ -48,6 +64,8 @@ export interface Furniture extends Size {
   x: number
   z: number
   rotation: Rotation
+  /** 실물 색. 있으면 3D가 보유 상태 색 대신 이 색을 쓴다. */
+  tone?: FurnitureTone
 }
 
 export interface Opening {

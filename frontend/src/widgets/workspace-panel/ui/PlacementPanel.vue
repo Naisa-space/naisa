@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
+import { Camera, ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal } from '@naisa/ui'
 import characterMeasure from '@naisa/ui/assets/character-measure.webp'
 import { computed, ref } from 'vue'
@@ -20,6 +20,7 @@ import {
   useLayoutEditorStore,
   WallpaperPicker,
 } from '@/features/edit-layout'
+import { PhotoFurnitureDialog } from '@/features/scan-furniture'
 
 import PanelFrame from './PanelFrame.vue'
 
@@ -28,6 +29,9 @@ const editor = useLayoutEditorStore()
 const roomModal = ref(false)
 const editingRoom = ref<Room>()
 const statusBadge = { OWNED: 'owned', PLANNED: 'planned', DISPOSAL: 'disposal' } as const
+const photoOpen = ref(false)
+/** 사진 분석은 서버에서 하므로 서버로 옮긴(함께 작업) 워크스페이스에서만 쓴다. */
+const photoProjectId = computed(() => editor.shared?.workspaceId)
 
 const title = computed(() => {
   if (!editor.rooms.length) return '평면도 등록'
@@ -136,8 +140,25 @@ function removeRoom() {
         @update:model-value="editor.setWallpaper"
       />
 
-      <h3 class="mt-6 text-black-h4">가구 추가</h3>
+      <div class="mt-6 flex items-center justify-between gap-2">
+        <h3 class="text-black-h4">가구 추가</h3>
+        <UiButton
+          size="sm"
+          variant="outline"
+          :disabled="!photoProjectId || editor.readOnly"
+          :title="photoProjectId ? undefined : '함께 작업으로 옮긴 워크스페이스에서 쓸 수 있어요'"
+          @click="photoOpen = true"
+        >
+          <Camera class="size-4" aria-hidden="true" />사진으로 추가
+        </UiButton>
+      </div>
       <FurnitureCatalog class="mt-2" @add="editor.addFurniture" />
+      <PhotoFurnitureDialog
+        v-if="photoProjectId"
+        v-model:open="photoOpen"
+        :project-id="photoProjectId"
+        @add="editor.addFurniture"
+      />
 
       <h3 class="mt-6 text-black-h4">배치한 가구 {{ editor.furniture.length }}</h3>
       <UiEmptyState

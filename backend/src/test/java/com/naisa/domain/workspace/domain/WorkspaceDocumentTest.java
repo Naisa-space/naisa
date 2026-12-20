@@ -73,7 +73,8 @@ class WorkspaceDocumentTest {
 		"\"rooms\":[],\"furniture\":[null]",
 		"\"rooms\":[" + ROOM + "," + ROOM + "],\"furniture\":[]",
 		"\"rooms\":[],\"furniture\":[" + BOX + "90}," + BOX + "90}]",
-		"\"rooms\":[],\"furniture\":[" + BOX + "90.5}]"
+		"\"rooms\":[],\"furniture\":[" + BOX + "90.5}]",
+		"\"rooms\":[],\"furniture\":[" + BOX + "90,\"tone\":\"neon\"}]"
 	})
 	void rejectsPagesWithBrokenLists(String lists) {
 		assertThatThrownBy(() -> WorkspaceDocument.create().apply(insertPage(lists)))
@@ -124,6 +125,24 @@ class WorkspaceDocumentTest {
 			"[{\"type\":\"set\",\"target\":\"page\",\"pageId\":\"%s\",\"value\":{\"north\":135}}]".formatted(pageId)));
 
 		assertThat(document.pages().get(0).get("north").doubleValue()).isEqualTo(135);
+	}
+
+	@Test
+	void keepsTheRealColorOfFurnitureAddedFromAPhoto() {
+		WorkspaceDocument document = WorkspaceDocument.create();
+
+		document.apply(insertPage("\"rooms\":[],\"furniture\":[" + BOX + "90,\"tone\":\"darkwood\"}]"));
+
+		JsonNode furniture = document.pages().valueStream()
+			.filter(page -> page.get("id").stringValue().equals("new"))
+			.findFirst().orElseThrow().get("furniture").get(0);
+		assertThat(furniture.get("tone").stringValue()).isEqualTo("darkwood");
+	}
+
+	@Test
+	void furnitureColorsMatchWhatThePhotoScanCanAnswer() {
+		assertThat(PageContent.Furniture.TONES)
+			.containsExactlyInAnyOrderElementsOf(com.naisa.domain.furniturescan.domain.FurnitureSpec.TONES);
 	}
 
 	@Test

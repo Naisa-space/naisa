@@ -21,6 +21,7 @@ import {
   sunPosition,
   sunTimes,
   type Furniture,
+  type FurnitureTone,
   keepInRoom,
   type LoadedVersion,
   nextPageName,
@@ -700,7 +701,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     dropMissing()
   }
 
-  function addFurniture({ kind, name, width, depth, height }: CatalogItem) {
+  /** 카탈로그나 사진에서 고른 가구를 지금 방 가운데에 놓는다. 사진으로 넣으면 실물 색(tone)도 있다. */
+  function addFurniture({ kind, name, width, depth, height, tone }: CatalogItem & { tone?: FurnitureTone }) {
     const room =
       rooms.value.find(({ id }) => id === focusedRoomId.value) ??
       (selected.value && findRoomAt(selected.value, rooms.value)) ??
@@ -718,6 +720,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       x: room.x + room.width / 2,
       z: room.z + room.depth / 2,
       rotation: 0,
+      ...(tone && { tone }),
     }
     commit({ furniture: [...furniture.value, item] })
     selectedId.value = item.id

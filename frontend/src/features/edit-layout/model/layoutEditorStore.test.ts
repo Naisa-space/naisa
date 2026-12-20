@@ -91,6 +91,16 @@ afterEach(() => {
 })
 
 describe('배치 편집', () => {
+  it('사진으로 넣은 가구는 실물 색을 함께 남긴다', () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    editor.addFurniture({ ...sofa, width: 1900, tone: 'darkwood' })
+    editor.addFurniture(sofa)
+    expect(editor.furniture[0]).toMatchObject({ kind: 'sofa', width: 1900, tone: 'darkwood' })
+    expect(editor.furniture[1]).not.toHaveProperty('tone')
+  })
+
   it('첫 방을 만들어야 보관함에 저장된다', async () => {
     const editor = useLayoutEditorStore()
     const library = useWorkspaceStore()
