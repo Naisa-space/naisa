@@ -15,6 +15,7 @@ import org.apache.ibatis.annotations.Update;
 import com.naisa.domain.quote.domain.OfferChangeType;
 import com.naisa.domain.quote.domain.OfferCost;
 import com.naisa.domain.quote.domain.OfferCostKind;
+import com.naisa.domain.quote.domain.OfferExpired;
 import com.naisa.domain.quote.domain.QuoteOffer;
 import com.naisa.domain.quote.domain.QuoteOfferState;
 
@@ -96,6 +97,22 @@ public interface QuoteOfferRepository {
 	@Update("UPDATE quote_offer SET status = 'CLOSED', updated_at = #{now} "
 		+ "WHERE request_id = #{requestId} AND status = 'SUBMITTED'")
 	int closeRemaining(@Param("requestId") Long requestId, @Param("now") LocalDateTime now);
+
+	/**
+	 * since 이후 유효기간이 지난 견적. 요청이 취소·확정됐거나 프로젝트가 지워졌으면 뺀다.
+	 * 업체의 답을 기다리던 견적은 매칭 만료로 따로 알리므로 뺀다.
+	 */
+	@Select("""
+		SELECT o.id, o.request_id, r.project_id, o.company_id, o.valid_until, r.from_region, r.to_region, r.move_date
+		FROM quote_offer o
+		JOIN quote_request r ON r.id = o.request_id AND r.status IN ('OPEN', 'CLOSED')
+		JOIN move_project p ON p.id = r.project_id AND p.deleted_at IS NULL
+		WHERE o.status = 'SUBMITTED' AND o.valid_until < #{now} AND o.valid_until >= #{since}
+		  AND NOT EXISTS (SELECT 1 FROM moving_match m WHERE m.offer_id = o.id AND m.offer_valid_until = o.valid_until
+		        AND (m.state = 'PENDING' OR m.close_reason = 'OFFER_EXPIRED'))
+		ORDER BY o.id
+		""")
+	List<OfferExpired> findExpired(@Param("since") LocalDateTime since, @Param("now") LocalDateTime now);
 
 	@Insert("""
 		INSERT INTO quote_offer_revision (offer_id, revision, change_type, total_won, content, changed_by, created_at)

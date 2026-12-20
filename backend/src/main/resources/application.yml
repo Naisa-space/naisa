@@ -30,6 +30,11 @@ naisa:
     max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1200}
     max-tool-calls: ${AI_MAX_TOOL_CALLS:4}
     requests-per-minute: ${AI_REQUESTS_PER_MINUTE:10}
+  quote:
+    move-reminder:
+      # 이사 예정일 며칠 전, 몇 시(한국 시간)부터 알릴지
+      days-before: ${MOVE_REMINDER_DAYS_BEFORE:1}
+      time: "${MOVE_REMINDER_TIME:09:00}"
   storage:
     # 업로드한 파일을 두는 서버 디렉터리. 컨테이너에서는 볼륨을 연결한다.
     local-dir: ${FILE_STORAGE_DIR:data/files}

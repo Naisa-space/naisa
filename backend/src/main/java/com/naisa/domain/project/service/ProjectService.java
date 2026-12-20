@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,12 @@ public class ProjectService {
 	@Transactional(readOnly = true)
 	public boolean isActiveProject(Long projectId) {
 		return moveProjectRepository.findProject(projectId).isPresent();
+	}
+
+	/** 활성 프로젝트의 소유자. 삭제됐으면 비어 있다. 소유자에게 알릴 때처럼 회원 권한과 무관한 곳에서 쓴다. */
+	@Transactional(readOnly = true)
+	public Optional<Long> findOwnerId(Long projectId) {
+		return moveProjectRepository.findProject(projectId).map(ProjectDetails::ownerId);
 	}
 
 	/** 공유 링크 발급처럼 프로젝트별 직렬화가 필요한 작업에서 활성 프로젝트 행을 잠근다. */

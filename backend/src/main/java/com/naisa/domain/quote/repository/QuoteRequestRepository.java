@@ -123,15 +123,21 @@ public interface QuoteRequestRepository {
 	int publish(@Param("id") Long id, @Param("snapshot") String snapshot, @Param("layoutVersionId") Long layoutVersionId,
 		@Param("closesAt") LocalDateTime closesAt, @Param("now") LocalDateTime now);
 
-	/** 마감 시각이 지난 모집을 마감한다. projectId가 null이면 전체 */
-	@Update("""
+	/** 마감 시각이 지났는데 아직 모집 중인 요청. projectId가 null이면 전체 */
+	@Select("""
 		<script>
-		UPDATE quote_request SET status = 'CLOSED', updated_at = #{now}
+		SELECT id, project_id, from_region, to_region, move_date FROM quote_request
 		WHERE status = 'OPEN' AND closes_at &lt;= #{now}
 		<if test="projectId != null">AND project_id = #{projectId}</if>
+		ORDER BY id
 		</script>
 		""")
-	int closeExpired(@Param("projectId") Long projectId, @Param("now") LocalDateTime now);
+	List<QuoteRequest> findOverdue(@Param("projectId") Long projectId, @Param("now") LocalDateTime now);
+
+	/** 마감한다. 겹쳐 실행해도 먼저 닫은 쪽만 1행이다. */
+	@Update("UPDATE quote_request SET status = 'CLOSED', updated_at = #{now} "
+		+ "WHERE id = #{id} AND status = 'OPEN' AND closes_at <= #{now}")
+	int close(@Param("id") Long id, @Param("now") LocalDateTime now);
 
 	/** 매칭 확정. 모집 중이거나 마감된 요청만 바꾼다. */
 	@Update("UPDATE quote_request SET status = 'MATCHED', updated_at = #{now} "
