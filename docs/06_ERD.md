@@ -40,6 +40,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 서비스 알림 | `service_notification`(19단계 구현) | 확장 | 견적·매칭 알림과 읽음 상태 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
 | 업체 리뷰 | `company_review`(20단계 구현) | 확장 | 완료한 매칭의 리뷰·평점과 업체 답변 |
+| 운영 관리 | `service_report`(21단계 구현), `admin_audit_log`(14단계 구현) | 확장 | 신고 접수·처리와 관리자 작업 기록 |
 
 ## 4. 테이블 명세
 
@@ -721,6 +722,28 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 | `created_at`·`read_at` | `DATETIME(3)` | NOT NULL·NULL | INDEX 구성 | 생성·읽은 시각(UTC). 읽지 않았으면 NULL |
 
 제약: `UK(recipient_id, type, event_key)`로 같은 사건의 알림을 수신자마다 한 번만 저장한다. `INDEX(recipient_id, id)`, `INDEX(recipient_id, read_at)`. 같은 마이그레이션에서 만료 견적을 찾는 `quote_offer`의 `INDEX(status, valid_until)`을 더했다.
+
+### 4.8 운영 관리 (확장)
+
+#### `service_report` — 회원·이사업체·리뷰 신고 (21단계 구현, V33)
+
+원문에 없는 테이블이다. 처리한 신고도 지우지 않는다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | 신고 ID |
+| `reporter_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 신고한 회원. 인증 정보에서 정한다 |
+| `target_type`·`target_id` | `VARCHAR(16)`·`BIGINT UNSIGNED` | NOT NULL | CHECK, INDEX 구성 | `MEMBER`(회원 ID)·`COMPANY`(업체 ID)·`REVIEW`(리뷰 ID). 리뷰는 작성자가 지울 수 있어 FK가 없다 |
+| `target_user_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 신고된 회원(업체면 관리 회원, 리뷰면 작성자) |
+| `match_id` | `BIGINT UNSIGNED` | NULL | FK → `moving_match.id` | 회원 신고의 근거가 된 매칭 |
+| `target_snapshot` | `VARCHAR(1000)` | NULL | — | 신고한 순간의 리뷰 본문. 리뷰를 고치거나 지워도 남는다 |
+| `reason`·`detail` | `VARCHAR(24)`·`VARCHAR(1000)` | NOT NULL·NULL | — | 신고 사유 코드와 내용. `OTHER`면 내용 필수 |
+| `status` | `VARCHAR(16)` | NOT NULL | CHECK, INDEX 구성 | `RECEIVED`·`RESOLVED`·`DISMISSED` |
+| `handled_by`·`handle_reason`·`handled_at` | `BIGINT UNSIGNED`·`VARCHAR(500)`·`DATETIME(3)` | NULL | FK → `app_user.id` | 처리한 관리자·사유·시각(UTC). 처리한 신고에는 모두 있어야 한다(CHECK) |
+| `created_at` | `DATETIME(3)` | NOT NULL | — | 접수 시각(UTC) |
+| `open_key` | `VARCHAR(64)` | NULL | UK | 생성 열(STORED). 접수 상태면 `신고자:종류:대상`, 처리하면 NULL |
+
+제약: `UK(open_key)`로 같은 회원이 같은 대상에 낸 접수 상태 신고를 하나로 막는다. `INDEX(status, id)`, `INDEX(target_type, target_id, id)`.
 
 ## 5. JSON 계약
 
