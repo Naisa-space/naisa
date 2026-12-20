@@ -112,8 +112,11 @@ try {
   await partnerA.call('POST', `/partner/matches/${match.id}/start`, {})
   await setHidden(false)
   await items(owner, '이사가 시작됐어요').first().waitFor()
-  expect(await items(owner, '이사가 시작됐어요').count() === 1, '다시 연결해도 중복 없음')
   await badge(owner, 1)
+  // 앞서 돌린 시나리오의 같은 제목 알림이 남아 있을 수 있어 화면은 서버의 첫 페이지와 비교한다.
+  const started = (await owner.call('GET', '/notifications?size=20')).data.content.filter(({ type }) => type === 'MATCH_STARTED')
+  expect(started.filter(({ target }) => target.matchId === match.id).length === 1, '이사 시작 알림은 하나')
+  expect(await items(owner, '이사가 시작됐어요').count() === started.length, '다시 연결해도 중복 없음')
   log('다시 연결하면 목록과 개수를 채우고 중복이 없음')
 
   const mine = (await owner.call('GET', '/notifications?size=1')).data.content[0]
