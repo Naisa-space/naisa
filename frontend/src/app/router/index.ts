@@ -80,6 +80,13 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      // 사용자·업체 공통 알림
+      path: '/notifications',
+      name: 'notifications',
+      component: () => import('@/pages/notifications').then((m) => m.NotificationsPage),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/matches',
       name: 'my-matches',
       component: () => import('@/pages/match-history').then((m) => m.MatchHistoryPage),

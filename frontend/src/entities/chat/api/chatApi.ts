@@ -1,6 +1,7 @@
 import {
   apiClient,
   ApiClientError,
+  createSseParser,
   ensureAccessToken,
   getAuthGeneration,
   getCsrfToken,
@@ -18,7 +19,6 @@ import type {
   ChatMessage,
   PageResponse,
 } from '../model/types'
-import { createSseParser } from './sse'
 
 const conversationsPath = (projectId: number) => `/projects/${projectId}/ai/conversations`
 
