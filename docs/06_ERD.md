@@ -641,7 +641,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `close_reason`·`reject_reason` | `VARCHAR(24)`·`VARCHAR(255)` | NULL | — | 완료 없이 끝난 이유, 업체가 적은 거절 사유 |
 | `updated_at` | `DATETIME(3)` | NOT NULL | — | 마지막 변경(UTC) |
 
-제약: `UK(occupied_project_id)`로 프로젝트당 진행 중이거나 완료한 매칭을 1건으로 제한하고, `UK(request_id, select_key)`로 선택 재시도를 하나로 만든다. `INDEX(project_id, id)`(V37, 같은 이유로 `state` 제외), `INDEX(offer_id, state)`, `INDEX(state, id)`.
+제약: `UK(occupied_project_id)`로 프로젝트당 진행 중이거나 완료한 매칭을 1건으로 제한하고, `UK(request_id, select_key)`로 선택 재시도를 하나로 만든다. `INDEX(project_id, id)`(V38, `quote_offer`와 같은 이유로 `state` 제외), `INDEX(offer_id, state)`, `INDEX(state, id)`.
 
 #### `moving_match_event` — 매칭 변경 이력 (18단계 구현, V24)
 
