@@ -22,6 +22,8 @@ export interface MatchReview {
   review: CompanyReview | null
   canWrite: boolean
   canEdit: boolean
+  /** 관리자가 숨긴 리뷰. 작성자만 보고 고치거나 지울 수 없다. */
+  hidden: boolean
 }
 
 export interface ReviewPage {

@@ -11,10 +11,31 @@ export {
 } from './api/adminApi'
 export { fetchAdminMatch, fetchAdminMatches } from './api/adminMatchApi'
 export { fetchAdminQuoteOffers, fetchAdminQuoteRequest, fetchAdminQuoteRequests } from './api/adminQuoteApi'
-export { auditActionLabels, quoteStatusBadges, reviewEventLabels } from './lib/labels'
+export { fetchAdminReport, fetchAdminReports, handleReport, hideReview } from './api/adminReportApi'
+export { auditActionLabels, auditTargetLabels, quoteStatusBadges, reviewEventLabels } from './lib/labels'
 export { type AdminFailure, pickOption } from './lib/listQuery'
+export {
+  ADMIN_REASON_MAX,
+  adminReasonError,
+  isStaleReportError,
+  reportErrorMessage,
+  reportReasonLabels,
+  reportStatusBadges,
+  reportStatusLabels,
+  reportTargetLabels,
+} from './lib/report'
 export type { AdminMatch, AdminMatchDetail, MatchBasis } from './model/match'
 export type { AdminListQuery, AdminQuoteDetail, AdminQuoteOffer, AdminQuoteRequest, AdminQuoteStatus } from './model/quote'
+export type {
+  AdminReport,
+  AdminReportDetail,
+  ModeratedReview,
+  ReportBasis,
+  ReportReason,
+  ReportResult,
+  ReportStatus,
+  ReportTargetType,
+} from './model/report'
 export type {
   AdminDashboard,
   AuditAction,

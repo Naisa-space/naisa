@@ -273,6 +273,17 @@ export const router = createRouter({
           component: () => import('@/pages/admin-match').then((m) => m.AdminMatchPage),
           props: true,
         },
+        {
+          path: 'reports',
+          name: 'admin-reports',
+          component: () => import('@/pages/admin-reports').then((m) => m.AdminReportsPage),
+        },
+        {
+          path: 'reports/:reportId(\\d+)',
+          name: 'admin-report',
+          component: () => import('@/pages/admin-report').then((m) => m.AdminReportPage),
+          props: true,
+        },
       ],
     },
     {

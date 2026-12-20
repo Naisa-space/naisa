@@ -6,6 +6,7 @@ import {
   type AdminDashboard,
   type AuditLog,
   auditActionLabels,
+  auditTargetLabels,
   fetchAdminDashboard,
   fetchAuditLogs,
 } from '@/entities/admin'
@@ -62,7 +63,7 @@ const cards = [
         <ul v-else class="mt-3 divide-y divide-gray200">
           <li v-for="log in recent" :key="log.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
             <span class="text-black-psm">
-              {{ auditActionLabels[log.action] }} · 업체 #{{ log.targetId }}
+              {{ auditActionLabels[log.action] }} · {{ auditTargetLabels[log.targetType] }} #{{ log.targetId }}
               <span v-if="log.reason" class="text-gray500-small">— {{ log.reason }}</span>
             </span>
             <span class="text-gray500-small">{{ formatDateTime(log.createdAt) }}</span>

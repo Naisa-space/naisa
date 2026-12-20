@@ -36,7 +36,7 @@ async function load(): Promise<void> {
 function saved(review: CompanyReview): void {
   notice.value = { text: state.value?.review ? '리뷰를 수정했어요.' : '리뷰를 등록했어요. 업체 프로필에 공개돼요.', variant: 'success' }
   generation++
-  state.value = { review, canWrite: false, canEdit: true }
+  state.value = { review, canWrite: false, canEdit: true, hidden: false }
   editing.value = false
 }
 /** 삭제하거나 다른 탭에서 먼저 바뀌면 서버의 최신 상태를 다시 읽는다. */
@@ -64,6 +64,9 @@ watch(() => [props.id, props.matchId], () => {
     <UiSkeleton v-else-if="!match || !state" class="mt-6 h-64" />
     <template v-else>
       <p class="mt-2 text-gray700-sub">{{ match.company.name }} · 이사일 {{ match.move.schedule.moveDate }}</p>
+      <UiAlert v-if="state.hidden" variant="warning" class="mt-4" data-testid="review-hidden">
+        운영 정책에 따라 숨겨진 리뷰예요. 다른 사람에게 보이지 않고 평점에서도 빠졌어요. 고치거나 지울 수 없어요.
+      </UiAlert>
       <div class="mt-6">
         <ReviewForm
           v-if="state.canWrite || (editing && state.review)" :key="state.review?.id ?? 'new'"
