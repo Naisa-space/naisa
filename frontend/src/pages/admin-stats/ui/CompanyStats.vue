@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiButton, UiSkeleton } from '@naisa/ui'
+import { UiButton, UiSkeleton, UiTextField } from '@naisa/ui'
 import { ref, watch } from 'vue'
 
 import {
@@ -30,8 +30,8 @@ const columns = ['offersSubmitted', 'matchesConfirmed', 'matchesCompleted', 'mat
   <section class="mt-6" aria-labelledby="company-stats-title">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <h2 id="company-stats-title" class="text-black-h3">업체별 통계</h2>
-      <form class="flex gap-2" role="search" @submit.prevent="filter({ q: keyword.trim() || undefined })">
-        <input v-model="keyword" class="input-white-base w-48" type="search" placeholder="업체명" aria-label="업체명" maxlength="100" />
+      <form class="flex items-end gap-2" role="search" @submit.prevent="filter({ q: keyword.trim() || undefined })">
+        <UiTextField v-model="keyword" label="업체명" class="w-48" type="search" maxlength="100" />
         <UiButton type="submit" variant="outline">검색</UiButton>
       </form>
     </div>

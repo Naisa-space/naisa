@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiButton } from '@naisa/ui'
+import { UiButton, UiTextField } from '@naisa/ui'
 import { ref, useId, watch } from 'vue'
 
 import { periodError } from '../lib/listQuery'
@@ -36,16 +36,13 @@ function submit(): void {
 
 <template>
   <form class="flex flex-wrap items-end gap-2" role="search" @submit.prevent="submit">
-    <fieldset class="flex flex-wrap items-center gap-2" :aria-describedby="error ? errorId : undefined">
+    <fieldset class="flex flex-wrap items-end gap-2" :aria-describedby="error ? errorId : undefined">
       <legend class="mb-1 text-gray700-label">{{ periodLabel }}</legend>
-      <input v-model="start" class="input-white-base w-40" type="date" aria-label="시작일" max="9999-12-31" />
-      <span aria-hidden="true">~</span>
-      <input v-model="end" class="input-white-base w-40" type="date" aria-label="종료일" max="9999-12-31" />
+      <UiTextField v-model="start" label="시작일" class="w-40" type="date" max="9999-12-31" />
+      <span class="pb-2" aria-hidden="true">~</span>
+      <UiTextField v-model="end" label="종료일" class="w-40" type="date" max="9999-12-31" />
     </fieldset>
-    <input
-      v-if="placeholder" v-model="keyword" class="input-white-base w-60" type="search"
-      :placeholder="placeholder" :aria-label="placeholder" maxlength="100"
-    />
+    <UiTextField v-if="placeholder" v-model="keyword" :label="placeholder" class="w-60" type="search" maxlength="100" />
     <UiButton type="submit" variant="outline">조회</UiButton>
     <p v-if="error" :id="errorId" class="w-full text-xs text-red600-error" role="alert">{{ error }}</p>
   </form>
