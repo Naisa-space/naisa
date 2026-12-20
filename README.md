@@ -152,6 +152,7 @@ node tools/measure/collaboration.mjs http://127.0.0.1:4173 http://127.0.0.1:8080
 16단계 업체 견적 흐름은 `--spring.sql.init.data-locations`에 `,file:../frontend/tools/e2e/fixtures/quote-partners.sql`을 더한 뒤
 `node tools/e2e/offer.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`으로 확인합니다.
 18단계 업체 매칭 흐름(비교 → 선택 → 수락 → 현장 정보 → 진행·완료 → 이력, 거절·취소·동시 처리)은 같은 준비로 `node tools/e2e/match.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
+20단계 리뷰 흐름(이사 완료 → 리뷰·평점 → 프로필·견적 반영 → 업체 답변 → 수정·삭제 → 재집계)은 같은 준비로 `node tools/e2e/review.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
 17단계 견적 비교 흐름(요청 게시 → 두 업체 제출 → 수정 → 비교 → 관심 → 철회)은 같은 준비로 `node tools/e2e/compare.mjs http://127.0.0.1:4173 http://127.0.0.1:8080`을 실행합니다.
 
 ```sql

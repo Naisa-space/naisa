@@ -3,6 +3,7 @@ import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
+import { RatingSummary } from '@/entities/company-review'
 import {
   CancelRequestNotice,
   fetchCompanyContact,
@@ -58,7 +59,7 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
         <h1 id="match-title" class="text-black-h1">{{ match.company.name }}</h1>
         <UiBadge :variant="matchStateBadges[match.state]" data-testid="match-state" aria-live="polite">{{ matchStateLabels[match.state] }}</UiBadge>
       </header>
-      <p class="mt-2 text-gray700-sub">선택 {{ formatDateTime(match.selectedAt) }} · 견적 요청 #{{ match.requestId }} · <RouterLink :to="`/work-spaces/${id}/matches`" class="text-evergreen-a">매칭 이력</RouterLink></p>
+      <p class="mt-2 text-gray700-sub">선택 {{ formatDateTime(match.selectedAt) }} · 견적 요청 #{{ match.requestId }} · <RouterLink :to="`/work-spaces/${id}/matches`" class="text-evergreen-a">매칭 이력</RouterLink> · <RouterLink :to="`/partners/${match.company.id}`" class="text-evergreen-a">업체 프로필·리뷰</RouterLink> · <RatingSummary :company="match.company" class="align-middle" /></p>
       <UiAlert v-if="notice" variant="warning" class="mt-4" data-testid="stale-notice">{{ notice }}</UiAlert>
 
       <MatchProgress v-if="!match.closeReason" class="mt-4" :match="match" />
@@ -93,6 +94,7 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
           </div>
         </dl>
         <p class="mt-3 text-gray500-small">업체에는 내 이름·연락처, 출발지·도착지 상세 주소와 첨부한 배치도가 공개돼요.</p>
+        <RouterLink v-if="match.state === 'COMPLETED'" :to="`/work-spaces/${id}/matches/${match.id}/review`" class="btn btn-sm btn-white-outline mt-4">업체 리뷰 쓰기·보기</RouterLink>
       </section>
       <UiAlert v-else-if="ended" variant="warning" class="mt-4" data-testid="match-ended">
         {{ ended }}<template v-if="match.rejectReason"> 사유: {{ match.rejectReason }}</template>

@@ -2,6 +2,7 @@
 import { UiBadge } from '@naisa/ui'
 import { computed } from 'vue'
 
+import { ratingText } from '@/entities/company-review'
 import { formatDateTime } from '@/entities/partner'
 
 import { codeLabel, formatWon, offerStateBadges, offerStateLabels, vehicleSizeLabels } from '../lib/labels'
@@ -27,7 +28,7 @@ const rows: { label: string; values: (offer: ReceivedOffer) => string[] }[] = [
   { label: '작업 인원', values: ({ transport }) => [`${transport.crewCount}명`] },
   { label: '제출일', values: (offer) => [formatDateTime(offer.submittedAt)] },
   { label: '유효기간', values: (offer) => [`${offer.validUntilDate}까지`] },
-  { label: '평점', values: ({ company }) => [company.rating === null ? '평점 없음' : company.rating.toFixed(1)] },
+  { label: '평점', values: ({ company }) => [ratingText(company)] },
 ]
 </script>
 
