@@ -18,7 +18,7 @@ class ReceivedOfferSortTest {
 	}
 
 	private static ReceivedOfferSummary offer(long id, long total, LocalDateTime at, Double rating, QuoteOfferState state) {
-		return new ReceivedOfferSummary(id, new OfferCompany("업체" + id, rating), state, false, total, 0, List.of(),
+		return new ReceivedOfferSummary(id, new OfferCompany(id, "업체" + id, rating, rating == null ? 0 : 1), state, false, total, 0, List.of(),
 			null, null, null, at, at, null);
 	}
 

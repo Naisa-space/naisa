@@ -39,6 +39,7 @@ Notion `나이사_ERD`와 `나이사_테이블_명세서`에서 23개 테이블,
 | 견적·매칭 | `quote_request`·`quote_request_service`(15단계 구현), `moving_company`(13단계 구현)·`partner_document`·`moving_company_region`·`moving_company_service`, `quote_offer`·`quote_offer_cost`·`quote_offer_service`·`quote_offer_revision`(16단계 구현), `quote_offer_favorite`(17단계 구현), `moving_match`·`moving_match_event`(18단계 구현), `move_condition` | 확장 | 업체 견적 요청·제안·매칭 |
 | 서비스 알림 | `service_notification`(19단계 구현) | 확장 | 견적·매칭 알림과 읽음 상태 |
 | 처분·사진 | `disposal_detail`, `disposal_notice`, `waste_guide`, `item_photo` | 확장 | 처분 초안·알림·안내·사진 |
+| 업체 리뷰 | `company_review`(20단계 구현) | 확장 | 완료한 매칭의 리뷰·평점과 업체 답변 |
 
 ## 4. 테이블 명세
 
@@ -619,6 +620,24 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 `id` PK, `match_id` FK → `moving_match.id`, `type`(선택·동작·자동 종료 이유), 바뀐 뒤의 `state`, `actor_side`, `actor_id` FK → `app_user.id`(자동 만료면 둘 다 NULL), `reason`, `created_at`(UTC). 추가만 하고 고치거나 지우지 않는다.
 
 V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`·`CLOSED`를 더했다.
+
+#### `company_review` — 이사업체 리뷰 (20단계 구현, V30·V31·V32)
+
+원문에 없는 테이블이다. 이사를 마친(`COMPLETED`) 매칭마다 한 건이며, 지우면 행을 없애 같은 매칭에 다시 쓸 수 있다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK | 리뷰 ID |
+| `match_id` | `BIGINT UNSIGNED` | NOT NULL | UK, FK → `moving_match.id` | 이사를 마친 매칭. UK가 동시 작성을 하나로 만든다 |
+| `company_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `moving_company.id` | 리뷰를 받은 업체. 매칭의 업체를 옮겨 적는다(목록·집계용) |
+| `author_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 작성한 요청자(프로젝트 소유자) |
+| `rating` | `TINYINT` | NOT NULL | CHECK | 서비스 평점. 1~5 정수(V31) |
+| `content` | `VARCHAR(1000)` | NOT NULL | — | 서식 없는 본문 |
+| `answer`·`answered_by` | `VARCHAR(1000)`·`BIGINT UNSIGNED` | NULL | FK → `app_user.id` | 업체 답변과 마지막으로 답한 업체 회원(V32) |
+| `answered_at`·`answer_updated_at` | `DATETIME(3)` | NULL | — | 처음 답한 시각, 답변을 고친 시각(UTC) |
+| `created_at`·`updated_at` | `DATETIME(3)` | NOT NULL·NULL | — | 작성·마지막 수정 시각(UTC). 고친 적 없으면 NULL |
+
+제약: `UK(match_id)`, `INDEX(company_id, id)`.
 
 ### 4.5 처분과 사진 (확장)
 

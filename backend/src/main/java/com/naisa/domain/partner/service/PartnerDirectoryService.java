@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.naisa.domain.partner.domain.MovingCompany;
 import com.naisa.domain.partner.domain.MovingServiceType;
+import com.naisa.domain.partner.domain.PartnerApprovalStatus;
 import com.naisa.domain.partner.domain.PartnerBusinessStatus;
 import com.naisa.domain.partner.repository.CompanyOfferingRepository;
 import com.naisa.domain.partner.repository.MovingCompanyRepository;
@@ -73,6 +74,24 @@ public class PartnerDirectoryService {
 	}
 
 	public record PartnerContact(String name, String representativeName, String phone) {
+	}
+
+	/** 회원에게 공개하는 업체 소개. 승인되지 않은 업체는 없는 것으로 답한다. */
+	@Transactional(readOnly = true)
+	public PublicCompany requirePublic(Long companyId) {
+		return companyRepository.findById(companyId)
+			.filter(company -> company.approvalStatus() == PartnerApprovalStatus.APPROVED)
+			.map(company -> {
+				List<String> services = offeringRepository.findServices(companyId);
+				return new PublicCompany(companyId, company.name(), company.introduction(),
+					offeringRepository.findRegions(companyId),
+					PartnerProfile.filter(services, MovingServiceType.Category.MOVE_TYPE),
+					PartnerProfile.filter(services, MovingServiceType.Category.SERVICE_OPTION));
+			}).orElseThrow(() -> new BusinessException(ErrorCode.PARTNER_NOT_FOUND));
+	}
+
+	public record PublicCompany(Long id, String name, String introduction, List<String> regions, List<String> moveTypes,
+		List<String> serviceOptions) {
 	}
 
 	/** 승인되고 이용 정지가 아닌 업체인지. 휴업 여부는 보지 않는다. */

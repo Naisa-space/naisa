@@ -1017,11 +1017,11 @@
 ### 받은 견적 적용 결정
 
 - **권한**: 견적 요청을 볼 수 있는 프로젝트 참여자(OWNER·EDITOR·VIEWER)만 본다. 서버가 요청이 경로의 프로젝트에 속하는지, 견적이 그 요청에 속하는지 매번 확인한다. 참여자가 아닌 업체는 자기 견적이라도 이 경로로 볼 수 없다.
-- **공개 범위**: 업체 이름·평점과 견적 내용만 준다. 사업자 번호·연락처·담당자·심사 문서·변경 이력·제출 키·업체 ID·철회 사유는 담지 않는다.
-- **평점**: 업체 평점을 모으는 기능이 아직 없어 `company.rating`은 항상 `null`(평점 없음)이다. 임의 값을 넣지 않는다.
+- **공개 범위**: 업체 이름·평점과 견적 내용만 준다. 사업자 번호·연락처·담당자·심사 문서·변경 이력·제출 키·철회 사유는 담지 않는다. `company.id`는 업체 프로필(20단계)을 여는 데 쓴다.
+- **평점**: 20단계부터 `company.rating`은 그 업체에 남아 있는 리뷰의 평균(소수 첫째 자리), `company.reviewCount`는 같은 리뷰의 수다. 리뷰가 없으면 `null`(평점 없음)과 `0`이며 임의 값을 넣지 않는다.
 - **두 가지 상태**: `requestStatus`는 요청의 모집 상태, 견적의 `state`(`VALID`·`EXPIRED`·`WITHDRAWN`)는 견적 자체의 상태다. 모집이 끝나도 유효기간이 남은 견적은 `VALID`다. 만료·철회한 견적도 지우지 않고 목록에 남기며 `stateCounts`로 개수를 나눠 준다. 철회 시각은 `withdrawnAt`(아니면 `null`)이다.
 - **가격 통계**: `stats`의 최저·최고·평균은 모두 **조회 시각에 `VALID`인 견적의 확정 총액(`totalWon`)** 한 집합에서 구한다. 만료·철회한 견적과 조건부 추가 비용은 넣지 않는다. 평균은 원 단위 반올림이다. 유효한 견적이 없으면 `validCount: 0`이고 금액은 `null`이다.
-- **정렬**: `PRICE`(기본, 확정 총액 낮은 순), `SUBMITTED`(최근 제출 순, 수정은 순서를 바꾸지 않음), `RATING`(평점 높은 순, 평점 없음은 뒤). 어떤 기준이든 `MATCHED` → `VALID` → `EXPIRED` → `CLOSED` → `WITHDRAWN`으로 먼저 나누고 그 안에서 정렬한다. 값이 같으면 낮은 총액 → 먼저 제출 → 작은 ID 순이다. 지금은 모든 업체가 평점 없음이라 `RATING`은 총액순과 같다.
+- **정렬**: `PRICE`(기본, 확정 총액 낮은 순), `SUBMITTED`(최근 제출 순, 수정은 순서를 바꾸지 않음), `RATING`(평점 높은 순, 평점 없음은 뒤). 어떤 기준이든 `MATCHED` → `VALID` → `EXPIRED` → `CLOSED` → `WITHDRAWN`으로 먼저 나누고 그 안에서 정렬한다. 값이 같으면 낮은 총액 → 먼저 제출 → 작은 ID 순이다. 평점은 화면에 보이는 평균(소수 첫째 자리)으로 비교하므로 같은 값으로 보이면 총액이 낮은 견적이 먼저다.
 - **관심 견적**: 로그인한 회원마다 따로 표시하고 응답의 `favorite`도 본인 표시만 나타낸다. 견적을 볼 수 있는 참여자면 VIEWER도 자기 표시를 바꿀 수 있다. 등록·해제는 반복·동시 요청에도 결과가 같고(PK), 만료·철회한 견적의 표시도 남는다.
 - **비교**: 서로 다른 견적 2~4개를 고른다. 만료·철회한 견적도 상태와 함께 준다. 하나라도 그 요청의 견적이 아니면 전체를 `404 OFFER_404`로 거절한다.
 
@@ -1041,14 +1041,14 @@
 { "requestStatus": "OPEN", "closesAt": "2026-12-21T01:00:00",
   "stateCounts": { "matched": 0, "valid": 1, "expired": 0, "closed": 0, "withdrawn": 0 },
   "stats": { "validCount": 1, "minWon": 1000000, "maxWon": 1000000, "averageWon": 1000000 },
-  "offers": [ { "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID", "favorite": false,
+  "offers": [ { "id": 31, "company": { "id": 3, "name": "가온이사", "rating": 4.3, "reviewCount": 3 }, "state": "VALID", "favorite": false,
     "totalWon": 1000000, "conditionalExtraCount": 1, "includedServices": ["FULL_PACKING"],
     "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },
     "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59",
     "submittedAt": "2026-12-19T01:00:00", "updatedAt": "2026-12-19T01:00:00", "withdrawnAt": null } ] }
 
 // 상세. 목록 항목에서 conditionalExtraCount 대신 비용 내역을 담는다. revision은 업체를 선택할 때 보낸다
-{ "id": 31, "company": { "name": "가온이사", "rating": null }, "state": "VALID", "revision": 1, "favorite": false,
+{ "id": 31, "company": { "id": 3, "name": "가온이사", "rating": null, "reviewCount": 0 }, "state": "VALID", "revision": 1, "favorite": false,
   "baseWon": 800000, "details": [ { "name": "포장", "amountWon": 150000 } ],
   "fixedExtras": [ { "name": "계단 운반", "amountWon": 50000 } ], "totalWon": 1000000,
   "conditionalExtras": [ { "name": "사다리차", "amountWon": 120000, "condition": "엘리베이터 사용 불가 시" } ],
@@ -1133,7 +1133,7 @@
 { "selectKey": "4f7c…(UUID)", "offerId": 31, "offerRevision": 1, "contactName": "고객", "contactPhone": "010-0000-0000" }
 
 // 매칭 상세. 업체에는 projectId가 null이다
-{ "id": 41, "projectId": 7, "requestId": 21, "offerId": 31, "company": { "name": "가온이사", "rating": null },
+{ "id": 41, "projectId": 7, "requestId": 21, "offerId": 31, "company": { "id": 3, "name": "가온이사", "rating": null, "reviewCount": 0 },
   "offer": { "revision": 1, "baseWon": 800000, "details": [], "fixedExtras": [], "totalWon": 800000, "conditionalExtras": [],
     "includedServices": ["FULL_PACKING"], "transport": { "vehicleSize": "TON_5", "vehicleCount": 1, "crewCount": 3 },
     "validUntilDate": "2026-12-28", "validUntil": "2026-12-28T14:59:59" },
@@ -1353,6 +1353,67 @@ REQ-FUNC-009(공동 편집)와 010(참여자 상태)의 계약이다. STOMP와 S
 | 그 외 | 네트워크 끊김, 서버 오류·재시작 | 0.5~8초 간격으로 다시 연결 |
 
 권한은 편집할 때마다, 참여자 화면에서 역할을 바꾸거나 내보낼 때마다, 그리고 서버가 20초마다 모든 연결에 대해 확인한다. 참여자 API를 거치지 않은 권한 변경은 편집하지 않는 사람에게 최대 약 20초 뒤에 적용된다. 60초 동안 아무 메시지도 없으면 서버가 연결을 닫는다.
+
+## 20단계 이사업체 리뷰·평점 계약 (확장)
+
+### 리뷰 적용 결정
+
+원문에 평점 단위와 리뷰 정책이 없어 팀 적용 결정으로 정한다.
+
+- **작성 권한**: 이사를 마친(`COMPLETED`) 실제 매칭의 요청자(프로젝트 `OWNER`)만 쓴다. 서버가 요청자·프로젝트·매칭 상태를 확인하고, 업체는 요청에서 받지 않고 매칭에서 정한다. 요청자가 그 업체의 관리 회원이면 쓸 수 없다.
+- **매칭마다 하나**: `UK(match_id)`로 막는다. 동시에 여러 번 보내도 하나만 저장되고 나머지는 `409 REVIEW_409`다.
+- **평점**: 1~5점 정수다. 소수는 잘라 저장하지 않고 `400`으로 거절한다. 본문은 필수이며 1~1000자다.
+- **수정·삭제**: 쓴 사람만 한다. 기간 제한은 없다. 수정해도 작성일과 업체 답변은 남고 `updatedAt`이 생긴다. 프로젝트를 지워도 리뷰는 남으며 쓴 사람은 리뷰 ID로 고치거나 지울 수 있다.
+- **지운 뒤 다시 쓰기**: 지우면 리뷰와 업체 답변을 함께 삭제한다. 같은 매칭에 새 리뷰를 쓸 수 있고, 이때도 매칭마다 하나다.
+- **집계**: 평균과 리뷰 수는 지금 남아 있는 그 업체의 리뷰 전체에서 함께 구한다. 값을 따로 저장하지 않아 작성·수정·삭제가 다음 조회부터 프로필, 받은 견적, 평점순 정렬, 매칭 상세에 반영된다. 평균은 소수 첫째 자리까지 반올림하고, 리뷰가 없으면 `null`(평점 없음)이다.
+- **업체 답변**: 리뷰를 받은 업체의 관리 회원만 쓰고 고친다. 리뷰마다 하나이며 답변만 지우는 기능은 없다. 이용이 정지된 업체는 조회와 답변이 모두 막힌다.
+- **공개 범위**: 프로필과 리뷰는 로그인한 회원이 본다. 리뷰에는 작성자 이름·연락처·주소, 매칭·프로젝트 ID, 이사 지역·날짜를 담지 않는다. 프로필에는 대표자·연락처·사업자등록번호·사업장 주소를 담지 않는다. 승인된 업체만 보이고, 휴업·이용 정지 중에도 받은 리뷰는 보인다.
+- **본문 형식**: 리뷰와 답변은 서식 없는 글이다. HTML을 해석하지 않으며 화면은 글자 그대로 보여 준다.
+
+### 리뷰 API
+
+| 기능 | 메서드·경로 | 권한 |
+| --- | --- | --- |
+| 매칭의 리뷰 | `GET /api/projects/{projectId}/matches/{matchId}/review` | 참여자 |
+| 작성 | `POST /api/projects/{projectId}/matches/{matchId}/review` | OWNER, 이사 완료 |
+| 수정 / 삭제 | `PUT` / `DELETE /api/reviews/{reviewId}` | 작성자 |
+| 업체 프로필 | `GET /api/partner-companies/{companyId}` | 로그인 회원 |
+| 업체 리뷰(최근 순) | `GET /api/partner-companies/{companyId}/reviews?page=&size=` | 로그인 회원 |
+| 받은 리뷰(최근 순) | `GET /api/partner/reviews?answered=&page=&size=` | 업체 |
+| 답변 작성·수정 | `PUT /api/partner/reviews/{reviewId}/answer` `{ content }` | 리뷰를 받은 업체 |
+
+모두 `200`이다. 작성·수정·답변은 바뀐 리뷰를 돌려준다. `companyId`는 받은 견적과 매칭 상세의 `company.id`다. `answered`를 비우면 전체다.
+
+```json
+// 작성·수정 요청
+{ "rating": 5, "content": "시간을 잘 지키고 꼼꼼했어요." }
+
+// 리뷰. answer는 답하지 않았으면 null, updatedAt은 고친 적 없으면 null
+{ "id": 12, "rating": 5, "content": "시간을 잘 지키고 꼼꼼했어요.",
+  "answer": { "content": "이용해 주셔서 감사합니다.", "answeredAt": "2026-12-20T03:00:00", "updatedAt": null },
+  "createdAt": "2026-12-20T02:00:00", "updatedAt": null }
+
+// 매칭의 리뷰. 아직 없으면 review가 null. canWrite·canEdit은 보는 사람이 할 수 있는 일
+{ "review": null, "canWrite": true, "canEdit": false }
+
+// 업체 프로필. 지역·이사 유형·부가 서비스는 /api/partner-options의 코드
+{ "id": 3, "name": "가온이사", "introduction": "꼼꼼한 포장 이사", "regions": ["SEOUL"], "moveTypes": ["HOME"],
+  "serviceOptions": ["FULL_PACKING"], "rating": 4.3, "reviewCount": 3 }
+
+// 목록: { content: [리뷰], page, size, totalElements, totalPages }
+```
+
+### 리뷰 오류
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 평점이 1~5 정수가 아님, 본문·답변이 비었거나 1000자 초과 |
+| `403` | `PROJECT_403` | 참여자가 아님, OWNER가 아닌 참여자의 작성 |
+| `403` | `REVIEW_403` | 작성자가 아닌 회원의 수정·삭제, 본인이 관리하는 업체에 작성 |
+| `403` | `AUTH_PARTNER_403` / `PARTNER_SUSPENDED` | 업체 회원이 아님 / 이용 정지 |
+| `404` | `MATCH_404` / `REVIEW_404` / `PARTNER_COMPANY_404` | 그 프로젝트의 매칭이 아님 / 리뷰가 없거나 다른 업체의 리뷰에 답변 / 승인된 업체가 아님 |
+| `409` | `REVIEW_409` | 이미 리뷰를 씀 |
+| `409` | `REVIEW_STATE_409` | 이사를 마치지 않은 매칭 |
 
 ## 회원·카카오 JWT 인증 계약
 
