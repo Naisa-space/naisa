@@ -94,8 +94,8 @@ public class PartnerOfferService {
 		OfferContent content = input.normalized();
 		content.price().requireTotal(totalWon);
 		Long companyId = accessService.lockOperable(userId).id();
-		QuoteOffer offer = access.requireOwned(companyId, offerId);
-		QuoteRequest request = lockRequest(offer.requestId());
+		QuoteRequest request = lockRequest(access.requireOwned(companyId, offerId).requestId());
+		QuoteOffer offer = access.lockOwned(companyId, offerId);
 		LocalDateTime now = QuoteRequestService.now();
 		if (offer.status() != QuoteOfferStatus.SUBMITTED) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);
 		if (contentOf(offer).equals(content)) return view(offer, request, now);
@@ -118,8 +118,8 @@ public class PartnerOfferService {
 	public PartnerOfferView withdraw(Long userId, Long offerId, String reason) {
 		String text = QuoteInput.optionalText(reason, 255, "철회 사유");
 		Long companyId = accessService.lockOperable(userId).id();
-		QuoteOffer offer = access.requireOwned(companyId, offerId);
-		QuoteRequest request = lockRequest(offer.requestId());
+		QuoteRequest request = lockRequest(access.requireOwned(companyId, offerId).requestId());
+		QuoteOffer offer = access.lockOwned(companyId, offerId);
 		LocalDateTime now = QuoteRequestService.now();
 		if (offer.status() == QuoteOfferStatus.WITHDRAWN) return view(offer, request, now);
 		if (offer.status() != QuoteOfferStatus.SUBMITTED) throw new BusinessException(ErrorCode.OFFER_STATE_CONFLICT);

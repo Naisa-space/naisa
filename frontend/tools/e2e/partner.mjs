@@ -89,7 +89,7 @@ try {
   const companyId = pending.content.find((item) => item.name === '튼튼이사').id
   await adminCall(admin, 'POST', `/api/admin/partner-applications/${companyId}/reject`, { reason: '사업자등록증이 흐립니다.' })
   await button('심사 결과 다시 확인').click()
-  await page.getByText('사업자등록증이 흐립니다.').waitFor()
+  await page.getByText('사업자등록증이 흐립니다.').first().waitFor()
   await shot('02-rejected')
   await page.getByRole('link', { name: '정보 고쳐 다시 신청하기' }).click()
   await page.waitForURL(/\/partner\/apply$/)
