@@ -430,7 +430,7 @@ CREATE TABLE IF NOT EXISTS quote_offer (
     CONSTRAINT fk_quote_offer_company FOREIGN KEY (company_id) REFERENCES moving_company (id),
     CONSTRAINT fk_quote_offer_submitter FOREIGN KEY (submitted_by) REFERENCES app_user (id)
 );
-CREATE INDEX IF NOT EXISTS idx_quote_offer_company ON quote_offer (company_id, status, submitted_at);
+CREATE INDEX IF NOT EXISTS idx_quote_offer_company_submitted ON quote_offer (company_id, submitted_at);
 
 CREATE TABLE IF NOT EXISTS quote_offer_cost (
     offer_id BIGINT NOT NULL,

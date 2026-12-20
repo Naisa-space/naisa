@@ -601,7 +601,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `submitted_by`, `submitted_at`, `updated_at` | 제출 회원, 첫 제출·마지막 변경 시각(UTC) |
 | `withdrawn_at`, `withdraw_reason` | 철회 |
 
-인덱스: `(company_id, status, submitted_at)`. 확인 제약: `base_won > 0`, `total_won >= base_won`.
+인덱스: `(company_id, submitted_at)`(V37). 외래키 인덱스에 `status`를 넣으면 상태 변경이 업체 행을 잠가 매칭 수락과 교착이 되므로 넣지 않는다. 확인 제약: `base_won > 0`, `total_won >= base_won`.
 
 #### `quote_offer_cost` — 견적 비용 항목 (16단계 구현)
 
@@ -641,7 +641,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `close_reason`·`reject_reason` | `VARCHAR(24)`·`VARCHAR(255)` | NULL | — | 완료 없이 끝난 이유, 업체가 적은 거절 사유 |
 | `updated_at` | `DATETIME(3)` | NOT NULL | — | 마지막 변경(UTC) |
 
-제약: `UK(occupied_project_id)`로 프로젝트당 진행 중이거나 완료한 매칭을 1건으로 제한하고, `UK(request_id, select_key)`로 선택 재시도를 하나로 만든다. `INDEX(project_id, state, id)`, `INDEX(offer_id, state)`, `INDEX(state, id)`.
+제약: `UK(occupied_project_id)`로 프로젝트당 진행 중이거나 완료한 매칭을 1건으로 제한하고, `UK(request_id, select_key)`로 선택 재시도를 하나로 만든다. `INDEX(project_id, id)`(V37, 같은 이유로 `state` 제외), `INDEX(offer_id, state)`, `INDEX(state, id)`.
 
 #### `moving_match_event` — 매칭 변경 이력 (18단계 구현, V24)
 
