@@ -12,15 +12,31 @@ import {
   type ChatConversation,
   type ChatMessage,
 } from '@/entities/chat'
+import { useLayoutEditorStore } from '@/features/edit-layout'
 import { ApiClientError } from '@/shared/api'
 
 import { createChatTaskGate, type ChatTask } from '../model/chatTask'
+import ChatSuggestions, { type ChatSuggestionItem } from './ChatSuggestions.vue'
 import PanelFrame from './PanelFrame.vue'
 
 const { projectId } = defineProps<{ projectId: number | null }>()
 
 interface DisplayMessage extends ChatMessage {
   pending?: boolean
+  /** 답변과 함께 온 배치 추천. 한 답변에 여러 개 올 수 있고, 대화를 다시 불러오면 남지 않는다. */
+  suggestions?: (ChatSuggestionItem & { value: unknown })[]
+}
+
+const editor = useLayoutEditorStore()
+
+function preview(message: DisplayMessage, index: number) {
+  const item = message.suggestions?.[index]
+  if (item) item.error = editor.showSuggestion(item.value)
+}
+/** 미리보기 전에 요약만 읽는다. 형식 검사는 미리보기를 열 때 편집 화면이 한다. */
+function summaryOf(value: unknown) {
+  const summary = (value as { summary?: unknown } | null)?.summary
+  return typeof summary === 'string' ? summary : ''
 }
 
 const conversations = ref<ChatConversation[]>([])
@@ -62,7 +78,11 @@ function current(task: ChatTask) {
 async function loadMessages(conversationId: number, task: ChatTask) {
   try {
     const result = await fetchMessages(task.projectId, conversationId, task.controller.signal)
-    if (!loadGate.current(task) || projectId !== task.projectId || activeId.value !== conversationId)
+    if (
+      !loadGate.current(task) ||
+      projectId !== task.projectId ||
+      activeId.value !== conversationId
+    )
       return
     messages.value = result
     await scrollToLatest()
@@ -110,11 +130,7 @@ async function load() {
     const first = result[0]
     if (first) {
       activeId.value = first.id
-      const messageResult = await fetchMessages(
-        task.projectId,
-        first.id,
-        task.controller.signal,
-      )
+      const messageResult = await fetchMessages(task.projectId, first.id, task.controller.signal)
       if (!loadGate.current(task) || projectId !== task.projectId || activeId.value !== first.id)
         return
       messages.value = messageResult
@@ -198,6 +214,11 @@ async function send(content: string = draft.value, requestId: string = crypto.ra
         assistant.content += delta
         void scrollToLatest()
       },
+      onSuggestion: (value) => {
+        if (!current(task)) return
+        const assistant = messages.value.find(({ id }) => id === assistantId)
+        if (assistant) (assistant.suggestions ??= []).push({ value, summary: summaryOf(value) })
+      },
       onDone: ({ messageId, inputTokens, outputTokens }) => {
         if (!current(task)) return
         const assistant = messages.value.find(({ id }) => id === assistantId)
@@ -262,7 +283,11 @@ onBeforeUnmount(() => {
         :disabled="busy"
         @change="openConversation(Number(($event.target as HTMLSelectElement).value))"
       >
-        <option v-for="conversation in conversations" :key="conversation.id" :value="conversation.id">
+        <option
+          v-for="conversation in conversations"
+          :key="conversation.id"
+          :value="conversation.id"
+        >
           {{ conversation.title }}
         </option>
       </select>
@@ -310,6 +335,11 @@ onBeforeUnmount(() => {
           <LoaderCircle class="size-4 animate-spin" aria-hidden="true" /> 공간을 살펴보고 있어요…
         </span>
         <template v-else>{{ message.content }}</template>
+        <ChatSuggestions
+          v-if="message.suggestions?.length && !message.pending"
+          :suggestions="message.suggestions"
+          @preview="(index) => preview(message, index)"
+        />
       </article>
     </div>
 

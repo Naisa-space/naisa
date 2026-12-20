@@ -33,6 +33,10 @@ public class ChatToolRegistry {
 			definition.put("name", tool.name());
 			definition.put("description", tool.description());
 			definition.put("strict", true);
+			if (tool.parameters() != null) {
+				definition.set("parameters", tool.parameters().deepCopy());
+				return;
+			}
 			ObjectNode parameters = definition.putObject("parameters");
 			parameters.put("type", "object");
 			parameters.putObject("properties");
@@ -54,7 +58,13 @@ public class ChatToolRegistry {
 		catch (RuntimeException exception) {
 			throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "AI Tool 인자가 올바르지 않습니다.");
 		}
-		if (parsed == null || !parsed.isObject() || !parsed.isEmpty()) {
+		if (parsed == null || !parsed.isObject()) {
+			throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "AI Tool 인자가 올바르지 않습니다.");
+		}
+		if (tool.parameters() != null) {
+			return tool.execute(context, parsed);
+		}
+		if (!parsed.isEmpty()) {
 			throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "AI Tool은 사용자 범위 인자를 받을 수 없습니다.");
 		}
 		return tool.execute(context);

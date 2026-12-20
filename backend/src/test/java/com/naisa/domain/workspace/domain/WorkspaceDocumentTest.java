@@ -53,7 +53,10 @@ class WorkspaceDocumentTest {
 		"{\"id\":\"other\"}",
 		"{\"rooms\":[]}",
 		"{\"floorPlan\":{\"imageId\":\"i\",\"width\":-1,\"depth\":10}}",
-		"{\"wallpaper\":null}"
+		"{\"wallpaper\":null}",
+		"{\"north\":360}",
+		"{\"north\":-1}",
+		"{\"north\":\"south\"}"
 	})
 	void rejectsValuesThatWouldBreakOtherScreens(String value) {
 		WorkspaceDocument document = WorkspaceDocument.create();
@@ -70,7 +73,8 @@ class WorkspaceDocumentTest {
 		"\"rooms\":[],\"furniture\":[null]",
 		"\"rooms\":[" + ROOM + "," + ROOM + "],\"furniture\":[]",
 		"\"rooms\":[],\"furniture\":[" + BOX + "90}," + BOX + "90}]",
-		"\"rooms\":[],\"furniture\":[" + BOX + "90.5}]"
+		"\"rooms\":[],\"furniture\":[" + BOX + "90.5}]",
+		"\"rooms\":[],\"furniture\":[" + BOX + "90,\"tone\":\"neon\"}]"
 	})
 	void rejectsPagesWithBrokenLists(String lists) {
 		assertThatThrownBy(() -> WorkspaceDocument.create().apply(insertPage(lists)))
@@ -84,6 +88,61 @@ class WorkspaceDocumentTest {
 		document.apply(insertPage("\"rooms\":[" + ROOM + "],\"furniture\":[" + BOX + "90}]"));
 
 		assertThat(document.pages()).hasSize(2);
+	}
+
+	@Test
+	void acceptsRoomWithOutlets() {
+		String room = ROOM.replace("\"openings\":[]", "\"openings\":[],\"outlets\":[{\"wall\":\"north\",\"offset\":500}]");
+
+		WorkspaceDocument document = WorkspaceDocument.create();
+		document.apply(insertPage("\"rooms\":[" + room + "],\"furniture\":[]"));
+
+		JsonNode inserted = document.pages().valueStream().filter(page -> page.get("id").stringValue().equals("new"))
+			.findFirst().orElseThrow();
+		assertThat(inserted.get("rooms").get(0).get("outlets")).hasSize(1);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"[{\"wall\":\"up\",\"offset\":500}]",
+		"[{\"wall\":\"north\"}]",
+		"[null]",
+		"[{\"wall\":\"north\",\"offset\":500,\"kind\":\"usb\"}]"
+	})
+	void rejectsBrokenOutlets(String outlets) {
+		String room = ROOM.replace("\"openings\":[]", "\"openings\":[],\"outlets\":" + outlets);
+
+		assertThatThrownBy(() -> WorkspaceDocument.create().apply(insertPage("\"rooms\":[" + room + "],\"furniture\":[]")))
+			.isInstanceOf(InvalidEditException.class);
+	}
+
+	@Test
+	void keepsTheNorthDirectionOfAPage() {
+		WorkspaceDocument document = WorkspaceDocument.create();
+		String pageId = document.pages().get(0).get("id").stringValue();
+
+		document.apply(operations(
+			"[{\"type\":\"set\",\"target\":\"page\",\"pageId\":\"%s\",\"value\":{\"north\":135}}]".formatted(pageId)));
+
+		assertThat(document.pages().get(0).get("north").doubleValue()).isEqualTo(135);
+	}
+
+	@Test
+	void keepsTheRealColorOfFurnitureAddedFromAPhoto() {
+		WorkspaceDocument document = WorkspaceDocument.create();
+
+		document.apply(insertPage("\"rooms\":[],\"furniture\":[" + BOX + "90,\"tone\":\"darkwood\"}]"));
+
+		JsonNode furniture = document.pages().valueStream()
+			.filter(page -> page.get("id").stringValue().equals("new"))
+			.findFirst().orElseThrow().get("furniture").get(0);
+		assertThat(furniture.get("tone").stringValue()).isEqualTo("darkwood");
+	}
+
+	@Test
+	void furnitureColorsMatchWhatThePhotoScanCanAnswer() {
+		assertThat(PageContent.Furniture.TONES)
+			.containsExactlyInAnyOrderElementsOf(com.naisa.domain.furniturescan.domain.FurnitureSpec.TONES);
 	}
 
 	@Test

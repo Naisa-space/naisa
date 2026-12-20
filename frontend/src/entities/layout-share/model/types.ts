@@ -87,6 +87,20 @@ export interface PublicLayoutPage {
     x: number
     z: number
     rotation: 0 | 90 | 180 | 270
+    /** 사진으로 읽은 실물 색. 없으면 응답에서 빠지고 상태 색으로 그린다. */
+    tone?:
+      | 'white'
+      | 'ivory'
+      | 'beige'
+      | 'lightwood'
+      | 'wood'
+      | 'darkwood'
+      | 'gray'
+      | 'charcoal'
+      | 'black'
+      | 'green'
+      | 'blue'
+      | 'pink'
   }>
 }
 

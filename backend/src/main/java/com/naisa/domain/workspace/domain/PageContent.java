@@ -10,8 +10,9 @@ import java.util.function.Function;
  * 저장할 수 있는 페이지의 형식. 길이와 좌표는 mm다.
  * 한 사람이 보낸 잘못된 값이 다른 사람의 화면까지 전달되지 않도록 저장 전에 이 형식으로 검사한다.
  */
+/** @param north 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0 이상 360 미만). 없으면 위쪽이 북쪽이다. */
 record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan, List<Room> rooms,
-	List<Furniture> furniture) {
+	List<Furniture> furniture, Double north) {
 
 	private static final Set<String> WALLPAPERS =
 		Set.of("ivory", "white", "gray", "sand", "blush", "sky", "lily", "aloe");
@@ -26,6 +27,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		requireItems(furniture, MAX_FURNITURE, "가구 목록");
 		requireUnique(rooms, Room::id);
 		requireUnique(furniture, Furniture::id);
+		require(north == null || north >= 0 && north < 360, "북쪽 방향");
 	}
 
 	record FloorPlan(String imageId, Double width, Double depth) {
@@ -37,8 +39,9 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		}
 	}
 
+	/** @param outlets 넣은 콘센트. 넣지 않았으면 없다. */
 	record Room(String id, String name, Double width, Double depth, Double height, Double x, Double z,
-		List<Opening> openings) {
+		List<Opening> openings, List<Outlet> outlets) {
 
 		Room {
 			requireId(id);
@@ -49,6 +52,15 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requirePosition(x);
 			requirePosition(z);
 			requireItems(openings, 50, "문과 창 목록");
+			require(outlets == null || outlets.size() <= 30 && outlets.stream().noneMatch(Objects::isNull), "콘센트 목록");
+		}
+	}
+
+	record Outlet(String wall, Double offset) {
+
+		Outlet {
+			require(wall != null && Opening.WALLS.contains(wall), "콘센트 벽 방향");
+			requirePosition(offset);
 		}
 	}
 
@@ -66,13 +78,16 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 	}
 
 	record Furniture(String id, Integer number, String kind, String name, String status, Double width, Double depth,
-		Double height, Double x, Double z, Integer rotation) {
+		Double height, Double x, Double z, Integer rotation, String tone) {
 
 		private static final Set<String> KINDS = Set.of("sofa", "bed", "table", "desk", "chair", "wardrobe", "shelf",
 			"tv", "fridge", "lamp", "plant", "rug", "box", "armchair", "dining", "nightstand", "drawer", "vanity",
 			"mirror", "hanger", "curtain", "aircon", "washer", "shoerack");
 		private static final Set<String> STATUSES = Set.of("OWNED", "PLANNED", "DISPOSAL");
 		private static final Set<Integer> ROTATIONS = Set.of(0, 90, 180, 270);
+		/** 사진으로 넣은 가구의 실물 색 단계. furniturescan의 FurnitureSpec.TONES와 같아야 한다(테스트로 확인). */
+		static final Set<String> TONES = Set.of("white", "ivory", "beige", "lightwood", "wood", "darkwood", "gray",
+			"charcoal", "black", "green", "blue", "pink");
 
 		Furniture {
 			requireId(id);
@@ -86,6 +101,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requirePosition(x);
 			requirePosition(z);
 			require(rotation != null && ROTATIONS.contains(rotation), "회전");
+			require(tone == null || TONES.contains(tone), "가구 색");
 		}
 	}
 

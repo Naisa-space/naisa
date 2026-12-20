@@ -3,6 +3,7 @@ import {
   Box3,
   BoxGeometry,
   CanvasTexture,
+  Color,
   DirectionalLight,
   type Group,
   HemisphereLight,
@@ -21,8 +22,9 @@ import { planBounds, WALL_THICKNESS } from '../lib/geometry'
 import type { Furniture, Page } from '../model/types'
 import { type Wallpaper, wallpaperOf } from '../model/wallpaper'
 import { createFurnitureModel, isSharedGeometry, toWorld } from './createFurnitureModel'
+import { createSunBlockers, SUN_BLOCKER_LAYER } from './createSunBlockers'
 import { createWalls } from './createWalls'
-import { STATUS_TOKEN, tokenColor } from './palette'
+import { FURNITURE_TONES, STATUS_TOKEN, tokenColor } from './palette'
 
 const FLOOR_THICKNESS = 0.12
 
@@ -37,8 +39,21 @@ export interface PlanScene {
   hideNearWalls: (direction: Vector3) => boolean
   /** 장면을 다시 만들지 않고 벽 색만 바꾼다. */
   setWallpaper: (wallpaper: Wallpaper) => void
+  /**
+   * 채광 보기. 해의 도면 방향(위쪽 0°, 시계 방향)과 고도(°)를 주면 그 방향에서 햇빛을 비추고,
+   * 창으로만 빛이 들도록 보이지 않는 벽·천장이 그림자를 드리운다. 비우면 평소 조명으로 돌아간다.
+   */
+  setSunlight: (sun?: PlanSun) => void
   dispose: () => void
 }
+
+export interface PlanSun {
+  azimuth: number
+  altitude: number
+}
+
+const DAYLIGHT = new Color('#fff6e8')
+const DUSK = new Color('#ffb36b')
 
 /** 부품이 속한 가구 ID. 부품이 여러 겹으로 묶여 있어도 찾는다. */
 export function furnitureIdOf(part: Object3D | null | undefined): string | undefined {
@@ -129,7 +144,9 @@ export function createPlanScene({
 
   const models = new Map<string, Group>()
   for (const item of furniture) {
-    const model = createFurnitureModel(item.kind, item, tokenColor(STATUS_TOKEN[item.status]))
+    // 사진으로 넣어 실물 색을 아는 가구는 그 색으로, 나머지는 보유 상태 색으로 칠한다.
+    const accent = item.tone ? FURNITURE_TONES[item.tone].color : tokenColor(STATUS_TOKEN[item.status])
+    const model = createFurnitureModel(item.kind, item, accent)
     model.userData.furnitureId = item.id
     positionFurniture(model, item)
     models.set(item.id, model)
@@ -147,8 +164,22 @@ export function createPlanScene({
   const range = radius * 1.2
   Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range })
   sun.shadow.camera.far = radius * 6
+  sun.shadow.camera.layers.enable(SUN_BLOCKER_LAYER)
   scene.add(sun, sun.target)
-  scene.add(new HemisphereLight('#ffffff', '#d8d2c2', 1.7), new AmbientLight('#ffffff', 0.4))
+  const sky = new HemisphereLight('#ffffff', '#d8d2c2', 1.7)
+  const ambient = new AmbientLight('#ffffff', 0.4)
+  scene.add(sky, ambient)
+  const normal = {
+    position: sun.position.clone(),
+    color: sun.color.clone(),
+    sun: sun.intensity,
+    sky: sky.intensity,
+    ambient: ambient.intensity,
+  }
+  // 채광을 켰을 때만 보인다. 보이지 않는 물체는 그림자도 드리우지 않는다.
+  const blockers = createSunBlockers(rooms)
+  blockers.visible = false
+  scene.add(blockers)
 
   const ground = new Mesh(
     new PlaneGeometry(radius * 12, radius * 12),
@@ -179,6 +210,32 @@ export function createPlanScene({
           if (part instanceof Mesh && part.userData.wallpaper)
             (part.material as MeshStandardMaterial).color.set(color)
         })
+    },
+    setSunlight(next) {
+      blockers.visible = !!next
+      if (!next) {
+        sun.position.copy(normal.position)
+        sun.color.copy(normal.color)
+        sun.intensity = normal.sun
+        sky.intensity = normal.sky
+        ambient.intensity = normal.ambient
+        return
+      }
+      const azimuth = (next.azimuth * Math.PI) / 180
+      const altitude = (Math.max(next.altitude, 0) * Math.PI) / 180
+      // 도면 위쪽은 -z, 시계 방향으로 돈다.
+      const direction = new Vector3(
+        Math.sin(azimuth) * Math.cos(altitude),
+        Math.sin(altitude),
+        -Math.cos(azimuth) * Math.cos(altitude),
+      )
+      sun.position.copy(center).addScaledVector(direction, radius * 2)
+      // 해가 낮을수록 약하고 붉다. 지면 실내는 하늘빛만 남는다.
+      const strength = Math.min(1, Math.max(0, next.altitude) / 12)
+      sun.intensity = 3.2 * strength
+      sun.color.copy(DUSK).lerp(DAYLIGHT, Math.min(1, Math.max(0, next.altitude) / 25))
+      sky.intensity = 0.25 + 0.45 * strength
+      ambient.intensity = 0.12
     },
     dispose() {
       disposeObject(scene)

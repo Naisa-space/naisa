@@ -38,6 +38,11 @@ export function toRoom(input: RoomInput, previous?: Room): Room {
     return [kept && sameLength ? kept : createOpening(type, wall, input)]
   })
   const { name, width, depth, height } = input
+  // 콘센트는 따로 고친다. 벽이 짧아졌으면 벽 끝에 맞춘다.
+  const outlets = previous?.outlets?.map((outlet) => ({
+    ...outlet,
+    offset: Math.min(outlet.offset, wallLength(outlet.wall, input)),
+  }))
   return {
     id: previous?.id ?? crypto.randomUUID(),
     name: name.trim(),
@@ -47,6 +52,7 @@ export function toRoom(input: RoomInput, previous?: Room): Room {
     x: previous?.x ?? Number.POSITIVE_INFINITY,
     z: 0,
     openings,
+    ...(outlets?.length ? { outlets } : {}),
   }
 }
 

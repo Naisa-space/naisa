@@ -75,6 +75,31 @@ describe('streamChat', () => {
     })
   })
 
+  it('배치 추천 이벤트는 형식 검사 없이 받는 쪽에 넘기고, 받는 쪽이 없으면 버린다', async () => {
+    const body =
+      'event: suggestion\ndata: {"pageId":"page-1","summary":"요약","moves":[]}\n\n' +
+      'event: done\ndata: {"conversationId":3,"messageId":9,"inputTokens":4,"outputTokens":2}\n\n'
+    vi.stubGlobal('fetch', vi.fn(async () => sse(body)))
+    const onSuggestion = vi.fn()
+
+    await streamChat(2, 3, '질문', 'request-1', {
+      signal: new AbortController().signal,
+      onDelta: vi.fn(),
+      onDone: vi.fn(),
+      onSuggestion,
+    })
+    expect(onSuggestion).toHaveBeenCalledWith({ pageId: 'page-1', summary: '요약', moves: [] })
+
+    vi.stubGlobal('fetch', vi.fn(async () => sse(body)))
+    await expect(
+      streamChat(2, 3, '질문', 'request-2', {
+        signal: new AbortController().signal,
+        onDelta: vi.fn(),
+        onDone: vi.fn(),
+      }),
+    ).resolves.toBeUndefined()
+  })
+
   it('401이면 토큰을 한 번 갱신하고 스트림 요청을 재시도한다', async () => {
     const fetchMock = vi
       .fn()

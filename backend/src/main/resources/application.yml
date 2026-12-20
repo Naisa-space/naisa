@@ -30,6 +30,14 @@ naisa:
     max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1200}
     max-tool-calls: ${AI_MAX_TOOL_CALLS:4}
     requests-per-minute: ${AI_REQUESTS_PER_MINUTE:10}
+  furniture-scan:
+    # 사진 가구 분석(#112). AI 공급자·키는 naisa.ai를 쓴다.
+    daily-limit: ${FURNITURE_SCAN_DAILY_LIMIT:20}
+    concurrency: ${FURNITURE_SCAN_CONCURRENCY:2}
+    queue-capacity: ${FURNITURE_SCAN_QUEUE_CAPACITY:8}
+    stale-after: ${FURNITURE_SCAN_STALE_AFTER:5m}
+    # 비우면 naisa.ai.model(챗봇과 같은 모델)을 쓴다.
+    model: ${FURNITURE_SCAN_MODEL:}
   quote:
     move-reminder:
       # 이사 예정일 며칠 전, 몇 시(한국 시간)부터 알릴지

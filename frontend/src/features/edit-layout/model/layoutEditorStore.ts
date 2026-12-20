@@ -11,12 +11,21 @@ import {
   createSyncSession,
   diffPages,
   type EditOperation,
+  findLivingIssues,
   findPlacementIssues,
   findRoomAt,
+  koreaTime,
+  planAzimuth,
+  REGIONS,
+  regionOf,
+  sunPosition,
+  sunTimes,
   type Furniture,
+  type FurnitureTone,
   keepInRoom,
   type LoadedVersion,
   nextPageName,
+  type Outlet,
   type Page,
   PAGE_NAME_MAX,
   reuploadFloorPlanImages,
@@ -72,6 +81,16 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const selectedId = ref<string>()
   const focusedRoomId = ref('')
   const mode = ref<ViewMode>('3d')
+  /** 도면에 문과 문 사이 길을 그린다. 길은 2D 도면에만 그리므로 켜면 2D로 바꾼다. */
+  const showLiving = ref(false)
+  watch(showLiving, (shown) => {
+    if (shown) mode.value = '2d'
+  })
+  /**
+   * 채광 보기. 날짜(YYYY-MM-DD)·시각(0시부터 분, 한국 표준시)·지역은 보는 사람마다 다르다.
+   * 북쪽 방향은 집 구조라 페이지에 저장한다(page.north).
+   */
+  const sunlight = ref<{ day: string; minutes: number; regionId: string }>()
   const saveState = ref<SaveState>('empty')
   const past = shallowRef<Step[]>([])
   const future = shallowRef<Step[]>([])
@@ -123,6 +142,22 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       ? findPlacementIssues({ rooms: rooms.value, furniture: furniture.value })
       : new Map<string, never>(),
   )
+  /** 지나갈 길·가구 앞 공간·콘센트 거리. 쓰는 화면이 있을 때만 계산된다. */
+  const living = computed(() => findLivingIssues({ rooms: rooms.value, furniture: furniture.value }))
+
+  /** 채광 보기의 해 위치. region·times는 패널에, plan은 3D 장면에 쓴다. */
+  const sun = computed(() => {
+    const state = sunlight.value
+    if (!state) return undefined
+    const region = REGIONS.find(({ id }) => id === state.regionId) ?? REGIONS[0]!
+    const position = sunPosition(koreaTime(state.day, state.minutes), region.latitude, region.longitude)
+    return {
+      ...position,
+      region,
+      times: sunTimes(state.day, region.latitude, region.longitude),
+      plan: { azimuth: planAzimuth(position.azimuth, page.value?.north ?? 0), altitude: position.altitude },
+    }
+  })
   const isViewer = computed(() => shared.value?.role === 'VIEWER')
   const readOnly = computed(
     () => !!preview.value || !!suggestion.value || isViewer.value || locked.value,
@@ -485,6 +520,28 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (wallpaper !== page.value?.wallpaper) commit({ wallpaper })
   }
 
+  /** 채광 보기를 켜고 끈다. 처음 켜면 오늘 오후 2시, 프로젝트 주소의 지역으로 연다. */
+  function toggleSunlight() {
+    if (sunlight.value) {
+      sunlight.value = undefined
+      return
+    }
+    // 한국 표준시 기준 오늘
+    const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10)
+    sunlight.value = { day: today, minutes: 14 * 60, regionId: regionOf(shared.value?.address).id }
+    mode.value = '3d'
+  }
+
+  function setSunlight(change: Partial<{ day: string; minutes: number; regionId: string }>) {
+    if (sunlight.value) sunlight.value = { ...sunlight.value, ...change }
+  }
+
+  /** 실제 북쪽 방향(도면 위쪽에서 시계 방향 각도)을 정한다. 0~359로 맞춘다. */
+  function setNorth(north: number) {
+    const next = ((Math.round(north) % 360) + 360) % 360
+    if (next !== (page.value?.north ?? 0)) commit({ north: next })
+  }
+
   /**
    * 지난 버전을 읽기 전용으로 연다. 비우면 지금 작업으로 돌아온다.
    * 서버 버전은 페이지를 받아 온 뒤에 열고, 받지 못하면 지금 화면을 그대로 둔다.
@@ -615,6 +672,19 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     commit(arrangeRooms(rooms.value, next, furniture.value))
   }
 
+  /** 방의 콘센트 목록을 바꾼다. 벽 길이를 넘는 위치는 벽 끝에 맞춘다. */
+  function setOutlets(roomId: string, outlets: readonly Outlet[]) {
+    const room = rooms.value.find(({ id }) => id === roomId)
+    if (!room) return
+    const length = (wall: Outlet['wall']) =>
+      wall === 'north' || wall === 'south' ? room.width : room.depth
+    const next = outlets.map(({ wall, offset }) => ({
+      wall,
+      offset: Math.min(Math.max(0, Math.round(offset)), length(wall)),
+    }))
+    commit({ rooms: rooms.value.map((item) => (item.id === roomId ? { ...item, outlets: next } : item)) })
+  }
+
   /** 방 안에 있던 가구도 같이 지운다. */
   function removeRoom(id: string) {
     const next = rooms.value.filter((room) => room.id !== id)
@@ -631,7 +701,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     dropMissing()
   }
 
-  function addFurniture({ kind, name, width, depth, height }: CatalogItem) {
+  /** 카탈로그나 사진에서 고른 가구를 지금 방 가운데에 놓는다. 사진으로 넣으면 실물 색(tone)도 있다. */
+  function addFurniture({ kind, name, width, depth, height, tone }: CatalogItem & { tone?: FurnitureTone }) {
     const room =
       rooms.value.find(({ id }) => id === focusedRoomId.value) ??
       (selected.value && findRoomAt(selected.value, rooms.value)) ??
@@ -649,6 +720,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       x: room.x + room.width / 2,
       z: room.z + room.depth / 2,
       rotation: 0,
+      ...(tone && { tone }),
     }
     commit({ furniture: [...furniture.value, item] })
     selectedId.value = item.id
@@ -713,6 +785,10 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     selectedId,
     selected,
     issues,
+    living,
+    showLiving,
+    sunlight,
+    sun,
     focusedRoomId,
     mode,
     saveState,
@@ -745,6 +821,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     renamePage,
     removePage,
     setWallpaper,
+    toggleSunlight,
+    setSunlight,
+    setNorth,
     showVersion,
     saveVersion,
     restoreVersion,
@@ -752,6 +831,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     applySuggestion,
     cancelSuggestion,
     saveRoom,
+    setOutlets,
     removeRoom,
     startWithSample,
     applyFloorPlan,

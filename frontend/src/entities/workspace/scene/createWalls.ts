@@ -14,9 +14,12 @@ const SIDE: Record<WallSide, { normal: Vector3; rotation: number }> = {
 }
 /** 방과 방 사이 벽은 낮게 잘라 안쪽이 보이게 한다. */
 const SHARED_WALL_HEIGHT = 900
-const OPENING_TOP = 2050
-const WINDOW_BOTTOM = 700
+export const OPENING_TOP = 2050
+export const WINDOW_BOTTOM = 700
 const FRAME = 55
+/** 콘센트 판 가로·세로·두께와 높이(mm) */
+const OUTLET_SIZE: [number, number, number] = [80, 120, 12]
+const OUTLET_HEIGHT = 300
 
 const OPPOSITE: Record<WallSide, WallSide> = {
   north: 'south',
@@ -132,6 +135,20 @@ function createWall(
     cursor = left + width
   }
   fill(cursor, length / 2 + WALL_THICKNESS)
+
+  // 콘센트: 바닥에서 300mm, 벽 안쪽 면에 붙은 작은 판
+  for (const outlet of room.outlets ?? []) {
+    if (outlet.wall !== side) continue
+    const { offset } = outlet
+    const along = (mirrored ? length - offset : offset) - length / 2
+    const plate = new Mesh(
+      new BoxGeometry(toWorld(OUTLET_SIZE[0]), toWorld(OUTLET_SIZE[1]), toWorld(OUTLET_SIZE[2])),
+      new MeshStandardMaterial({ color: MATERIAL.outlet, roughness: 0.6 }),
+    )
+    plate.position.set(toWorld(along), toWorld(OUTLET_HEIGHT), toWorld(WALL_THICKNESS / 2 + OUTLET_SIZE[2] / 2))
+    plate.userData.outlet = true
+    wall.add(plate)
+  }
 
   wall.position.set(
     toWorld(room.x + room.width / 2 + normal.x * ((room.width + WALL_THICKNESS) / 2)),

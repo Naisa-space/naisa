@@ -2,6 +2,22 @@ import type { Wallpaper } from './wallpaper'
 
 /** 길이는 모두 mm. 평면 좌표는 x(오른쪽 +), z(아래쪽 +)이고 가구 x·z는 중심점이다. */
 export type FurnitureStatus = 'OWNED' | 'PLANNED' | 'DISPOSAL'
+/** 실물 색을 정해진 단계로 고른 것. 사진으로 넣은 가구에 있다(서버 FurnitureSpec.TONES와 같은 목록). */
+export const FURNITURE_TONE_IDS = [
+  'white',
+  'ivory',
+  'beige',
+  'lightwood',
+  'wood',
+  'darkwood',
+  'gray',
+  'charcoal',
+  'black',
+  'green',
+  'blue',
+  'pink',
+] as const
+export type FurnitureTone = (typeof FURNITURE_TONE_IDS)[number]
 /** 위에서 봤을 때 시계 방향 각도. 0이면 정면이 아래쪽(+z)을 본다. */
 export type Rotation = 0 | 90 | 180 | 270
 export type WallSide = 'north' | 'east' | 'south' | 'west'
@@ -48,6 +64,8 @@ export interface Furniture extends Size {
   x: number
   z: number
   rotation: Rotation
+  /** 실물 색. 있으면 3D가 보유 상태 색 대신 이 색을 쓴다. */
+  tone?: FurnitureTone
 }
 
 export interface Opening {
@@ -58,6 +76,12 @@ export interface Opening {
   width: number
 }
 
+/** 벽에 붙은 콘센트. 위치는 문·창처럼 벽의 왼쪽(세로 벽은 위쪽) 끝에서 잰다. */
+export interface Outlet {
+  wall: WallSide
+  offset: number
+}
+
 export interface Room extends Size {
   id: string
   name: string
@@ -65,6 +89,8 @@ export interface Room extends Size {
   x: number
   z: number
   openings: Opening[]
+  /** 넣은 콘센트. 넣지 않은 방은 없다. */
+  outlets?: Outlet[]
 }
 
 /** 등록한 평면도 이미지. 왼쪽 위가 도면 좌표 (0, 0)이고 크기는 축척을 반영한 mm다. */
@@ -81,6 +107,8 @@ export interface Page {
   wallpaper: Wallpaper
   /** 이미지로 등록했을 때만 있다. 이때 방은 이미지에 그린 자리를 유지한다. */
   floorPlan?: FloorPlan
+  /** 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0~359°). 정하지 않았으면 위쪽이 북쪽이다. */
+  north?: number
   rooms: Room[]
   furniture: Furniture[]
 }

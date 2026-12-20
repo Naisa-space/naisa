@@ -24,6 +24,7 @@ import {
   createPlanScene,
   furnitureIdOf,
   type PlanScene,
+  type PlanSun,
   positionFurniture,
   tokenColor,
   toWorld,
@@ -35,6 +36,8 @@ export interface ViewerState {
   wallpaper: Wallpaper
   selectedId?: string
   collisionIds: ReadonlySet<string>
+  /** 채광 보기. 해의 도면 방향과 고도 */
+  sunlight?: PlanSun
 }
 
 export interface ViewerLabel {
@@ -61,6 +64,7 @@ const sameShape = (a: Furniture, b?: Furniture) =>
   !!b &&
   a.kind === b.kind &&
   a.status === b.status &&
+  a.tone === b.tone &&
   a.width === b.width &&
   a.depth === b.depth &&
   a.height === b.height
@@ -185,6 +189,7 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
       return
     }
     plan = createPlanScene(state)
+    plan.setSunlight(state.sunlight)
     const size = plan.bounds.getSize(new Vector3())
     const span = Math.ceil(Math.max(size.x, size.z) * 5)
     const grid = new GridHelper(span, span, tokenColor('gray300'), tokenColor('gray200'))
@@ -201,11 +206,16 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
       next.furniture.length !== state.furniture.length ||
       next.furniture.some((item) => !sameShape(item, previous.get(item.id)))
     const repaint = next.wallpaper !== state.wallpaper
+    const relight =
+      next.sunlight?.azimuth !== state.sunlight?.azimuth ||
+      next.sunlight?.altitude !== state.sunlight?.altitude
+    if (relight) renderer.shadowMap.needsUpdate = true
     // 선택만 바뀌면 가구 목록은 그대로다. 가구가 움직였을 때만 그림자를 다시 그린다.
     if (needsRebuild || next.furniture !== state.furniture) renderer.shadowMap.needsUpdate = true
     state = next
     if (needsRebuild) rebuild()
     else if (repaint) plan?.setWallpaper(state.wallpaper)
+    if (!needsRebuild && relight) plan?.setSunlight(state.sunlight)
     for (const item of state.furniture) {
       const model = plan?.furniture.get(item.id)
       if (model) positionFurniture(model, item)

@@ -91,6 +91,16 @@ afterEach(() => {
 })
 
 describe('배치 편집', () => {
+  it('사진으로 넣은 가구는 실물 색을 함께 남긴다', () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    editor.addFurniture({ ...sofa, width: 1900, tone: 'darkwood' })
+    editor.addFurniture(sofa)
+    expect(editor.furniture[0]).toMatchObject({ kind: 'sofa', width: 1900, tone: 'darkwood' })
+    expect(editor.furniture[1]).not.toHaveProperty('tone')
+  })
+
   it('첫 방을 만들어야 보관함에 저장된다', async () => {
     const editor = useLayoutEditorStore()
     const library = useWorkspaceStore()
@@ -182,6 +192,33 @@ describe('배치 편집', () => {
     editor.removeRoom(editor.rooms[1]!.id)
     expect(editor.furniture).toHaveLength(0)
   })
+
+  it('콘센트는 벽 안쪽에 맞춰 넣고, 방 크기를 바꿔도 남으며 실행 취소로 되돌아간다', () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    const id = editor.rooms[0]!.id
+
+    editor.setOutlets(id, [
+      { wall: 'north', offset: 99999 },
+      { wall: 'west', offset: -10 },
+    ])
+    expect(editor.rooms[0]!.outlets).toEqual([
+      { wall: 'north', offset: livingRoom.width },
+      { wall: 'west', offset: 0 },
+    ])
+    expect(editor.living.checksPower).toBe(true)
+
+    editor.saveRoom({ ...livingRoom, width: 3000 }, id)
+    expect(editor.rooms[0]!.outlets).toEqual([
+      { wall: 'north', offset: 3000 },
+      { wall: 'west', offset: 0 },
+    ])
+
+    editor.undo()
+    editor.undo()
+    expect(editor.rooms[0]!.outlets).toBeUndefined()
+  })
 })
 
 describe('페이지', () => {
@@ -244,6 +281,61 @@ describe('페이지', () => {
       pages: [{ name: '페이지 1', wallpaper: 'ivory', rooms, furniture }],
     })
     expect(library.items[0]).not.toHaveProperty('rooms')
+  })
+})
+
+describe('채광', () => {
+  function openHouse() {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    return editor
+  }
+
+  it('처음 켜면 한국 시간으로 오늘 오후 2시, 서울에서 3D로 본다', () => {
+    // UTC 12월 20일 16시 = 한국 12월 21일 01시
+    vi.setSystemTime(new Date('2026-12-20T16:00:00Z'))
+    const editor = openHouse()
+    editor.mode = '2d'
+    editor.toggleSunlight()
+    expect(editor.sunlight).toEqual({ day: '2026-12-21', minutes: 840, regionId: 'seoul' })
+    expect(editor.mode).toBe('3d')
+    // 동지 오후 2시의 서울: 해는 남남서쪽 낮은 곳
+    expect(editor.sun!.azimuth).toBeGreaterThan(200)
+    expect(editor.sun!.azimuth).toBeLessThan(220)
+    expect(editor.sun!.altitude).toBeGreaterThan(20)
+    expect(editor.sun!.altitude).toBeLessThan(28)
+    editor.toggleSunlight()
+    expect(editor.sun).toBeUndefined()
+  })
+
+  it('북쪽 방향을 돌리면 도면 위 해의 방향도 같이 돈다', () => {
+    const editor = openHouse()
+    editor.toggleSunlight()
+    editor.setSunlight({ day: '2026-06-21', minutes: 12 * 60 + 30 })
+    const before = editor.sun!.plan.azimuth
+    editor.setNorth(-90)
+    expect(editor.page!.north).toBe(270)
+    expect(editor.sun!.plan.azimuth).toBeCloseTo((before + 270) % 360)
+  })
+
+  it('밤에는 해가 지평선 아래에 있고 지역을 바꾸면 일출이 달라진다', () => {
+    const editor = openHouse()
+    editor.toggleSunlight()
+    editor.setSunlight({ day: '2026-06-21', minutes: 22 * 60 })
+    expect(editor.sun!.altitude).toBeLessThan(0)
+    const seoul = editor.sun!.times!.sunrise
+    editor.setSunlight({ regionId: 'busan' })
+    expect(editor.sun!.region.name).toBe('부산')
+    expect(editor.sun!.times!.sunrise).toBeLessThan(seoul)
+  })
+
+  it('북쪽 방향은 실행 취소할 수 있는 페이지 변경이다', () => {
+    const editor = openHouse()
+    editor.setNorth(30)
+    expect(editor.page!.north).toBe(30)
+    editor.undo()
+    expect(editor.page!.north).toBeUndefined()
   })
 })
 

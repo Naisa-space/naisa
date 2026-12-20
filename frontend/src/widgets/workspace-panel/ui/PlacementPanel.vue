@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
+import { Camera, ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal } from '@naisa/ui'
 import characterMeasure from '@naisa/ui/assets/character-measure.webp'
 import { computed, ref } from 'vue'
@@ -14,11 +14,13 @@ import {
 import {
   FurnitureCatalog,
   FurnitureForm,
+  LivingSection,
   RoomForm,
   type RoomInput,
   useLayoutEditorStore,
   WallpaperPicker,
 } from '@/features/edit-layout'
+import { PhotoFurnitureDialog } from '@/features/scan-furniture'
 
 import PanelFrame from './PanelFrame.vue'
 
@@ -27,6 +29,9 @@ const editor = useLayoutEditorStore()
 const roomModal = ref(false)
 const editingRoom = ref<Room>()
 const statusBadge = { OWNED: 'owned', PLANNED: 'planned', DISPOSAL: 'disposal' } as const
+const photoOpen = ref(false)
+/** 사진 분석은 서버에서 하므로 서버로 옮긴(함께 작업) 워크스페이스에서만 쓴다. */
+const photoProjectId = computed(() => editor.shared?.workspaceId)
 
 const title = computed(() => {
   if (!editor.rooms.length) return '평면도 등록'
@@ -34,6 +39,7 @@ const title = computed(() => {
   return item ? `${formatNumber(item.number)} · ${item.name}` : '가구 배치'
 })
 const selectedIssues = computed(() => editor.issues.get(editor.selectedId ?? '') ?? [])
+const selectedLiving = computed(() => editor.living.furniture.get(editor.selectedId ?? '') ?? [])
 
 function openRoom(room?: Room) {
   editingRoom.value = room
@@ -83,6 +89,9 @@ function removeRoom() {
       >
         {{ issue.message }}. 가구를 옮기거나 돌려 보세요.
       </UiAlert>
+      <UiAlert v-for="issue in selectedLiving" :key="issue.message" class="mt-3" variant="warning">
+        {{ issue.message }}
+      </UiAlert>
       <FurnitureForm
         :key="editor.selected.id"
         class="mt-5"
@@ -114,6 +123,15 @@ function removeRoom() {
         <li><UiButton size="sm" variant="outline" @click="openRoom()">방 추가</UiButton></li>
       </ul>
 
+      <LivingSection
+        v-model:show-paths="editor.showLiving"
+        class="mt-6"
+        :rooms="editor.rooms"
+        :report="editor.living"
+        :read-only="editor.readOnly"
+        @outlets="editor.setOutlets"
+      />
+
       <h3 class="mt-6 text-black-h4">벽지</h3>
       <WallpaperPicker
         v-if="editor.page"
@@ -122,8 +140,25 @@ function removeRoom() {
         @update:model-value="editor.setWallpaper"
       />
 
-      <h3 class="mt-6 text-black-h4">가구 추가</h3>
+      <div class="mt-6 flex items-center justify-between gap-2">
+        <h3 class="text-black-h4">가구 추가</h3>
+        <UiButton
+          size="sm"
+          variant="outline"
+          :disabled="!photoProjectId || editor.readOnly"
+          :title="photoProjectId ? undefined : '함께 작업으로 옮긴 워크스페이스에서 쓸 수 있어요'"
+          @click="photoOpen = true"
+        >
+          <Camera class="size-4" aria-hidden="true" />사진으로 추가
+        </UiButton>
+      </div>
       <FurnitureCatalog class="mt-2" @add="editor.addFurniture" />
+      <PhotoFurnitureDialog
+        v-if="photoProjectId"
+        v-model:open="photoOpen"
+        :project-id="photoProjectId"
+        @add="editor.addFurniture"
+      />
 
       <h3 class="mt-6 text-black-h4">배치한 가구 {{ editor.furniture.length }}</h3>
       <UiEmptyState
