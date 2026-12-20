@@ -25,3 +25,4 @@
 | #106 생활 동선·콘센트 검사 | [106-living-checks.md](106-living-checks.md) |
 | #110 채광 보기 | [110-sunlight.md](110-sunlight.md) |
 | #112 사진 가구 분석 | [112-photo-furniture.md](112-photo-furniture.md) |
+| #64 워크스페이스 전체 흐름 통합 테스트 | [64-workspace-flow.md](64-workspace-flow.md) |
