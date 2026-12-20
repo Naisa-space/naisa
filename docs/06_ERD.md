@@ -224,6 +224,28 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 제약: `PK(project_id, image_id)`, `UK(file_asset_id)`.
 
+#### `furniture_scan` — 사진 가구 분석 작업 (구현, 원문에 없음, #112)
+
+사진 한 장에서 가구 사양을 읽는 비동기 작업이다. 원본 사진과 줄인 사진은 저장하지 않고, 다시 인코딩한 사진의 해시와 결과(사양 JSON)만 남긴다. 같은 해시·프롬프트 버전의 `DONE` 결과는 AI를 부르지 않고 재사용한다. 규칙은 [API 명세](07_API_SPEC.md)에 있다.
+
+| 컬럼 | 타입 | NULL | 키·참조 | 설명·제약 |
+| --- | --- | --- | --- | --- |
+| `id` | `BIGINT UNSIGNED` | NOT NULL | PK, AUTO_INCREMENT | 작업 ID |
+| `project_id` | `BIGINT UNSIGNED` | NOT NULL | FK → `move_project.id` | 요청한 프로젝트. 조회 권한을 이 프로젝트 참여자로 정한다 |
+| `requested_by` | `BIGINT UNSIGNED` | NOT NULL | FK → `app_user.id` | 요청한 사람. 24시간 한도를 사람마다 센다 |
+| `image_hash` | `BINARY(32)` | NOT NULL | — | 긴 변 512px로 다시 인코딩한 JPEG의 SHA-256 |
+| `prompt_version` | `SMALLINT UNSIGNED` | NOT NULL | — | 지시문 버전. 바뀌면 예전 결과를 재사용하지 않는다 |
+| `status` | `VARCHAR(12)` | NOT NULL | — | `PENDING`·`PROCESSING`·`DONE`·`FAILED` |
+| `spec` | `VARCHAR(1000)` | NULL | — | `DONE`일 때 사양 JSON |
+| `error_message` | `VARCHAR(200)` | NULL | — | `FAILED`일 때 사용자에게 보일 문장 |
+| `cached` | `BOOLEAN` | NOT NULL | — | 재사용한 결과면 TRUE. 한도에 세지 않는다 |
+| `attempts` | `TINYINT UNSIGNED` | NOT NULL | — | AI에 물은 횟수(다시 묻기 포함) |
+| `input_tokens`·`output_tokens` | `INT UNSIGNED` | NULL | — | 모든 회차를 더한 토큰. 비용 기록 |
+| `latency_ms` | `INT UNSIGNED` | NULL | — | 처리 시작부터 끝까지 |
+| `created_at`·`updated_at` | `DATETIME(3)` | NOT NULL | — | UTC. `updated_at`으로 멈춘 작업을 찾는다 |
+
+색인: `(image_hash, prompt_version, status)` 재사용, `(requested_by, created_at)` 한도, `(status, updated_at)` 정리.
+
 #### `file_asset` — 파일 메타데이터 (원문 M)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |
@@ -356,6 +378,8 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 방(`pages[].rooms[]`)은 선택 필드 `outlets[]`(`wall` north·east·south·west, `offset` mm, 방마다 30개 이하)로 콘센트 위치를 둔다(#106). 문·창(`openings`)과 따로 두어 벽 구멍·문 앞 검사·AI 공간 데이터에 영향을 주지 않는다. 열 추가는 없다.
 
 페이지의 `north`는 선택 값으로, 도면 위쪽에서 시계 방향으로 잰 실제 북쪽 각도(0 이상 360 미만, 도)다. 채광 보기가 해 방향을 도면에 맞출 때 쓴다(#110). 없으면 도면 위쪽을 북쪽으로 본다. 공개 공유와 업체 견적 배치에는 넣지 않는다.
+
+가구의 `tone`은 선택 값으로, 사진으로 넣은 가구의 실물 색 단계다(`furniture_scan`의 `spec.tone`과 같은 12가지). 있으면 3D가 보유 상태 색 대신 이 색으로 칠한다(#112).
 
 #### `edit_event` — 편집 이벤트 (구현)
 
