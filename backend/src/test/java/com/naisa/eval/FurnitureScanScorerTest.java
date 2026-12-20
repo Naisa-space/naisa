@@ -23,10 +23,10 @@ class FurnitureScanScorerTest {
 		Expected sofa = new Expected("회색 소파", "sofa", 2000, 900, 800, Set.of("gray"));
 		Expected desk = new Expected("나무 책상", "desk", 1200, 600, 700, Set.of("wood", "lightwood"));
 		Map<Expected, List<Run>> results = new LinkedHashMap<>();
-		Spec sofaAnswer = new Spec("sofa", 2200, 900, 800, "gray");
+		Spec sofaAnswer = new Spec(true, "sofa", 2200, 900, 800, "gray", "high");
 		results.put(sofa, List.of(new Run(sofaAnswer, 900, 30, 1000), new Run(sofaAnswer, 900, 30, 1200)));
 		results.put(desk, List.of(
-			new Run(new Spec("desk", 1200, 600, 700, "darkwood"), 910, 32, 1500),
+			new Run(new Spec(true, "desk", 1200, 600, 700, "darkwood", "high"), 910, 32, 1500),
 			new Run(null, 905, 40, 3000)));
 
 		Report report = FurnitureScanScorer.score(results);
@@ -45,5 +45,18 @@ class FurnitureScanScorerTest {
 		assertThat(report.latencyP50()).isEqualTo(1200);
 		assertThat(report.latencyP95()).isEqualTo(3000);
 		assertThat(FurnitureScanScorer.markdown(report)).contains("| 스키마 통과율 | 75.0% |");
+	}
+
+	@Test
+	void answersThatOnlyDisagreeOnFurnitureOrConfidenceAreNotConsistent() {
+		Expected sofa = new Expected("회색 소파", "sofa", 2000, 900, 800, Set.of("gray"));
+		Spec sure = new Spec(true, "sofa", 2000, 900, 800, "gray", "high");
+		Spec unsure = new Spec(true, "sofa", 2000, 900, 800, "gray", "low");
+		Spec notFurniture = new Spec(false, "sofa", 2000, 900, 800, "gray", "high");
+
+		assertThat(FurnitureScanScorer.score(Map.of(sofa, List.of(new Run(sure, 0, 0, 1), new Run(unsure, 0, 0, 1))))
+			.consistency()).isZero();
+		assertThat(FurnitureScanScorer.score(Map.of(sofa,
+			List.of(new Run(sure, 0, 0, 1), new Run(notFurniture, 0, 0, 1)))).consistency()).isZero();
 	}
 }

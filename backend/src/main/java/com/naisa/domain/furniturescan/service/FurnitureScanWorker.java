@@ -56,7 +56,8 @@ public class FurnitureScanWorker {
 		int outputTokens = 0;
 		String lastError = "사진을 분석하지 못했어요. 다시 시도해 주세요.";
 		for (int attempt = 1; attempt <= properties.getMaxAttempts(); attempt++) {
-			repository.recordAttempt(scanId, attempt, now());
+			// 기다리는 사이 정리됐으면 AI를 더 부르지 않는다.
+			if (repository.recordAttempt(scanId, attempt, now()) == 0) return;
 			try {
 				FurnitureVisionClient.Result result = client.describe(jpeg);
 				inputTokens += result.inputTokens();
@@ -82,7 +83,9 @@ public class FurnitureScanWorker {
 				break;
 			}
 		}
-		repository.fail(scanId, lastError.length() > 200 ? lastError.substring(0, 200) : lastError, now());
+		int latency = (int) ((System.nanoTime() - started) / 1_000_000);
+		repository.failAfterCalls(scanId, lastError.length() > 200 ? lastError.substring(0, 200) : lastError,
+			inputTokens, outputTokens, latency, now());
 	}
 
 	/** 다시 묻기 전에 기다린다. 횟수마다 두 배로 늘린다. 끊기면 false다. */

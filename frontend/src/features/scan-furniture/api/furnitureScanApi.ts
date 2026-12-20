@@ -25,7 +25,11 @@ export interface FurnitureScan {
 const scansUrl = (projectId: number) => `/projects/${projectId}/furniture-scans`
 
 /** 사진을 올려 분석을 맡긴다. 서버는 바로 202로 작업을 돌려주고, 끝나면 fetchScan으로 결과를 받는다. */
-export async function requestScan(projectId: number, photo: Blob): Promise<FurnitureScan> {
+export async function requestScan(
+  projectId: number,
+  photo: Blob,
+  signal?: AbortSignal,
+): Promise<FurnitureScan> {
   const { data } = await apiClient.post<ApiSuccessResponse<FurnitureScan>>(
     scansUrl(projectId),
     photo,
@@ -35,14 +39,20 @@ export async function requestScan(projectId: number, photo: Blob): Promise<Furni
         'X-XSRF-TOKEN': await getCsrfToken(),
       },
       timeout: 60_000,
+      signal,
     },
   )
   return data.data
 }
 
-export async function fetchScan(projectId: number, scanId: number): Promise<FurnitureScan> {
+export async function fetchScan(
+  projectId: number,
+  scanId: number,
+  signal?: AbortSignal,
+): Promise<FurnitureScan> {
   const { data } = await apiClient.get<ApiSuccessResponse<FurnitureScan>>(
     `${scansUrl(projectId)}/${scanId}`,
+    { signal },
   )
   return data.data
 }

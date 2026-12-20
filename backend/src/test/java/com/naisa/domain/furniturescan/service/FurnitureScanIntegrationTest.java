@@ -41,6 +41,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import tools.jackson.databind.JsonNode;
@@ -104,6 +105,8 @@ class FurnitureScanIntegrationTest {
 	private FurnitureScanWorker worker;
 	@Autowired
 	private FurnitureScanProperties properties;
+	@Autowired
+	private PlatformTransactionManager transactionManager;
 	@Autowired
 	private AiProperties ai;
 
@@ -190,6 +193,12 @@ class FurnitureScanIntegrationTest {
 		assertThat(failed.get("status").asString()).isEqualTo("FAILED");
 		assertThat(failed.get("error").asString()).contains("다시 찍어");
 		assertThat(failed.get("spec").isNull()).isTrue();
+		// 실패해도 두 번 쓴 토큰과 걸린 시간은 남긴다.
+		Map<String, Object> usage = jdbcTemplate.queryForMap(
+			"SELECT input_tokens, output_tokens, latency_ms FROM furniture_scan WHERE status = 'FAILED'");
+		assertThat(((Number) usage.get("INPUT_TOKENS")).intValue()).isEqualTo(180);
+		assertThat(((Number) usage.get("OUTPUT_TOKENS")).intValue()).isEqualTo(40);
+		assertThat(usage.get("LATENCY_MS")).isNotNull();
 	}
 
 	@Test
@@ -246,14 +255,19 @@ class FurnitureScanIntegrationTest {
 	void fullQueueIsRejectedRightAway() throws Exception {
 		FurnitureScanService busy = new FurnitureScanService(projectService, repository, worker, task -> {
 			throw new RejectedExecutionException("full");
-		}, properties, ai, objectMapper);
+		}, properties, ai, objectMapper, transactionManager);
 
-		assertThatThrownBy(() -> busy.request(projectId, owner.getId(), image(100, 100, 8)))
-			.isInstanceOf(BusinessException.class)
-			.extracting(exception -> ((BusinessException) exception).getErrorCode())
-			.isEqualTo(ErrorCode.FURNITURE_SCAN_BUSY);
-		assertThat(jdbcTemplate.queryForObject("SELECT status FROM furniture_scan", String.class))
-			.isEqualTo("FAILED");
+		// 한도(3)보다 많이 거절돼도 AI를 부르지 않았으니 한도를 쓰지 않는다.
+		for (int i = 0; i < 4; i++) {
+			int seed = i;
+			assertThatThrownBy(() -> busy.request(projectId, owner.getId(), image(100, 100, 20 + seed)))
+				.isInstanceOf(BusinessException.class)
+				.extracting(exception -> ((BusinessException) exception).getErrorCode())
+				.isEqualTo(ErrorCode.FURNITURE_SCAN_BUSY);
+		}
+		assertThat(jdbcTemplate.queryForList("SELECT DISTINCT status FROM furniture_scan", String.class))
+			.containsExactly("FAILED");
+		assertThat(repository.countCallsSince(owner.getId(), LocalDateTime.now(ZoneOffset.UTC).minusHours(1))).isZero();
 	}
 
 	private ResultActions request(AppUser user, byte[] content) throws Exception {
@@ -327,7 +341,7 @@ class FurnitureScanIntegrationTest {
 				try {
 					output = mapper.readTree(json);
 				} catch (RuntimeException exception) {
-					throw new com.naisa.domain.furniturescan.domain.FurnitureSpec.InvalidSpecException("JSON이 아닌 답");
+					output = null; // 실제 클라이언트처럼 JSON이 아니어도 사용량은 돌려준다.
 				}
 				return new Result(output, inputTokens, outputTokens);
 			});

@@ -31,7 +31,8 @@ import com.naisa.domain.furniturescan.integration.GmsFurnitureVisionClient;
  * FURNITURE_SCAN_EVAL=정답 세트 폴더  (golden.json과 사진)
  * FURNITURE_SCAN_EVAL_RUNS=3          (사진마다 돌릴 횟수, 일관성 측정)
  * GMS_KEY=…  AI_MODEL=…  AI_BASE_URL=… (서버와 같은 설정)
- * ./gradlew test --tests com.naisa.eval.FurnitureScanEvalTest
+ * ./gradlew test --rerun-tasks --tests com.naisa.eval.FurnitureScanEvalTest
+ * (Gradle은 환경 변수 변화를 입력으로 보지 않아, 없이 돌리면 이전 결과로 건너뛸 수 있다)
  * </pre>
  * golden.json: {@code [{"file":"sofa-1.jpg","kind":"sofa","width":2100,"depth":900,"height":850,"tones":["gray"]}]}
  * 결과는 build/reports/furniture-scan-eval.md에 쓰고, 프롬프트 버전과 함께 남겨 바꾸기 전후를 비교한다.
@@ -45,8 +46,11 @@ class FurnitureScanEvalTest {
 	void evaluateGoldenSet() throws Exception {
 		Path folder = Path.of(System.getenv("FURNITURE_SCAN_EVAL"));
 		int repeat = Integer.parseInt(System.getenv().getOrDefault("FURNITURE_SCAN_EVAL_RUNS", "3"));
+		String key = System.getenv("GMS_KEY");
+		// 설정이 빠지면 모든 호출이 실패해 "형식 통과율 0%" 보고서가 나온다. 모델 탓이 아니므로 평가를 멈춘다.
+		if (key == null || key.isBlank()) throw new IllegalStateException("GMS_KEY가 없어 평가를 돌릴 수 없습니다.");
 		AiProperties ai = new AiProperties();
-		ai.setApiKey(System.getenv("GMS_KEY"));
+		ai.setApiKey(key);
 		if (System.getenv("AI_MODEL") != null) ai.setModel(System.getenv("AI_MODEL"));
 		if (System.getenv("AI_BASE_URL") != null) ai.setBaseUrl(java.net.URI.create(System.getenv("AI_BASE_URL")));
 		ai.setResponseTimeout(Duration.ofSeconds(60));
@@ -82,12 +86,14 @@ class FurnitureScanEvalTest {
 			FurnitureScanScorer.Spec spec = null;
 			try {
 				FurnitureSpec read = FurnitureSpec.read(result.output());
-				spec = new FurnitureScanScorer.Spec(read.kind(), read.width(), read.depth(), read.height(), read.tone());
+				spec = new FurnitureScanScorer.Spec(read.furniture(), read.kind(), read.width(), read.depth(),
+					read.height(), read.tone(), read.confidence());
 			} catch (FurnitureSpec.InvalidSpecException ignored) {
 				// 형식 오류는 스키마 통과율에 센다.
 			}
 			return new FurnitureScanScorer.Run(spec, result.inputTokens(), result.outputTokens(), latency);
-		} catch (RuntimeException exception) {
+		} catch (FurnitureVisionClient.TransientVisionException exception) {
+			// 재시도해도 실패한 일시 오류만 실패 회차로 센다. 인증·설정 오류(BusinessException)는 위로 던져 평가를 멈춘다.
 			return new FurnitureScanScorer.Run(null, 0, 0, (System.nanoTime() - started) / 1_000_000);
 		}
 	}

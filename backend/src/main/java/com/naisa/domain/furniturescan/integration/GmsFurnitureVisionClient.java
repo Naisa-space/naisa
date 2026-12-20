@@ -121,7 +121,7 @@ public class GmsFurnitureVisionClient implements FurnitureVisionClient {
 		} catch (JacksonException exception) {
 			output = null;
 		}
-		if (output == null) throw new InvalidSpecException("JSON이 아닌 답");
+		// JSON이 아니어도 토큰은 썼다. output을 비워 돌려주고, 형식 판정은 FurnitureSpec.read가 한다.
 		return new Result(output, inputTokens, outputTokens);
 	}
 

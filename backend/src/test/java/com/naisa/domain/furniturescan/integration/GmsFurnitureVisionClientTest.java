@@ -18,6 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.chat.integration.AiProperties;
+import com.naisa.domain.furniturescan.domain.FurnitureSpec;
 import com.naisa.domain.furniturescan.domain.FurnitureSpec.InvalidSpecException;
 import com.naisa.domain.furniturescan.integration.FurnitureVisionClient.TransientVisionException;
 import com.naisa.global.exception.BusinessException;
@@ -51,9 +52,14 @@ class GmsFurnitureVisionClientTest {
 		assertThat(result.output().get("kind").asString()).isEqualTo("bed");
 		assertThat(result.inputTokens()).isEqualTo(512);
 		assertThat(result.outputTokens()).isEqualTo(33);
-		assertThatThrownBy(() -> client(mock(HttpClient.class)).read("""
-			{"output":[{"type":"message","content":[{"type":"output_text","text":"소파 같아요"}]}]}
-			""")).isInstanceOf(InvalidSpecException.class);
+		FurnitureVisionClient.Result prose = client(mock(HttpClient.class)).read("""
+			{"output":[{"type":"message","content":[{"type":"output_text","text":"소파 같아요"}]}],
+			 "usage":{"input_tokens":90,"output_tokens":20}}
+			""");
+		assertThat(prose.output()).isNull();
+		assertThat(prose.inputTokens()).isEqualTo(90);
+		assertThat(prose.outputTokens()).isEqualTo(20);
+		assertThatThrownBy(() -> FurnitureSpec.read(prose.output())).isInstanceOf(InvalidSpecException.class);
 	}
 
 	@Test

@@ -11,7 +11,7 @@ public interface FurnitureVisionClient {
 	 */
 	Result describe(byte[] jpeg);
 
-	/** @param output 모델이 낸 JSON. 형식 검사 전이다. */
+	/** @param output 모델이 낸 JSON. 형식 검사 전이다. JSON이 아닌 답이면 null이고, 사용량은 그대로 담는다. */
 	record Result(JsonNode output, int inputTokens, int outputTokens) {
 	}
 

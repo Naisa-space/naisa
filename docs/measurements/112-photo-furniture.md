@@ -128,7 +128,7 @@ RAGAS는 검색 증강 생성(RAG)을 잰다. 지표는 "찾아온 문서에 근
 ```bash
 # backend/ — golden.json: [{"file":"sofa-1.jpg","kind":"sofa","width":2100,"depth":900,"height":850,"tones":["gray"]}]
 FURNITURE_SCAN_EVAL=/path/to/golden FURNITURE_SCAN_EVAL_RUNS=3 GMS_KEY=… \
-  ./gradlew test --tests com.naisa.eval.FurnitureScanEvalTest
+  ./gradlew test --rerun-tasks --tests com.naisa.eval.FurnitureScanEvalTest
 ```
 
 ### 정답 세트 만들기

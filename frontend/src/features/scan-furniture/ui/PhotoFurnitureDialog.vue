@@ -88,8 +88,13 @@ async function choose(event: Event) {
   const { signal } = controller
   try {
     const photo = await resizePhoto(file)
-    const first = await scan(projectId, photo)
-    const result = await waitForScan(first, { fetch: (id) => poll(projectId, id), signal })
+    // 줄이는 사이 닫았으면 올리지 않는다(한도를 쓰지 않게).
+    if (signal.aborted) return
+    const first = await scan(projectId, photo, signal)
+    const result = await waitForScan(first, {
+      fetch: (id, abort) => poll(projectId, id, abort),
+      signal,
+    })
     if (signal.aborted) return
     if (result.status === 'FAILED' || !result.spec) {
       error.value = result.error ?? '사진을 분석하지 못했어요. 다시 시도해 주세요.'

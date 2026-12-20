@@ -45,10 +45,14 @@ public interface FurnitureScanRepository {
 		""")
 	Optional<String> findCachedSpec(@Param("hash") byte[] hash, @Param("version") int version);
 
-	/** 한도에 세는 호출: 이 시각 뒤에 만든, 재사용하지 않은 작업 */
+	/**
+	 * 한도에 세는 호출: 이 시각 뒤에 만든, 재사용하지 않은 작업.
+	 * 대기 중인 작업은 예약으로 세고, AI를 한 번도 부르지 않고 실패한 작업(대기열 거절, 시작 전 정리)은 빼 준다.
+	 */
 	@Select("""
 		SELECT COUNT(*) FROM furniture_scan
 		WHERE requested_by = #{userId} AND created_at >= #{since} AND cached = FALSE
+			AND NOT (status = 'FAILED' AND attempts = 0)
 		""")
 	int countCallsSince(@Param("userId") Long userId, @Param("since") LocalDateTime since);
 
@@ -78,6 +82,19 @@ public interface FurnitureScanRepository {
 		WHERE id = #{id} AND status IN ('PENDING', 'PROCESSING')
 		""")
 	int fail(@Param("id") Long id, @Param("message") String message, @Param("now") LocalDateTime now);
+
+	/** AI를 부른 뒤의 실패. 쓴 토큰과 걸린 시간도 남긴다. */
+	@Update("""
+		UPDATE furniture_scan SET status = 'FAILED', error_message = #{message}, input_tokens = #{inputTokens},
+			output_tokens = #{outputTokens}, latency_ms = #{latencyMs}, updated_at = #{now}
+		WHERE id = #{id} AND status = 'PROCESSING'
+		""")
+	int failAfterCalls(@Param("id") Long id, @Param("message") String message, @Param("inputTokens") int inputTokens,
+		@Param("outputTokens") int outputTokens, @Param("latencyMs") int latencyMs, @Param("now") LocalDateTime now);
+
+	/** 한도 검사와 예약을 사용자 단위로 줄 세운다. 같은 사용자의 동시 요청은 여기서 차례를 기다린다. */
+	@Select("SELECT id FROM app_user WHERE id = #{userId} FOR UPDATE")
+	Long lockUser(@Param("userId") Long userId);
 
 	/** 서버가 멈췄거나 다시 시작해 끝나지 못한 작업. 원본 사진을 남기지 않아 이어서 할 수 없다. */
 	@Update("""

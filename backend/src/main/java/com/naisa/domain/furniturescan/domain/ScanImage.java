@@ -19,6 +19,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import com.naisa.global.exception.BusinessException;
@@ -56,7 +57,8 @@ public record ScanImage(byte[] jpeg, byte[] sha256, int width, int height) {
 	}
 
 	private static BufferedImage decode(byte[] content) {
-		try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
+		// ImageIO.createImageInputStream은 설정에 따라 임시 파일 캐시를 쓴다. 원본(EXIF 포함)이 디스크에 닿지 않게 메모리 캐시를 직접 만든다.
+		try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(content))) {
 			Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
 			if (!readers.hasNext()) throw invalid("사진을 읽을 수 없습니다.");
 			ImageReader reader = readers.next();

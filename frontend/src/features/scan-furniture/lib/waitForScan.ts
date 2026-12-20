@@ -1,7 +1,7 @@
 import type { FurnitureScan } from '../api/furnitureScanApi'
 
 export interface WaitOptions {
-  fetch: (scanId: number) => Promise<FurnitureScan>
+  fetch: (scanId: number, signal?: AbortSignal) => Promise<FurnitureScan>
   signal?: AbortSignal
   /** 처음 기다리는 시간. 다시 물을 때마다 늘려 최대 maxDelay까지 간다. */
   firstDelay?: number
@@ -19,17 +19,21 @@ export class ScanTimeoutError extends Error {
   }
 }
 
+const aborted = (signal: AbortSignal) => signal.reason ?? new DOMException('Aborted', 'AbortError')
+
 const defaultSleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms)
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
-      },
-      { once: true },
-    )
+    // 이미 취소됐으면 abort 이벤트가 다시 오지 않으므로 바로 끝낸다.
+    if (signal?.aborted) return reject(aborted(signal))
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(aborted(signal!))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
 
 /**
@@ -49,13 +53,23 @@ export async function waitForScan(
     sleep = defaultSleep,
     now = Date.now,
   } = options
-  const started = now()
+  const deadline = now() + timeout
+  const check = () => {
+    if (signal?.aborted) throw aborted(signal)
+  }
   let scan = first
   let delay = firstDelay
   while (scan.status === 'PENDING' || scan.status === 'PROCESSING') {
-    if (now() - started > timeout) throw new ScanTimeoutError()
-    await sleep(delay, signal)
-    scan = await fetch(scan.id)
+    check()
+    const left = deadline - now()
+    if (left <= 0) throw new ScanTimeoutError()
+    // 남은 시간보다 오래 자지 않고, 깬 뒤 시간이 다 됐으면 더 묻지 않는다.
+    await sleep(Math.min(delay, left), signal)
+    check()
+    if (now() >= deadline) throw new ScanTimeoutError()
+    // 시간 안에 보낸 질문의 답은 끝났으면 그대로 쓴다.
+    scan = await fetch(scan.id, signal)
+    check()
     delay = Math.min(maxDelay, Math.round(delay * 1.5))
   }
   return scan

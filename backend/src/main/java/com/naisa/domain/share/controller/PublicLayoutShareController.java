@@ -101,12 +101,13 @@ public class PublicLayoutShareController {
 	}
 
 	public record PublicFurniture(String id, int number, String kind, String name, String status,
-		double width, double depth, double height, double x, double z, int rotation) {
+		double width, double depth, double height, double x, double z, int rotation, String tone) {
 
 		static PublicFurniture from(JsonNode item) {
 			return new PublicFurniture(text(item, "id"), item.get("number").intValue(), text(item, "kind"),
 				text(item, "name"), text(item, "status"), decimal(item, "width"), decimal(item, "depth"),
-				decimal(item, "height"), decimal(item, "x"), decimal(item, "z"), item.get("rotation").intValue());
+				decimal(item, "height"), decimal(item, "x"), decimal(item, "z"), item.get("rotation").intValue(),
+				item.hasNonNull("tone") ? text(item, "tone") : null);
 		}
 	}
 

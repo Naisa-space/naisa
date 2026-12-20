@@ -37,7 +37,9 @@ public final class FurnitureScanScorer {
 	public record Run(Spec spec, int inputTokens, int outputTokens, long latencyMs) {
 	}
 
-	public record Spec(String kind, int width, int depth, int height, String tone) {
+	/** 일관성은 이 모든 값이 회차마다 같은지로 본다. furniture·confidence도 화면 안내를 바꾸므로 넣는다. */
+	public record Spec(boolean furniture, String kind, int width, int depth, int height, String tone,
+		String confidence) {
 	}
 
 	public record Report(int photos, int runs, double schemaValid, double kindAccuracy, double toneExact,

@@ -41,7 +41,7 @@ public enum ErrorCode {
 	FURNITURE_SCAN_INVALID_IMAGE(HttpStatus.BAD_REQUEST, "FURNITURE_SCAN_400", "JPG나 PNG 사진만 올릴 수 있습니다."),
 	FURNITURE_SCAN_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "FURNITURE_SCAN_413", "가구 사진은 10MB 이하여야 합니다."),
 	FURNITURE_SCAN_NOT_FOUND(HttpStatus.NOT_FOUND, "FURNITURE_SCAN_404", "사진 분석 작업을 찾을 수 없습니다."),
-	FURNITURE_SCAN_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "FURNITURE_SCAN_429", "오늘 사진 분석 한도를 모두 썼어요. 내일 다시 시도해 주세요."),
+	FURNITURE_SCAN_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "FURNITURE_SCAN_429", "최근 24시간의 사진 분석 한도를 모두 썼어요. 잠시 후 다시 시도해 주세요."),
 	FURNITURE_SCAN_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "FURNITURE_SCAN_503", "사진 분석 요청이 많아요. 잠시 후 다시 시도해 주세요."),
 	INVITE_NOT_FOUND(HttpStatus.NOT_FOUND, "INVITE_404", "초대 링크를 찾을 수 없습니다. 링크가 바뀌었거나 꺼졌을 수 있습니다."),
 	INVITE_PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "INVITE_403", "초대 비밀번호가 맞지 않습니다."),
