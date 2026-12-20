@@ -20,4 +20,6 @@ export const MATERIAL = {
   soil: '#6d5a48',
   kraft: '#d5b183',
   glass: '#dfeaea',
+  /** 콘센트 덮개(흰 플라스틱) */
+  outlet: '#fbfaf7',
 } as const

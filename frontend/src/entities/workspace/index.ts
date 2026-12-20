@@ -45,6 +45,17 @@ export {
   snapPosition,
   WALL_THICKNESS,
 } from './lib/geometry'
+export {
+  COMFORT_WIDTH,
+  CORD_LENGTH,
+  findLivingIssues,
+  type LivingIssue,
+  type LivingPath,
+  type LivingReport,
+  outletPoint,
+  PASS_WIDTH,
+  type Point,
+} from './lib/livingChecks'
 export { appendOperations, applyOperations, diffPages, type EditOperation } from './lib/operations'
 export { type CatalogItem, FURNITURE_CATALOG } from './model/catalog'
 export { coverPage, createPage, nextPageName, PAGE_NAME_MAX } from './model/page'

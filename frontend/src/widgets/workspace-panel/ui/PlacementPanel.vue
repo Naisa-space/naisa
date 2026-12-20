@@ -14,6 +14,7 @@ import {
 import {
   FurnitureCatalog,
   FurnitureForm,
+  LivingSection,
   RoomForm,
   type RoomInput,
   useLayoutEditorStore,
@@ -34,6 +35,7 @@ const title = computed(() => {
   return item ? `${formatNumber(item.number)} · ${item.name}` : '가구 배치'
 })
 const selectedIssues = computed(() => editor.issues.get(editor.selectedId ?? '') ?? [])
+const selectedLiving = computed(() => editor.living.furniture.get(editor.selectedId ?? '') ?? [])
 
 function openRoom(room?: Room) {
   editingRoom.value = room
@@ -83,6 +85,9 @@ function removeRoom() {
       >
         {{ issue.message }}. 가구를 옮기거나 돌려 보세요.
       </UiAlert>
+      <UiAlert v-for="issue in selectedLiving" :key="issue.message" class="mt-3" variant="warning">
+        {{ issue.message }}
+      </UiAlert>
       <FurnitureForm
         :key="editor.selected.id"
         class="mt-5"
@@ -113,6 +118,15 @@ function removeRoom() {
         </li>
         <li><UiButton size="sm" variant="outline" @click="openRoom()">방 추가</UiButton></li>
       </ul>
+
+      <LivingSection
+        v-model:show-paths="editor.showLiving"
+        class="mt-6"
+        :rooms="editor.rooms"
+        :report="editor.living"
+        :read-only="editor.readOnly"
+        @outlets="editor.setOutlets"
+      />
 
       <h3 class="mt-6 text-black-h4">벽지</h3>
       <WallpaperPicker

@@ -87,6 +87,32 @@ class WorkspaceDocumentTest {
 	}
 
 	@Test
+	void acceptsRoomWithOutlets() {
+		String room = ROOM.replace("\"openings\":[]", "\"openings\":[],\"outlets\":[{\"wall\":\"north\",\"offset\":500}]");
+
+		WorkspaceDocument document = WorkspaceDocument.create();
+		document.apply(insertPage("\"rooms\":[" + room + "],\"furniture\":[]"));
+
+		JsonNode inserted = document.pages().valueStream().filter(page -> page.get("id").stringValue().equals("new"))
+			.findFirst().orElseThrow();
+		assertThat(inserted.get("rooms").get(0).get("outlets")).hasSize(1);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"[{\"wall\":\"up\",\"offset\":500}]",
+		"[{\"wall\":\"north\"}]",
+		"[null]",
+		"[{\"wall\":\"north\",\"offset\":500,\"kind\":\"usb\"}]"
+	})
+	void rejectsBrokenOutlets(String outlets) {
+		String room = ROOM.replace("\"openings\":[]", "\"openings\":[],\"outlets\":" + outlets);
+
+		assertThatThrownBy(() -> WorkspaceDocument.create().apply(insertPage("\"rooms\":[" + room + "],\"furniture\":[]")))
+			.isInstanceOf(InvalidEditException.class);
+	}
+
+	@Test
 	void rejectsPageTooLargeToSendInOneMessage() {
 		String opening = "{\"type\":\"window\",\"wall\":\"north\",\"offset\":1234.5,\"width\":1000}";
 		String openings = String.join(",", Collections.nCopies(50, opening));

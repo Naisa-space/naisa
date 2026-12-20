@@ -11,12 +11,14 @@ import {
   createSyncSession,
   diffPages,
   type EditOperation,
+  findLivingIssues,
   findPlacementIssues,
   findRoomAt,
   type Furniture,
   keepInRoom,
   type LoadedVersion,
   nextPageName,
+  type Outlet,
   type Page,
   PAGE_NAME_MAX,
   reuploadFloorPlanImages,
@@ -72,6 +74,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   const selectedId = ref<string>()
   const focusedRoomId = ref('')
   const mode = ref<ViewMode>('3d')
+  /** 도면에 문과 문 사이 길을 그린다. 길은 2D 도면에만 그리므로 켜면 2D로 바꾼다. */
+  const showLiving = ref(false)
+  watch(showLiving, (shown) => {
+    if (shown) mode.value = '2d'
+  })
   const saveState = ref<SaveState>('empty')
   const past = shallowRef<Step[]>([])
   const future = shallowRef<Step[]>([])
@@ -123,6 +130,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       ? findPlacementIssues({ rooms: rooms.value, furniture: furniture.value })
       : new Map<string, never>(),
   )
+  /** 지나갈 길·가구 앞 공간·콘센트 거리. 쓰는 화면이 있을 때만 계산된다. */
+  const living = computed(() => findLivingIssues({ rooms: rooms.value, furniture: furniture.value }))
   const isViewer = computed(() => shared.value?.role === 'VIEWER')
   const readOnly = computed(
     () => !!preview.value || !!suggestion.value || isViewer.value || locked.value,
@@ -615,6 +624,19 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     commit(arrangeRooms(rooms.value, next, furniture.value))
   }
 
+  /** 방의 콘센트 목록을 바꾼다. 벽 길이를 넘는 위치는 벽 끝에 맞춘다. */
+  function setOutlets(roomId: string, outlets: readonly Outlet[]) {
+    const room = rooms.value.find(({ id }) => id === roomId)
+    if (!room) return
+    const length = (wall: Outlet['wall']) =>
+      wall === 'north' || wall === 'south' ? room.width : room.depth
+    const next = outlets.map(({ wall, offset }) => ({
+      wall,
+      offset: Math.min(Math.max(0, Math.round(offset)), length(wall)),
+    }))
+    commit({ rooms: rooms.value.map((item) => (item.id === roomId ? { ...item, outlets: next } : item)) })
+  }
+
   /** 방 안에 있던 가구도 같이 지운다. */
   function removeRoom(id: string) {
     const next = rooms.value.filter((room) => room.id !== id)
@@ -713,6 +735,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     selectedId,
     selected,
     issues,
+    living,
+    showLiving,
     focusedRoomId,
     mode,
     saveState,
@@ -752,6 +776,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     applySuggestion,
     cancelSuggestion,
     saveRoom,
+    setOutlets,
     removeRoom,
     startWithSample,
     applyFloorPlan,
