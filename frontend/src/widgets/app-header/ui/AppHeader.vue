@@ -55,7 +55,7 @@ const links = [
             aria-hidden="true"
           >{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
-        <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline">관리자</RouterLink>
+        <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline max-sm:px-2">관리자</RouterLink>
         <!-- 좁은 화면에서는 같은 곳으로 가는 mypage 아이콘만 남겨 가로로 넘치지 않게 한다. -->
         <RouterLink
           :to="accountPath"

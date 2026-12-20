@@ -11,9 +11,9 @@ export const ratingLabels: Record<number, string> = { 1: '별로예요', 2: '아
 export const ratingText = ({ rating, reviewCount }: CompanyRating): string =>
   rating === null ? '평점 없음' : `평점 ${rating.toFixed(1)} · 리뷰 ${reviewCount.toLocaleString('ko-KR')}개`
 
-/** 다른 탭에서 먼저 쓰거나 지워 화면이 최신 상태를 다시 읽어야 하는 오류 */
+/** 다른 탭에서 먼저 쓰거나 지웠거나 관리자가 숨겨 화면이 최신 상태를 다시 읽어야 하는 오류 */
 export const isStaleReviewError = (error: unknown): boolean =>
-  error instanceof ApiClientError && ['REVIEW_409', 'REVIEW_404', 'REVIEW_STATE_409'].includes(error.code)
+  error instanceof ApiClientError && ['REVIEW_409', 'REVIEW_404', 'REVIEW_STATE_409', 'REVIEW_HIDDEN_409'].includes(error.code)
 
 /** 서버의 검증·상태 문구는 그대로, 그 밖에는 안내 문구로 바꾼다. */
 export function reviewErrorMessage(error: unknown): string {

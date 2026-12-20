@@ -251,6 +251,44 @@ export const router = createRouter({
           name: 'admin-partners',
           component: () => import('@/pages/admin-partners').then((m) => m.AdminPartnersPage),
         },
+        {
+          path: 'quotes',
+          name: 'admin-quotes',
+          component: () => import('@/pages/admin-quotes').then((m) => m.AdminQuotesPage),
+        },
+        {
+          path: 'quotes/:requestId(\\d+)',
+          name: 'admin-quote',
+          component: () => import('@/pages/admin-quote').then((m) => m.AdminQuotePage),
+          props: true,
+        },
+        {
+          path: 'matches',
+          name: 'admin-matches',
+          component: () => import('@/pages/admin-matches').then((m) => m.AdminMatchesPage),
+        },
+        {
+          path: 'matches/:matchId(\\d+)',
+          name: 'admin-match',
+          component: () => import('@/pages/admin-match').then((m) => m.AdminMatchPage),
+          props: true,
+        },
+        {
+          path: 'reports',
+          name: 'admin-reports',
+          component: () => import('@/pages/admin-reports').then((m) => m.AdminReportsPage),
+        },
+        {
+          path: 'reports/:reportId(\\d+)',
+          name: 'admin-report',
+          component: () => import('@/pages/admin-report').then((m) => m.AdminReportPage),
+          props: true,
+        },
+        {
+          path: 'stats',
+          name: 'admin-stats',
+          component: () => import('@/pages/admin-stats').then((m) => m.AdminStatsPage),
+        },
       ],
     },
     {

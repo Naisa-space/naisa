@@ -65,13 +65,21 @@ export interface PartnerSummary {
   updatedAt: string
 }
 
-export type AuditAction = 'PARTNER_APPROVE' | 'PARTNER_REJECT' | 'PARTNER_SUSPEND' | 'PARTNER_RESUME'
+export type AuditAction =
+  | 'PARTNER_APPROVE'
+  | 'PARTNER_REJECT'
+  | 'PARTNER_SUSPEND'
+  | 'PARTNER_RESUME'
+  | 'REPORT_RESOLVE'
+  | 'REPORT_DISMISS'
+  | 'REVIEW_HIDE'
+export type AuditTarget = 'PARTNER_COMPANY' | 'REPORT' | 'REVIEW'
 
 export interface AuditLog {
   id: number
   adminId: number
   action: AuditAction
-  targetType: string
+  targetType: AuditTarget
   targetId: number
   targetUserId: number | null
   beforeState: string | null
