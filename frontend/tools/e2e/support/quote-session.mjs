@@ -8,17 +8,32 @@ export function expect(condition, message) {
 export const log = (step) => console.log(`✓ ${step}`)
 export const kstDate = (days) => new Date(Date.now() + 9 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10)
 
-/** 테스트 로그인한 브라우저 세션. call은 같은 회원으로 API를 직접 부른다. */
+/**
+ * 테스트 로그인한 브라우저 세션. call은 같은 회원으로 API를 직접 부른다.
+ * Access Token은 3분이면 만료되므로 call은 따로 로그인한 세션을 쓰고 남은 시간이 절반이 되면 다시 로그인한다.
+ * 화면의 Refresh Token과 쿠키는 건드리지 않는다.
+ */
 export async function openSession(browser, backend, userId) {
+  const signIn = async (target) => {
+    const login = await target.request.get(`${backend}/test/login/${userId}`)
+    if (!login.ok()) throw new Error(`테스트 로그인 실패: ${login.status()}`)
+    return login.json()
+  }
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  const login = await context.request.get(`${backend}/test/login/${userId}`)
-  if (!login.ok()) throw new Error(`테스트 로그인 실패: ${login.status()}`)
-  const { accessToken } = await login.json()
+  await signIn(context)
+  const api = await browser.newContext()
+  let accessToken
+  let renewAt = 0
   const page = await context.newPage()
   const button = (name) => page.getByRole('button', { name, exact: true })
   async function call(method, path, body) {
-    const csrf = await (await context.request.get(`${backend}/api/auth/csrf`)).json()
-    const response = await context.request.fetch(`${backend}/api${path}`, {
+    if (Date.now() >= renewAt) {
+      const login = await signIn(api)
+      accessToken = login.accessToken
+      renewAt = Date.now() + login.expiresIn * 500
+    }
+    const csrf = await (await api.request.get(`${backend}/api/auth/csrf`)).json()
+    const response = await api.request.fetch(`${backend}/api${path}`, {
       method,
       headers: { Authorization: `Bearer ${accessToken}`, 'X-XSRF-TOKEN': csrf.data.token },
       data: body,

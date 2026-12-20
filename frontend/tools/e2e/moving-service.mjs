@@ -198,8 +198,9 @@ try {
 
   // 요청자의 알림에서 완료까지의 변화를 확인하고 리뷰를 쓴다.
   const types = (await owner.call('GET', '/notifications?size=100')).data.content
-    .filter(({ target }) => JSON.stringify(target).includes(String(matchId)) || JSON.stringify(target).includes(String(requestId)))
-  expect(types.length >= 4, `견적 2건·수락·진행·완료 알림: ${types.map(({ type }) => type)}`)
+    .filter(({ target }) => target.matchId === matchId || target.requestId === requestId).map(({ type }) => type).sort()
+  expect(types.join() === 'MATCH_ACCEPTED,MATCH_COMPLETED,MATCH_STARTED,OFFER_RECEIVED,OFFER_RECEIVED',
+    `견적 2건·수락·진행·완료 알림: ${types}`)
   await page.goto(`${url}/work-spaces/${projectId}/matches/${matchId}/review`)
   const form = page.getByRole('form', { name: '리뷰 작성' })
   await form.getByRole('radio', { name: /^5점/ }).check({ force: true })
