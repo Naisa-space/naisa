@@ -1,6 +1,7 @@
 package com.naisa.domain.report.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Insert;
@@ -14,6 +15,8 @@ import com.naisa.domain.report.domain.ReportReason;
 import com.naisa.domain.report.domain.ReportStatus;
 import com.naisa.domain.report.domain.ReportTargetType;
 import com.naisa.domain.report.domain.ServiceReport;
+import com.naisa.domain.report.service.AdminReportService.Filter;
+import com.naisa.domain.report.service.AdminReportSummary;
 
 /** 신고. 처리는 접수 상태를 조건으로 걸어 한 번만 바뀐다. */
 @Mapper
@@ -45,6 +48,32 @@ public interface ServiceReportRepository {
 		""")
 	int handle(@Param("id") Long id, @Param("status") ReportStatus status, @Param("adminId") Long adminId,
 		@Param("reason") String reason, @Param("now") LocalDateTime now);
+
+	/** 리뷰 신고의 업체는 지금 남아 있는 리뷰에서 찾는다. */
+	String FROM = """
+		FROM service_report s
+		LEFT JOIN company_review v ON s.target_type = 'REVIEW' AND v.id = s.target_id
+		LEFT JOIN moving_company c ON c.id = CASE WHEN s.target_type = 'COMPANY' THEN s.target_id ELSE v.company_id END
+		""";
+
+	String BASIS = "<choose><when test=\"filter.basis.name() == 'HANDLED'\">s.handled_at</when>"
+		+ "<otherwise>s.created_at</otherwise></choose>";
+
+	String WHERE = "WHERE " + BASIS + " IS NOT NULL "
+		+ "<if test=\"filter.period.start != null\">AND " + BASIS + " &gt;= #{filter.period.start}</if> "
+		+ "<if test=\"filter.period.end != null\">AND " + BASIS + " &lt; #{filter.period.end}</if> " + """
+		<if test="filter.status != null">AND s.status = #{filter.status}</if>
+		<if test="filter.targetType != null">AND s.target_type = #{filter.targetType}</if>
+		<if test="filter.targetId != null">AND s.target_id = #{filter.targetId}</if>
+		""";
+
+	/** 최근 접수 순. {@link AdminReportSummary}의 항목 순서와 같아야 한다. */
+	@Select("<script>SELECT s.id, s.target_type, s.target_id, c.name AS company_name, s.reason, s.status, s.created_at, "
+		+ "s.handled_at " + FROM + WHERE + "ORDER BY s.id DESC LIMIT #{size} OFFSET #{offset}</script>")
+	List<AdminReportSummary> findAll(@Param("filter") Filter filter, @Param("size") int size, @Param("offset") long offset);
+
+	@Select("<script>SELECT COUNT(*) FROM service_report s " + WHERE + "</script>")
+	long count(@Param("filter") Filter filter);
 
 	/** 새 신고. 넣은 뒤 {@code id}가 채워진다. */
 	final class NewReport {

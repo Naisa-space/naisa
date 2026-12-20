@@ -21,11 +21,14 @@ public record AdminAuditLog(
 	LocalDateTime createdAt) {
 
 	public static final String TARGET_PARTNER = "PARTNER_COMPANY";
+	public static final String TARGET_REPORT = "REPORT";
 
 	public enum Action {
 		PARTNER_APPROVE,
 		PARTNER_REJECT,
 		PARTNER_SUSPEND,
-		PARTNER_RESUME
+		PARTNER_RESUME,
+		REPORT_RESOLVE,
+		REPORT_DISMISS
 	}
 }

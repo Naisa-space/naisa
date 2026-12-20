@@ -346,7 +346,8 @@ CREATE TABLE IF NOT EXISTS admin_audit_log (
     after_role VARCHAR(16),
     reason VARCHAR(500),
     created_at TIMESTAMP(3) NOT NULL,
-    CONSTRAINT chk_admin_audit_action CHECK (action IN ('PARTNER_APPROVE', 'PARTNER_REJECT', 'PARTNER_SUSPEND', 'PARTNER_RESUME')),
+    CONSTRAINT chk_admin_audit_action CHECK (action IN ('PARTNER_APPROVE', 'PARTNER_REJECT', 'PARTNER_SUSPEND', 'PARTNER_RESUME',
+        'REPORT_RESOLVE', 'REPORT_DISMISS')),
     CONSTRAINT fk_admin_audit_admin FOREIGN KEY (admin_id) REFERENCES app_user (id)
 );
 CREATE INDEX IF NOT EXISTS idx_admin_audit_target ON admin_audit_log (target_type, target_id, id);

@@ -86,6 +86,9 @@ public enum ErrorCode {
 	MATCH_OFFER_UNAVAILABLE(HttpStatus.CONFLICT, "MATCH_OFFER_409", "지금 선택할 수 없는 견적입니다."),
 	MATCH_CONTACT_FORBIDDEN(HttpStatus.FORBIDDEN, "MATCH_CONTACT_403", "매칭이 확정된 당사자만 볼 수 있습니다."),
 	NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_404", "알림을 찾을 수 없습니다."),
+	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "REPORT_404", "신고를 찾을 수 없습니다."),
+	REPORT_DUPLICATE(HttpStatus.CONFLICT, "REPORT_409", "이미 신고한 대상입니다. 처리 결과를 기다려 주세요."),
+	REPORT_STATE_CONFLICT(HttpStatus.CONFLICT, "REPORT_STATE_409", "이미 다른 결과로 처리된 신고입니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

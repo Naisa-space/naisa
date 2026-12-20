@@ -504,11 +504,11 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | --- | --- |
 | `id` | PK |
 | `admin_id` | FK → `app_user.id`, 처리 관리자 |
-| `action` | `PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME` |
-| `target_type`, `target_id`, `target_user_id` | 대상(`PARTNER_COMPANY`, 업체 ID, 업체 관리 회원 ID) |
-| `before_state`, `after_state` | 변경 전후 승인 또는 이용 상태 |
+| `action` | `PARTNER_APPROVE`·`PARTNER_REJECT`·`PARTNER_SUSPEND`·`PARTNER_RESUME`·`REPORT_RESOLVE`·`REPORT_DISMISS`(21단계, V34) |
+| `target_type`, `target_id`, `target_user_id` | 대상(`PARTNER_COMPANY`·`REPORT`, 업체·신고 ID, 업체 관리 회원·신고된 회원 ID) |
+| `before_state`, `after_state` | 변경 전후 승인·이용·신고 처리 상태 |
 | `before_role`, `after_role` | 대상 회원의 변경 전후 서비스 역할 |
-| `reason` | 반려·정지 사유 |
+| `reason` | 반려·정지·신고 처리 사유 |
 | `created_at` | UTC. `INDEX(target_type, target_id, id)`, `INDEX(created_at, id)` |
 
 증빙 파일 내용·저장 위치·토큰은 기록하지 않는다. 상태 변경과 같은 트랜잭션에서 추가만 한다.
