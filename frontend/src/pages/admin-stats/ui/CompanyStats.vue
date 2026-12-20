@@ -20,7 +20,8 @@ watch(() => common.value.q, (value) => { keyword.value = value ?? '' }, { immedi
 
 const { data: result, failure, loading, load } = useAdminLoad(
   () => ({ from: props.from, to: props.to, q: common.value.q, page: page.value, size: common.value.size }),
-  fetchCompanyOperationStats,
+  // 새 기간을 읽는 동안 이전 수가 남으므로, 링크에는 그 수를 센 기간을 쓴다.
+  async (query) => ({ ...await fetchCompanyOperationStats(query), period: { from: query.from, to: query.to } }),
 )
 const columns = ['offersSubmitted', 'matchesConfirmed', 'matchesCompleted', 'matchesCancelled', 'reportsReceived', 'reportsHandled'] as const
 </script>
@@ -53,7 +54,7 @@ const columns = ['offersSubmitted', 'matchesConfirmed', 'matchesCompleted', 'mat
               <th scope="row" class="px-4 py-3 font-medium text-black">{{ row.companyName }}</th>
               <td v-for="column in columns" :key="column" class="px-4 py-3 text-right text-gray700">
                 <RouterLink
-                  v-if="row[column] > 0" :to="metricLink(column, { from, to }, row.companyId)" class="text-evergreen-a"
+                  v-if="row[column] > 0" :to="metricLink(column, result.period, row.companyId)" class="text-evergreen-a"
                   :aria-label="`${row.companyName} ${metrics[column].label} ${row[column]}건 보기`"
                 >{{ row[column].toLocaleString('ko-KR') }}</RouterLink>
                 <template v-else>0</template>
