@@ -75,6 +75,19 @@ class GmsFurnitureVisionClientTest {
 	}
 
 	@Test
+	void usesTheScanModelWhenSetAndTheChatModelOtherwise() {
+		AiProperties ai = new AiProperties();
+		ai.setApiKey("test-key");
+		ai.setModel("chat-model");
+		FurnitureScanProperties scan = new FurnitureScanProperties();
+		GmsFurnitureVisionClient client = new GmsFurnitureVisionClient(ai, scan, MAPPER, mock(HttpClient.class));
+		assertThat(client.body(new byte[1]).get("model").asString()).isEqualTo("chat-model");
+
+		scan.setModel(" gpt-4o ");
+		assertThat(client.body(new byte[1]).get("model").asString()).isEqualTo("gpt-4o");
+	}
+
+	@Test
 	void refusesToCallWithoutAKey() {
 		AiProperties ai = new AiProperties();
 		GmsFurnitureVisionClient client = new GmsFurnitureVisionClient(ai, new FurnitureScanProperties(), MAPPER,

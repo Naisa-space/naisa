@@ -35,7 +35,8 @@ import com.naisa.domain.furniturescan.integration.GmsFurnitureVisionClient;
  * (Gradle은 환경 변수 변화를 입력으로 보지 않아, 없이 돌리면 이전 결과로 건너뛸 수 있다)
  * </pre>
  * golden.json: {@code [{"file":"sofa-1.jpg","kind":"sofa","width":2100,"depth":900,"height":850,"tones":["gray"]}]}
- * 결과는 build/reports/furniture-scan-eval.md에 쓰고, 프롬프트 버전과 함께 남겨 바꾸기 전후를 비교한다.
+ * FURNITURE_SCAN_MODEL=gpt-4o      (선택. 모델끼리 비교할 때)
+ * 결과는 build/reports/furniture-scan-eval-{모델}.md에 쓰고, 프롬프트 버전과 함께 남겨 바꾸기 전후를 비교한다.
  */
 @EnabledIfEnvironmentVariable(named = "FURNITURE_SCAN_EVAL", matches = ".+")
 class FurnitureScanEvalTest {
@@ -54,7 +55,9 @@ class FurnitureScanEvalTest {
 		if (System.getenv("AI_MODEL") != null) ai.setModel(System.getenv("AI_MODEL"));
 		if (System.getenv("AI_BASE_URL") != null) ai.setBaseUrl(java.net.URI.create(System.getenv("AI_BASE_URL")));
 		ai.setResponseTimeout(Duration.ofSeconds(60));
-		FurnitureVisionClient client = new GmsFurnitureVisionClient(ai, new FurnitureScanProperties(), mapper);
+		FurnitureScanProperties scan = new FurnitureScanProperties();
+		if (System.getenv("FURNITURE_SCAN_MODEL") != null) scan.setModel(System.getenv("FURNITURE_SCAN_MODEL"));
+		GmsFurnitureVisionClient client = new GmsFurnitureVisionClient(ai, scan, mapper);
 
 		Map<FurnitureScanScorer.Expected, List<FurnitureScanScorer.Run>> results = new LinkedHashMap<>();
 		for (JsonNode item : mapper.readTree(Files.readString(folder.resolve("golden.json")))) {
@@ -70,12 +73,26 @@ class FurnitureScanEvalTest {
 		}
 
 		FurnitureScanScorer.Report report = FurnitureScanScorer.score(results);
-		String markdown = "# 사진 가구 분석 평가\n\n프롬프트 버전 " + FurnitureScanPrompt.VERSION + ", 모델 " + ai.getModel()
-			+ ", 사진마다 " + repeat + "회\n\n" + FurnitureScanScorer.markdown(report);
-		Path out = Path.of("build/reports/furniture-scan-eval.md");
+		String markdown = "# 사진 가구 분석 평가\n\n프롬프트 버전 " + FurnitureScanPrompt.VERSION + ", 모델 " + client.model()
+			+ ", 사진마다 " + repeat + "회\n\n" + FurnitureScanScorer.markdown(report) + details(results);
+		Path out = Path.of("build/reports/furniture-scan-eval-" + client.model().replaceAll("[^A-Za-z0-9._-]", "_") + ".md");
 		Files.createDirectories(out.getParent());
 		Files.writeString(out, markdown);
 		System.out.println(markdown);
+	}
+
+	/** 회차별 답. 정답과 나란히 놓아 모델이 어디서 틀리는지 본다. */
+	private static String details(Map<FurnitureScanScorer.Expected, List<FurnitureScanScorer.Run>> results) {
+		StringBuilder out = new StringBuilder("\n## 회차별 답\n\n| 사진 | 정답 | 답 | 입력/출력 토큰 | 지연 |\n| --- | --- | --- | --- | --- |\n");
+		results.forEach((expected, runs) -> runs.forEach(run -> {
+			FurnitureScanScorer.Spec spec = run.spec();
+			String answer = spec == null ? "형식 오류" : "%s%s %d×%d×%d %s (%s)".formatted(spec.furniture() ? "" : "[가구 아님] ",
+				spec.kind(), spec.width(), spec.depth(), spec.height(), spec.tone(), spec.confidence());
+			out.append("| %s | %s %d×%d×%d %s | %s | %d/%d | %dms |\n".formatted(expected.name(), expected.kind(),
+				expected.width(), expected.depth(), expected.height(), String.join("·", expected.tones()), answer,
+				run.inputTokens(), run.outputTokens(), run.latencyMs()));
+		}));
+		return out.toString();
 	}
 
 	private static FurnitureScanScorer.Run runOnce(FurnitureVisionClient client, byte[] jpeg) {

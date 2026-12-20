@@ -85,7 +85,7 @@ public class GmsFurnitureVisionClient implements FurnitureVisionClient {
 	/** 요청 본문. 시험과 토큰 측정에서 같은 본문을 쓰도록 패키지 안에 연다. */
 	ObjectNode body(byte[] jpeg) {
 		ObjectNode body = objectMapper.createObjectNode();
-		body.put("model", ai.getModel());
+		body.put("model", model());
 		body.put("instructions", FurnitureScanPrompt.TEXT);
 		ObjectNode image = body.putArray("input").addObject().put("role", "user")
 			.putArray("content").addObject();
@@ -123,6 +123,11 @@ public class GmsFurnitureVisionClient implements FurnitureVisionClient {
 		}
 		// JSON이 아니어도 토큰은 썼다. output을 비워 돌려주고, 형식 판정은 FurnitureSpec.read가 한다.
 		return new Result(output, inputTokens, outputTokens);
+	}
+
+	/** 사진 분석 전용 모델이 있으면 그것을, 없으면 챗봇 모델을 쓴다. */
+	public String model() {
+		return properties.getModel().isEmpty() ? ai.getModel() : properties.getModel();
 	}
 
 	private URI responsesUri() {
