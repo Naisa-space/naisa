@@ -3,7 +3,7 @@ import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
 import { ref, watch } from 'vue'
 
-import { fetchMatchReview, type MatchReview, ReviewCard, reviewErrorMessage } from '@/entities/company-review'
+import { type CompanyReview, fetchMatchReview, type MatchReview, ReviewCard, reviewErrorMessage } from '@/entities/company-review'
 import { fetchProjectMatch, type MovingMatch } from '@/entities/moving-match'
 import { DeleteReviewButton, ReviewForm } from '@/features/write-review'
 
@@ -32,7 +32,14 @@ async function load(): Promise<void> {
     if (current === generation) error.value = reviewErrorMessage(cause)
   }
 }
-/** 저장·삭제하거나 다른 탭에서 먼저 바뀌면 서버의 최신 상태를 다시 읽는다. */
+/** 저장한 리뷰는 다시 읽지 않고 바로 보여 준다. 먼저 보낸 조회의 늦은 응답은 버린다. */
+function saved(review: CompanyReview): void {
+  notice.value = { text: state.value?.review ? '리뷰를 수정했어요.' : '리뷰를 등록했어요. 업체 프로필에 공개돼요.', variant: 'success' }
+  generation++
+  state.value = { review, canWrite: false, canEdit: true }
+  editing.value = false
+}
+/** 삭제하거나 다른 탭에서 먼저 바뀌면 서버의 최신 상태를 다시 읽는다. */
 function refresh(text: string, variant: 'success' | 'warning' = 'success'): void {
   notice.value = { text, variant }
   void load()
@@ -61,8 +68,7 @@ watch(() => [props.id, props.matchId], () => {
         <ReviewForm
           v-if="state.canWrite || (editing && state.review)" :key="state.review?.id ?? 'new'"
           :project-id="Number(id)" :match-id="Number(matchId)" :review="state.review ?? undefined"
-          @saved="refresh(state.review ? '리뷰를 수정했어요.' : '리뷰를 등록했어요. 업체 프로필에 공개돼요.')"
-          @stale="refresh($event, 'warning')" @cancel="editing = false"
+          @saved="saved" @stale="refresh($event, 'warning')" @cancel="editing = false"
         />
         <ReviewCard v-else-if="state.review" :review="state.review">
           <template v-if="state.canEdit" #actions>

@@ -73,8 +73,19 @@ try {
   await form.getByRole('radio', { name: /^4점/ }).check({ force: true })
   await page.getByLabel('리뷰 내용').fill(SCRIPT)
   await shot(owner, '20-01-write')
+  // 저장을 붙잡아 두고 그동안 입력이 잠기는지 본다.
+  let release
+  const held = new Promise((resolve) => { release = resolve })
+  await page.route('**/matches/*/review', async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
   await owner.button('리뷰 등록하기').dblclick()
+  await page.getByRole('button', { name: '저장 중' }).waitFor()
+  expect(await page.getByLabel('리뷰 내용').isDisabled() && await form.getByRole('radio', { name: /^1점/ }).isDisabled(), '저장 중 입력 잠금')
+  release()
   await page.getByTestId('review-notice').filter({ hasText: '등록했어요' }).waitFor()
+  await page.unroute('**/matches/*/review')
   await tab.getByRole('radio', { name: /^1점/ }).check({ force: true })
   await tab.getByLabel('리뷰 내용').fill('다른 탭')
   await tab.getByRole('button', { name: '리뷰 등록하기' }).click()
@@ -116,8 +127,22 @@ try {
   await partnerA.page.getByText('답변 완료', { exact: true }).click()
   await received.getByRole('button', { name: '답변 수정' }).click()
   await received.getByLabel('답변', { exact: true }).fill('이용해 주셔서 감사합니다.')
+  // 저장은 됐지만 목록 재조회가 실패해도 목록이 남고, 다시 고칠 때 방금 저장한 답변에서 시작한다.
+  await partnerA.page.route('**/api/partner/reviews?*', (route) => route.abort())
   await received.getByRole('button', { name: '답변 저장하기' }).click()
+  await partnerA.page.getByRole('button', { name: '다시 시도' }).waitFor()
   await received.getByTestId('review-answer').filter({ hasText: '이용해 주셔서' }).waitFor()
+  await received.getByRole('button', { name: '답변 수정' }).click()
+  const draft = received.getByLabel('답변', { exact: true })
+  expect((await draft.inputValue()) === '이용해 주셔서 감사합니다.', '저장한 답변에서 다시 편집')
+  await draft.fill('작성 중인 답변')
+  await partnerA.page.getByRole('button', { name: '다시 시도' }).click()
+  await partnerA.page.getByRole('button', { name: '다시 시도' }).waitFor()
+  await partnerA.page.unroute('**/api/partner/reviews?*')
+  await partnerA.page.getByRole('button', { name: '다시 시도' }).click()
+  await partnerA.page.getByRole('button', { name: '다시 시도' }).waitFor({ state: 'detached' })
+  expect((await draft.inputValue()) === '작성 중인 답변', '재조회 실패와 재시도 뒤에도 작성 중인 답변 유지')
+  await received.getByRole('button', { name: '취소' }).click()
   await shot(partnerA, '20-04-answer')
   log('업체 답변 작성 → 수정')
 

@@ -3,7 +3,7 @@ import { UiAlert, UiSegmentedControl } from '@naisa/ui'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { fetchPartnerReviews } from '@/entities/company-review'
+import { type CompanyReview, fetchPartnerReviews } from '@/entities/company-review'
 import { usePartnerProfileStore } from '@/entities/partner'
 import { AnswerReview } from '@/features/answer-review'
 import { ReviewList } from '@/widgets/review-list'
@@ -27,8 +27,12 @@ const fetcher = computed(() => {
 })
 const list = ref<InstanceType<typeof ReviewList> | null>(null)
 const notice = ref<{ text: string; variant: 'success' | 'warning' } | null>(null)
-function refresh(text: string, variant: 'success' | 'warning' = 'success'): void {
-  notice.value = { text, variant }
+function answered(review: CompanyReview): void {
+  notice.value = { text: '답변을 저장했어요.', variant: 'success' }
+  list.value?.replace(review)
+}
+function stale(text: string): void {
+  notice.value = { text, variant: 'warning' }
   void list.value?.reload()
 }
 </script>
@@ -47,7 +51,7 @@ function refresh(text: string, variant: 'success' | 'warning' = 'success'): void
       empty-description="이사를 마친 고객이 리뷰를 쓰면 여기에 보여요."
     >
       <template #actions="{ review }">
-        <AnswerReview :review="review" @answered="refresh('답변을 저장했어요.')" @stale="refresh($event, 'warning')" />
+        <AnswerReview :review="review" @answered="answered" @stale="stale" />
       </template>
     </ReviewList>
   </section>
