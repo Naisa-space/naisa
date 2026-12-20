@@ -26,10 +26,18 @@ export function useAdminLoad<S, T>(source: () => S, fetcher: (value: S) => Promi
     }
   }
 
+  /** 조치 응답처럼 더 새로운 내용을 바로 반영한다. 진행 중인 조회가 나중에 덮지 못하게 버린다. */
+  function set(value: T): void {
+    generation++
+    data.value = value
+    failure.value = null
+    loading.value = false
+  }
+
   watch(source, () => {
     if (reset) data.value = null
     void load()
   }, { immediate: true })
 
-  return { data, failure, loading, load }
+  return { data, failure, loading, load, set }
 }

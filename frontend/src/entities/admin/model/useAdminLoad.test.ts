@@ -23,6 +23,17 @@ describe('관리자 조회', () => {
     expect(view.loading.value).toBe(false)
   })
 
+  it('직접 반영한 내용을 진행 중이던 조회가 덮지 않는다', async () => {
+    let reply: (value: string) => void = () => undefined
+    const view = effectScope().run(() =>
+      useAdminLoad(() => 1, () => new Promise<string>((resolve) => { reply = resolve })))!
+    view.set('처리 결과')
+    expect(view.loading.value).toBe(false)
+    reply('이전 상태')
+    await flush()
+    expect(view.data.value).toBe('처리 결과')
+  })
+
   it('실패를 알리고 다시 시도하면 지운다', async () => {
     const fetcher = vi.fn().mockRejectedValueOnce(new ApiClientError('AUTH_ADMIN_403', '', 403)).mockResolvedValue('ok')
     const view = effectScope().run(() => useAdminLoad(() => 1, fetcher))!

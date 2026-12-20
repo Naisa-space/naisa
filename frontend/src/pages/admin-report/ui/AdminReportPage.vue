@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft } from '@lucide/vue'
 import { UiAlert, UiBadge, UiSkeleton } from '@naisa/ui'
-import { ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 import {
   AdminFailureAlert,
@@ -19,15 +19,15 @@ import { HandleReportButton, HideReviewButton } from '@/features/handle-report'
 
 /** 신고 상세와 처리. 리뷰 숨김과 이용 정지는 신고 처리와 따로 하고, 그 내용을 처리 사유에 적는다. */
 const props = defineProps<{ reportId: string }>()
-const { data: report, failure, load } = useAdminLoad(() => Number(props.reportId), fetchAdminReport, true)
+const { data: report, failure, load, set } = useAdminLoad(() => Number(props.reportId), fetchAdminReport, true)
 /** 처리와 숨김이 함께 쓴다. 하나가 끝나기 전에는 다른 조치도 시작할 수 없다. */
-const busy = ref(false)
+const lock = reactive({ busy: false })
 const notice = ref<{ text: string; variant: 'success' | 'warning' } | null>(null)
 watch(() => props.reportId, () => { notice.value = null })
 
 function handled(result: AdminReportDetail): void {
   if (result.id !== Number(props.reportId)) return
-  report.value = result
+  set(result)
   notice.value = { text: `신고를 ‘${reportStatusLabels[result.status]}’(으)로 처리했어요.`, variant: 'success' }
 }
 /** 숨김 시각과 이력은 서버에서 다시 읽는다. */
@@ -50,7 +50,7 @@ function refresh(text: string, variant: 'success' | 'warning'): void {
         <h1 id="admin-report-title" class="text-black-h1">신고 #{{ report.id }}</h1>
         <UiBadge :variant="reportStatusBadges[report.status]" data-testid="report-status">{{ reportStatusLabels[report.status] }}</UiBadge>
         <HandleReportButton
-          v-if="report.status === 'RECEIVED'" v-model:busy="busy" :report-id="report.id"
+          v-if="report.status === 'RECEIVED'" :lock="lock" :report-id="report.id"
           @handled="handled" @stale="refresh($event, 'warning')"
         />
       </header>
@@ -97,7 +97,7 @@ function refresh(text: string, variant: 'success' | 'warning'): void {
             </UiBadge>
           </div>
           <HideReviewButton
-            v-if="report.review && !report.review.hiddenAt" v-model:busy="busy" :review-id="report.review.id"
+            v-if="report.review && !report.review.hiddenAt" :lock="lock" :review-id="report.review.id"
             @hidden="refresh('리뷰를 숨겼어요. 업체 프로필과 평점에서 빠졌어요.', 'success')" @stale="refresh($event, 'warning')"
           />
         </div>
