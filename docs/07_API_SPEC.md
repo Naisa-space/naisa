@@ -1635,7 +1635,13 @@ data: {"conversationId":12,"messageId":81,"requestId":"UUID","inputTokens":234,"
 
 event: error
 data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 시도해 주세요."}
+
+event: suggestion
+data: {"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 비워요","moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":180,"reason":"문이 열리는 자리를 비워요"}]}
 ```
+
+`suggestion`은 모델이 `propose_layout` Tool을 부르고 서버 검사를 통과했을 때 `done`보다 먼저 0회 이상 온다(#107).
+화면은 답변 아래에 "편집 화면에서 미리보기" 버튼을 붙인다. 대화 기록에는 저장하지 않아 목록을 다시 불러오면 버튼이 없다.
 
 연결이 쓰기 가능한 동안 `message`는 0회 이상, `done` 또는 `error`는 최대 한 번 전송한다. 전체 Agent 제한 시간이
 지나면 `AI_TIMEOUT`을 전송하고 작업을 취소한다. 클라이언트가 먼저 연결을 끊으면 terminal 이벤트를 받을 수 없으므로
@@ -1654,14 +1660,17 @@ data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 �
 | `AI_PROVIDER_ERROR` | 모델 호출 실패 |
 | `AI_503` | API Key 등 AI 필수 설정 누락. 질문은 저장하지 않음 |
 
-읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt` 네 개다.
-사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다. 한 질문에서
+읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt` 네 개이고, 배치를 바꾸지 않고
+미리보기만 보내는 `propose_layout`이 있다. 사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다.
+읽기 전용 Tool은 어떤 인자도 받지 않고, 인자 스키마를 선언한 Tool(`propose_layout`)만 그 스키마의 인자를 받는다.
+Tool 결과의 `clientEvent`(`name`, `data`)는 모델에 돌려보내지 않고 같은 이름의 SSE 이벤트로 화면에 보낸다. 한 질문에서
 커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
 추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.
 
-워크스페이스 도메인(`WorkspaceAiQueryService`)은 AI에 넘길 공간·배치 정보를 다음 읽기 전용 조회로 제공한다. 현재
-`get_space_dimensions`·`get_furniture_layout` Tool은 `findPages`를 쓰며, 아래 조회로 바꿀지는 chat 도메인 담당과 합의한다.
+워크스페이스 도메인(`WorkspaceAiQueryService`)은 AI에 넘길 공간·배치 정보를 다음 읽기 전용 조회로 제공하고,
+`get_space_dimensions`는 `findSpaces`, `get_furniture_layout`은 `findLayout`을 그대로 돌려준다(#63 합의, #107).
 좌표는 x가 오른쪽, z가 아래쪽으로 커지고, 방 x·z는 안쪽 왼쪽 위 모서리, 가구 x·z는 중심점, 회전은 위에서 본 시계 방향이다.
+이 기준은 Tool 설명마다 넣지 않고 시스템 프롬프트에 한 번 넣는다(Tool 정의는 요청마다 다시 보내므로).
 
 | 조회 | 페이지별 내용 |
 | --- | --- |
@@ -1669,12 +1678,15 @@ data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 �
 | `findLayout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
-넣지 않는다. 편집 화면처럼 방이 없는 페이지는 간섭을 계산하지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
+넣지 않는다. 모델 입력이 가구 수의 제곱으로 늘지 않도록 문장은 가구마다 3개, 응답 전체 100개까지만 넣는다. 다 넣지 못한
+가구에는 `issueCount`(그 가구의 전체 간섭 수)를, 응답 최상위에는 `omittedIssues`(빠진 문장 수)를 넣는다. 편집 화면처럼 방이 없는 페이지는 간섭을 계산하지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
 
-#### AI 배치 추천 형식(제안, #61)
+#### AI 배치 추천 형식(#61, 전달 #107)
 
-편집 화면은 AI 배치 추천을 아래 형식으로 받아 미리보기·간섭 검사·적용을 한다(`showSuggestion`). 추천을 만드는 쪽(챗봇,
-B 담당)이 이 형식을 돌려주는 방법은 합의 전이다. 좌표와 회전은 `findLayout`과 같다.
+편집 화면은 AI 배치 추천을 아래 형식으로 받아 미리보기·간섭 검사·적용을 한다(`showSuggestion`). 챗봇은 `propose_layout`
+Tool 인자로 이 형식을 만들고, 서버가 검사한 뒤 SSE `suggestion` 이벤트로 보낸다. 좌표와 회전은 `findLayout`과 같다.
+서버는 화면보다 엄격하게 본다: 옮기는 가구는 최대 10개(출력 토큰 한도), `summary`는 비울 수 없고, 페이지에 없는 가구 ID는
+거절해 모델이 고쳐 다시 부르게 한다. 거절 이유는 모델에만 돌려주고 화면에는 이벤트를 보내지 않는다.
 
 ```json
 {

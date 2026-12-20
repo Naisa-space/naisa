@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.domain.user.domain.AppUser;
@@ -102,6 +103,40 @@ class WorkspaceAiQueryIntegrationTest {
 		assertThat(second.get("room").asString()).isEqualTo("거실");
 		assertThat(second.get("issues").get(0).get("type").asString()).isEqualTo("door");
 		assertThat(second.get("issues").get(0).get("message").asString()).isEqualTo("거실 문이 열리는 자리예요");
+	}
+
+	@Test
+	void layoutLimitsIssueMessagesForTheModel() throws Exception {
+		// 같은 자리에 침대 60개: 가구마다 59개, 모두 3,540개의 겹침 문장이 생긴다.
+		ArrayNode pages = objectMapper.createArrayNode();
+		ObjectNode page = pages.addObject().put("id", "crowded").put("name", "겹친 방").put("wallpaper", "ivory");
+		page.putArray("rooms").addObject()
+			.put("id", "room").put("name", "거실")
+			.put("x", 0).put("z", 0).put("width", 6000).put("depth", 6000).put("height", 2300)
+			.putArray("openings");
+		ArrayNode furniture = page.putArray("furniture");
+		for (int i = 0; i < 60; i++) {
+			furniture.addObject()
+				.put("id", "bed-" + i).put("kind", "bed").put("name", "침대").put("number", i + 1)
+				.put("width", 1500).put("depth", 2000).put("height", 450)
+				.put("x", 3000).put("z", 3000).put("rotation", 0);
+		}
+		documentRepository.insertIfAbsent(projectId, pages.toString(), LocalDateTime.now());
+
+		JsonNode result = queryService.findLayout(projectId, owner.getId());
+		JsonNode items = result.get("pages").get(0).get("furniture");
+
+		int shown = 0;
+		for (JsonNode item : items) {
+			int count = item.get("issues").size();
+			assertThat(count).isLessThanOrEqualTo(WorkspaceAiQueryService.ISSUES_PER_FURNITURE);
+			assertThat(item.get("issueCount").intValue()).isEqualTo(59);
+			shown += count;
+		}
+		assertThat(shown).isEqualTo(WorkspaceAiQueryService.ISSUES_PER_RESPONSE);
+		assertThat(result.get("omittedIssues").intValue()).isEqualTo(60 * 59 - shown);
+		// 상한을 넘긴 뒤 가구도 간섭이 있다는 사실과 개수는 남는다.
+		assertThat(items.get(59).get("issues")).isEmpty();
 	}
 
 	@Test

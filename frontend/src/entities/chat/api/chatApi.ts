@@ -115,6 +115,8 @@ export async function streamChat(
     signal: AbortSignal
     onDelta: (event: ChatDeltaEvent) => void
     onDone: (event: ChatDoneEvent) => void
+    /** 배치 추천처럼 답변과 함께 온 것. 형식은 받는 쪽(편집 화면)이 검사한다. */
+    onSuggestion?: (value: unknown) => void
   },
 ): Promise<void> {
   let response = await streamResponse(
@@ -148,6 +150,7 @@ export async function streamChat(
       handlers.onDone(value as ChatDoneEvent)
     }
     else if (event === 'error') streamError = value as ChatErrorEvent
+    else if (event === 'suggestion') handlers.onSuggestion?.(value)
   })
   const reader = response.body.getReader()
   const decoder = new TextDecoder()

@@ -69,7 +69,8 @@ public class ChatStreamService {
 					new AiModelClient.Request(projectId, userId,
 						conversationService.getRecentHistory(projectId, conversationId, userId,
 							request.question().getId())),
-					delta -> sendDelta(emitter, state, conversationId, delta));
+					delta -> sendDelta(emitter, state, conversationId, delta),
+					event -> sendEvent(emitter, state, event));
 				if (!state.compareAndSet(TerminalState.OPEN, TerminalState.WORKER)) return;
 				ChatMessage saved = conversationService.completeRequest(projectId, conversationId, userId,
 					request.question(),
@@ -135,6 +136,13 @@ public class ChatStreamService {
 			state.set(TerminalState.DISCONNECTED);
 			throw exception;
 		}
+	}
+
+	/** Tool이 화면에 보낸 것. 답변이 끝나기 전에 도착하며, 연결이 이미 닫혔으면 버린다. */
+	private static void sendEvent(SseEmitter emitter, AtomicReference<TerminalState> state,
+		AiModelClient.Event event) {
+		if (state.get() != TerminalState.OPEN || event.name() == null || event.data() == null) return;
+		send(emitter, SseEmitter.event().name(event.name()).data(event.data()));
 	}
 
 	private static void sendDone(SseEmitter emitter, Long conversationId, ChatMessage saved) {
