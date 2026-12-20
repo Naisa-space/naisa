@@ -50,6 +50,22 @@ class ProposeLayoutToolTest {
 	}
 
 	@Test
+	void acceptsARotationWrittenAsADecimalOrExponentButNotAFraction() {
+		String request = "{\"pageId\":\"page-1\",\"summary\":\"요약\",\"moves\":"
+			+ "[{\"furnitureId\":\"sofa\",\"x\":2000,\"z\":600,\"rotation\":%s,\"reason\":\"\"}]}";
+		for (String rotation : new String[] {"90.0", "9e1", "9.0E1"}) {
+			JsonNode result = call(request.formatted(rotation));
+			assertThat(result.get("accepted").booleanValue()).as(rotation).isTrue();
+			JsonNode moved = result.get(ChatTool.CLIENT_EVENT).get("data").get("moves").get(0);
+			assertThat(moved.get("rotation").isInt()).isTrue();
+			assertThat(moved.get("rotation").intValue()).isEqualTo(90);
+		}
+		for (String rotation : new String[] {"90.5", "\"90\"", "true"}) {
+			assertRejected(request.formatted(rotation), "1번째 가구의 회전");
+		}
+	}
+
+	@Test
 	void tellsTheModelWhyItWasRejectedSoItCanFixIt() {
 		String move = "{\"furnitureId\":\"%s\",\"x\":2000,\"z\":600,\"rotation\":%d,\"reason\":\"\"}";
 		assertRejected("{\"pageId\":\"other\",\"summary\":\"요약\",\"moves\":[" + move.formatted("sofa", 0) + "]}",

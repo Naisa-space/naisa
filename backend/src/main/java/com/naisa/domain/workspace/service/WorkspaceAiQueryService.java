@@ -36,6 +36,12 @@ public class WorkspaceAiQueryService {
 	private static final String[] OPENING_NUMBERS = {"offset", "width"};
 	private static final String[] FURNITURE_TEXTS = {"id", "kind", "name", "status"};
 	private static final String[] FURNITURE_NUMBERS = {"width", "depth", "height", "x", "z"};
+	/**
+	 * AI에 넘기는 간섭 문장 상한. 겹치는 가구 쌍마다 문장이 생겨 가구 500개가 모두 겹치면 25만 개가 된다.
+	 * 가구마다 몇 개만 예로 들고 전체 개수를 함께 넘긴다.
+	 */
+	static final int ISSUES_PER_FURNITURE = 3;
+	static final int ISSUES_PER_RESPONSE = 100;
 
 	private final ProjectService projectService;
 	private final WorkspaceDocumentRepository documentRepository;
@@ -80,6 +86,8 @@ public class WorkspaceAiQueryService {
 	/**
 	 * 페이지별 가구 규격·위치와 가구가 놓인 방, 간섭 결과. 가구가 하나도 없으면 notAvailable이 true다.
 	 * room은 가구 중심점이 있는 방 이름이고 어느 방에도 없으면 null이다. issues는 간섭이 있는 가구에만 있다.
+	 * 간섭은 가구마다 {@value #ISSUES_PER_FURNITURE}개, 응답 전체 {@value #ISSUES_PER_RESPONSE}개까지만 문장으로 넣는다.
+	 * 다 넣지 못한 가구에는 issueCount(전체 개수)를, 응답에는 omittedIssues(빠진 문장 수)를 적는다.
 	 */
 	@Transactional(readOnly = true)
 	public ObjectNode findLayout(Long projectId, Long userId) {
@@ -88,6 +96,8 @@ public class WorkspaceAiQueryService {
 		result.put("rotationUnit", "degree");
 		ArrayNode output = result.putArray("pages");
 		boolean hasFurniture = false;
+		int issueBudget = ISSUES_PER_RESPONSE;
+		int omittedIssues = 0;
 		for (JsonNode page : findPages(projectId, userId)) {
 			ObjectNode pageOutput = pageHeader(page, output);
 			Map<String, String> roomNames = new HashMap<>();
@@ -117,13 +127,19 @@ public class WorkspaceAiQueryService {
 					? issues.getOrDefault(id.stringValue(), List.of())
 					: List.of();
 				if (!found.isEmpty()) {
+					int shown = Math.min(found.size(), Math.min(ISSUES_PER_FURNITURE, issueBudget));
+					issueBudget -= shown;
+					omittedIssues += found.size() - shown;
 					ArrayNode issueOutput = itemOutput.putArray("issues");
-					for (PlacementRules.Issue issue : found) {
+					for (PlacementRules.Issue issue : found.subList(0, shown)) {
 						issueOutput.addObject().put("type", issue.type()).put("message", issue.message());
 					}
+					// 다 보여 주지 못한 가구만 전체 개수를 적는다.
+					if (shown < found.size()) itemOutput.put("issueCount", found.size());
 				}
 			}
 		}
+		if (omittedIssues > 0) result.put("omittedIssues", omittedIssues);
 		result.put("notAvailable", !hasFurniture);
 		return result;
 	}

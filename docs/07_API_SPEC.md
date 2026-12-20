@@ -1538,7 +1538,8 @@ Tool 결과의 `clientEvent`(`name`, `data`)는 모델에 돌려보내지 않고
 | `findLayout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
-넣지 않는다. 편집 화면처럼 방이 없는 페이지는 간섭을 계산하지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
+넣지 않는다. 모델 입력이 가구 수의 제곱으로 늘지 않도록 문장은 가구마다 3개, 응답 전체 100개까지만 넣는다. 다 넣지 못한
+가구에는 `issueCount`(그 가구의 전체 간섭 수)를, 응답 최상위에는 `omittedIssues`(빠진 문장 수)를 넣는다. 편집 화면처럼 방이 없는 페이지는 간섭을 계산하지 않는다. 두 구현은 `backend/src/test/resources/placement-issues.json`으로 같이 검사한다.
 
 #### AI 배치 추천 형식(#61, 전달 #107)
 

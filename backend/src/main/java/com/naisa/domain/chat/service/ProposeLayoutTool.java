@@ -86,16 +86,14 @@ public class ProposeLayoutTool implements ChatTool {
 			JsonNode x = move.get("x");
 			JsonNode z = move.get("z");
 			if (!position(x) || !position(z)) return rejected(label + "의 x·z가 올바른 mm 값이 아니에요.");
-			JsonNode rotation = move.get("rotation");
-			if (rotation == null || !rotation.isIntegralNumber() || !ROTATIONS.contains(rotation.intValue())) {
-				return rejected(label + "의 회전은 0·90·180·270 중 하나여야 해요.");
-			}
+			Integer rotation = rotation(move.get("rotation"));
+			if (rotation == null) return rejected(label + "의 회전은 0·90·180·270 중 하나여야 해요.");
 			String reason = text(move, "reason");
 			ObjectNode output = accepted.addObject()
 				.put("furnitureId", furnitureId)
 				.put("x", (int) Math.round(x.doubleValue()))
 				.put("z", (int) Math.round(z.doubleValue()))
-				.put("rotation", rotation.intValue());
+				.put("rotation", rotation);
 			if (reason != null && !reason.isBlank()) {
 				output.put("reason", reason.length() > REASON_MAX ? reason.substring(0, REASON_MAX) : reason);
 			}
@@ -151,5 +149,13 @@ public class ProposeLayoutTool implements ChatTool {
 		moves.set("items", move);
 		root.putArray("required").add("pageId").add("summary").add("moves");
 		return root;
+	}
+
+	/** 90, 90.0, 9e1처럼 표기가 달라도 값이 정확히 허용 회전이면 정수로 돌려준다. 90.5처럼 소수부가 있으면 거절한다. */
+	private static Integer rotation(JsonNode node) {
+		if (node == null || !node.isNumber()) return null;
+		double value = node.doubleValue();
+		if (value != Math.rint(value) || !ROTATIONS.contains((int) value)) return null;
+		return (int) value;
 	}
 }
