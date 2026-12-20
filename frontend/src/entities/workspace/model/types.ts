@@ -89,6 +89,8 @@ export interface Page {
   wallpaper: Wallpaper
   /** 이미지로 등록했을 때만 있다. 이때 방은 이미지에 그린 자리를 유지한다. */
   floorPlan?: FloorPlan
+  /** 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0~359°). 정하지 않았으면 위쪽이 북쪽이다. */
+  north?: number
   rooms: Room[]
   furniture: Furniture[]
 }

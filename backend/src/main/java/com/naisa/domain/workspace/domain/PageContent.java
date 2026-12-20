@@ -10,8 +10,9 @@ import java.util.function.Function;
  * 저장할 수 있는 페이지의 형식. 길이와 좌표는 mm다.
  * 한 사람이 보낸 잘못된 값이 다른 사람의 화면까지 전달되지 않도록 저장 전에 이 형식으로 검사한다.
  */
+/** @param north 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0 이상 360 미만). 없으면 위쪽이 북쪽이다. */
 record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan, List<Room> rooms,
-	List<Furniture> furniture) {
+	List<Furniture> furniture, Double north) {
 
 	private static final Set<String> WALLPAPERS =
 		Set.of("ivory", "white", "gray", "sand", "blush", "sky", "lily", "aloe");
@@ -26,6 +27,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		requireItems(furniture, MAX_FURNITURE, "가구 목록");
 		requireUnique(rooms, Room::id);
 		requireUnique(furniture, Furniture::id);
+		require(north == null || north >= 0 && north < 360, "북쪽 방향");
 	}
 
 	record FloorPlan(String imageId, Double width, Double depth) {

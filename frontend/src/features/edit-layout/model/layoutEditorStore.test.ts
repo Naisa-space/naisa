@@ -274,6 +274,61 @@ describe('페이지', () => {
   })
 })
 
+describe('채광', () => {
+  function openHouse() {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    return editor
+  }
+
+  it('처음 켜면 한국 시간으로 오늘 오후 2시, 서울에서 3D로 본다', () => {
+    // UTC 12월 20일 16시 = 한국 12월 21일 01시
+    vi.setSystemTime(new Date('2026-12-20T16:00:00Z'))
+    const editor = openHouse()
+    editor.mode = '2d'
+    editor.toggleSunlight()
+    expect(editor.sunlight).toEqual({ day: '2026-12-21', minutes: 840, regionId: 'seoul' })
+    expect(editor.mode).toBe('3d')
+    // 동지 오후 2시의 서울: 해는 남남서쪽 낮은 곳
+    expect(editor.sun!.azimuth).toBeGreaterThan(200)
+    expect(editor.sun!.azimuth).toBeLessThan(220)
+    expect(editor.sun!.altitude).toBeGreaterThan(20)
+    expect(editor.sun!.altitude).toBeLessThan(28)
+    editor.toggleSunlight()
+    expect(editor.sun).toBeUndefined()
+  })
+
+  it('북쪽 방향을 돌리면 도면 위 해의 방향도 같이 돈다', () => {
+    const editor = openHouse()
+    editor.toggleSunlight()
+    editor.setSunlight({ day: '2026-06-21', minutes: 12 * 60 + 30 })
+    const before = editor.sun!.plan.azimuth
+    editor.setNorth(-90)
+    expect(editor.page!.north).toBe(270)
+    expect(editor.sun!.plan.azimuth).toBeCloseTo((before + 270) % 360)
+  })
+
+  it('밤에는 해가 지평선 아래에 있고 지역을 바꾸면 일출이 달라진다', () => {
+    const editor = openHouse()
+    editor.toggleSunlight()
+    editor.setSunlight({ day: '2026-06-21', minutes: 22 * 60 })
+    expect(editor.sun!.altitude).toBeLessThan(0)
+    const seoul = editor.sun!.times!.sunrise
+    editor.setSunlight({ regionId: 'busan' })
+    expect(editor.sun!.region.name).toBe('부산')
+    expect(editor.sun!.times!.sunrise).toBeLessThan(seoul)
+  })
+
+  it('북쪽 방향은 실행 취소할 수 있는 페이지 변경이다', () => {
+    const editor = openHouse()
+    editor.setNorth(30)
+    expect(editor.page!.north).toBe(30)
+    editor.undo()
+    expect(editor.page!.north).toBeUndefined()
+  })
+})
+
 describe('버전 기록', () => {
   it('지난 버전은 볼 수만 있고, 복원하면 지금 작업도 버전으로 남는다', async () => {
     const editor = useLayoutEditorStore()
