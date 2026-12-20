@@ -12,6 +12,7 @@ export {
 export { fetchAdminMatch, fetchAdminMatches } from './api/adminMatchApi'
 export { fetchAdminQuoteOffers, fetchAdminQuoteRequest, fetchAdminQuoteRequests } from './api/adminQuoteApi'
 export { fetchAdminReport, fetchAdminReports, handleReport, hideReview } from './api/adminReportApi'
+export { fetchCompanyOperationStats, fetchOperationStats } from './api/adminStatsApi'
 export { auditActionLabels, auditTargetLabels, quoteStatusBadges, reviewEventLabels } from './lib/labels'
 export { type AdminFailure, pickOption } from './lib/listQuery'
 export {
@@ -24,6 +25,7 @@ export {
   reportStatusLabels,
   reportTargetLabels,
 } from './lib/report'
+export { type Metric, metricLink, metrics } from './lib/stats'
 export type { AdminMatch, AdminMatchDetail, MatchBasis } from './model/match'
 export type { AdminListQuery, AdminQuoteDetail, AdminQuoteOffer, AdminQuoteRequest, AdminQuoteStatus } from './model/quote'
 export type {
@@ -36,6 +38,7 @@ export type {
   ReportStatus,
   ReportTargetType,
 } from './model/report'
+export type { CompanyOperationStats, OperationCounts, OperationStats } from './model/stats'
 export type {
   AdminDashboard,
   AuditAction,

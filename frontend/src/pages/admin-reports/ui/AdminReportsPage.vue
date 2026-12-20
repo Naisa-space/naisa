@@ -65,7 +65,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
 <template>
   <section aria-labelledby="admin-reports-title">
     <h1 id="admin-reports-title" class="text-black-h1">신고 관리</h1>
-    <div class="mt-6 grid gap-3">
+    <div class="mt-6 grid grid-cols-1 gap-3">
       <div class="flex flex-wrap gap-3">
         <UiSegmentedControl v-model="status" label="처리 상태" :options="statusOptions" />
         <UiSegmentedControl v-model="targetType" label="신고 대상" :options="targetOptions" />
@@ -73,7 +73,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
       <div class="flex flex-wrap items-end gap-2">
         <UiSegmentedControl v-model="basis" label="기간 기준" :options="basisOptions" />
         <AdminSearchForm
-          :period-label="basis === 'HANDLED' ? '처리한 날' : '접수한 날'"
+          period-label="기간"
           :from="common.from" :to="common.to" @search="filter"
         />
       </div>

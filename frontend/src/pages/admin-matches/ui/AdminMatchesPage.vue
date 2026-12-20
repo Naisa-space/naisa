@@ -61,7 +61,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
   <section aria-labelledby="admin-matches-title">
     <h1 id="admin-matches-title" class="text-black-h1">매칭 현황</h1>
     <p class="mt-2 text-gray700-sub">고객이 고른 업체와 이사 진행 상태를 조회해요.</p>
-    <div class="mt-6 grid gap-3">
+    <div class="mt-6 grid grid-cols-1 gap-3">
       <div class="max-w-full overflow-x-auto"><UiSegmentedControl v-model="group" label="매칭 상태" :options="groups" /></div>
       <div class="flex flex-wrap items-end gap-2">
         <div>
@@ -71,7 +71,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
           </select>
         </div>
         <AdminSearchForm
-          :period-label="basisLabels[basis]" placeholder="업체명·번호"
+          period-label="기간" placeholder="업체명·번호"
           :from="common.from" :to="common.to" :q="common.q" @search="filter"
         />
       </div>

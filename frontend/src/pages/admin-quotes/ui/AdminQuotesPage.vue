@@ -60,7 +60,7 @@ const shown = computed(() => (data.value?.view === view.value ? data.value : nul
   <section aria-labelledby="admin-quotes-title">
     <h1 id="admin-quotes-title" class="text-black-h1">견적 현황</h1>
     <p class="mt-2 text-gray700-sub">게시된 견적 요청과 업체가 낸 견적을 조회해요. 작성 중인 요청은 보이지 않아요.</p>
-    <div class="mt-6 grid gap-3">
+    <div class="mt-6 grid grid-cols-1 gap-3">
       <div class="flex flex-wrap gap-3">
         <UiSegmentedControl v-model="view" label="현황 종류" :options="views" />
         <div class="max-w-full overflow-x-auto"><UiSegmentedControl v-model="status" label="상태" :options="statusOptions" /></div>
