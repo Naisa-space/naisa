@@ -16,14 +16,14 @@ export const ROOM_RANGE = { min: 500, max: 20000 }
 export const HEIGHT_RANGE = { min: 1800, max: 5000 }
 export const OPENING_MIN = 300
 
-const DEFAULT_HEIGHT = 2300
+export const DEFAULT_HEIGHT = 2300
 const DEFAULT_WIDTH = { door: 900, window: 1800 }
 const GRID = 10
 /** 이 거리 안에 다른 방의 벽이 있으면 맞춘다. */
 const SNAP = 250
 const MIN_LINE = 10
 
-const round = (value: number) => Math.round(value / GRID) * GRID
+export const round = (value: number) => Math.round(value / GRID) * GRID
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 const within = (value: number, { min, max }: { min: number; max: number }) =>
   Number.isFinite(value) && value >= min && value <= max
