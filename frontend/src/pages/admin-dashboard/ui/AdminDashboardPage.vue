@@ -50,7 +50,7 @@ const cards = [
     <template v-else>
       <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <li v-for="card in cards" :key="card.key">
-          <RouterLink :to="card.to" class="card-white-base block p-5 hover:border-evergreen" :data-testid="card.key">
+          <RouterLink :to="card.to" class="card-white-base block p-5" :data-testid="card.key">
             <p class="text-gray700-label">{{ card.label }}</p>
             <p class="mt-2 text-black-h1" :class="card.tone">{{ dashboard[card.key] }}</p>
           </RouterLink>

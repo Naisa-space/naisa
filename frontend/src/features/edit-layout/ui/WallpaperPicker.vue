@@ -13,7 +13,7 @@ const model = defineModel<Wallpaper>({ required: true })
       :key="wallpaper.id"
       type="button"
       :aria-pressed="model === wallpaper.id"
-      class="flex flex-col items-center gap-1 rounded-input border border-gray200 p-2 text-xs text-gray700 hover:border-oilgreen aria-pressed:border-evergreen aria-pressed:font-bold aria-pressed:text-evergreen"
+      class="flex flex-col items-center gap-1 rounded-input border border-gray200 p-2 text-xs text-gray700 aria-pressed:border-evergreen aria-pressed:font-bold aria-pressed:text-evergreen"
       @click="model = wallpaper.id"
     >
       <span

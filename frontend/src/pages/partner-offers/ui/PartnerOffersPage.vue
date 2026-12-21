@@ -75,7 +75,7 @@ const region = (code: string) => codeLabel(store.options?.regions, code)
       />
       <ul v-else class="mt-2 grid gap-3" :aria-busy="status === 'loading'">
         <li v-for="offer in result.content" :key="offer.id">
-          <RouterLink :to="`/partner/console/offers/${offer.id}`" class="card-white-base block p-5 hover:bg-gray100">
+          <RouterLink :to="`/partner/console/offers/${offer.id}`" class="card-white-base block p-5">
             <span class="flex flex-wrap items-baseline justify-between gap-2">
               <strong class="text-black-h4">{{ region(offer.request.fromRegion) }} → {{ region(offer.request.toRegion) }}</strong>
               <strong class="text-black-h4">{{ formatWon(offer.totalWon) }}</strong>

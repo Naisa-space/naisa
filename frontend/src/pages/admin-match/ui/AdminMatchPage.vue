@@ -24,7 +24,7 @@ const times = computed(() => match.value && [
 
 <template>
   <section aria-labelledby="admin-match-title">
-    <RouterLink to="/admin/matches" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink to="/admin/matches" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 매칭 현황
     </RouterLink>
     <AdminFailureAlert v-if="failure" class="mt-6" :failure="failure" subject="매칭" @retry="load" />

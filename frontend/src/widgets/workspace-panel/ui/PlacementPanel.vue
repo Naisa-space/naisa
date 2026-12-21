@@ -173,7 +173,7 @@ function removeRoom() {
         <li v-for="item in editor.furniture" :key="item.id">
           <button
             type="button"
-            class="flex w-full items-center gap-2 rounded-input p-2 text-left -outline-offset-2 hover:bg-green50"
+            class="flex w-full items-center gap-2 rounded-input p-2 text-left -outline-offset-2"
             @click="editor.select(item.id)"
           >
             <span class="w-5 text-xs font-bold text-evergreen tabular-nums">

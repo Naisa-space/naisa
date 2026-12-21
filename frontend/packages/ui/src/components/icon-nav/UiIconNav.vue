@@ -14,7 +14,7 @@ defineProps<{ src: string; label: string; active?: boolean }>()
       width="96"
       height="96"
       draggable="false"
-      class="size-12 object-contain transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110 group-focus-visible:scale-110"
+      class="size-12 object-contain transition-transform duration-200"
     />
     <span
       v-if="active"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiButton, UiTextField } from '@naisa/ui'
+import { UiButton, UiSelect, UiTextField } from '@naisa/ui'
 import { computed, ref, useId, watch } from 'vue'
 
 import type { PartnerOptions } from '@/entities/partner'
@@ -28,10 +28,7 @@ function search(): void {
   <form class="card-white-base grid gap-3 p-4 sm:grid-cols-3" role="search" aria-label="견적 요청 검색" @submit.prevent="search">
     <div v-for="select in selects" :key="select.key" class="flex min-w-0 flex-col gap-1">
       <label :for="`${id}-${select.key}`" class="text-gray700-label">{{ select.label }}</label>
-      <select :id="`${id}-${select.key}`" v-model="form[select.key]" class="input-white-base">
-        <option value="">전체</option>
-        <option v-for="option in select.options" :key="option.code" :value="option.code">{{ option.label }}</option>
-      </select>
+      <UiSelect :id="`${id}-${select.key}`" v-model="form[select.key]" :options="[{ value: '', label: '전체' }, ...select.options.map((option) => ({ value: option.code, label: option.label }))]" />
     </div>
     <UiTextField v-model="form.moveDateFrom" type="date" label="이사일 시작" />
     <UiTextField v-model="form.moveDateTo" type="date" label="이사일 끝" :error="error" />

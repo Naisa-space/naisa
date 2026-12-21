@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Copy, Check } from '@lucide/vue'
-import { UiAlert, UiButton, UiModal, UiSegmentedControl } from '@naisa/ui'
+import { UiAlert, UiButton, UiModal, UiSegmentedControl, UiSelect } from '@naisa/ui'
 import { computed, ref, useId, watch } from 'vue'
 
 import {
@@ -158,20 +158,13 @@ async function copy() {
   }
 }
 
-async function changeMember(member: WorkspaceMember, event: Event) {
-  const select = event.target as HTMLSelectElement
-  const value = select.value as MemberRole | 'REMOVE'
+/** 선택 상자는 member.role을 그대로 보여 주므로, 실패하거나 내보내기를 취소하면 저절로 원래 권한으로 돌아간다. */
+async function changeMember(member: WorkspaceMember, value: MemberRole | 'REMOVE') {
   if (value === 'REMOVE') {
-    select.value = member.role
     await remove(member)
     return
   }
-  await updateMembers(
-    () => changeMemberRole(workspace.id, member.userId, value),
-    () => {
-      select.value = member.role
-    },
-  )
+  await updateMembers(() => changeMemberRole(workspace.id, member.userId, value))
 }
 
 async function remove(member: WorkspaceMember) {
@@ -232,16 +225,13 @@ function messageOf(caught: unknown, fallback: string) {
         <UiSegmentedControl v-model="access" label="참여 방식" :options="ACCESS_OPTIONS" />
         <div class="flex items-center gap-2">
           <label :for="`${id}-role`" class="text-gray700-label whitespace-nowrap"> 참여하면 </label>
-          <select
+          <UiSelect
             :id="`${id}-role`"
             v-model="linkRole"
             :disabled="busy"
-            class="input-white-base w-auto"
-          >
-            <option v-for="role in ROLE_OPTIONS" :key="role" :value="role">
-              {{ ROLE_LABEL[role] }}
-            </option>
-          </select>
+            class="w-auto"
+            :options="ROLE_OPTIONS.map((role) => ({ value: role, label: ROLE_LABEL[role] }))"
+          />
         </div>
         <template v-if="link">
           <div class="flex gap-2">
@@ -293,19 +283,18 @@ function messageOf(caught: unknown, fallback: string) {
             {{ member.displayName }}
             <span v-if="member.userId === userId" class="text-gray500">(나)</span>
           </span>
-          <select
+          <UiSelect
             v-if="isOwner && member.role !== 'OWNER'"
-            :value="member.role"
+            :model-value="member.role"
             :disabled="busy"
             :aria-label="`${member.displayName} 님의 권한`"
-            class="input-white-base w-auto"
-            @change="changeMember(member, $event)"
-          >
-            <option v-for="role in ROLE_OPTIONS" :key="role" :value="role">
-              {{ ROLE_LABEL[role] }}
-            </option>
-            <option value="REMOVE">내보내기</option>
-          </select>
+            class="w-auto"
+            :options="[
+              ...ROLE_OPTIONS.map((role) => ({ value: role, label: ROLE_LABEL[role] })),
+              { value: 'REMOVE', label: '내보내기' },
+            ]"
+            @update:model-value="(value) => changeMember(member, value)"
+          />
           <UiButton
             v-else-if="member.userId === userId && member.role !== 'OWNER'"
             size="sm"

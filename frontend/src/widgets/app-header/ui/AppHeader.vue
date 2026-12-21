@@ -68,7 +68,7 @@ async function signOut(): Promise<void> {
           v-if="auth.user?.signupCompleted"
           to="/notifications"
           :aria-label="unread ? `알림, 읽지 않음 ${unread}개` : '알림'"
-          class="relative flex size-9 items-center justify-center rounded-button text-gray700 hover:bg-gray100"
+          class="relative flex size-9 items-center justify-center rounded-button text-gray700"
           active-class="text-evergreen"
         >
           <Bell class="size-5" aria-hidden="true" />

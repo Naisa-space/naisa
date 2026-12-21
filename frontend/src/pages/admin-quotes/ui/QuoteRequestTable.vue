@@ -26,7 +26,7 @@ const codes = useCodeLabels()
       <tr v-if="rows.length === 0">
         <td colspan="7" class="px-4 py-10 text-center text-gray700-psm">조건에 맞는 견적 요청이 없어요.</td>
       </tr>
-      <tr v-for="row in rows" :key="row.id" class="hover:bg-gray100" :data-testid="`request-${row.id}`">
+      <tr v-for="row in rows" :key="row.id" class="" :data-testid="`request-${row.id}`">
         <td class="px-4 py-3">
           <RouterLink :to="`/admin/quotes/${row.id}`" class="text-evergreen-a font-medium">요청 #{{ row.id }}</RouterLink>
         </td>

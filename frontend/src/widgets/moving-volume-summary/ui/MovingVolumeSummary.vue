@@ -62,7 +62,7 @@ const counts = (summary: MovingSummary) =>
         <li v-for="room in roomRows" :key="room.roomKey">
           <button
             type="button"
-            class="flex w-full items-center justify-between gap-3 rounded-input border border-gray200 px-3 py-2 text-left hover:bg-gray100 aria-pressed:border-evergreen aria-pressed:bg-green50"
+            class="flex w-full items-center justify-between gap-3 rounded-input border border-gray200 px-3 py-2 text-left aria-pressed:border-evergreen aria-pressed:bg-green50"
             :aria-pressed="filter.roomKey === room.roomKey"
             @click="emit('selectRoom', room.roomKey)"
           >

@@ -97,7 +97,7 @@ function onBlocked(message: string): void {
 
 <template>
   <section aria-labelledby="offer-edit-title">
-    <RouterLink :to="back.to" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="back.to" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> {{ back.label }}
     </RouterLink>
     <h1 id="offer-edit-title" class="mt-4 text-black-h1">{{ offerId ? '견적 수정' : '견적 작성' }}</h1>

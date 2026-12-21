@@ -115,7 +115,7 @@ async function removeLocal() {
         <li
           v-for="workspace in localWorkspaces"
           :key="workspace.id"
-          class="card-white-base relative overflow-hidden transition-colors hover:border-oilgreen"
+          class="card-white-base relative overflow-hidden transition-colors"
         >
           <div class="h-52 bg-gray100">
             <WorkspaceSnapshot
@@ -143,7 +143,7 @@ async function removeLocal() {
             <button
               type="button"
               :aria-label="`${workspace.name} 삭제`"
-              class="relative z-10 flex size-9 items-center justify-center rounded-button text-gray500 hover:bg-red50 hover:text-red600"
+              class="relative z-10 flex size-9 items-center justify-center rounded-button text-gray500"
               @click="askRemove(workspace)"
             >
               <Trash2 class="size-4" aria-hidden="true" />

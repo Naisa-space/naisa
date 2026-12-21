@@ -100,7 +100,7 @@ const badge = (value: PartnerApprovalStatus) =>
             <tr v-if="result.content.length === 0">
               <td colspan="5" class="px-4 py-10 text-center text-gray700-psm">조건에 맞는 신청이 없어요.</td>
             </tr>
-            <tr v-for="item in result.content" :key="item.id" class="hover:bg-gray100">
+            <tr v-for="item in result.content" :key="item.id" class="">
               <td class="px-4 py-3">
                 <RouterLink :to="`/admin/applications/${item.id}`" class="text-evergreen-a font-medium">{{ item.name }}</RouterLink>
               </td>

@@ -12,7 +12,7 @@ const emit = defineEmits<{ go: [step: QuoteStep] }>()
       <li v-for="(step, index) in QUOTE_STEPS" :key="step.key">
         <button
           type="button"
-          class="flex items-center gap-2 rounded-input px-3 py-2 text-sm whitespace-nowrap text-gray700 hover:bg-gray100 aria-[current=step]:bg-green50 aria-[current=step]:font-bold aria-[current=step]:text-evergreen"
+          class="flex items-center gap-2 rounded-input px-3 py-2 text-sm whitespace-nowrap text-gray700 aria-[current=step]:bg-green50 aria-[current=step]:font-bold aria-[current=step]:text-evergreen"
           :aria-current="current === step.key ? 'step' : undefined"
           @click="emit('go', step.key)"
         >

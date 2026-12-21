@@ -57,7 +57,7 @@ async function rename(event: Event) {
       aria-label="워크스페이스 이름"
       maxlength="40"
       :readonly="role !== 'OWNER'"
-      class="h-9 w-56 min-w-0 rounded-button border border-transparent px-2 text-black-h4 hover:border-gray300"
+      class="h-9 w-56 min-w-0 rounded-button border border-transparent px-2 text-black-h4"
       @change="rename"
       @keydown.enter="($event.target as HTMLInputElement).blur()"
     />

@@ -73,7 +73,7 @@ const badge = (status: QuoteRequest['status']) =>
 
 <template>
   <section aria-labelledby="quote-detail-title">
-    <RouterLink :to="`/work-spaces/${id}/quotes`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="`/work-spaces/${id}/quotes`" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 이사 견적
     </RouterLink>
     <UiAlert v-if="failed" variant="danger" class="mt-6">

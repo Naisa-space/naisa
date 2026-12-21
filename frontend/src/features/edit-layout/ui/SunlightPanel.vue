@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Pause, Play, X } from '@lucide/vue'
-import { UiButton } from '@naisa/ui'
+import { UiButton, UiSelect } from '@naisa/ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { REGIONS } from '@/entities/workspace'
@@ -67,7 +67,7 @@ onBeforeUnmount(stop)
       <button
         type="button"
         aria-label="채광 보기 닫기"
-        class="flex size-7 items-center justify-center rounded-full text-gray600 hover:bg-gray100"
+        class="flex size-7 items-center justify-center rounded-full text-gray600"
         @click="editor.toggleSunlight"
       >
         <X class="size-4" aria-hidden="true" />
@@ -96,15 +96,12 @@ onBeforeUnmount(stop)
       </label>
       <label>
         <span class="sr-only">지역</span>
-        <select
-          class="input-white-base w-24"
-          :value="state.regionId"
-          @change="editor.setSunlight({ regionId: ($event.target as HTMLSelectElement).value })"
-        >
-          <option v-for="region in REGIONS" :key="region.id" :value="region.id">
-            {{ region.name }}
-          </option>
-        </select>
+        <UiSelect
+          class="w-24"
+          :model-value="state.regionId"
+          :options="REGIONS.map((region) => ({ value: region.id, label: region.name }))"
+          @update:model-value="(regionId) => editor.setSunlight({ regionId })"
+        />
       </label>
     </div>
 

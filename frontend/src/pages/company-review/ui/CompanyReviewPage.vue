@@ -52,7 +52,7 @@ watch(() => [props.id, props.matchId], () => {
 
 <template>
   <section aria-labelledby="review-title">
-    <RouterLink :to="`/work-spaces/${id}/matches/${matchId}`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="`/work-spaces/${id}/matches/${matchId}`" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 매칭 상세
     </RouterLink>
     <h1 id="review-title" class="mt-4 text-black-h1">업체 리뷰</h1>

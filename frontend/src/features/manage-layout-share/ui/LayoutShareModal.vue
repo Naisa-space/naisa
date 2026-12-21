@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiModal, UiSkeleton } from '@naisa/ui'
+import { UiAlert, UiButton, UiModal, UiSelect, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
 import {
@@ -20,6 +20,7 @@ const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 const share = ref<LayoutShareStatus | IssuedLayoutShare | null>(null)
 const selectedVersionId = ref('')
 const expiresInDays = ref(7)
+const EXPIRY_OPTIONS = [1, 3, 7, 14, 30].map((days) => ({ value: days, label: `${days}일` }))
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -206,20 +207,17 @@ watch(
       <template v-if="!activeShare">
         <label class="block space-y-2 text-sm font-semibold text-gray700">
           공유할 저장 버전
-          <select v-model="selectedVersionId" class="input-white-base w-full" :disabled="busy">
-            <option value="" disabled>버전을 선택해 주세요</option>
-            <option v-for="version in serverVersions" :key="version.id" :value="version.id">
-              {{ version.name || `자동 버전 · ${formatTime(version.createdAt)}` }}
-            </option>
-          </select>
+          <UiSelect
+            v-model="selectedVersionId"
+            class="w-full"
+            :disabled="busy"
+            placeholder="버전을 선택해 주세요"
+            :options="serverVersions.map((version) => ({ value: version.id, label: version.name || `자동 버전 · ${formatTime(version.createdAt)}` }))"
+          />
         </label>
         <label class="block space-y-2 text-sm font-semibold text-gray700">
           링크 유효기간
-          <select v-model="expiresInDays" class="input-white-base w-full" :disabled="busy">
-            <option :value="1">1일</option><option :value="3">3일</option>
-            <option :value="7">7일</option><option :value="14">14일</option>
-            <option :value="30">30일</option>
-          </select>
+          <UiSelect v-model="expiresInDays" class="w-full" :disabled="busy" :options="EXPIRY_OPTIONS" />
         </label>
         <p v-if="!serverVersions.length" class="text-sm text-gray700-sub">
           먼저 버전 기록에서 현재 배치를 저장해 주세요.
@@ -227,11 +225,7 @@ watch(
       </template>
       <label v-if="share" class="block space-y-2 text-sm font-semibold text-gray700">
         재발급 링크 유효기간
-        <select v-model="expiresInDays" class="input-white-base w-full" :disabled="busy">
-          <option :value="1">1일</option><option :value="3">3일</option>
-          <option :value="7">7일</option><option :value="14">14일</option>
-          <option :value="30">30일</option>
-        </select>
+        <UiSelect v-model="expiresInDays" class="w-full" :disabled="busy" :options="EXPIRY_OPTIONS" />
       </label>
     </div>
     <template #actions>

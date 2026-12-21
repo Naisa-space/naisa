@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiButton, UiTextField } from '@naisa/ui'
+import { UiButton, UiSelect, UiTextField } from '@naisa/ui'
 import { computed, reactive, ref, useId } from 'vue'
 
 import { openingImage, type Room, type WallSide } from '@/entities/workspace'
@@ -78,16 +78,12 @@ function submit() {
           <img :src="openingImage(type)" alt="" class="size-8 object-contain" />
           {{ type === 'door' ? '문 위치' : '창 위치' }}
         </label>
-        <select
+        <UiSelect
           :id="`${id}-${type}`"
           v-model="form[type]"
-          class="input-white-base"
+          :options="walls"
           :aria-invalid="!!shown[type]"
-        >
-          <option v-for="wall in walls" :key="wall.value" :value="wall.value">
-            {{ wall.label }}
-          </option>
-        </select>
+        />
         <p v-if="shown[type]" class="text-xs text-red600-error">{{ shown[type] }}</p>
       </div>
     </div>

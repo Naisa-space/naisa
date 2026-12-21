@@ -22,6 +22,41 @@
     outline-offset: 2px;
   }
 
+  /* 스크롤바는 자리를 차지하고 투박해 보여 숨긴다. 스크롤은 휠·터치·키보드로 그대로 된다. */
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 브라우저 기본 장식: 숫자 입력 화살표, 검색 지우기 단추, 눌렀을 때 회색 번쩍임 */
+  input[type='number'] {
+    appearance: textfield;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    appearance: none;
+    margin: 0;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 자동 완성이 입력칸을 노랗게 칠하지 않게 흰 면을 덮는다. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-black);
+    box-shadow: 0 0 0 1000px var(--color-white) inset;
+    transition: background-color 9999s;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

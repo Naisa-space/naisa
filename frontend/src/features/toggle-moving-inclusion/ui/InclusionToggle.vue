@@ -36,7 +36,7 @@ async function toggle(): Promise<void> {
     :aria-checked="item.included"
     :aria-label="`${item.name} 이사 대상 포함`"
     :disabled="busy"
-    class="inline-flex items-center gap-2 rounded-button px-2 py-1 text-xs font-medium text-gray700 hover:bg-gray100 disabled:cursor-wait disabled:opacity-60"
+    class="inline-flex items-center gap-2 rounded-button px-2 py-1 text-xs font-medium text-gray700 disabled:cursor-wait disabled:opacity-60"
     @click="toggle"
   >
     <span

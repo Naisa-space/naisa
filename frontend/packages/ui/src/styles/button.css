@@ -52,10 +52,6 @@
   &:not(:disabled, [aria-disabled='true']) {
     color: var(--color-white);
     background: var(--color-evergreen);
-
-    &:hover {
-      background: var(--color-evergreen-dark);
-    }
   }
 }
 
@@ -63,10 +59,6 @@
   &:not(:disabled, [aria-disabled='true']) {
     color: var(--color-evergreen);
     background: var(--color-green50);
-
-    &:hover {
-      background: color-mix(in srgb, var(--color-green50), var(--color-greenlily) 45%);
-    }
   }
 }
 
@@ -75,10 +67,6 @@
     color: var(--color-evergreen);
     background: var(--color-white);
     border-color: var(--color-evergreen);
-
-    &:hover {
-      background: var(--color-green50);
-    }
   }
 }
 
@@ -86,10 +74,6 @@
   &:not(:disabled, [aria-disabled='true']) {
     color: var(--color-gray700);
     background: transparent;
-
-    &:hover {
-      background: var(--color-gray100);
-    }
   }
 }
 
@@ -97,10 +81,6 @@
   &:not(:disabled, [aria-disabled='true']) {
     color: var(--color-white);
     background: var(--color-pesto);
-
-    &:hover {
-      background: var(--color-pesto-dark);
-    }
   }
 }
 
@@ -109,10 +89,6 @@
     color: var(--color-red600);
     background: var(--color-white);
     border-color: var(--color-red600);
-
-    &:hover {
-      background: var(--color-red50);
-    }
   }
 }
 
@@ -120,9 +96,5 @@
   &:not(:disabled, [aria-disabled='true']) {
     color: var(--color-white);
     background: var(--color-red600);
-
-    &:hover {
-      background: var(--color-red700);
-    }
   }
 }

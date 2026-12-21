@@ -42,13 +42,13 @@ const entries = Object.entries(metrics) as [Metric, (typeof metrics)[Metric]][]
       </p>
       <ul class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" :aria-busy="loading">
         <li v-for="[key, metric] in entries" :key="key">
-          <RouterLink :to="metricLink(key, stats)" class="card-white-base block h-full p-5 hover:border-evergreen" :data-testid="key">
+          <RouterLink :to="metricLink(key, stats)" class="card-white-base block h-full p-5" :data-testid="key">
             <p class="text-gray700-label">{{ metric.label }}</p>
             <p class="mt-2 text-black-h1">{{ stats.counts[key].toLocaleString('ko-KR') }}</p>
           </RouterLink>
         </li>
         <li>
-          <RouterLink :to="{ name: 'admin-reports', query: { status: 'RECEIVED' } }" class="card-white-base block h-full p-5 hover:border-evergreen" data-testid="openReports">
+          <RouterLink :to="{ name: 'admin-reports', query: { status: 'RECEIVED' } }" class="card-white-base block h-full p-5" data-testid="openReports">
             <p class="text-gray700-label">처리 대기 신고</p>
             <p class="mt-2 text-black-h1" :class="stats.openReports > 0 ? 'text-orange700-warning' : ''">{{ stats.openReports.toLocaleString('ko-KR') }}</p>
             <p class="text-gray500-small">기간과 관계없이 지금</p>

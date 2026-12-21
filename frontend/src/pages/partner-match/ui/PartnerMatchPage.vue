@@ -44,7 +44,7 @@ const ended = computed(() => match.value?.closeReason && matchEndTexts[match.val
 
 <template>
   <section aria-labelledby="partner-match-title">
-    <RouterLink :to="back.to" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="back.to" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> {{ back.label }}
     </RouterLink>
     <UiAlert v-if="error" variant="danger" class="mt-6">

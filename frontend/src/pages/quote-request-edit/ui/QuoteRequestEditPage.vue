@@ -86,7 +86,7 @@ async function go(next: QuoteStep): Promise<void> {
 
 <template>
   <section aria-labelledby="quote-edit-title">
-    <RouterLink :to="`/work-spaces/${id}/quotes`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="`/work-spaces/${id}/quotes`" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 이사 견적
     </RouterLink>
     <header class="mt-4 flex flex-wrap items-end justify-between gap-3">

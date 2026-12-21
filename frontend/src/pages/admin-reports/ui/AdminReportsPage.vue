@@ -101,7 +101,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
             <tr v-if="result.content.length === 0">
               <td colspan="6" class="px-4 py-10 text-center text-gray700-psm">조건에 맞는 신고가 없어요.</td>
             </tr>
-            <tr v-for="row in result.content" :key="row.id" class="hover:bg-gray100" :data-testid="`report-${row.id}`">
+            <tr v-for="row in result.content" :key="row.id" class="" :data-testid="`report-${row.id}`">
               <td class="px-4 py-3">
                 <RouterLink :to="`/admin/reports/${row.id}`" class="text-evergreen-a font-medium">신고 #{{ row.id }}</RouterLink>
               </td>

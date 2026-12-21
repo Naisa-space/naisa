@@ -41,7 +41,7 @@ const open = computed(() => request.value?.status === 'OPEN')
 
 <template>
   <section aria-labelledby="partner-request-title">
-    <RouterLink to="/partner/console/requests" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink to="/partner/console/requests" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 신규 견적 요청
     </RouterLink>
     <UiAlert v-if="error" variant="danger" class="mt-6">

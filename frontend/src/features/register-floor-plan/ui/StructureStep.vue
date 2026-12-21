@@ -324,7 +324,7 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
             <button
               type="button"
               :aria-label="`${wallNames[opening.wall]} ${opening.type === 'door' ? '문' : '창'} 삭제`"
-              class="flex size-11 shrink-0 items-center justify-center rounded-button text-gray500 hover:bg-red50 hover:text-red600"
+              class="flex size-11 shrink-0 items-center justify-center rounded-button text-gray500"
               @click="removeOpening(selected, index)"
             >
               <Trash2 class="size-4" aria-hidden="true" />

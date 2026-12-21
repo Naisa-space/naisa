@@ -43,7 +43,7 @@ const edit = (request: QuoteRequest) => router.push(`/work-spaces/${id}/quotes/$
 
 <template>
   <section aria-labelledby="quotes-title">
-    <RouterLink :to="{ name: 'workspace', params: { id } }" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="{ name: 'workspace', params: { id } }" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 워크스페이스로 돌아가기
     </RouterLink>
     <div class="mt-4 flex items-center gap-2"><UiBadge variant="role">이사 견적</UiBadge></div>

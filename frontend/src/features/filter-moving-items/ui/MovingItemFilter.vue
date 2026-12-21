@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiButton, UiSegmentedControl } from '@naisa/ui'
+import { UiButton, UiSegmentedControl, UiSelect } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
 import { type MovingRoomGroup, movingKindLabels } from '@/entities/moving-inventory'
@@ -36,12 +36,14 @@ const kind = computed({
   <div class="flex flex-wrap items-end gap-4" role="group" aria-label="이삿짐 필터">
     <div class="flex min-w-48 flex-col gap-1">
       <label :for="roomSelectId" class="text-gray700-label">방</label>
-      <select :id="roomSelectId" v-model="roomKey" class="input-white-base">
-        <option :value="ALL">전체 방</option>
-        <option v-for="room in roomOptions" :key="room.roomKey" :value="room.roomKey">
-          {{ room.roomName }} ({{ room.summary.itemCount }})
-        </option>
-      </select>
+      <UiSelect
+        :id="roomSelectId"
+        v-model="roomKey"
+        :options="[
+          { value: ALL, label: '전체 방' },
+          ...roomOptions.map((room) => ({ value: room.roomKey, label: `${room.roomName} (${room.summary.itemCount})` })),
+        ]"
+      />
     </div>
     <UiSegmentedControl v-model="kind" label="종류" :options="kindOptions" />
     <UiButton v-if="isFiltered(filter)" size="sm" variant="ghost" @click="filter = { roomKey: ALL, kind: ALL }">

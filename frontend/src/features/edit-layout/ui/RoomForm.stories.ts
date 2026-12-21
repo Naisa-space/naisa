@@ -38,7 +38,9 @@ export const InvalidInput: Story = {
     const width = canvas.getByLabelText('가로(mm)')
     await userEvent.clear(width)
     await userEvent.type(width, '0')
-    await userEvent.selectOptions(canvas.getByLabelText('창 위치'), '아래쪽 벽')
+    // 목록은 body에 붙으므로 문서 전체에서 찾는다.
+    await userEvent.click(canvas.getByRole('combobox', { name: '창 위치' }))
+    await userEvent.click(within(document.body).getByRole('option', { name: '아래쪽 벽' }))
     await userEvent.click(canvas.getByRole('button', { name: '방 만들기' }))
     await expect(width).toBeInvalid()
     await expect(canvas.getByText('문과 다른 벽을 골라 주세요')).toBeVisible()

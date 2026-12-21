@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Maximize, Minus, Plus, Sun } from '@lucide/vue'
-import { UiAlert, UiButton, UiEmptyState, UiSegmentedControl, UiSkeleton } from '@naisa/ui'
+import {
+  UiAlert,
+  UiButton,
+  UiEmptyState,
+  UiSegmentedControl,
+  UiSelect,
+  UiSkeleton,
+} from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
 
@@ -134,16 +141,15 @@ function onKeydown(event: KeyboardEvent) {
       <div
         class="pointer-events-none absolute inset-x-4 top-4 flex items-start justify-between gap-2"
       >
-        <select
+        <UiSelect
           v-model="editor.focusedRoomId"
           aria-label="방 선택"
-          class="pointer-events-auto input-white-base w-36 font-semibold"
-        >
-          <option value="">전체 공간</option>
-          <option v-for="room in editor.rooms" :key="room.id" :value="room.id">
-            {{ room.name }}
-          </option>
-        </select>
+          class="pointer-events-auto w-36 font-semibold shadow-card"
+          :options="[
+            { value: '', label: '전체 공간' },
+            ...editor.rooms.map((room) => ({ value: room.id, label: room.name })),
+          ]"
+        />
         <div class="flex flex-col items-end gap-2">
           <div class="flex gap-2">
             <button
@@ -153,7 +159,7 @@ function onKeydown(event: KeyboardEvent) {
               :class="
                 editor.sunlight
                   ? 'border-evergreen bg-evergreen text-white'
-                  : 'border-gray200 bg-white text-gray700 hover:bg-gray100'
+                  : 'border-gray200 bg-white text-gray700'
               "
               :aria-pressed="!!editor.sunlight"
               @click="editor.toggleSunlight"
@@ -192,7 +198,7 @@ function onKeydown(event: KeyboardEvent) {
           type="button"
           :aria-label="tool.label"
           :title="tool.label"
-          class="flex size-10 items-center justify-center text-gray700 -outline-offset-2 hover:bg-gray100"
+          class="flex size-10 items-center justify-center text-gray700 -outline-offset-2"
           @click="tool.run"
         >
           <component :is="tool.icon" class="size-4" aria-hidden="true" />

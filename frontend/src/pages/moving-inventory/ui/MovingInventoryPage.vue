@@ -94,7 +94,7 @@ watch(
   <section aria-labelledby="moving-title">
     <RouterLink
       :to="{ name: 'workspace', params: { id } }"
-      class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen"
+      class="inline-flex items-center gap-1 text-gray700-psm"
     >
       <ArrowLeft class="size-4" aria-hidden="true" />
       워크스페이스로 돌아가기

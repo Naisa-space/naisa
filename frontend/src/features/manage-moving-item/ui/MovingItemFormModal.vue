@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiModal, UiSegmentedControl, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiModal, UiSegmentedControl, UiSelect, UiTextField } from '@naisa/ui'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 
 import {
@@ -113,12 +113,14 @@ async function submit(): Promise<void> {
 
       <div class="flex min-w-0 flex-col gap-1">
         <label :for="roomSelectId" class="text-gray700-label">방</label>
-        <select :id="roomSelectId" v-model="form.roomId" class="input-white-base">
-          <option value="">미분류</option>
-          <option v-for="room in roomOptions" :key="room.roomKey" :value="room.roomId">
-            {{ room.roomName }}{{ room.available ? '' : ' (지금 배치에 없는 방)' }}
-          </option>
-        </select>
+        <UiSelect
+          :id="roomSelectId"
+          v-model="form.roomId"
+          :options="[
+            { value: '', label: '미분류' },
+            ...roomOptions.map((room) => ({ value: room.roomId ?? '', label: `${room.roomName}${room.available ? '' : ' (지금 배치에 없는 방)'}` })),
+          ]"
+        />
       </div>
 
       <UiTextField

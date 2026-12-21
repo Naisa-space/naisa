@@ -46,7 +46,7 @@ const confirmedTexts: Partial<Record<MatchState, string>> = {
 
 <template>
   <section aria-labelledby="match-title">
-    <RouterLink v-if="match" :to="offersPath" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink v-if="match" :to="offersPath" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 받은 견적
     </RouterLink>
     <UiAlert v-if="error" variant="danger" class="mt-6">
