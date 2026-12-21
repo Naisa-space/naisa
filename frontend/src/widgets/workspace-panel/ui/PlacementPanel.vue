@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Camera, ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal, UiTextField } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal } from '@naisa/ui'
 import characterMeasure from '@naisa/ui/assets/character-measure.webp'
 import { computed, ref } from 'vue'
 
@@ -16,6 +16,7 @@ import {
   FurnitureCatalog,
   FurnitureForm,
   LivingSection,
+  RenameRoomModal,
   RoomForm,
   type RoomInput,
   useLayoutEditorStore,
@@ -34,22 +35,9 @@ const photoOpen = ref(false)
 /** 평면도로 만든 방은 자리를 평면도에서 고치므로 여기서는 이름만 바꾼다. */
 const renaming = ref<Room>()
 const renameOpen = ref(false)
-const newName = ref('')
-const renameError = ref('')
 function openRename(room: Room) {
   renaming.value = room
-  newName.value = room.name
-  renameError.value = ''
   renameOpen.value = true
-}
-function submitRename() {
-  const name = newName.value.trim()
-  if (!name) {
-    renameError.value = '방 이름을 입력해 주세요'
-    return
-  }
-  if (renaming.value) editor.renameRoom(renaming.value.id, name)
-  renameOpen.value = false
 }
 /** 사진 분석은 서버에서 하므로 서버로 옮긴(함께 작업) 워크스페이스에서만 쓴다. */
 const photoProjectId = computed(() => editor.shared?.workspaceId)
@@ -134,7 +122,7 @@ function removeRoom() {
               @click="openRename(room)"
             >
               {{ room.name }}
-              <span v-if="roomTypeHint(room)" class="text-xs font-normal text-gray500">
+              <span class="text-xs font-normal text-gray500">
                 {{ roomTypeHint(room) }}
               </span>
               <Pencil class="size-3" aria-hidden="true" />
@@ -241,21 +229,7 @@ function removeRoom() {
     </template>
   </PanelFrame>
 
-  <UiModal v-model:open="renameOpen" title="방 이름 바꾸기">
-    <form class="flex flex-col gap-4" novalidate @submit.prevent="submitRename">
-      <UiTextField
-        v-model="newName"
-        label="방 이름"
-        maxlength="20"
-        :error="renameError"
-        hint="예: 안방, 아이 방, 서재"
-      />
-      <div class="flex justify-end gap-2">
-        <UiButton variant="ghost" @click="renameOpen = false">취소</UiButton>
-        <UiButton type="submit">바꾸기</UiButton>
-      </div>
-    </form>
-  </UiModal>
+  <RenameRoomModal v-model:open="renameOpen" :room="renaming" />
 
   <UiModal v-model:open="roomModal" :title="editingRoom ? '방 수정' : '방 추가'">
     <p v-if="editingRoom" class="mb-4 text-gray700-psm">

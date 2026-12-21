@@ -58,7 +58,7 @@ const restore = () =>
     </p>
     <form v-else-if="!editor.preview" class="flex items-end gap-2" @submit.prevent="save">
       <div class="min-w-0 flex-1">
-        <UiTextField v-model="name" label="버전 이름" maxlength="40" placeholder="예: 소파 큰 안" />
+        <UiTextField v-model="name" label="버전 이름" maxlength="40" placeholder="버전 이름을 입력해 주세요" />
       </div>
       <UiButton type="submit" :loading="busy" :disabled="!canSave || !name.trim()">저장</UiButton>
     </form>
