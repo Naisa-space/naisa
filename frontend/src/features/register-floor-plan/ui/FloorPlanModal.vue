@@ -69,6 +69,8 @@ const scanError = ref('')
 /** AI 결과를 받은 뒤의 안내 */
 const notice = ref('')
 const hint = ref('')
+/** 이 이미지로 인식을 마쳐 편집하던 구조가 있다. 이미지 단계로 돌아가도 다시 그 구조로 갈 수 있다. */
+const structured = ref(false)
 /** 인식을 시작한 단계. 취소·실패하면 여기로 돌아간다. */
 let scanFrom: 'image' | 'structure' = 'image'
 let controller: AbortController | undefined
@@ -166,6 +168,7 @@ async function chooseFile(event: Event) {
     line.value = undefined
     length.value = ''
     rooms.value = []
+    structured.value = false
     scanError.value = ''
     notice.value = ''
   } catch {
@@ -190,6 +193,7 @@ function apply(layout: ScannedLayout, size: PlanImage) {
     ? `방 ${rooms.value.length}개를 찾았어요. 다르면 직접 고치거나 다시 인식해 주세요.` +
       (editing.value ? '' : ' 크기가 이상하면 ‘이전’에서 기준 길이를 고쳐 주세요.')
     : ''
+  structured.value = true
   step.value = 'structure'
 }
 
@@ -395,6 +399,9 @@ async function complete() {
       <UiButton v-if="step === 'scan'" variant="ghost" @click="cancelScan">인식 취소</UiButton>
       <template v-else-if="step === 'image'">
         <UiButton variant="ghost" @click="open = false">취소</UiButton>
+        <UiButton v-if="structured" variant="outline" @click="step = 'structure'">
+          편집하던 구조로
+        </UiButton>
         <UiButton @click="recognize()">AI로 인식하기</UiButton>
       </template>
       <template v-else>
