@@ -307,14 +307,18 @@ onBeforeUnmount(() => {
         title="공유 워크스페이스에서 만나요"
         description="프로젝트를 함께 작업으로 옮기면 남이사에게 질문할 수 있어요."
       />
-      <UiEmptyState
-        v-else-if="messages.length === 0"
-        class="pt-8"
-        :image="characterWave"
-        :image-height="112"
-        title="안녕하세요, 남이사예요"
-        description="공간 치수, 가구 배치, MIBT 취향을 바탕으로 함께 고민해 드릴게요."
-      />
+      <div v-else-if="messages.length === 0" class="flex flex-col items-center pt-8">
+        <UiEmptyState
+          :image="characterWave"
+          :image-height="112"
+          title="안녕하세요, 남이사예요"
+          description="공간 치수, 가구 배치, MIBT 취향을 바탕으로 함께 고민해 드릴게요."
+        />
+        <!-- 첫 질문을 보내면 대화가 생기면서 사라진다. -->
+        <p class="mt-4 max-w-[88%] rounded-xl bg-gray100 px-4 py-3 text-center text-sm text-gray700">
+          남이사는 실수할 수 있어요.<br />중요한 치수는 직접 확인해 주세요.
+        </p>
+      </div>
       <article
         v-for="message in messages"
         v-else
@@ -363,10 +367,10 @@ onBeforeUnmount(() => {
       <form class="flex items-end gap-2" @submit.prevent="send()">
         <textarea
           v-model="draft"
-          class="input-white-base min-h-10 flex-1 resize-none"
+          class="input-white-base max-h-40 flex-1 resize-none field-sizing-content"
           aria-label="남이사에게 질문"
           maxlength="2000"
-          rows="2"
+          rows="1"
           :disabled="!projectId || busy"
           :placeholder="
             projectId
@@ -377,6 +381,7 @@ onBeforeUnmount(() => {
         />
         <UiButton
           type="submit"
+          class="h-[46px] shrink-0"
           :disabled="!projectId || !draft.trim() || busy"
           aria-label="질문 보내기"
         >
@@ -384,9 +389,6 @@ onBeforeUnmount(() => {
           <Send v-else class="size-4" aria-hidden="true" />
         </UiButton>
       </form>
-      <p class="mt-2 text-gray500-caption">
-        남이사는 실수할 수 있어요. 중요한 치수는 직접 확인해 주세요.
-      </p>
     </template>
   </PanelFrame>
 </template>

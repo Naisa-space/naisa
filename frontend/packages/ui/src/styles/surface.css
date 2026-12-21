@@ -41,6 +41,13 @@
     color: var(--color-gray500);
   }
 
+  /* 여러 줄 입력창은 높이가 내용에 따라 늘고, 글자가 테두리에 붙지 않게 위아래·양옆 여백을 같이 준다. */
+  &:is(textarea) {
+    height: auto;
+    padding: 12px 14px;
+    line-height: 22px;
+  }
+
   &:focus {
     border-color: var(--color-evergreen);
     box-shadow: 0 0 0 1px var(--color-evergreen);
