@@ -64,16 +64,21 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		}
 	}
 
-	record Opening(String type, String wall, Double offset, Double width) {
+	/** hinge·swing은 문의 경첩 쪽(start·end)과 열리는 쪽(in·out). 없으면 start·in으로 본다. */
+	record Opening(String type, String wall, Double offset, Double width, String hinge, String swing) {
 
 		private static final Set<String> TYPES = Set.of("door", "window");
 		private static final Set<String> WALLS = Set.of("north", "east", "south", "west");
+		private static final Set<String> HINGES = Set.of("start", "end");
+		private static final Set<String> SWINGS = Set.of("in", "out");
 
 		Opening {
 			require(type != null && TYPES.contains(type), "문과 창 종류");
 			require(wall != null && WALLS.contains(wall), "벽 방향");
 			requirePosition(offset);
 			requireLength(width);
+			require(hinge == null || HINGES.contains(hinge), "문 경첩 쪽");
+			require(swing == null || SWINGS.contains(swing), "문 열리는 쪽");
 		}
 	}
 

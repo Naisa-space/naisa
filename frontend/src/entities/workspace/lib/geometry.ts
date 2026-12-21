@@ -1,4 +1,4 @@
-import type { Furniture, Page, Room, Size } from '../model/types'
+import type { Furniture, Opening, Page, Room, Size } from '../model/types'
 
 export const WALL_THICKNESS = 120
 /** 러그처럼 위에 다른 가구를 올릴 수 있는 높이 */
@@ -51,20 +51,67 @@ const contains = (outer: Rect, inner: Rect) =>
   inner.top >= outer.top &&
   inner.bottom <= outer.bottom
 
-/** 안쪽으로 열리는 문이 지나가는 영역(문 폭의 정사각형으로 본다) */
+/**
+ * 문이 지나가는 영역(문 폭의 정사각형으로 본다). 안쪽으로 열리면 방 안, 바깥으로 열리면 벽 너머에 둔다.
+ * 서버 PlacementRules.doorAreas와 같은 규칙이다.
+ */
 export function doorAreas(room: Room): Rect[] {
   const rect = roomRect(room)
   return room.openings
     .filter(({ type }) => type === 'door')
-    .map(({ wall, offset, width }) => {
+    .map(({ wall, offset, width, swing }) => {
+      const out = swing === 'out'
       let left = rect.left
       let top = rect.top
       if (wall === 'north' || wall === 'south') left += offset
       else top += offset
-      if (wall === 'south') top = rect.bottom - width
-      if (wall === 'east') left = rect.right - width
+      if (wall === 'north') top = out ? rect.top - WALL_THICKNESS - width : rect.top
+      if (wall === 'south') top = out ? rect.bottom + WALL_THICKNESS : rect.bottom - width
+      if (wall === 'west') left = out ? rect.left - WALL_THICKNESS - width : rect.left
+      if (wall === 'east') left = out ? rect.right + WALL_THICKNESS : rect.right - width
       return { left, top, right: left + width, bottom: top + width }
     })
+}
+
+const INWARD = { north: [0, 1], south: [0, -1], west: [1, 0], east: [-1, 0] } as const
+
+/**
+ * 문이 열리는 궤적(SVG path, 도면 mm). 경첩에서 문짝 끝까지 선을 긋고, 문짝 끝이 지나는 호를 그린다.
+ * 바깥으로 열리는 문은 벽 바깥 면에서 그린다.
+ */
+export function doorSwingPath(room: Room, { wall, offset, width, hinge, swing }: Opening): string {
+  const out = swing === 'out'
+  const [nx, nz] = INWARD[wall].map((value) => (out ? -value : value)) as [number, number]
+  const horizontal = wall === 'north' || wall === 'south'
+  const face = out ? WALL_THICKNESS : 0
+  // 벽 면 위의 문 양 끝
+  const x = horizontal
+    ? room.x + offset
+    : wall === 'west'
+      ? room.x - face
+      : room.x + room.width + face
+  const z = horizontal
+    ? wall === 'north'
+      ? room.z - face
+      : room.z + room.depth + face
+    : room.z + offset
+  const start = { x, z }
+  const end = horizontal ? { x: x + width, z } : { x, z: z + width }
+  const [pivot, free] = hinge === 'end' ? [end, start] : [start, end]
+  const tip = { x: pivot.x + nx * width, z: pivot.z + nz * width }
+  // 경첩에서 본 문짝 끝 → 닫힌 자리의 회전 방향. 화면(y 아래) 기준으로 양수면 시계 방향이다.
+  const cross = (tip.x - pivot.x) * (free.z - pivot.z) - (tip.z - pivot.z) * (free.x - pivot.x)
+  return `M ${pivot.x} ${pivot.z} L ${tip.x} ${tip.z} A ${width} ${width} 0 0 ${cross > 0 ? 1 : 0} ${free.x} ${free.z}`
+}
+
+/** 문 방향을 차례로 바꾼다: 안쪽·시작 → 안쪽·끝 → 바깥·끝 → 바깥·시작 */
+export function nextDoorDirection({
+  hinge = 'start',
+  swing = 'in',
+}: Opening): Pick<Opening, 'hinge' | 'swing'> {
+  if (swing === 'in')
+    return hinge === 'start' ? { hinge: 'end', swing: 'in' } : { hinge: 'end', swing: 'out' }
+  return hinge === 'end' ? { hinge: 'start', swing: 'out' } : { hinge: 'start', swing: 'in' }
 }
 
 /**

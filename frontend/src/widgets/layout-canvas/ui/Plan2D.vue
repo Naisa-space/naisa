@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, useTemplateRef } from 'vue'
 
 import {
+  doorSwingPath,
   footprint,
   formatNumber,
   type Furniture,
@@ -167,15 +168,6 @@ function wallLine(room: Room, opening: Opening) {
   const dz = opening.wall === 'north' ? -half : opening.wall === 'south' ? half : 0
   return { x1: line.x1 + dx, y1: line.z1 + dz, x2: line.x2 + dx, y2: line.z2 + dz }
 }
-/** 문이 안쪽으로 열리는 궤적 */
-function doorSwing(room: Room, opening: Opening) {
-  const { x1, z1, x2, z2 } = openingLine(room, opening)
-  const { wall, width } = opening
-  const tipX = x1 + (wall === 'west' ? width : wall === 'east' ? -width : 0)
-  const tipZ = z1 + (wall === 'north' ? width : wall === 'south' ? -width : 0)
-  const sweep = wall === 'south' || wall === 'west' ? 1 : 0
-  return `M ${x1} ${z1} L ${tipX} ${tipZ} A ${width} ${width} 0 0 ${sweep} ${x2} ${z2}`
-}
 
 const drawPieces = () =>
   // 러그가 다른 가구를 가리지 않도록 낮은 것부터 그린다.
@@ -191,7 +183,8 @@ const drawPieces = () =>
           width: rect.right - rect.left,
           height: rect.bottom - rect.top,
         },
-        collided: editor.issues.get(item.id)?.some(({ type }) => type === 'collision') ?? false,
+        // 겹침과 문 열리는 자리 모두 놓을 수 없는 자리로 보여 준다.
+        collided: !!editor.issues.get(item.id)?.length,
         selected: item.id === editor.selectedId,
       }
     })
@@ -258,7 +251,7 @@ defineExpose({ fit, zoom })
           />
           <path
             v-if="opening.type === 'door'"
-            :d="doorSwing(room, opening)"
+            :d="doorSwingPath(room, opening)"
             fill="none"
             class="stroke-gray500"
             stroke-dasharray="6 5"

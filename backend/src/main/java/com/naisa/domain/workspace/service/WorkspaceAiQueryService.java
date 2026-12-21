@@ -32,7 +32,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WorkspaceAiQueryService {
 	private static final String[] ROOM_NUMBERS = {"x", "z", "width", "depth", "height"};
-	private static final String[] OPENING_TEXTS = {"type", "wall"};
+	private static final String[] OPENING_TEXTS = {"type", "wall", "hinge", "swing"};
 	private static final String[] OPENING_NUMBERS = {"offset", "width"};
 	private static final String[] FURNITURE_TEXTS = {"id", "kind", "name", "status"};
 	private static final String[] FURNITURE_NUMBERS = {"width", "depth", "height", "x", "z"};

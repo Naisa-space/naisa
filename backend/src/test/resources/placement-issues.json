@@ -553,5 +553,78 @@
       "a": null,
       "b": "bedroom"
     }
+  },
+  {
+    "name": "바깥으로 열리는 문은 벽 너머 자리를 막는다",
+    "page": {
+      "rooms": [
+        {
+          "id": "living",
+          "name": "거실",
+          "x": 0,
+          "z": 0,
+          "width": 4000,
+          "depth": 3000,
+          "height": 2300,
+          "openings": [
+            {
+              "type": "door",
+              "wall": "south",
+              "offset": 0,
+              "width": 900,
+              "hinge": "end",
+              "swing": "out"
+            }
+          ]
+        },
+        {
+          "id": "hall",
+          "name": "복도",
+          "x": 0,
+          "z": 3120,
+          "width": 4000,
+          "depth": 2000,
+          "height": 2300,
+          "openings": []
+        }
+      ],
+      "furniture": [
+        {
+          "id": "inside",
+          "number": 1,
+          "kind": "box",
+          "name": "상자",
+          "status": "OWNED",
+          "width": 600,
+          "depth": 600,
+          "height": 730,
+          "x": 450,
+          "z": 2700,
+          "rotation": 0
+        },
+        {
+          "id": "outside",
+          "number": 2,
+          "kind": "box",
+          "name": "상자",
+          "status": "OWNED",
+          "width": 600,
+          "depth": 600,
+          "height": 730,
+          "x": 500,
+          "z": 3500,
+          "rotation": 0
+        }
+      ]
+    },
+    "issues": {
+      "outside": [
+        "거실 문이 열리는 자리예요"
+      ]
+    },
+    "roomOf": {
+      "inside": "living",
+      "outside": "hall"
+    }
   }
 ]

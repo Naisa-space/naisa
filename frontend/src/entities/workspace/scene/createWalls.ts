@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three'
 
 import { WALL_THICKNESS } from '../lib/geometry'
 import type { Opening, Room, WallSide } from '../model/types'
@@ -30,6 +30,23 @@ const OPPOSITE: Record<WallSide, WallSide> = {
 
 /** empty면 문·창 없이 자리만 비운다. */
 type WallGap = Opening & { empty?: boolean }
+
+/**
+ * 눌러서 여닫는 문짝·창짝. 문은 경첩을 축으로 돌고(rotation.y), 창은 옆으로 미끄러진다(position.x).
+ * 값은 three 단위(라디안, m)다. 장면을 다시 만들면 모두 닫힌다.
+ */
+export interface OpeningMotion {
+  target: Object3D
+  property: 'rotation' | 'position'
+  closed: number
+  opened: number
+  open: boolean
+}
+
+/** 문을 끝까지 90도 열면 벽 면에 붙어 깜빡이므로 조금 덜 연다. */
+const DOOR_OPEN_ANGLE = (Math.PI / 2) * 0.92
+const DOOR_LEAF_DEPTH = 45
+const SASH_DEPTH = 30
 
 /** 이 벽과 맞닿은 옆방 */
 function neighborsOf(room: Room, side: WallSide, rooms: readonly Room[]) {
@@ -79,18 +96,35 @@ function createWall(
   const length = side === 'north' || side === 'south' ? room.width : room.depth
   const height = shared ? Math.min(SHARED_WALL_HEIGHT, room.height) : room.height
 
-  const add = (size: [number, number, number], x: number, bottom: number, color: string) => {
+  const add = (
+    size: [number, number, number],
+    x: number,
+    bottom: number,
+    color: string,
+    parent: Object3D = wall,
+    z = 0,
+  ) => {
     if (size[0] <= 0 || size[1] <= 0) return
     const mesh = new Mesh(
       new BoxGeometry(toWorld(size[0]), toWorld(size[1]), toWorld(size[2])),
       new MeshStandardMaterial({ color, roughness: 0.95 }),
     )
-    mesh.position.set(toWorld(x), toWorld(bottom + size[1] / 2), 0)
+    mesh.position.set(toWorld(x), toWorld(bottom + size[1] / 2), toWorld(z))
     // 벽지를 바꿀 때 장면을 다시 만들지 않고 이 면의 색만 바꾼다.
     if (color === wallColor) mesh.userData.wallpaper = true
     // 숨긴 벽의 그림자가 방 안을 어둡게 만들지 않도록 벽은 그림자를 받기만 한다.
     mesh.receiveShadow = true
-    wall.add(mesh)
+    parent.add(mesh)
+  }
+  const motions: OpeningMotion[] = []
+  /** 움직이는 부분. 누르면 이 묶음을 찾아 여닫는다. */
+  const movable = (x: number, z: number, motion: Omit<OpeningMotion, 'target' | 'open'>) => {
+    const group = new Group()
+    group.position.set(toWorld(x), 0, toWorld(z))
+    group.userData.motion = { ...motion, target: group, open: false } satisfies OpeningMotion
+    motions.push(group.userData.motion)
+    wall.add(group)
+    return group
   }
   const fill = (from: number, to: number) =>
     add([to - from, height, WALL_THICKNESS], (from + to) / 2, 0, wallColor)
@@ -120,17 +154,65 @@ function createWall(
     if (opening.empty) {
       // 문·창은 주인인 방의 벽이 그린다.
     } else if (type === 'door') {
-      add([width - 40, top - 20, 45], center, 0, MATERIAL.wood)
-      if (!shared) add([30, 120, 80], center + width * 0.38, 950, MATERIAL.woodDark)
+      // 경첩을 축으로 도는 문짝. 로컬 +z가 방 안쪽이고, south·west는 로컬 x가 offset과 반대로 간다.
+      const leaf = width - 40
+      const hingeLeft = (opening.hinge !== 'end') !== mirrored
+      const sign = hingeLeft ? 1 : -1
+      const inward = opening.swing !== 'out'
+      const door = movable(hingeLeft ? left + 20 : left + width - 20, 0, {
+        property: 'rotation',
+        closed: 0,
+        // 경첩이 왼쪽이면 음의 회전이 문짝 끝을 +z(방 안)로 보낸다.
+        opened: -sign * (inward ? 1 : -1) * DOOR_OPEN_ANGLE,
+      })
+      add([leaf, top - 20, DOOR_LEAF_DEPTH], (sign * leaf) / 2, 0, MATERIAL.wood, door)
+      // 손잡이는 문짝 양면, 경첩 반대쪽 끝에 단다. 낮은 방 사이 벽에서도 보이게 높이를 맞춘다.
+      const knob = Math.min(950, top - 160)
+      add([30, 120, 80], sign * (leaf - 70), knob, MATERIAL.woodDark, door)
     } else if (top > bottom) {
-      const panes = Math.max(2, Math.round(width / 700))
-      add([width, top - bottom, 12], center, bottom, MATERIAL.glass)
+      // 미닫이창: 바깥 틀은 그대로, 두 창짝이 앞뒤로 겹쳐 있고 왼쪽 창짝이 오른쪽으로 밀린다.
       add([width, FRAME, 90], center, bottom, MATERIAL.wood)
       add([width, FRAME, 90], center, top - FRAME, MATERIAL.wood)
-      for (let i = 0; i <= panes; i++) {
-        const x = left + FRAME / 2 + ((width - FRAME) / panes) * i
-        add([FRAME, top - bottom, 88], x, bottom, MATERIAL.wood)
-      }
+      add([FRAME, top - bottom, 90], left + FRAME / 2, bottom, MATERIAL.wood)
+      add([FRAME, top - bottom, 90], left + width - FRAME / 2, bottom, MATERIAL.wood)
+      const inner = width - FRAME * 2
+      const sash = inner / 2 + FRAME / 2
+      const glassHeight = top - bottom - FRAME * 2
+      const startX = left + FRAME + sash / 2
+      const sashes = [
+        { x: startX, z: SASH_DEPTH / 2 + 2 },
+        { x: left + width - FRAME - sash / 2, z: -SASH_DEPTH / 2 - 2 },
+      ]
+      sashes.forEach(({ x, z }, index) => {
+        const group =
+          index === 0
+            ? movable(x, z, {
+                property: 'position',
+                closed: toWorld(x),
+                opened: toWorld(x + inner - sash),
+              })
+            : (() => {
+                const fixed = new Group()
+                fixed.position.set(toWorld(x), 0, toWorld(z))
+                wall.add(fixed)
+                return fixed
+              })()
+        add([sash, glassHeight, 8], 0, bottom + FRAME, MATERIAL.glass, group)
+        add(
+          [FRAME * 0.7, glassHeight, SASH_DEPTH],
+          -sash / 2 + FRAME * 0.35,
+          bottom + FRAME,
+          MATERIAL.wood,
+          group,
+        )
+        add(
+          [FRAME * 0.7, glassHeight, SASH_DEPTH],
+          sash / 2 - FRAME * 0.35,
+          bottom + FRAME,
+          MATERIAL.wood,
+          group,
+        )
+      })
     }
     cursor = left + width
   }
@@ -157,6 +239,7 @@ function createWall(
   )
   wall.rotation.y = rotation
   wall.userData.normal = normal
+  wall.userData.motions = motions
   return wall
 }
 

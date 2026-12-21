@@ -74,7 +74,14 @@ export interface Opening {
   /** 벽의 왼쪽(세로 벽은 위쪽) 끝에서 떨어진 거리 */
   offset: number
   width: number
+  /** 문의 경첩 쪽. start는 offset 쪽 끝, end는 반대쪽 끝. 없으면 start */
+  hinge?: DoorHinge
+  /** 문이 열리는 쪽. in은 이 방 안쪽, out은 벽 바깥쪽. 없으면 in */
+  swing?: DoorSwing
 }
+
+export type DoorHinge = 'start' | 'end'
+export type DoorSwing = 'in' | 'out'
 
 /** 벽에 붙은 콘센트. 위치는 문·창처럼 벽의 왼쪽(세로 벽은 위쪽) 끝에서 잰다. */
 export interface Outlet {

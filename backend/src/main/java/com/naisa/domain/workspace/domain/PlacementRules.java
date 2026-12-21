@@ -19,6 +19,8 @@ public final class PlacementRules {
 
 	/** 러그처럼 위에 다른 가구를 올릴 수 있는 높이 */
 	private static final double FLAT_HEIGHT = 30;
+	/** 프론트엔드 geometry.ts의 WALL_THICKNESS와 같다. */
+	private static final double WALL_THICKNESS = 120;
 
 	private PlacementRules() {
 	}
@@ -100,7 +102,7 @@ public final class PlacementRules {
 		return new Rect(x - occupiedWidth / 2, z - occupiedDepth / 2, x + occupiedWidth / 2, z + occupiedDepth / 2);
 	}
 
-	/** 안쪽으로 열리는 문이 지나가는 영역(문 폭의 정사각형으로 본다) */
+	/** 문이 지나가는 영역(문 폭의 정사각형으로 본다). 안쪽으로 열리면 방 안, 바깥으로 열리면 벽 너머에 둔다. */
 	static List<Rect> doorAreas(Rect room, JsonNode openings) {
 		List<Rect> areas = new ArrayList<>();
 		for (JsonNode opening : array(openings)) {
@@ -110,6 +112,7 @@ public final class PlacementRules {
 			if (!"door".equals(text(opening, "type")) || wall == null || offset == null || width == null) {
 				continue;
 			}
+			boolean out = "out".equals(text(opening, "swing"));
 			double left = room.left();
 			double top = room.top();
 			if (wall.equals("north") || wall.equals("south")) {
@@ -117,11 +120,13 @@ public final class PlacementRules {
 			} else {
 				top += offset;
 			}
-			if (wall.equals("south")) {
-				top = room.bottom() - width;
-			}
-			if (wall.equals("east")) {
-				left = room.right() - width;
+			switch (wall) {
+				case "north" -> top = out ? room.top() - WALL_THICKNESS - width : room.top();
+				case "south" -> top = out ? room.bottom() + WALL_THICKNESS : room.bottom() - width;
+				case "west" -> left = out ? room.left() - WALL_THICKNESS - width : room.left();
+				case "east" -> left = out ? room.right() + WALL_THICKNESS : room.right() - width;
+				default -> {
+				}
 			}
 			areas.add(new Rect(left, top, left + width, top + width));
 		}

@@ -30,7 +30,8 @@ class PlanLayoutTest {
 		assertThat(layout.scale()).isEqualTo(new PlanLayout.Scale(100, 200, 150, 200, 900));
 		assertThat(layout.rooms()).singleElement().satisfies(room -> {
 			assertThat(room.name()).isEqualTo("거실");
-			assertThat(room.openings()).containsExactly(new PlanLayout.Opening("window", "south", 320, 520));
+			assertThat(room.openings()).containsExactly(
+				new PlanLayout.Opening("window", "south", 320, 520, "start", "in"));
 		});
 		// 저장했다 다시 읽어도 같다.
 		assertThat(PlanLayout.read(layout.toJson(mapper))).isEqualTo(layout);
@@ -53,12 +54,26 @@ class PlanLayoutTest {
 		assertThat(room.x()).isZero();
 		assertThat(room.y() + room.h()).isEqualTo(PlanLayout.GRID);
 		assertThat(room.w()).isEqualTo(300);
-		// 뒤집힌 구간은 바로 세우고, 너무 좁은 문은 버린다.
-		assertThat(room.openings()).containsExactly(new PlanLayout.Opening("door", "north", 10, 90));
+		// 뒤집힌 구간은 바로 세우고(경첩도 반대 끝), 너무 좁은 문은 버린다.
+		assertThat(room.openings()).containsExactly(new PlanLayout.Opening("door", "north", 10, 90, "end", "in"));
 		// 점 같은 방은 버린다.
 		assertThat(layout.rooms()).hasSize(1);
 		// 길이가 0인 기준선은 가로 전체로, 길이는 최소값으로 맞춘다.
 		assertThat(layout.scale()).isEqualTo(new PlanLayout.Scale(0, 10, 1000, 10, PlanLayout.MIN_MM));
+	}
+
+	@Test
+	void readsDoorDirectionAndDefaultsWhatIsWrong() {
+		PlanLayout layout = PlanLayout.read(json("""
+			{"plan":true,"scale":{"x1":0,"y1":0,"x2":100,"y2":0,"mm":900},
+			 "rooms":[{"name":"방","x":100,"y":100,"w":300,"h":300,
+			   "openings":[{"type":"door","wall":"west","from":150,"to":250,"hinge":"end","swing":"out"},
+			               {"type":"door","wall":"east","from":150,"to":250,"hinge":"middle","swing":"up"}]}]}
+			"""));
+
+		assertThat(layout.rooms().getFirst().openings()).containsExactly(
+			new PlanLayout.Opening("door", "west", 150, 250, "end", "out"),
+			new PlanLayout.Opening("door", "east", 150, 250, "start", "in"));
 	}
 
 	@Test
@@ -71,13 +86,19 @@ class PlanLayoutTest {
 	}
 
 	@Test
+	void planWithoutRoomsIsLeftToDraw() {
+		// 평면도인데 방을 못 찾았으면 실패가 아니라 빈 결과로 넘긴다. 사용자가 확인 단계에서 직접 그린다.
+		PlanLayout layout = PlanLayout.read(json("""
+			{"plan":true,"scale":{"x1":0,"y1":0,"x2":10,"y2":0,"mm":900},"rooms":[]}
+			"""));
+		assertThat(layout.plan()).isTrue();
+		assertThat(layout.rooms()).isEmpty();
+	}
+
+	@Test
 	void wrongShapesAreAskedAgain() {
 		assertThatThrownBy(() -> PlanLayout.read(null)).isInstanceOf(InvalidLayoutException.class);
 		assertThatThrownBy(() -> PlanLayout.read(json("{\"plan\":true}"))).isInstanceOf(InvalidLayoutException.class);
-		// 평면도라면서 방이 없다.
-		assertThatThrownBy(() -> PlanLayout.read(json("""
-			{"plan":true,"scale":{"x1":0,"y1":0,"x2":10,"y2":0,"mm":900},"rooms":[]}
-			"""))).isInstanceOf(InvalidLayoutException.class);
 		// 모르는 문·창 종류
 		assertThatThrownBy(() -> PlanLayout.read(json("""
 			{"plan":true,"scale":{"x1":0,"y1":0,"x2":10,"y2":0,"mm":900},

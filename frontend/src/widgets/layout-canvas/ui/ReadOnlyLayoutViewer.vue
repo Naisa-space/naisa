@@ -20,7 +20,15 @@ const furnitureNumber = (id: string) => {
 
 function update() {
   viewer?.update({
-    rooms: props.page.rooms,
+    // 공개 응답은 정하지 않은 문 방향을 null로 준다. 화면 모델은 비워 둔 것으로 본다.
+    rooms: props.page.rooms.map((room) => ({
+      ...room,
+      openings: room.openings.map(({ hinge, swing, ...opening }) => ({
+        ...opening,
+        hinge: hinge ?? undefined,
+        swing: swing ?? undefined,
+      })),
+    })),
     furniture: props.page.furniture,
     wallpaper: props.page.wallpaper,
     collisionIds: new Set(),

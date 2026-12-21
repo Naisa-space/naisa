@@ -32,11 +32,13 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 	private static final int MIN_SPAN = 5;
 	public static final List<String> TYPES = List.of("door", "window");
 	public static final List<String> WALLS = List.of("north", "east", "south", "west");
+	public static final List<String> HINGES = List.of("start", "end");
+	public static final List<String> SWINGS = List.of("in", "out");
 
 	private static final Set<String> FIELDS = Set.of("plan", "scale", "rooms");
 	private static final Set<String> SCALE_FIELDS = Set.of("x1", "y1", "x2", "y2", "mm");
 	private static final Set<String> ROOM_FIELDS = Set.of("name", "x", "y", "w", "h", "openings");
-	private static final Set<String> OPENING_FIELDS = Set.of("type", "wall", "from", "to");
+	private static final Set<String> OPENING_FIELDS = Set.of("type", "wall", "from", "to", "hinge", "swing");
 
 	public record Scale(int x1, int y1, int x2, int y2, int mm) {
 	}
@@ -44,8 +46,11 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 	public record Room(String name, int x, int y, int w, int h, List<Opening> openings) {
 	}
 
-	/** from·to는 벽을 따라 잰 0~1000 좌표다. 위·아래 벽은 x, 왼쪽·오른쪽 벽은 y. */
-	public record Opening(String type, String wall, int from, int to) {
+	/**
+	 * from·to는 벽을 따라 잰 0~1000 좌표다. 위·아래 벽은 x, 왼쪽·오른쪽 벽은 y.
+	 * hinge는 경첩이 from 쪽(start)인지 to 쪽(end)인지, swing은 이 방 안(in)으로 열리는지 밖(out)으로 열리는지다.
+	 */
+	public record Opening(String type, String wall, int from, int to, String hinge, String swing) {
 	}
 
 	/**
@@ -63,7 +68,7 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 			Room value = room(room);
 			if (value != null && read.size() < MAX_ROOMS) read.add(value);
 		}
-		if (plan.booleanValue() && read.isEmpty()) throw new InvalidLayoutException("방이 없습니다.");
+		// 평면도인데 방을 못 찾았으면 빈 목록으로 넘겨 사용자가 확인 단계에서 직접 그리게 한다.
 		return new PlanLayout(plan.booleanValue(), scale, plan.booleanValue() ? List.copyOf(read) : List.of());
 	}
 
@@ -106,7 +111,12 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 		int from = coordinate(node, "from");
 		int to = coordinate(node, "to");
 		if (Math.abs(to - from) < MIN_SPAN) return null;
-		return new Opening(type, wall, Math.min(from, to), Math.max(from, to));
+		// 방향은 다시 묻지 않는다. 없거나 틀리면 지금까지처럼 시작 쪽·안쪽으로 보고 사용자가 고친다.
+		String hinge = optionalChoice(node, "hinge", HINGES);
+		String swing = optionalChoice(node, "swing", SWINGS);
+		// 구간을 뒤집어 쓰면 경첩도 반대 끝이 된다.
+		if (from > to) hinge = hinge.equals("start") ? "end" : "start";
+		return new Opening(type, wall, Math.min(from, to), Math.max(from, to), hinge, swing);
 	}
 
 	/** 줄바꿈·제어 문자를 빼고 앞뒤 공백을 지운다. 비면 "방"이다. */
@@ -129,7 +139,8 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 			ArrayNode openings = item.putArray("openings");
 			for (Opening opening : room.openings()) {
 				openings.addObject().put("type", opening.type()).put("wall", opening.wall())
-					.put("from", opening.from()).put("to", opening.to());
+					.put("from", opening.from()).put("to", opening.to())
+					.put("hinge", opening.hinge()).put("swing", opening.swing());
 			}
 		}
 		return root;
@@ -153,11 +164,13 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 		room.putObject("name").put("type", "string");
 		List.of("x", "y", "w", "h").forEach(field -> room.putObject(field).put("type", "integer"));
 		ObjectNode opening = strictObject(room.putObject("openings").put("type", "array").putObject("items"),
-			List.of("type", "wall", "from", "to"));
+			List.of("type", "wall", "from", "to", "hinge", "swing"));
 		enumeration(opening.putObject("type"), TYPES);
 		enumeration(opening.putObject("wall"), WALLS);
 		opening.putObject("from").put("type", "integer");
 		opening.putObject("to").put("type", "integer");
+		enumeration(opening.putObject("hinge"), HINGES);
+		enumeration(opening.putObject("swing"), SWINGS);
 		return format;
 	}
 
@@ -188,6 +201,14 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 			throw new InvalidLayoutException(field);
 		}
 		return value.stringValue();
+	}
+
+	/** 없거나 목록에 없으면 첫 값 */
+	private static String optionalChoice(JsonNode node, String field, List<String> values) {
+		JsonNode value = node.get(field);
+		return value != null && value.isString() && values.contains(value.stringValue())
+			? value.stringValue()
+			: values.getFirst();
 	}
 
 	/** 0~1000 밖이면 가장자리로 맞춘다. */
