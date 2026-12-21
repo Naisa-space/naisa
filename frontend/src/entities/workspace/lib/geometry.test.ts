@@ -13,6 +13,7 @@ import {
   formatSize,
   keepInRoom,
   nextDoorDirection,
+  snapFurniture,
   snapPosition,
 } from './geometry'
 
@@ -115,6 +116,47 @@ it('치수는 가로 × 깊이 × 높이 순서로 쓴다', () => {
 it('50mm 간격에 맞추고 벽 가까이에서는 벽에 붙인다', () => {
   expect(snapPosition(item('a', { x: 2012, z: 1038 }), [room])).toEqual({ x: 2000, z: 1050 })
   expect(snapPosition(item('a', { x: 660, z: 260 }), [room])).toEqual({ x: 600, z: 300 })
+})
+
+describe('가구 맞춤(스냅)', () => {
+  // 책상 1200 × 600. 기준 책상은 x 1400~2600, z 700~1300에 있다.
+  const anchor = item('anchor', { x: 2000, z: 1000 })
+
+  it('벽에서 150mm 안이면 벽에 딱 붙이고 벽을 따라 기준선을 그린다', () => {
+    const { x, z, guides } = snapFurniture(item('a', { x: 740, z: 2000 }), [room])
+    expect({ x, z }).toEqual({ x: 600, z: 2000 })
+    expect(guides).toEqual([{ axis: 'x', at: 0, from: 0, to: 3000, target: 'wall' }])
+  })
+
+  it('다른 가구 옆에 가까우면 맞닿게 붙이고 윗선을 맞춘다', () => {
+    const { x, z, guides } = snapFurniture(item('a', { x: 3260, z: 1020 }), [room], [anchor])
+    // 내 왼쪽(2660)을 상대 오른쪽(2600)에, 내 위쪽(720)을 상대 위쪽(700)에 맞춘다.
+    expect({ x, z }).toEqual({ x: 3200, z: 1000 })
+    expect(guides).toContainEqual({ axis: 'x', at: 2600, from: 700, to: 1300, target: 'furniture' })
+    expect(guides).toContainEqual({ axis: 'z', at: 700, from: 1400, to: 3800, target: 'furniture' })
+  })
+
+  it('반대 축으로 멀리 떨어진 가구나 자기 자신에는 맞추지 않는다', () => {
+    const far = item('far', { x: 2000, z: 2800, depth: 200 })
+    const moving = item('a', { x: 2030, z: 1000 })
+    // far와는 z 간격이 1500mm를 넘지 않지만, 자기 자신(같은 id)은 빼고 본다.
+    const self = snapFurniture(moving, [room], [moving])
+    expect(self.guides).toEqual([])
+    expect({ x: self.x, z: self.z }).toEqual({ x: 2050, z: 1000 })
+    const tall = { ...room, depth: 9000 }
+    const distant = item('d', { x: 2000, z: 8000 })
+    expect(snapFurniture(moving, [tall], [distant]).guides).toEqual([])
+    expect(snapFurniture(moving, [room], [far]).guides).toContainEqual(
+      expect.objectContaining({ axis: 'x', target: 'furniture' }),
+    )
+  })
+
+  it('다른 방의 가구에는 맞추지 않는다', () => {
+    const next: Room = { ...room, id: 'next', x: 4120 }
+    const other = item('o', { x: 4720, z: 1000 })
+    const { guides } = snapFurniture(item('a', { x: 3330, z: 1500 }), [room, next], [other])
+    expect(guides.every(({ target }) => target === 'wall')).toBe(true)
+  })
 })
 
 it('벽에 붙은 가구를 돌려도 방 안에 남는다', () => {

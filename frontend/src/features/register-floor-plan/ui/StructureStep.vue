@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RefreshCcw, Trash2 } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiSegmentedControl, UiTextField } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiSegmentedControl, UiTextField, UiTooltip } from '@naisa/ui'
 import { computed, ref, shallowRef } from 'vue'
 
 import {
@@ -311,16 +311,20 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
                 @update:model-value="setOpeningWidth(selected, index, $event)"
               />
             </div>
-            <button
+            <UiTooltip
               v-if="opening.type === 'door'"
-              type="button"
-              :aria-label="`${wallNames[opening.wall]} 문 열리는 방향 바꾸기, 지금 ${doorDirection(opening)}`"
-              :title="doorDirection(opening)"
-              class="flex size-11 shrink-0 items-center justify-center rounded-button text-gray500 hover:bg-green50 hover:text-evergreen"
-              @click="turnDoor(selected, index)"
+              :text="doorDirection(opening)"
+              class="shrink-0"
             >
-              <RefreshCcw class="size-4" aria-hidden="true" />
-            </button>
+              <button
+                type="button"
+                :aria-label="`${wallNames[opening.wall]} 문 열리는 방향 바꾸기, 지금 ${doorDirection(opening)}`"
+                class="flex size-11 items-center justify-center rounded-button text-gray500"
+                @click="turnDoor(selected, index)"
+              >
+                <RefreshCcw class="size-4" aria-hidden="true" />
+              </button>
+            </UiTooltip>
             <button
               type="button"
               :aria-label="`${wallNames[opening.wall]} ${opening.type === 'door' ? '문' : '창'} 삭제`"

@@ -45,6 +45,8 @@ export {
   type PlacementIssue,
   planBounds,
   type Rect,
+  snapFurniture,
+  type SnapGuide,
   snapPosition,
   WALL_THICKNESS,
 } from './lib/geometry'
