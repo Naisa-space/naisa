@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue'
 import { UiAlert, UiButton, UiModal } from '@naisa/ui'
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 
@@ -10,27 +11,47 @@ import {
   saveFloorPlanImage,
 } from '@/entities/workspace'
 import { ApiClientError } from '@/shared/api'
+import { resizeImage } from '@/shared/lib/resizeImage'
+import { waitForJob } from '@/shared/lib/waitForJob'
 
+import {
+  fetchFloorPlanScan,
+  requestFloorPlanScan,
+  type ScannedLayout,
+} from '../api/floorPlanScanApi'
 import { IMAGE_TYPES, imageFileError, type PlanImage, readImage } from '../lib/imageFile'
+import { scaleLineOf, scaleOf, toRooms } from '../lib/recognizedLayout'
 import { findStructureErrors, type Line, mmPerPixel, rescaleRooms } from '../lib/structure'
+import RescanBar from './RescanBar.vue'
 import ScaleStep from './ScaleStep.vue'
 import StructureStep from './StructureStep.vue'
 
 /**
- * 평면도 등록: 이미지 → 기준 길이 → 방·문·창.
+ * 평면도 등록: 이미지 → AI 인식 → 방·문·창 확인·수정 → 3D.
+ * AI 결과가 마음에 들지 않으면 직접 고치거나, 알려 줄 점을 덧붙여 다시 인식한다. 축척은 '이전'의 기준 길이 단계에서 고친다.
+ * AI를 쓸 수 없으면(한도·실패·설정 없음) 기준 길이 → 직접 그리기로 이어 간다.
  * 워크스페이스의 페이지 하나에 적용한다. 이미 등록한 페이지에서는 마지막 단계만 다시 연다. 닫아도 입력한 내용은 남는다.
  */
-const { workspaceId, page, initialFile } = defineProps<{
+const {
+  workspaceId,
+  page,
+  initialFile,
+  scan = requestFloorPlanScan,
+  poll = fetchFloorPlanScan,
+} = defineProps<{
   workspaceId: string
   page: Page
   initialFile?: File
+  /** 스토리와 테스트에서 서버 대신 쓴다. */
+  scan?: typeof requestFloorPlanScan
+  poll?: typeof fetchFloorPlanScan
 }>()
 const emit = defineEmits<{
   complete: [plan: { rooms: Room[]; floorPlan: FloorPlan }]
 }>()
 const open = defineModel<boolean>('open', { required: true })
 
-const step = ref<'image' | 'scale' | 'structure'>('image')
+const step = ref<'image' | 'scan' | 'scale' | 'structure'>('image')
 const image = shallowRef<PlanImage>()
 const line = ref<Line>()
 const length = ref<number | ''>('')
@@ -43,12 +64,21 @@ const status = ref<'idle' | 'busy' | 'failed'>('idle')
 const imageMissing = ref(false)
 /** 서버가 이미지를 받지 않은 이유. 없으면 일반 안내를 보여 준다. */
 const failure = ref('')
+/** AI 인식이 안 된 이유. 이미지·구조 단계에 보여 준다. */
+const scanError = ref('')
+/** AI 결과를 받은 뒤의 안내 */
+const notice = ref('')
+const hint = ref('')
+/** 인식을 시작한 단계. 취소·실패하면 여기로 돌아간다. */
+let scanFrom: 'image' | 'structure' = 'image'
+let controller: AbortController | undefined
 const fileId = useId()
 
 const editing = computed(() => (page.rooms.length ? page.floorPlan : undefined))
 const title = computed(() => {
+  if (step.value === 'scan') return '평면도 인식'
   if (editing.value) return '평면도 수정'
-  return { image: '평면도 등록', scale: '기준 길이 맞추기', structure: '방·문·창 그리기' }[
+  return { image: '평면도 등록', scale: '기준 길이 맞추기', structure: '방·문·창 확인하기' }[
     step.value
   ]
 })
@@ -64,7 +94,14 @@ function setImage(next?: PlanImage) {
   if (image.value) URL.revokeObjectURL(image.value.url)
   image.value = next
 }
-onBeforeUnmount(() => setImage())
+function stopScan() {
+  controller?.abort()
+  controller = undefined
+}
+onBeforeUnmount(() => {
+  stopScan()
+  setImage()
+})
 
 watch(
   open,
@@ -72,7 +109,14 @@ watch(
     submitted.value = false
     status.value = 'idle'
     const plan = editing.value
-    if (!value) return
+    if (!value) {
+      // 닫으면 기다리던 인식을 그만둔다. 다시 열면 고르던 단계로 돌아간다.
+      if (step.value === 'scan') {
+        stopScan()
+        step.value = scanFrom
+      }
+      return
+    }
     if (!plan) {
       if (!image.value) step.value = 'image'
       if (initialFile && !image.value) {
@@ -120,16 +164,95 @@ async function chooseFile(event: Event) {
     setImage(await readImage(file))
     fileName.value = file.name
     line.value = undefined
+    length.value = ''
     rooms.value = []
+    scanError.value = ''
+    notice.value = ''
   } catch {
     fileError.value = '이미지를 열 수 없어요. 파일이 손상되지 않았는지 확인해 주세요.'
   }
 }
 
+/** AI 결과를 편집기에 넣는다. 새 등록이면 AI가 고른 기준선으로 축척을 정하고, 수정이면 지금 축척을 지킨다. */
+function apply(layout: ScannedLayout, size: PlanImage) {
+  if (!editing.value) {
+    const fitted = scaleOf(layout, size) ?? layout.scale.mm / size.width
+    const reference = scaleLineOf(layout, size)
+    line.value = reference.line
+    length.value = reference.length
+    scale.value = fitted
+  }
+  rooms.value = toRooms(layout, size, scale.value)
+  scanError.value = rooms.value.length
+    ? ''
+    : '방을 찾지 못했어요. 직접 그리거나, 알려 줄 점을 적어 다시 인식해 주세요.'
+  notice.value = rooms.value.length
+    ? `방 ${rooms.value.length}개를 찾았어요. 다르면 직접 고치거나 다시 인식해 주세요.` +
+      (editing.value ? '' : ' 크기가 이상하면 ‘이전’에서 기준 길이를 고쳐 주세요.')
+    : ''
+  step.value = 'structure'
+}
+
+/**
+ * AI에 평면도 인식을 맡긴다. 처음에는 같은 이미지의 이전 결과를 다시 쓰고(토큰 0),
+ * 다시 인식(fresh)할 때만 새로 부른다.
+ */
+async function recognize(fresh = false) {
+  submitted.value = true
+  const size = image.value
+  if (!size || (fresh && [...hint.value.trim()].length > 100)) return
+  submitted.value = false
+  stopScan()
+  controller = new AbortController()
+  const { signal } = controller
+  scanFrom = step.value === 'structure' ? 'structure' : 'image'
+  scanError.value = ''
+  notice.value = ''
+  step.value = 'scan'
+  const projectId = Number(workspaceId)
+  try {
+    const upload = await resizeImage(size.blob)
+    if (signal.aborted) return
+    const first = await scan(projectId, upload, {
+      fresh,
+      hint: fresh ? hint.value : undefined,
+      signal,
+    })
+    // 도면은 답이 길어 사진 분석보다 오래 기다린다. 서버도 5분 넘게 멈춘 작업은 정리한다.
+    const result = await waitForJob(first, {
+      fetch: (id, abort) => poll(projectId, id, abort),
+      signal,
+      timeout: 240_000,
+    })
+    if (signal.aborted) return
+    if (result.status === 'FAILED' || !result.layout)
+      throw new Error(
+        result.error ?? '평면도를 인식하지 못했어요. 다시 시도하거나 직접 그려 주세요.',
+      )
+    if (!result.layout.plan)
+      throw new Error('평면도로 보이지 않아요. 다른 이미지를 고르거나 직접 그려 주세요.')
+    apply(result.layout, size)
+  } catch (cause) {
+    if (signal.aborted) return
+    scanError.value =
+      cause instanceof ApiClientError || cause instanceof Error
+        ? cause.message
+        : '평면도를 인식하지 못했어요. 다시 시도하거나 직접 그려 주세요.'
+    step.value = scanFrom
+  }
+}
+
+function cancelScan() {
+  stopScan()
+  step.value = scanFrom
+}
+
 function next() {
   submitted.value = true
   if (step.value === 'image') {
+    // 직접 그리기: 기준 길이부터 손으로 맞춘다.
     if (!image.value) return
+    scanError.value = ''
     step.value = 'scale'
   } else {
     if (!measured.value) return
@@ -204,12 +327,26 @@ async function complete() {
       <UiAlert v-else-if="submitted && !image" variant="danger">
         평면도 이미지를 골라 주세요.
       </UiAlert>
+      <UiAlert v-else-if="scanError" variant="danger">{{ scanError }}</UiAlert>
+      <p v-if="image" class="text-gray500-small">
+        AI가 방·문·창을 읽어 바로 2D·3D로 만들어요. 결과는 직접 고치거나 다시 인식할 수 있어요.
+      </p>
       <img
         v-if="image"
         :src="image.url"
         alt="선택한 평면도"
         class="max-h-64 w-full rounded-input border border-gray200 object-contain"
       />
+    </div>
+
+    <div
+      v-else-if="step === 'scan'"
+      role="status"
+      class="flex flex-col items-center gap-3 py-16 text-center"
+    >
+      <LoaderCircle class="size-8 animate-spin text-evergreen" aria-hidden="true" />
+      <p class="text-gray700-sub">AI가 평면도를 읽고 있어요…</p>
+      <p class="text-gray500-small">보통 10~40초 걸려요. 같은 이미지는 바로 끝나요.</p>
     </div>
 
     <ScaleStep
@@ -235,6 +372,9 @@ async function complete() {
       <UiAlert v-if="imageMissing" variant="warning" class="mb-4">
         평면도 이미지를 찾지 못했어요. 방과 문, 창은 그대로 고칠 수 있어요.
       </UiAlert>
+      <UiAlert v-if="scanError" variant="danger" class="mb-4">{{ scanError }}</UiAlert>
+      <UiAlert v-else-if="notice" class="mb-4">{{ notice }}</UiAlert>
+      <RescanBar v-if="image" v-model:hint="hint" class="mb-4" @rescan="recognize(true)" />
       <StructureStep
         v-model:rooms="rooms"
         :url="canvas.url"
@@ -258,12 +398,20 @@ async function complete() {
     </template>
 
     <template #actions>
-      <UiButton v-if="step !== 'image' && !editing" variant="ghost" @click="back">이전</UiButton>
-      <UiButton v-else variant="ghost" @click="open = false">취소</UiButton>
-      <UiButton v-if="step !== 'structure'" @click="next">다음</UiButton>
-      <UiButton v-else :loading="status === 'busy'" @click="complete">
-        {{ editing ? '수정한 구조 적용하기' : '3D 공간 만들기' }}
-      </UiButton>
+      <UiButton v-if="step === 'scan'" variant="ghost" @click="cancelScan">인식 취소</UiButton>
+      <template v-else-if="step === 'image'">
+        <UiButton variant="ghost" @click="open = false">취소</UiButton>
+        <UiButton variant="outline" @click="next">직접 그리기</UiButton>
+        <UiButton @click="recognize()">AI로 인식하기</UiButton>
+      </template>
+      <template v-else>
+        <UiButton v-if="!editing" variant="ghost" @click="back">이전</UiButton>
+        <UiButton v-else variant="ghost" @click="open = false">취소</UiButton>
+        <UiButton v-if="step === 'scale'" @click="next">다음</UiButton>
+        <UiButton v-else :loading="status === 'busy'" @click="complete">
+          {{ editing ? '수정한 구조 적용하기' : '3D 공간 만들기' }}
+        </UiButton>
+      </template>
     </template>
   </UiModal>
 </template>
