@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Camera } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiModal } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiModal, UiSelect } from '@naisa/ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
@@ -145,7 +145,7 @@ function add() {
         </p>
         <UiAlert v-if="error" variant="danger">{{ error }}</UiAlert>
         <label
-          class="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-input border border-dashed border-gray300 text-gray700 hover:bg-gray100 focus-within:outline-2 focus-within:outline-evergreen"
+          class="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-input border border-dashed border-gray300 text-gray700 focus-within:outline-2 focus-within:outline-evergreen"
         >
           <Camera class="size-5" aria-hidden="true" />
           <span class="font-semibold">사진 고르기</span>
@@ -173,11 +173,10 @@ function add() {
         <UiAlert v-if="notice" variant="warning">{{ notice }}</UiAlert>
         <label class="flex flex-col gap-1">
           <span class="text-gray700-label">종류</span>
-          <select v-model="draft.kind" class="input-white-base">
-            <option v-for="item in FURNITURE_CATALOG" :key="item.kind" :value="item.kind">
-              {{ item.name }}
-            </option>
-          </select>
+          <UiSelect
+            v-model="draft.kind"
+            :options="FURNITURE_CATALOG.map((item) => ({ value: item.kind, label: item.name }))"
+          />
         </label>
         <div class="grid grid-cols-3 gap-2">
           <label

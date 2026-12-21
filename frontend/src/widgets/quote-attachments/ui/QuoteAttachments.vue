@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiBadge, UiButton, UiSkeleton } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiSelect, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
 import type { PublicLayoutPage } from '@/entities/layout-share'
@@ -89,9 +89,7 @@ watch(() => props.requestId, load, { immediate: true })
         <h2 id="attachment-layout-title" class="text-black-h3">{{ layoutFetcher ? '현장 배치도' : '배치도' }}</h2>
         <label v-if="layout && layout.pages.length > 1" class="flex items-center gap-2 text-gray700-label">
           공간
-          <select v-model="pageId" class="input-white-base">
-            <option v-for="item in layout.pages" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
+          <UiSelect v-model="pageId" class="w-40" :options="layout.pages.map((item) => ({ value: item.id, label: item.name }))" />
         </label>
       </div>
       <p v-if="!layout" class="mt-2 text-gray700-psm">요청자가 배치도를 첨부하지 않았어요.</p>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
+import { UiAlert, UiButton, UiSelect, UiSkeleton } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
 import { fetchPublicLayoutShare, type PublicLayoutShare } from '@/entities/layout-share'
@@ -82,11 +82,11 @@ watch(() => token, () => void load(), { immediate: true })
           </div>
           <label v-if="layout.pages.length > 1" class="text-sm font-semibold text-gray700">
             공간
-            <select v-model="selectedPageId" class="input-white-base ml-2">
-              <option v-for="page in layout.pages" :key="page.id" :value="page.id">
-                {{ page.name }}
-              </option>
-            </select>
+            <UiSelect
+              v-model="selectedPageId"
+              class="ml-2 inline-flex w-40"
+              :options="layout.pages.map((page) => ({ value: page.id, label: page.name }))"
+            />
           </label>
         </div>
 

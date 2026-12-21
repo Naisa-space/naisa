@@ -100,7 +100,7 @@ const compare = () =>
 
 <template>
   <section aria-labelledby="received-offers-title">
-    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}`" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 견적 요청 #{{ requestId }}
     </RouterLink>
     <h1 id="received-offers-title" class="mt-4 text-black-h1">받은 견적</h1>

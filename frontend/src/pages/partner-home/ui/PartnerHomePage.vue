@@ -52,7 +52,7 @@ const cards = computed(() => [
           <template #action><UiButton size="sm" variant="dangerline" @click="loadCounts">다시 시도</UiButton></template>
         </UiAlert>
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
-          <RouterLink v-for="card in cards" :key="card.to" :to="card.to" class="card-white-base flex items-center gap-4 p-5 hover:bg-gray100">
+          <RouterLink v-for="card in cards" :key="card.to" :to="card.to" class="card-white-base flex items-center gap-4 p-5">
             <component :is="card.icon" class="size-6 text-evergreen" aria-hidden="true" />
             <span class="min-w-0 flex-1">
               <span class="block text-black-h4">{{ card.label }}</span>

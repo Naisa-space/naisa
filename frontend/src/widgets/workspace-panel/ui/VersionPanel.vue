@@ -89,7 +89,7 @@ const restore = () =>
           <button
             type="button"
             :aria-current="!editor.preview ? 'true' : undefined"
-            class="w-full rounded-input p-3 text-left text-sm font-semibold -outline-offset-2 hover:bg-gray100 aria-[current]:bg-green50 aria-[current]:text-evergreen"
+            class="w-full rounded-input p-3 text-left text-sm font-semibold -outline-offset-2 aria-[current]:bg-green50 aria-[current]:text-evergreen"
             @click="show(undefined)"
           >
             지금 작업
@@ -100,7 +100,7 @@ const restore = () =>
             type="button"
             :aria-current="editor.preview?.id === version.id ? 'true' : undefined"
             :aria-busy="editor.opening === version.id ? 'true' : undefined"
-            class="flex w-full items-center gap-2 rounded-input p-3 text-left -outline-offset-2 hover:bg-gray100 aria-[busy]:opacity-60 aria-[current]:bg-green50"
+            class="flex w-full items-center gap-2 rounded-input p-3 text-left -outline-offset-2 aria-[busy]:opacity-60 aria-[current]:bg-green50"
             @click="show(version)"
           >
             <span class="min-w-0 flex-1">

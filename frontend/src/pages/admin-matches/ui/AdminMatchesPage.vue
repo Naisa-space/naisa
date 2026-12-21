@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiBadge, UiSegmentedControl, UiSkeleton } from '@naisa/ui'
+import { UiBadge, UiSegmentedControl, UiSelect, UiSkeleton } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
 import {
@@ -66,9 +66,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
       <div class="flex flex-wrap items-end gap-2">
         <div>
           <label :for="basisId" class="mb-1 block text-gray700-label">기간 기준</label>
-          <select :id="basisId" v-model="basis" class="input-white-base w-40">
-            <option v-for="value in bases" :key="value" :value="value">{{ basisLabels[value] }}</option>
-          </select>
+          <UiSelect :id="basisId" v-model="basis" class="w-40" :options="bases.map((value) => ({ value, label: basisLabels[value] }))" />
         </div>
         <AdminSearchForm
           period-label="기간" placeholder="업체명·번호"
@@ -100,7 +98,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
             <tr v-if="result.content.length === 0">
               <td colspan="7" class="px-4 py-10 text-center text-gray700-psm">조건에 맞는 매칭이 없어요.</td>
             </tr>
-            <tr v-for="row in result.content" :key="row.id" class="hover:bg-gray100" :data-testid="`match-${row.id}`">
+            <tr v-for="row in result.content" :key="row.id" class="" :data-testid="`match-${row.id}`">
               <td class="px-4 py-3">
                 <RouterLink :to="`/admin/matches/${row.id}`" class="text-evergreen-a font-medium">매칭 #{{ row.id }}</RouterLink>
                 <p class="text-gray500-small">요청 #{{ row.requestId }}</p>

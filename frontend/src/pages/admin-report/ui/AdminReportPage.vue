@@ -39,7 +39,7 @@ function refresh(text: string, variant: 'success' | 'warning'): void {
 
 <template>
   <section aria-labelledby="admin-report-title">
-    <RouterLink to="/admin/reports" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink to="/admin/reports" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 신고 목록
     </RouterLink>
     <UiAlert v-if="notice" :variant="notice.variant" class="mt-4" role="status" data-testid="report-notice">{{ notice.text }}</UiAlert>

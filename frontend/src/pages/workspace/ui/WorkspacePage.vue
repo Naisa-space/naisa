@@ -311,7 +311,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-expanded="panelOpen"
           :aria-label="panelOpen ? '작업 패널 접기' : '작업 패널 펼치기'"
-          class="flex items-center justify-center text-gray700 hover:bg-gray100 max-lg:h-8 max-lg:w-full lg:absolute lg:top-1/2 lg:-left-7 lg:z-10 lg:h-14 lg:w-7 lg:-translate-y-1/2 lg:rounded-l-input lg:border lg:border-r-0 lg:border-gray200 lg:bg-white"
+          class="flex items-center justify-center text-gray700 max-lg:h-8 max-lg:w-full lg:absolute lg:top-1/2 lg:-left-7 lg:z-10 lg:h-14 lg:w-7 lg:-translate-y-1/2 lg:rounded-l-input lg:border lg:border-r-0 lg:border-gray200 lg:bg-white"
           @click="panelOpen = !panelOpen"
         >
           <component

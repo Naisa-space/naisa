@@ -47,7 +47,7 @@ const back = () => (window.history.state?.back ? router.back() : router.push('/w
 
 <template>
   <section aria-labelledby="company-profile-title">
-    <button type="button" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen" @click="back">
+    <button type="button" class="inline-flex items-center gap-1 text-gray700-psm" @click="back">
       <ArrowLeft class="size-4" aria-hidden="true" /> 돌아가기
     </button>
     <UiAlert v-if="error" variant="danger" class="mt-6">

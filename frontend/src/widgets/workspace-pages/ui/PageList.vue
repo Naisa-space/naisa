@@ -63,7 +63,7 @@ function remove() {
         v-for="page in editor.pages"
         :key="page.id"
         class="flex shrink-0 items-center rounded-input"
-        :class="page.id === editor.page?.id ? 'bg-green50' : 'hover:bg-gray100'"
+        :class="page.id === editor.page?.id ? 'bg-green50' : ''"
       >
         <input
           v-if="renamingId === page.id"
@@ -108,7 +108,7 @@ function remove() {
               type="button"
               :aria-label="`${page.name} 이름 바꾸기`"
               title="이름 바꾸기"
-              class="flex size-7 items-center justify-center rounded-button hover:bg-white"
+              class="flex size-7 items-center justify-center rounded-button"
               @click="startRename(page)"
             >
               <Pencil class="size-3.5" aria-hidden="true" />
@@ -117,7 +117,7 @@ function remove() {
               type="button"
               :aria-label="`${page.name} 복제`"
               title="복제"
-              class="flex size-7 items-center justify-center rounded-button hover:bg-white"
+              class="flex size-7 items-center justify-center rounded-button"
               @click="editor.duplicatePage(page.id)"
             >
               <Copy class="size-3.5" aria-hidden="true" />
@@ -127,7 +127,7 @@ function remove() {
               type="button"
               :aria-label="`${page.name} 삭제`"
               title="삭제"
-              class="flex size-7 items-center justify-center rounded-button hover:bg-red50 hover:text-red600"
+              class="flex size-7 items-center justify-center rounded-button"
               @click="askRemove(page)"
             >
               <Trash2 class="size-3.5" aria-hidden="true" />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LoaderCircle, Plus, RotateCw, Send } from '@lucide/vue'
-import { UiButton, UiEmptyState } from '@naisa/ui'
+import { UiButton, UiEmptyState, UiSelect } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -276,21 +276,19 @@ onBeforeUnmount(() => {
 
     <div v-if="projectId && conversations.length" class="mb-4">
       <label for="chat-history" class="mb-1 block text-gray700-caption">대화 내역</label>
-      <select
+      <UiSelect
         id="chat-history"
-        class="input-white-base w-full"
-        :value="activeId"
+        class="w-full"
+        :model-value="activeId"
         :disabled="busy"
-        @change="openConversation(Number(($event.target as HTMLSelectElement).value))"
-      >
-        <option
-          v-for="conversation in conversations"
-          :key="conversation.id"
-          :value="conversation.id"
-        >
-          {{ conversation.title }}
-        </option>
-      </select>
+        :options="
+          conversations.map((conversation) => ({
+            value: conversation.id,
+            label: conversation.title,
+          }))
+        "
+        @update:model-value="openConversation"
+      />
     </div>
 
     <div ref="messageList" class="min-h-0 space-y-3" role="log" aria-live="polite">

@@ -22,7 +22,7 @@ const emit = defineEmits<{
         class="group relative cursor-pointer overflow-hidden rounded-card border-2 bg-white transition"
         :class="modelValue === option.id
           ? 'border-evergreen shadow-card'
-          : 'border-gray200 hover:border-greenlily'"
+          : 'border-gray200'"
       >
         <input
           type="radio"

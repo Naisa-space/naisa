@@ -11,7 +11,7 @@ defineEmits<{ open: [] }>()
 <template>
   <button
     type="button"
-    class="card-white-base flex w-full items-start gap-3 p-5 text-left hover:bg-gray100"
+    class="card-white-base flex w-full items-start gap-3 p-5 text-left"
     :class="{ 'bg-green50': !notification.read }"
     :disabled="busy"
     :data-testid="`notification-${notification.id}`"

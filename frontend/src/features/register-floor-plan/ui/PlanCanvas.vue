@@ -85,7 +85,7 @@ function finish(cancelled: boolean) {
       <button
         type="button"
         aria-label="평면도 축소"
-        class="flex size-9 items-center justify-center text-gray700 -outline-offset-2 hover:bg-gray100 disabled:text-gray400"
+        class="flex size-9 items-center justify-center text-gray700 -outline-offset-2 disabled:text-gray400"
         :disabled="zoom <= 1"
         @click="zoom -= 0.5"
       >
@@ -94,7 +94,7 @@ function finish(cancelled: boolean) {
       <button
         type="button"
         aria-label="평면도 확대"
-        class="flex size-9 items-center justify-center text-gray700 -outline-offset-2 hover:bg-gray100 disabled:text-gray400"
+        class="flex size-9 items-center justify-center text-gray700 -outline-offset-2 disabled:text-gray400"
         :disabled="zoom >= 4"
         @click="zoom += 0.5"
       >

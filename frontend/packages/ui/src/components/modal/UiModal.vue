@@ -36,7 +36,7 @@ watch(open, sync, { flush: 'post' })
       <button
         type="button"
         aria-label="닫기"
-        class="flex size-8 items-center justify-center rounded-button text-gray700 hover:bg-gray100"
+        class="flex size-8 items-center justify-center rounded-button text-gray700"
         @click="open = false"
       >
         <X class="size-5" aria-hidden="true" />

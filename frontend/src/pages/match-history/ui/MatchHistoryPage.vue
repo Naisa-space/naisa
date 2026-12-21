@@ -19,7 +19,7 @@ fetchPartnerOptions().then((options) => { regions.value = options.regions }, () 
 
 <template>
   <section aria-labelledby="match-history-title">
-    <RouterLink :to="id ? `/work-spaces/${id}/quotes` : '/mypage'" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="id ? `/work-spaces/${id}/quotes` : '/mypage'" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> {{ id ? '이사 견적' : '내 정보' }}
     </RouterLink>
     <h1 id="match-history-title" class="mt-4 text-black-h1">업체 매칭 이력</h1>

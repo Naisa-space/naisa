@@ -62,7 +62,7 @@ const region = (code: string) => codeLabel(store.options?.regions, code)
       />
       <ul v-else class="mt-2 grid gap-3" :aria-busy="status === 'loading'">
         <li v-for="item in result.content" :key="item.id">
-          <RouterLink :to="`/partner/console/requests/${item.id}`" class="card-white-base block p-5 hover:bg-gray100">
+          <RouterLink :to="`/partner/console/requests/${item.id}`" class="card-white-base block p-5">
             <span class="flex flex-wrap items-baseline justify-between gap-2">
               <strong class="text-black-h4">{{ region(item.fromRegion) }} → {{ region(item.toRegion) }}</strong>
               <span class="text-sm font-medium text-evergreen">{{ formatRemaining(item.closesAt) || '마감됨' }}</span>

@@ -68,7 +68,7 @@ export const ReadsAndAdds: Story = {
       timeout: 5000,
     })
     await expect(body.getByText('확인해 주세요')).toBeInTheDocument()
-    await expect(body.getByLabelText('종류')).toHaveValue('sofa')
+    await expect(body.getByRole('combobox', { name: '종류' })).toHaveTextContent('3인용 소파')
     await expect(body.getByLabelText('짙은 나무')).toBeChecked()
 
     // 사용자가 고친 값으로 넣는다.

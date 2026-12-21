@@ -49,7 +49,7 @@ watch(() => props.offerId, () => {
 
 <template>
   <section aria-labelledby="partner-offer-title">
-    <RouterLink to="/partner/console/offers" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink to="/partner/console/offers" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 견적 관리
     </RouterLink>
     <UiAlert v-if="error" variant="danger" class="mt-6">

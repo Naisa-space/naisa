@@ -27,7 +27,7 @@ const site = ({ floor, elevator, parking }: QuoteSiteCondition): string => [
 
 <template>
   <section aria-labelledby="admin-quote-title">
-    <RouterLink to="/admin/quotes" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink to="/admin/quotes" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 견적 현황
     </RouterLink>
     <AdminFailureAlert v-if="failure" class="mt-6" :failure="failure" subject="견적 요청" @retry="load" />

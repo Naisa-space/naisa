@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiTextField } from '@naisa/ui'
+import { UiSelect, UiTextField } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
 import type { PartnerOption } from '@/entities/partner'
@@ -12,6 +12,7 @@ import CostLines from './CostLines.vue'
 defineProps<{ errors: OfferErrors; serviceOptions: PartnerOption[]; requestedServices: string[]; moveDate: string }>()
 const form = defineModel<OfferForm>({ required: true })
 const total = computed(() => offerTotal(form.value))
+const vehicleOptions = Object.entries(vehicleSizeLabels).map(([value, label]) => ({ value, label }))
 const vehicleId = useId()
 </script>
 
@@ -30,10 +31,7 @@ const vehicleId = useId()
       <div class="mt-4 grid gap-4 sm:grid-cols-3">
         <div class="flex flex-col gap-1">
           <label :for="vehicleId" class="text-gray700-label">차량 규모</label>
-          <select :id="vehicleId" v-model="form.vehicleSize" class="input-white-base" :aria-invalid="!!errors.vehicleSize" :aria-describedby="errors.vehicleSize ? `${vehicleId}-message` : undefined">
-            <option value="" disabled>골라 주세요</option>
-            <option v-for="(label, code) in vehicleSizeLabels" :key="code" :value="code">{{ label }}</option>
-          </select>
+          <UiSelect :id="vehicleId" v-model="form.vehicleSize" placeholder="골라 주세요" :options="vehicleOptions" :aria-invalid="!!errors.vehicleSize" :aria-describedby="errors.vehicleSize ? `${vehicleId}-message` : undefined" />
           <p v-if="errors.vehicleSize" :id="`${vehicleId}-message`" class="text-xs text-red600-error">{{ errors.vehicleSize }}</p>
         </div>
         <UiTextField v-model="form.vehicleCount" label="차량 수 (대)" inputmode="numeric" :error="errors.vehicleCount" />

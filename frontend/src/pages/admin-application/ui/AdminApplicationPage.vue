@@ -56,7 +56,7 @@ async function download(document: PartnerDocument): Promise<void> {
 
 <template>
   <section aria-labelledby="admin-application-title">
-    <RouterLink to="/admin/applications" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink to="/admin/applications" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 신청 목록
     </RouterLink>
 

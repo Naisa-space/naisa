@@ -29,7 +29,7 @@ const remove = (id: number) => { lines.value = lines.value.filter((line) => line
             :error="errors[`${errorPrefix}.${index}.condition`]"
           />
         </div>
-        <button type="button" class="mt-6 flex size-9 items-center justify-center rounded-button text-gray700 hover:bg-gray100" :aria-label="`${title} ${index + 1} 삭제`" @click="remove(line.id)">
+        <button type="button" class="mt-6 flex size-9 items-center justify-center rounded-button text-gray700" :aria-label="`${title} ${index + 1} 삭제`" @click="remove(line.id)">
           <X class="size-4" aria-hidden="true" />
         </button>
       </li>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Plus, Trash2 } from '@lucide/vue'
-import { UiAlert, UiButton } from '@naisa/ui'
+import { UiAlert, UiButton, UiSelect } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
 import {
@@ -93,20 +93,13 @@ function remove(room: Room, index: number) {
         >
           <label class="flex flex-col gap-1 text-gray700-label">
             벽
-            <select
+            <UiSelect
               :id="`${id}-${room.id}-${index}-wall`"
-              :value="outlet.wall"
-              class="input-white-base"
+              :model-value="outlet.wall"
+              :options="WALLS"
               :disabled="readOnly"
-              @change="
-                change(room, index, {
-                  wall: ($event.target as HTMLSelectElement).value as WallSide,
-                  offset: Math.min(outlet.offset, wallLength(room, ($event.target as HTMLSelectElement).value as WallSide)),
-                })
-              "
-            >
-              <option v-for="wall in WALLS" :key="wall.value" :value="wall.value">{{ wall.label }}</option>
-            </select>
+              @update:model-value="(wall) => change(room, index, { wall, offset: Math.min(outlet.offset, wallLength(room, wall)) })"
+            />
           </label>
           <label class="flex flex-col gap-1 text-gray700-label">
             벽 끝에서(mm)

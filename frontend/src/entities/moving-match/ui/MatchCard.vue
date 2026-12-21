@@ -13,7 +13,7 @@ defineProps<{ match: MatchSummary; to: string; regions?: { code: string; label: 
 </script>
 
 <template>
-  <RouterLink :to="to" class="card-white-base block p-5 hover:bg-gray100" :data-testid="`match-${match.id}`">
+  <RouterLink :to="to" class="card-white-base block p-5" :data-testid="`match-${match.id}`">
     <span class="flex flex-wrap items-baseline justify-between gap-2">
       <strong class="text-black-h4">
         <template v-if="match.projectId">{{ match.companyName }}</template>

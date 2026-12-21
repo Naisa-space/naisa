@@ -52,7 +52,7 @@ function stale(message: string): void {
 
 <template>
   <section aria-labelledby="received-offer-title">
-    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}/offers`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}/offers`" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 받은 견적
     </RouterLink>
     <UiAlert v-if="notice" variant="warning" class="mt-4" data-testid="stale-notice">{{ notice }}</UiAlert>

@@ -55,7 +55,7 @@ function stale(message: string): void {
 
 <template>
   <section aria-labelledby="offer-compare-title">
-    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}/offers`" class="inline-flex items-center gap-1 text-gray700-psm hover:text-evergreen">
+    <RouterLink :to="`/work-spaces/${id}/quotes/${requestId}/offers`" class="inline-flex items-center gap-1 text-gray700-psm">
       <ArrowLeft class="size-4" aria-hidden="true" /> 받은 견적
     </RouterLink>
     <h1 id="offer-compare-title" class="mt-4 text-black-h1">견적 비교</h1>

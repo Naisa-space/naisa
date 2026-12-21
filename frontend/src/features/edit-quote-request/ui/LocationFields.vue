@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Search } from '@lucide/vue'
-import { UiAlert, UiButton, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiSelect, UiTextField } from '@naisa/ui'
 import { ref, useId } from 'vue'
 
 import type { PartnerOption } from '@/entities/partner'
@@ -75,15 +75,12 @@ const update = (patch: Partial<QuoteLocation>) => (location.value = { ...locatio
     />
     <div class="flex flex-col gap-1">
       <label :for="regionId" class="text-gray700-label">{{ legend }} 지역</label>
-      <select
+      <UiSelect
         :id="regionId"
-        class="input-white-base"
-        :value="location.regionCode ?? ''"
-        @change="update({ regionCode: ($event.target as HTMLSelectElement).value || null })"
-      >
-        <option value="">지역 선택</option>
-        <option v-for="region in regions" :key="region.code" :value="region.code">{{ region.label }}</option>
-      </select>
+        :model-value="location.regionCode ?? ''"
+        :options="[{ value: '', label: '지역 선택' }, ...regions.map((region) => ({ value: region.code, label: region.label }))]"
+        @update:model-value="(code) => update({ regionCode: code || null })"
+      />
       <p class="text-gray500-small">업체 찾기에는 이 지역(시·도)만 써요.</p>
     </div>
   </fieldset>

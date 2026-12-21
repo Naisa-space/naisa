@@ -45,7 +45,7 @@ const links = [
           v-for="link in links"
           :key="link.label"
           :to="link.to"
-          class="flex items-center gap-2 rounded-input px-3 py-2 text-sm font-medium whitespace-nowrap text-gray700 hover:bg-gray100"
+          class="flex items-center gap-2 rounded-input px-3 py-2 text-sm font-medium whitespace-nowrap text-gray700"
           exact-active-class="bg-green50 font-bold text-evergreen"
         >
           <component :is="link.icon" class="size-4" aria-hidden="true" />

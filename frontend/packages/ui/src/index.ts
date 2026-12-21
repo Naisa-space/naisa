@@ -5,9 +5,11 @@ export { default as UiEmptyState } from './components/empty-state/UiEmptyState.v
 export { default as UiIconNav } from './components/icon-nav/UiIconNav.vue'
 export { default as UiModal } from './components/modal/UiModal.vue'
 export { default as UiSegmentedControl } from './components/segmented-control/UiSegmentedControl.vue'
+export { default as UiSelect } from './components/select/UiSelect.vue'
 export { default as UiSkeleton } from './components/skeleton/UiSkeleton.vue'
 export { default as UiTextField } from './components/text-field/UiTextField.vue'
 
 export type { AlertVariant } from './components/alert/types'
 export type { BadgeVariant } from './components/badge/types'
 export type { ButtonSize, ButtonVariant } from './components/button/types'
+export type { SelectOption } from './components/select/types'

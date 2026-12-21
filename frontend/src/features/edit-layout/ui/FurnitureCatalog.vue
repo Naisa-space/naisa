@@ -10,7 +10,7 @@ const emit = defineEmits<{ add: [item: CatalogItem] }>()
       <button
         type="button"
         :aria-label="`${item.name} 추가`"
-        class="flex w-full flex-col items-center rounded-input border border-gray200 bg-white px-1 pt-2 pb-2 transition-colors hover:border-oilgreen hover:bg-green50"
+        class="flex w-full flex-col items-center rounded-input border border-gray200 bg-white px-1 pt-2 pb-2 transition-colors"
         @click="emit('add', item)"
       >
         <img
