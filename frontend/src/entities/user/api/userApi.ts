@@ -15,7 +15,7 @@ export interface CurrentUser {
   role: UserRole
   latestMibtResult: {
     id: number
-    type: string
+    type: string | null
     completedAt: string
   } | null
 }

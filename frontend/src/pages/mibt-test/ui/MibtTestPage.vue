@@ -17,7 +17,7 @@ import { ApiClientError } from '@/shared/api'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const mode = computed<MibtMode>(() => route.params.mode === 'detailed' ? 'DETAILED' : 'QUICK')
+const mode = computed<MibtMode>(() => (route.params.mode === 'detailed' ? 'DETAILED' : 'QUICK'))
 const questionSet = ref<MibtQuestionSet | null>(null)
 const answers = reactive<Record<string, string>>({})
 const currentIndex = ref(0)
@@ -32,7 +32,7 @@ const currentAnswered = computed(() => {
   const question = currentQuestion.value
   return question ? !!answers[question.id] : false
 })
-const progress = computed(() => total.value ? ((currentIndex.value + 1) / total.value) * 100 : 0)
+const progress = computed(() => (total.value ? ((currentIndex.value + 1) / total.value) * 100 : 0))
 
 async function loadQuestions(): Promise<void> {
   loading.value = true
@@ -43,8 +43,10 @@ async function loadQuestions(): Promise<void> {
     questionSet.value = await getMibtQuestions(mode.value)
   } catch (error) {
     questionSet.value = null
-    errorMessage.value = error instanceof ApiClientError
-      ? error.message : '문항을 불러오지 못했어요. 다시 시도해 주세요.'
+    errorMessage.value =
+      error instanceof ApiClientError
+        ? error.message
+        : '문항을 불러오지 못했어요. 다시 시도해 주세요.'
   } finally {
     loading.value = false
   }
@@ -79,24 +81,41 @@ async function submit(): Promise<void> {
     await auth.checkAuth(true)
     await router.push({ name: 'mibt-result', params: { resultId: result.id } })
   } catch (error) {
-    errorMessage.value = error instanceof ApiClientError
-      ? error.message : '제출하지 못했어요. 선택한 응답은 그대로 두었으니 다시 시도해 주세요.'
+    errorMessage.value =
+      error instanceof ApiClientError
+        ? error.message
+        : '제출하지 못했어요. 선택한 응답은 그대로 두었으니 다시 시도해 주세요.'
   } finally {
     submitting.value = false
   }
 }
 
-watch(mode, () => { void loadQuestions() }, { immediate: true })
+watch(
+  mode,
+  () => {
+    void loadQuestions()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="mx-auto max-w-4xl">
     <header class="mb-6">
       <div class="flex items-center justify-between gap-4 text-gray700-psm">
-        <span>{{ mode === 'QUICK' ? '간단 검사' : '심층 검사' }}</span>
-        <span v-if="questionSet">{{ currentIndex + 1 }} / {{ total }} · 응답 {{ answeredCount }}</span>
+        <span>{{ mode === 'QUICK' ? '간편 검사' : '정밀 검사' }}</span>
+        <span v-if="questionSet"
+          >{{ currentIndex + 1 }} / {{ total }} · 응답 {{ answeredCount }}</span
+        >
       </div>
-      <div class="mt-3 h-2 overflow-hidden rounded-full bg-gray200" role="progressbar" :aria-valuenow="currentIndex + 1" :aria-valuemin="1" :aria-valuemax="total || 1">
+      <div
+        class="mt-3 h-2 overflow-hidden rounded-full bg-gray200"
+        role="progressbar"
+        aria-label="검사 진행률"
+        :aria-valuenow="currentIndex + 1"
+        :aria-valuemin="1"
+        :aria-valuemax="total || 1"
+      >
         <div class="h-full bg-evergreen transition-[width]" :style="{ width: `${progress}%` }" />
       </div>
     </header>
@@ -109,6 +128,7 @@ watch(mode, () => { void loadQuestions() }, { immediate: true })
 
     <section v-else-if="currentQuestion" class="card-white-base p-8 max-sm:p-5">
       <MibtQuestionCard
+        :key="currentQuestion.id"
         :question="currentQuestion"
         :model-value="answers[currentQuestion.id]"
         :disabled="submitting"
@@ -116,19 +136,23 @@ watch(mode, () => { void loadQuestions() }, { immediate: true })
       />
       <UiAlert v-if="errorMessage" variant="danger" class="mt-6">{{ errorMessage }}</UiAlert>
       <div class="mt-8 flex items-center justify-between gap-3">
-        <UiButton variant="ghost" :disabled="currentIndex === 0 || submitting" @click="previous">이전</UiButton>
+        <UiButton variant="ghost" :disabled="currentIndex === 0 || submitting" @click="previous"
+          >이전</UiButton
+        >
         <UiButton
           v-if="currentIndex < total - 1"
           :disabled="!currentAnswered || submitting"
           @click="next"
-        >다음</UiButton>
+          >다음</UiButton
+        >
         <UiButton
           v-else
           :disabled="answeredCount !== total"
           :loading="submitting"
           loading-text="결과 계산 중…"
           @click="submit"
-        >결과 보기</UiButton>
+          >결과 보기</UiButton
+        >
       </div>
     </section>
 
