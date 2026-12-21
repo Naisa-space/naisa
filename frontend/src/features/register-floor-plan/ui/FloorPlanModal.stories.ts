@@ -4,9 +4,42 @@ import { ref } from 'vue'
 
 import type { Page } from '@/entities/workspace'
 
+import type { FloorPlanScan, ScannedLayout } from '../api/floorPlanScanApi'
 import FloorPlanModal from './FloorPlanModal.vue'
 
 const onComplete = fn()
+/** 800 × 600px 도면에서 거실(100~500px)과 방(500~700px). 기준선 100px = 1000mm */
+const LAYOUT: ScannedLayout = {
+  plan: true,
+  scale: { x1: 125, y1: 500, x2: 250, y2: 500, mm: 1000 },
+  rooms: [
+    {
+      name: '거실',
+      x: 125,
+      y: 167,
+      w: 500,
+      h: 666,
+      openings: [{ type: 'window', wall: 'south', from: 200, to: 450 }],
+    },
+    {
+      name: '방',
+      x: 625,
+      y: 167,
+      w: 250,
+      h: 400,
+      openings: [{ type: 'door', wall: 'west', from: 400, to: 520 }],
+    },
+  ],
+}
+const done = (layout: ScannedLayout | null, error: string | null = null): FloorPlanScan => ({
+  id: 1,
+  status: layout ? 'DONE' : 'FAILED',
+  layout,
+  error,
+  cached: false,
+})
+const scan = fn(async () => done(LAYOUT))
+const poll = fn(async () => done(LAYOUT))
 const page: Page = { id: 'page', name: '페이지 1', wallpaper: 'ivory', rooms: [], furniture: [] }
 
 const meta = {
@@ -15,12 +48,14 @@ const meta = {
   args: { workspaceId: 'story', page, open: true },
   beforeEach: () => {
     onComplete.mockClear()
+    scan.mockReset().mockImplementation(async () => done(LAYOUT))
+    poll.mockClear()
   },
   render: ({ workspaceId, page }) => ({
     components: { FloorPlanModal },
-    setup: () => ({ workspaceId, page, open: ref(true), onComplete }),
+    setup: () => ({ workspaceId, page, open: ref(true), onComplete, scan, poll }),
     template:
-      '<FloorPlanModal v-model:open="open" :workspace-id="workspaceId" :page="page" @complete="onComplete" />',
+      '<FloorPlanModal v-model:open="open" :workspace-id="workspaceId" :page="page" :scan="scan" :poll="poll" @complete="onComplete" />',
   }),
 } satisfies Meta<typeof FloorPlanModal>
 
@@ -59,8 +94,62 @@ async function drag(target: Element, from: [number, number], to: [number, number
 export const RequiredInput: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: '다음' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
     await expect(canvas.getByText('평면도 이미지를 골라 주세요.')).toBeVisible()
+    await expect(scan).not.toHaveBeenCalled()
+  },
+}
+
+export const RecognizePlan: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
+    await canvas.findByAltText('선택한 평면도')
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
+
+    await expect(await canvas.findByText(/방 2개를 찾았어요/)).toBeVisible()
+    await expect(scan).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Blob),
+      expect.objectContaining({ fresh: false }),
+    )
+
+    // 마음에 들지 않으면 알려 줄 점을 적어 다시 인식한다.
+    await userEvent.type(canvas.getByLabelText('다시 인식할 때 알려 줄 점(선택)'), '욕실이 있어요')
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 다시 인식' }))
+    await expect(await canvas.findByText(/방 2개를 찾았어요/)).toBeVisible()
+    await expect(scan).toHaveBeenLastCalledWith(
+      expect.any(Number),
+      expect.any(Blob),
+      expect.objectContaining({ fresh: true, hint: '욕실이 있어요' }),
+    )
+
+    await userEvent.click(canvas.getByRole('button', { name: '3D 공간 만들기' }))
+    await waitFor(() => expect(onComplete).toHaveBeenCalled())
+    const { rooms, floorPlan } = onComplete.mock.calls[0]![0]
+    // 800px × 10mm = 8000mm. 거실 중심선 400px = 4000mm에서 벽 두께 120mm를 뺀다.
+    await expect(floorPlan.width).toBe(8000)
+    await expect(rooms).toHaveLength(2)
+    await expect(rooms[0].width).toBe(3880)
+    await expect(rooms[1].x - (rooms[0].x + rooms[0].width)).toBe(120)
+  },
+}
+
+export const RecognitionFailsThenDrawByHand: Story = {
+  play: async ({ canvasElement }) => {
+    scan.mockImplementation(async () =>
+      done(
+        null,
+        '최근 24시간의 평면도 인식 한도를 모두 썼어요. 직접 그리거나 잠시 후 다시 시도해 주세요.',
+      ),
+    )
+    const canvas = within(canvasElement)
+    await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
+    await canvas.findByAltText('선택한 평면도')
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
+    await expect(await canvas.findByText(/한도를 모두 썼어요/)).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: '직접 그리기' }))
+    await expect(canvas.getByRole('img', { name: /기준 길이/ })).toBeVisible()
   },
 }
 
@@ -78,7 +167,7 @@ export const RegisterPlan: Story = {
     const canvas = within(canvasElement)
     await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
     await canvas.findByAltText('선택한 평면도')
-    await userEvent.click(canvas.getByRole('button', { name: '다음' }))
+    await userEvent.click(canvas.getByRole('button', { name: '직접 그리기' }))
 
     // 600px = 6000mm
     await drag(canvas.getByRole('img', { name: /기준 길이/ }), [100, 100], [700, 100])

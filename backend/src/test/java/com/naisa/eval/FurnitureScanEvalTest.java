@@ -17,8 +17,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.chat.integration.AiProperties;
+import com.naisa.domain.furniturescan.domain.FurniturePhoto;
 import com.naisa.domain.furniturescan.domain.FurnitureSpec;
-import com.naisa.domain.furniturescan.domain.ScanImage;
 import com.naisa.domain.furniturescan.integration.FurnitureScanPrompt;
 import com.naisa.domain.furniturescan.integration.FurnitureScanProperties;
 import com.naisa.domain.furniturescan.integration.FurnitureVisionClient;
@@ -66,7 +66,7 @@ class FurnitureScanEvalTest {
 			FurnitureScanScorer.Expected expected = new FurnitureScanScorer.Expected(item.get("file").asString(),
 				item.get("kind").asString(), item.get("width").asInt(), item.get("depth").asInt(),
 				item.get("height").asInt(), tones);
-			byte[] jpeg = ScanImage.normalize(Files.readAllBytes(folder.resolve(expected.name()))).jpeg();
+			byte[] jpeg = FurniturePhoto.normalize(Files.readAllBytes(folder.resolve(expected.name()))).jpeg();
 			List<FurnitureScanScorer.Run> runs = new ArrayList<>();
 			for (int i = 0; i < repeat; i++) runs.add(runOnce(client, jpeg));
 			results.put(expected, runs);

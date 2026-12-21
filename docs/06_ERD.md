@@ -247,6 +247,17 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 
 색인: `(image_hash, prompt_version, status)` 재사용, `(requested_by, created_at)` 한도, `(status, updated_at)` 정리.
 
+#### `floor_plan_scan` — 평면도 인식 작업 (구현, 원문에 없음, #122)
+
+평면도 이미지에서 방·문·창과 축척 기준선을 읽는 비동기 작업이다(V39). 컬럼·색인·상태 규칙은 `furniture_scan`과 같고 다음만 다르다. 원본 이미지와 사용자가 덧붙인 요청(`hint`)은 저장하지 않는다.
+
+| 컬럼 | 타입 | NULL | 설명·제약 |
+| --- | --- | --- | --- |
+| `image_hash` | `BINARY(32)` | NOT NULL | 긴 변 1024px로 다시 인코딩한 JPEG의 SHA-256 |
+| `layout` | `TEXT` | NULL | `DONE`일 때 구조 JSON(이미지 기준 0~1000 좌표). 방 20개·문창 200개까지라 `VARCHAR`가 아닌 `TEXT`다 |
+
+"다시 인식"한 작업도 같은 해시로 남는다. 이후 같은 이미지의 첫 요청은 가장 최근 `DONE` 결과를 재사용한다.
+
 #### `file_asset` — 파일 메타데이터 (원문 M)
 
 | 컬럼 | 타입 | NULL | 기본값 | 키·참조 | 설명·제약 |

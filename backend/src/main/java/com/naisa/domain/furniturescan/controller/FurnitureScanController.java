@@ -12,11 +12,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.naisa.domain.furniturescan.domain.ScanImage;
 import com.naisa.domain.furniturescan.service.FurnitureScanService;
 import com.naisa.domain.furniturescan.service.FurnitureScanService.ScanView;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
+import com.naisa.global.image.ScanImage;
 import com.naisa.global.response.ApiResponse;
 import com.naisa.global.security.NaisaOAuth2User;
 
