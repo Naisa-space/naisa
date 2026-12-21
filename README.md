@@ -198,3 +198,51 @@ node tools/measure/api.mjs http://127.0.0.1:8080 100 50 10
 - [Phase 0 도메인·기술 결정](docs/13_PHASE0_DECISIONS.md)
 - [공통 개발 가이드](docs/ENGINEERING_GUIDE.md)
 - [Git·GitHub 협업 규칙](docs/12_GIT_CONVENTION.md)
+
+# 시연 계정 로그인
+
+기존 카카오 로그인과 함께 사용할 수 있다. 기본값은 비활성이다. `local` 또는 `demo` 프로필과
+`DEMO_LOGIN_ENABLED=true`를 함께 설정해야 API와 로그인 폼이 활성화되고 네 계정이 초기화된다.
+다른 프로필에서는 플래그가 켜져도 시연 로그인과 초기화가 등록되지 않는다.
+
+저장소 루트에서 PowerShell로 실행한다(기존 `.env`의 JWT·DB 설정 사용).
+
+```powershell
+$env:DEMO_LOGIN_ENABLED = 'true'
+docker compose up -d --build
+```
+
+`http://localhost:5173/login`의 **아이디·비밀번호 로그인 폼**을 사용한다.
+아이디와 계정별 임시 비밀번호는 Git에서 제외한 `.local/demo-credentials.properties`에 생성된다.
+컨테이너 안에서는 `/app/demo/demo-credentials.properties`이며 프론트엔드에 전달하지 않는다.
+파일을 시연자에게 로컬에서 제공하고 공개 저장소·화면·로그에는 복사하지 않는다.
+
+| 아이디 | 역할 | 용도 |
+| --- | --- | --- |
+| `demo-user` | `USER` | 이삿짐 등록, 견적 요청, 업체 비교·선택 |
+| `demo-partner-a` | `PARTNER` | 승인 업체 A 견적 제출·매칭 수락 |
+| `demo-partner-b` | `PARTNER` | 승인 업체 B 비교 견적 제출 |
+| `demo-admin` | `ADMIN` | 업체 승인·운영 화면 |
+
+두 업체는 서울·경기 지역의 가정 이사(`HOME`)를 제공한다. 해당 조건으로 일반 회원의 요청을
+게시하면 두 업체가 같은 요청을 조회한다. 시연 프로젝트와 견적 요청은 화면에서 만든다.
+재시작은 기존 계정·비밀번호·업체 상태를 유지한다. 파일을 잃어버리거나 DB 해시와 다르면
+비밀번호를 바꾸지 않고 기동을 중단하므로 파일을 복원해야 한다.
+
+Backend를 직접 실행하면 `backend/`에서 아래 명령을 사용한다. 자격증명 경로의 기본값은
+`../.local/demo-credentials.properties`이며 `DEMO_CREDENTIALS_FILE`로 변경할 수 있다.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+$env:DEMO_LOGIN_ENABLED = 'true'
+./gradlew.bat bootRun
+```
+
+시연 로그인 API와 폼을 끄려면 아래와 같이 Backend를 다시 만든다.
+
+```powershell
+$env:DEMO_LOGIN_ENABLED = 'false'
+docker compose up -d backend
+```
+
+이 설정은 신규 시연 로그인을 닫는다. 이미 발급된 JWT·Refresh Token은 기존 만료·로그아웃 정책을 따른다.

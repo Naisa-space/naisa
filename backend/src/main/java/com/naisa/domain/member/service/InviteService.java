@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +28,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class InviteService {
 
-	private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder();
+	private final PasswordEncoder passwordEncoder;
 
 	private final ProjectService projectService;
 	private final MoveProjectRepository projectRepository;
@@ -137,7 +136,7 @@ public class InviteService {
 		if (attempt.lockedUntil() != null) {
 			throw locked(attempt.lockedUntil(), now);
 		}
-		if (ENCODER.matches(password, link.passwordHash())) {
+		if (passwordEncoder.matches(password, link.passwordHash())) {
 			attempts.clear(projectId, userId);
 			return;
 		}
@@ -163,7 +162,7 @@ public class InviteService {
 			return null;
 		}
 		if (password != null) {
-			return ENCODER.encode(InviteLink.requirePassword(password));
+			return passwordEncoder.encode(InviteLink.requirePassword(password));
 		}
 		return existing.map(InviteLink::passwordHash)
 			.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT, "비밀번호 4자리를 입력해 주세요."));

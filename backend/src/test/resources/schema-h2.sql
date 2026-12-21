@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     role VARCHAR(16) NOT NULL DEFAULT 'USER',
     latest_mibt_result_id BIGINT,
     password_hash VARCHAR(255),
+    demo_login_id VARCHAR(60) UNIQUE,
     created_at TIMESTAMP(3) NOT NULL,
     updated_at TIMESTAMP(3)
 );
