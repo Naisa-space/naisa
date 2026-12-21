@@ -212,7 +212,7 @@ $env:DEMO_LOGIN_ENABLED = 'true'
 docker compose up -d --build
 ```
 
-`http://localhost:5173/login`의 **시연 계정으로 로그인**을 사용한다.
+`http://localhost:5173/login`의 **아이디·비밀번호 로그인 폼**을 사용한다.
 아이디와 계정별 임시 비밀번호는 Git에서 제외한 `.local/demo-credentials.properties`에 생성된다.
 컨테이너 안에서는 `/app/demo/demo-credentials.properties`이며 프론트엔드에 전달하지 않는다.
 파일을 시연자에게 로컬에서 제공하고 공개 저장소·화면·로그에는 복사하지 않는다.
