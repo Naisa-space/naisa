@@ -63,7 +63,7 @@ public record PlanLayout(boolean plan, Scale scale, List<Room> rooms) {
 			Room value = room(room);
 			if (value != null && read.size() < MAX_ROOMS) read.add(value);
 		}
-		if (plan.booleanValue() && read.isEmpty()) throw new InvalidLayoutException("방이 없습니다.");
+		// 평면도인데 방을 못 찾았으면 빈 목록으로 넘겨 사용자가 확인 단계에서 직접 그리게 한다.
 		return new PlanLayout(plan.booleanValue(), scale, plan.booleanValue() ? List.copyOf(read) : List.of());
 	}
 
