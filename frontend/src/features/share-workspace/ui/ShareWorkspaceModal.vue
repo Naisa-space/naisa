@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiModal, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiDateField, UiModal } from '@naisa/ui'
 import { computed, ref, watch } from 'vue'
 
 import { useAuthStore } from '@/entities/user'
@@ -73,7 +73,7 @@ async function submit() {
       로그인하면 이어서 할 수 있어요.
     </UiAlert>
     <form v-else id="share-workspace" class="mt-4" novalidate @submit.prevent="submit">
-      <UiTextField v-model="moveDate" type="date" label="이사 예정일 (선택)" />
+      <UiDateField v-model="moveDate" label="이사 예정일 (선택)" />
       <UiAlert v-if="status === 'failed'" variant="danger" class="mt-4">
         서버로 옮기지 못했어요. 작업은 이 브라우저에 그대로 있어요.
       </UiAlert>

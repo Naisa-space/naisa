@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Camera } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiModal, UiSelect } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiModal, UiSelect, UiTooltip } from '@naisa/ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
@@ -163,7 +163,7 @@ function add() {
         사진을 읽고 있어요. 보통 몇 초 걸려요…
       </p>
 
-      <form v-else-if="draft" class="flex flex-col gap-3" @submit.prevent="add">
+      <form v-else-if="draft" class="flex flex-col gap-3" novalidate @submit.prevent="add">
         <div class="flex items-center gap-2">
           <span class="font-semibold">AI가 읽은 결과</span>
           <UiBadge :variant="confidence === 'high' ? 'confirmed' : 'neutral'">
@@ -193,25 +193,26 @@ function add() {
         <fieldset class="flex flex-col gap-1">
           <legend class="text-gray700-label">색</legend>
           <div class="flex flex-wrap gap-2">
-            <label
+            <UiTooltip
               v-for="tone in FURNITURE_TONE_IDS"
               :key="tone"
-              class="cursor-pointer"
-              :title="FURNITURE_TONES[tone].label"
+              :text="FURNITURE_TONES[tone].label"
             >
-              <input
-                v-model="draft.tone"
-                type="radio"
-                :value="tone"
-                class="peer sr-only"
-                :aria-label="FURNITURE_TONES[tone].label"
-              />
-              <span
-                class="block size-7 rounded-full border border-gray300 peer-checked:ring-2 peer-checked:ring-evergreen peer-checked:ring-offset-2 peer-focus-visible:outline-2"
-                :style="{ backgroundColor: FURNITURE_TONES[tone].color }"
-                aria-hidden="true"
-              />
-            </label>
+              <label class="cursor-pointer">
+                <input
+                  v-model="draft.tone"
+                  type="radio"
+                  :value="tone"
+                  class="peer sr-only"
+                  :aria-label="FURNITURE_TONES[tone].label"
+                />
+                <span
+                  class="block size-7 rounded-full border border-gray300 peer-checked:ring-2 peer-checked:ring-evergreen peer-checked:ring-offset-2 peer-focus-visible:outline-2"
+                  :style="{ backgroundColor: FURNITURE_TONES[tone].color }"
+                  aria-hidden="true"
+                />
+              </label>
+            </UiTooltip>
           </div>
         </fieldset>
         <p v-if="!valid" class="text-red600-error" role="alert">

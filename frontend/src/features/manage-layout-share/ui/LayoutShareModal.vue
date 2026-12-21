@@ -12,6 +12,7 @@ import {
 } from '@/entities/layout-share'
 import { useVersionStore } from '@/entities/workspace'
 import { ApiClientError } from '@/shared/api'
+import { confirmAction } from '@/shared/ui'
 
 const { projectId } = defineProps<{ projectId: number }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -122,8 +123,14 @@ async function copyLink() {
 }
 
 async function revoke() {
-  if (status.value !== 'ready' || !activeShare.value || !share.value || busy.value ||
-    !window.confirm('이 링크를 폐기할까요? 받은 사람은 더 이상 열 수 없어요.')) return
+  if (status.value !== 'ready' || !activeShare.value || !share.value || busy.value) return
+  const confirmed = await confirmAction({
+    title: '이 링크를 폐기할까요?',
+    message: '받은 사람은 더 이상 열 수 없어요.',
+    confirmLabel: '폐기',
+    danger: true,
+  })
+  if (!confirmed || !share.value || busy.value) return
   const generation = beginMutation()
   try {
     await revokeLayoutShare(projectId, share.value.id)

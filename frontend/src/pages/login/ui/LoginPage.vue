@@ -22,6 +22,11 @@ onMounted(async () => { passwordLoginAvailable.value = await isDemoLoginAvailabl
 
 async function submitLogin(): Promise<void> {
   if (submitting.value) return
+  // 브라우저 필수 입력 말풍선 대신 앱 오류 문구로 알린다.
+  if (!loginId.value.trim() || !password.value) {
+    loginError.value = '아이디와 비밀번호를 입력해 주세요.'
+    return
+  }
   submitting.value = true
   loginError.value = ''
   try {
@@ -66,7 +71,7 @@ function login(): void {
       <h1 id="login-title" class="text-black-h1">로그인</h1>
       <p class="mt-2 text-gray700-sub">로그인하고 새집 배치를 이어서 준비하세요.</p>
       <UiAlert v-if="errorMessage" variant="danger" class="mt-6">{{ errorMessage }}</UiAlert>
-      <form v-if="passwordLoginAvailable" class="mt-8 space-y-4" @submit.prevent="submitLogin">
+      <form v-if="passwordLoginAvailable" class="mt-8 space-y-4" novalidate @submit.prevent="submitLogin">
         <UiTextField v-model="loginId" label="아이디" placeholder="아이디를 입력해 주세요" autocomplete="username" required maxlength="60" />
         <UiTextField v-model="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" type="password" autocomplete="current-password" required maxlength="72" />
         <UiAlert v-if="loginError" variant="danger">{{ loginError }}</UiAlert>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useNotificationSync } from '@/features/sync-notifications'
+import { ConfirmHost } from '@/shared/ui'
 import { AppHeader } from '@/widgets/app-header'
 
 useNotificationSync()
@@ -14,4 +15,6 @@ useNotificationSync()
       <RouterView />
     </main>
   </template>
+  <!-- 브라우저 기본 확인창 대신 쓰는 앱 확인창. 모든 화면이 함께 쓴다. -->
+  <ConfirmHost />
 </template>

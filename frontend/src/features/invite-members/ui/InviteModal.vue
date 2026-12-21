@@ -20,6 +20,7 @@ import {
   type WorkspaceMember,
 } from '@/entities/workspace'
 import { ApiClientError } from '@/shared/api'
+import { confirmAction } from '@/shared/ui'
 
 import PasswordModal from './PasswordModal.vue'
 
@@ -135,13 +136,24 @@ function setPassword(password: string) {
   void run(() => saveInviteLink(workspace.id, { role, passwordRequired: true, password }))
 }
 
-function renew() {
-  if (!window.confirm('새 링크로 바꾸면 지금 링크로는 더 이상 들어올 수 없어요. 바꿀까요?')) return
+async function renew() {
+  const confirmed = await confirmAction({
+    title: '새 링크로 바꿀까요?',
+    message: '새 링크로 바꾸면 지금 링크로는 더 이상 들어올 수 없어요.',
+    confirmLabel: '바꾸기',
+  })
+  if (!confirmed) return
   void run(() => renewInviteCode(workspace.id))
 }
 
-function turnOff() {
-  if (!window.confirm('링크를 끄면 아직 참여하지 않은 사람은 들어올 수 없어요. 끌까요?')) return
+async function turnOff() {
+  const confirmed = await confirmAction({
+    title: '링크를 끌까요?',
+    message: '링크를 끄면 아직 참여하지 않은 사람은 들어올 수 없어요.',
+    confirmLabel: '끄기',
+    danger: true,
+  })
+  if (!confirmed) return
   void run(async () => {
     await deleteInviteLink(workspace.id)
     return null
@@ -169,10 +181,13 @@ async function changeMember(member: WorkspaceMember, value: MemberRole | 'REMOVE
 
 async function remove(member: WorkspaceMember) {
   const self = member.userId === userId
-  const question = self
-    ? '이 워크스페이스에서 나갈까요? 다시 들어오려면 초대 링크가 필요해요.'
-    : `${member.displayName} 님을 내보낼까요? 다시 들어오려면 초대 링크가 필요해요.`
-  if (!window.confirm(question)) return
+  const confirmed = await confirmAction({
+    title: self ? '이 워크스페이스에서 나갈까요?' : `${member.displayName} 님을 내보낼까요?`,
+    message: '다시 들어오려면 초대 링크가 필요해요.',
+    confirmLabel: self ? '나가기' : '내보내기',
+    danger: true,
+  })
+  if (!confirmed) return
   await updateMembers(async () => {
     await removeMember(workspace.id, member.userId)
     if (self) {

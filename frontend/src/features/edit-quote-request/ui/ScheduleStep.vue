@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiDateField } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
 import { type PreferredTime, preferredTimeLabels } from '@/entities/quote-request'
@@ -21,9 +22,7 @@ const times = Object.entries(preferredTimeLabels) as [PreferredTime, string][]
 <template>
   <div class="grid gap-6">
     <div class="flex max-w-xs flex-col gap-1">
-      <label :for="dateId" class="text-gray700-label">이사 예정일</label>
-      <input :id="dateId" v-model="form.moveDate" type="date" class="input-white-base" :min="min" :max="max" />
-      <p class="text-gray500-small">견적 모집은 이사 전날 18시 전에 끝나요. 너무 가까운 날짜는 게시할 수 없어요.</p>
+      <UiDateField :id="dateId" v-model="form.moveDate" label="이사 예정일" :min="min" :max="max" hint="견적 모집은 이사 전날 18시 전에 끝나요. 너무 가까운 날짜는 게시할 수 없어요." />
     </div>
     <fieldset>
       <legend class="text-gray700-label">희망 시간</legend>

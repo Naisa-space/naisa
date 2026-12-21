@@ -5,7 +5,7 @@
 // 사용법: node tools/e2e/moving-service.mjs <화면 주소> <backend 주소> [스크린샷 폴더]
 import { chromium } from 'playwright'
 
-import { expect, kstDate, log, openSession, submitOffer } from './support/quote-session.mjs'
+import { expect, kstDate, log, openSession, pickDate, pickOption, submitOffer } from './support/quote-session.mjs'
 
 const [url = 'http://127.0.0.1:4173', backend = 'http://127.0.0.1:8080', shots] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -38,7 +38,7 @@ async function fillLocation(legend, postal, address, region) {
   await page.getByText('주소 검색을 불러오지 못했어요.', { exact: false }).first().waitFor()
   await page.getByLabel(`${legend} 우편번호`).fill(postal)
   await page.getByLabel(`${legend} 주소`, { exact: true }).fill(address)
-  await page.getByLabel(`${legend} 지역`).selectOption({ label: region })
+  await pickOption(page.getByLabel(`${legend} 지역`), region)
 }
 async function fillCondition(legend, floor, elevator, parking) {
   await page.getByLabel(`${legend} 층수`).fill(String(floor))
@@ -114,7 +114,7 @@ try {
   await page.getByLabel('출발지 상세 주소').fill('1201호')
   await fillLocation('도착지', '13529', '경기 성남시 비밀로 166', '경기도')
   await button('저장하고 다음').click()
-  await page.getByLabel('이사 예정일').fill(kstDate(10))
+  await pickDate(page.getByLabel('이사 예정일'), kstDate(10))
   await page.getByLabel('오전 (8~12시)').check()
   await button('저장하고 다음').click()
   await fillCondition('출발지', 12, '사용 가능', '주차 가능')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiModal, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiDateField, UiModal, UiTextField } from '@naisa/ui'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -78,9 +78,9 @@ async function submit(): Promise<void> {
 
 <template>
   <UiModal v-model:open="open" title="새 워크스페이스" persistent>
-    <form id="project-create-form" class="grid gap-4" @submit.prevent="submit">
+    <form id="project-create-form" class="grid gap-4" novalidate @submit.prevent="submit">
       <UiTextField v-model="name" label="워크스페이스 이름" placeholder="예: 우리 집 이사" maxlength="100" :error="nameError" required />
-      <UiTextField v-model="moveDate" label="이사 예정일 (선택)" type="date" :error="dateError" />
+      <UiDateField v-model="moveDate" label="이사 예정일 (선택)" :error="dateError" />
       <UiTextField v-model="address" label="주소 (선택)" placeholder="예: 서울시 마포구" maxlength="255" :error="addressError" />
       <div class="grid gap-1">
         <span class="text-gray700-label">평면도 이미지 (선택)</span>

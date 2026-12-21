@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Pause, Play, X } from '@lucide/vue'
-import { UiButton, UiSelect } from '@naisa/ui'
+import { UiButton, UiDateField, UiSelect } from '@naisa/ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { REGIONS } from '@/entities/workspace'
@@ -80,20 +80,14 @@ onBeforeUnmount(stop)
     </p>
 
     <div class="flex gap-2">
-      <label class="flex-1">
-        <span class="sr-only">날짜</span>
-        <input
-          type="date"
-          class="input-white-base w-full"
-          :value="state.day"
-          @change="
-            (event) => {
-              const day = (event.target as HTMLInputElement).value
-              if (day) editor.setSunlight({ day })
-            }
-          "
+      <div class="flex-1">
+        <UiDateField
+          label="날짜"
+          hide-label
+          :model-value="state.day"
+          @update:model-value="(day) => day && editor.setSunlight({ day })"
         />
-      </label>
+      </div>
       <label>
         <span class="sr-only">지역</span>
         <UiSelect

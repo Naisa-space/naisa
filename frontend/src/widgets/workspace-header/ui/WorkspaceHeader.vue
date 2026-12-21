@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Redo2, Undo2 } from '@lucide/vue'
-import { UiBadge, UiButton, UiIconNav } from '@naisa/ui'
+import { UiBadge, UiButton, UiIconNav, UiTooltip } from '@naisa/ui'
 import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 import { computed, ref } from 'vue'
@@ -87,18 +87,17 @@ async function rename(event: Event) {
           +{{ people.length - 4 }}
         </li>
       </ul>
-      <button
-        v-for="action in history"
-        :key="action.label"
-        type="button"
-        :aria-label="action.label"
-        :title="action.label"
-        :disabled="!action.enabled"
-        class="flex size-9 items-center justify-center rounded-button text-gray700 not-disabled:hover:bg-gray100 disabled:cursor-not-allowed disabled:text-gray400-disabled"
-        @click="action.run"
-      >
-        <component :is="action.icon" class="size-4" aria-hidden="true" />
-      </button>
+      <UiTooltip v-for="action in history" :key="action.label" :text="action.label">
+        <button
+          type="button"
+          :aria-label="action.label"
+          :disabled="!action.enabled"
+          class="flex size-9 items-center justify-center rounded-button text-gray700 disabled:cursor-not-allowed disabled:text-gray400-disabled"
+          @click="action.run"
+        >
+          <component :is="action.icon" class="size-4" aria-hidden="true" />
+        </button>
+      </UiTooltip>
       <UiButton
         v-if="!editor.shared && editor.saveState === 'saved'"
         size="sm"
@@ -109,9 +108,9 @@ async function rename(event: Event) {
       <UiButton v-if="editor.shared" size="sm" variant="outline" @click="emit('invite')">
         초대
       </UiButton>
-      <span v-else title="함께 작업을 눌러 서버로 옮기면 초대할 수 있어요" class="max-lg:hidden">
+      <UiTooltip v-else text="함께 작업을 눌러 서버로 옮기면 초대할 수 있어요" class="max-lg:hidden">
         <UiButton size="sm" variant="outline" disabled>초대</UiButton>
-      </span>
+      </UiTooltip>
       <UiButton
         v-if="editor.shared && role === 'OWNER'"
         size="sm"

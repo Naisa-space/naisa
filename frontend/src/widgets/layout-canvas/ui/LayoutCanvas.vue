@@ -7,6 +7,7 @@ import {
   UiSegmentedControl,
   UiSelect,
   UiSkeleton,
+  UiTooltip,
 } from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
@@ -192,17 +193,16 @@ function onKeydown(event: KeyboardEvent) {
       <div
         class="absolute right-4 bottom-4 flex flex-col overflow-hidden rounded-input border border-gray200 bg-white"
       >
-        <button
-          v-for="tool in tools"
-          :key="tool.label"
-          type="button"
-          :aria-label="tool.label"
-          :title="tool.label"
-          class="flex size-10 items-center justify-center text-gray700 -outline-offset-2"
-          @click="tool.run"
-        >
-          <component :is="tool.icon" class="size-4" aria-hidden="true" />
-        </button>
+        <UiTooltip v-for="tool in tools" :key="tool.label" :text="tool.label">
+          <button
+            type="button"
+            :aria-label="tool.label"
+            class="flex size-10 items-center justify-center text-gray700 -outline-offset-2"
+            @click="tool.run"
+          >
+            <component :is="tool.icon" class="size-4" aria-hidden="true" />
+          </button>
+        </UiTooltip>
       </div>
     </template>
   </section>
