@@ -1768,7 +1768,7 @@ Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요
 ### 적용 결정
 
 - 인증과 가입을 완료한 본인만 문항·결과에 접근한다. 상태 변경 API는 CSRF 토큰이 필요하다.
-- 간단 검사는 `QUICK`/`quick-v1` 10문항, 심층 검사는 `DETAILED`/`detailed-v1` 30문항이다.
+- 간단 검사는 `QUICK`/`quick-v1` 10문항, 정밀 검사는 `DETAILED`/`detailed-v2` 30문항이다.
 - 채점표는 서버 자원이며 문항 조회 응답에 포함하지 않는다. 유형과 점수는 서버가 계산한다.
 - 결과 저장, 회원 최근 결과 연결, 온보딩 완료 전환은 한 트랜잭션이다.
 
@@ -1790,7 +1790,8 @@ Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요
   "success": true,
   "data": {
     "mode": "DETAILED",
-    "version": "detailed-v1",
+    "version": "detailed-v2",
+    "testVersion": 2,
     "totalCount": 30,
     "questions": [{
       "id": "D01",
@@ -1799,10 +1800,10 @@ Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요
       "displayOrder": 1,
       "options": [{
         "id": "D01_A",
-        "label": "햇살과 포근함 / 묵직한 로프트 / 컬러와 예술",
+        "label": "화이트와 여백이 있는 미니멀 거실",
         "displayOrder": 1,
-        "imageUrl": "/mibt/images/D01_A.webp",
-        "imageAlt": "햇살과 포근함 / 묵직한 로프트 / 컬러와 예술"
+        "imageUrl": "/mibt/images/v2/D01_A.webp",
+        "imageAlt": "화이트와 여백이 있는 미니멀 거실"
       }]
     }]
   }
@@ -1920,7 +1921,7 @@ data: {"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 �
 읽기 전용 Tool은 어떤 인자도 받지 않고, 인자 스키마를 선언한 Tool(`propose_layout`)만 그 스키마의 인자를 받는다.
 Tool 결과의 `clientEvent`(`name`, `data`)는 모델에 돌려보내지 않고 같은 이름의 SSE 이벤트로 화면에 보낸다. 한 질문에서
 커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
-추정하지 않는다. MIBT는 로그인한 본인의 최신 완료 결과만 반환한다.
+추정하지 않는다. MIBT는 프로젝트에 명시적으로 적용한 결과를 우선하며, 없으면 로그인한 본인의 최신 완료 결과를 반환한다. 공동 대표·보조 유형·일치도·스타일·색상·소재·키워드를 함께 제공한다.
 
 워크스페이스 도메인(`WorkspaceAiQueryService`)은 AI에 넘길 공간·배치 정보를 다음 읽기 전용 조회로 제공하고,
 `get_space_dimensions`는 `findSpaces`, `get_furniture_layout`은 `findLayout`을 그대로 돌려준다(#63 합의, #107).
@@ -1984,3 +1985,41 @@ POST 본문은 `{ "loginId": "demo-user", "password": "<local credential>" }`이
 로그인 성공 후 현재 사용자 응답은 `provider: "DEMO"`이며 역할은 요청마다 기존 DB 권한 검사로 확인한다.
 관리자를 포함한 초기 계정은 이 환경에서만 생성하며 DB에는 BCrypt 해시만 저장한다.
 초기화는 계정별 고유 비밀번호를 로컬 파일에 보존하고 기존 계정의 비밀번호를 바꾸지 않는다.
+
+## MIBT v2 확장 계약 (2026-12-21)
+
+기존 경로·인증·CSRF·응답 봉투는 유지한다. 위 v1 결과 예제는 과거 호환 응답이며 신규 응답은 아래 규칙을 추가 적용한다.
+
+| 경로 | 권한 | 성공 응답 |
+| --- | --- | --- |
+| `GET /api/mibt/types` | 가입 완료 | 12개 `TypeRecommendation` 배열 |
+| `PUT /api/projects/{projectId}/mibt-preference` | 프로젝트 소유자 + CSRF | 적용한 본인 결과 |
+| `GET /api/projects/{projectId}/mibt-preference` | 프로젝트 구성원 | 적용 결과 또는 `null` |
+
+PUT 본문은 `{ "resultId": 41 }`이다. 양의 정수만 허용한다. 다른 사용자 결과는 `403 MIBT_403`, 다른 프로젝트는 기존 `403 PROJECT_403` 또는 `404 PROJECT_404`를 사용한다. 없는 결과는 `404 MIBT_404`, 입력 형식 오류는 `400 COMMON_400`이다. 프로젝트 소유자를 행 잠금 후 확인하고 결과 소유권을 검증한다. 적용은 추천 기준 연결만 저장하고 배치·설정은 수정하지 않는다.
+
+문항 응답에 `testVersion` 추가: QUICK 1, DETAILED 2. 제출은 조회한 `questionVersion`을 그대로 보낸다. 신규 정밀 버전은 `detailed-v2`이며 기존 `detailed-v1` 제출은 400이다.
+
+신규 결과(제출·상세·최근·이력·프로젝트 조회 공통)에 다음 필드가 추가된다.
+
+```json
+{
+  "testVersion": 2,
+  "typeVersion": "mibt-types-v1",
+  "scoringVersion": "score-v2",
+  "resultType": null,
+  "recommendation": null,
+  "tiedTypes": ["M01", "M03"],
+  "nearbyTypes": ["M07"],
+  "preference": {
+    "primaryTypes": [{ "id": "M01", "name": "여백 수집가", "description": "...", "style": "미니멀", "materials": ["무광 마감", "매끈한 목재"], "keywords": ["숨은 수납", "직선 가구", "여백"], "colors": ["#F5F3EF", "#E0DDD6", "#A6A7A4", "#343434"], "imageUrl": "/mibt/images/v2/M01.webp" }],
+    "secondaryTypes": [],
+    "scores": { "M01": 70.00, "M03": 70.00, "M07": 63.33 },
+    "types": []
+  }
+}
+```
+
+배열·점수는 축약한 예제다. 실제 `primaryTypes`에는 공동 대표 전부, `secondaryTypes`에는 `nearbyTypes` 전부, `types`·`scores`에는 12개 유형 전부가 포함된다. TypeRecommendation 필드는 위와 같다. 단독 1위일 때 기존 `resultType`·`recommendation` 필드는 유지한다. 공동 1위에서는 둘 다 `null`이다. `/api/users/me.latestMibtResult.type`도 신규 공동 결과는 `null`이다.
+
+과거 결과의 단일 대표 등은 변경하지 않는다. 과거 점수는 저장된 적이 없으므로 `preference.scores={}`로 표시하고 현재 가중치로 복원하지 않는다. 신규/과거 이미지 경로를 구분하여 기존 표시를 보존한다. 점수는 확률이 아닌 독립적인 일치도이며 백엔드 저장값을 반환한다.

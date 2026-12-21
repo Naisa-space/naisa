@@ -2,10 +2,11 @@
 
 ## 적용 범위와 상태
 
-- 첨부 `NAISA_MIBT.zip`의 문항을 원문 그대로 [간단 JSON](mibt/questions/quick-v1.json), [간단 읽기 문서](mibt/questions/quick-v1.md), [심층 JSON](mibt/questions/detailed-v1.json), [심층 읽기 문서](mibt/questions/detailed-v1.md)로 보존한다.
-- **확정**: 간단 검사는 `quick-v1` 10문항(`Q01`~`Q10`)이며 가입 온보딩과 홈 진입에서 같은 세트를 쓴다.
-- **MVP 초안**: 심층 검사는 `detailed-v1` 30문항(`D01`~`D30`)이다. 이 중 18문항은 이미지 선택, 12문항은 텍스트 선택이다.
-- **검토 필요**: 첨부 설명에 따라 선택지 내 세 취향의 응집성과 분류 정확도는 사용자 검증 전이다. WebP는 자체 제작 임시 무드보드이며 실제 사진으로 교체할 때 사용권과 동일 구도·밝기·크기를 확인해야 한다.
+- v1 원본은 `docs/mibt/questions/*-v1.json`·`*-v1.md` 및 서버 자원에 보존한다.
+- `NAISA_MIBT_v2.zip`의 간편 10문항과 유형 JSON은 기존과 동일하다. 간편은 `quick-v1`을 유지한다.
+- 활성 정밀 검사는 [detailed-v2.json](mibt/questions/detailed-v2.json)·[읽기 문서](mibt/questions/detailed-v2.md)의 30문항이다. ID는 같지만 선택지 의미와 가중치가 모두 바뀌어 `testVersion: 2`로 구분한다.
+- 이미지 18문항(72개 선택지), 상황·텍스트 12문항. 첨부 WebP는 실제 촬영 사진이 아닌 AI 생성 이미지다. `preview.html`은 검토에만 사용하고 서비스에 삽입하지 않았다.
+- 문항 및 가중치 JSON은 서버 classpath 자원으로 읽는다. DB에 문항을 seed하지 않으므로 중복 등록이 없다.
 
 ## 데이터 계약
 
@@ -33,7 +34,7 @@
 
 | 모드 | API 값 | 질문 버전 | 문항 수 | 이미지 문항 |
 | --- | --- | --- | ---: | ---: |
-| 간단 | `QUICK` | `quick-v1` | 10 | 0 |
-| 심층 | `DETAILED` | `detailed-v1` | 30 | 18 |
+| 간편 | `QUICK` | `quick-v1` | 10 | 0 |
+| 정밀 | `DETAILED` | `detailed-v2` | 30 | 18 |
 
 활성 버전은 서버가 반환한다. 클라이언트는 캐시한 이전 버전으로 제출하지 않고 조회 응답의 버전을 그대로 제출한다.

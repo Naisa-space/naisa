@@ -101,7 +101,7 @@ JWT 서명키는 DB에 저장하지 않는다. 실행 마이그레이션은 main
 | `id` | `BIGINT UNSIGNED` | NOT NULL | `AUTO_INCREMENT` | PK | 검사 결과 ID |
 | `user_id` | `BIGINT UNSIGNED` | NOT NULL | 입력 | FK → `app_user.id`, INDEX 구성 | 검사 사용자 |
 | `mode` | `VARCHAR(10)` | NOT NULL | 입력 | — | `QUICK`, `DETAILED` |
-| `result_type` | `VARCHAR(3)` | NOT NULL | 입력 | — | 대표 유형 `M01`~`M12` |
+| `result_type` | `VARCHAR(3)` | NULL | 입력 | — | 단독 대표 유형. 신규 공동 대표이면 NULL |
 | `tied_types` | `VARCHAR(47)` | NOT NULL | 입력 | — | 공동 최고점 유형의 쉼표 구분 ID 목록 |
 | `nearby_types` | `VARCHAR(47)` | NOT NULL | `''` | — | 최고점과 10%p 이내인 유사 유형의 쉼표 구분 ID 목록. V10에서 추가 |
 | `question_version` | `VARCHAR(30)` | NOT NULL | 입력 | — | 제출한 문항 버전 |
@@ -813,3 +813,19 @@ Notion OAuth 원문과 별도로 팀 요청에 따라 `V40__demo_login.sql`에�
 시연 비밀번호는 기존 `password_hash`에 BCrypt 해시만 저장한다. 역할은 기존 `role`을 사용한다.
 시연 계정은 가입 완료·MIBT 건너뜀 상태로 초기화하며 두 업체는 기존 업체·지역·서비스 테이블을 사용한다.
 새 칼럼은 모든 환경에서 마이그레이션하지만 데이터 초기화는 명시적으로 활성화한 로컬·시연 환경에 한정한다.
+
+## MIBT v2 스냅샷 확장 (V41)
+
+실행 마이그레이션은 `V41__mibt_v2_snapshots.sql`이다. V9·V10 및 과거 결과 행을 수정하지 않는다.
+
+| `mibt_result` 추가 컬럼 | 타입·기본값 | 의미 |
+| --- | --- | --- |
+| `test_version` | INT NOT NULL DEFAULT 1 | 간편 1, 신규 정밀 2. 과거 결과는 1 유지 |
+| `type_version` | VARCHAR(30) NOT NULL DEFAULT 'mibt-types-v1' | 추천 카탈로그 식별자 |
+| `scores_json` | TEXT NULL | 서버에서 계산한 유형별 0~100점 일치도. 과거 데이터는 NULL로 유지 |
+
+`result_type`을 NULL 허용으로 확장한다. 신규 공동 대표는 `tied_types`에 전체 ID를 저장하고 단일 대표는 지정하지 않는다. 과거 result_type은 그대로 보존한다.
+
+`project_mibt_preference`는 `project_id BIGINT UNSIGNED PK/FK → move_project`, `result_id BIGINT UNSIGNED FK → mibt_result`, `applied_by BIGINT UNSIGNED FK → app_user`, `applied_at DATETIME(3)` NOT NULL로 구성된다. 프로젝트·결과 삭제 시 연결만 CASCADE 삭제한다. 소유자만 본인 결과를 적용하며 조회는 프로젝트 구성원에게 허용한다. 재검사·적용은 기존 결과와 workspace_document를 수정하지 않는다.
+
+문항·유형·가중치 자체는 기존과 같이 서버 classpath JSON으로 읽는다. DB seed·중복 등록 경로는 추가하지 않는다.
