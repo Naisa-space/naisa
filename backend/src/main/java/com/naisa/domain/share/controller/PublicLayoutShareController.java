@@ -92,11 +92,14 @@ public class PublicLayoutShareController {
 		}
 	}
 
-	public record PublicOpening(String type, String wall, double offset, double width) {
+	public record PublicOpening(String type, String wall, double offset, double width, String hinge,
+		String swing) {
 
 		static PublicOpening from(JsonNode opening) {
 			return new PublicOpening(text(opening, "type"), text(opening, "wall"),
-				decimal(opening, "offset"), decimal(opening, "width"));
+				decimal(opening, "offset"), decimal(opening, "width"),
+				opening.hasNonNull("hinge") ? text(opening, "hinge") : null,
+				opening.hasNonNull("swing") ? text(opening, "swing") : null);
 		}
 	}
 
