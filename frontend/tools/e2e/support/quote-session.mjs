@@ -8,6 +8,31 @@ export function expect(condition, message) {
 export const log = (step) => console.log(`✓ ${step}`)
 export const kstDate = (days) => new Date(Date.now() + 9 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10)
 
+/** 앱 선택 상자(combobox)를 열고 보이는 이름으로 항목을 고른다. */
+export async function pickOption(field, label) {
+  await field.click()
+  await field.page().getByRole('option', { name: label, exact: true }).click()
+}
+
+/** 앱 날짜 칸이 보여 주는 글자. 'YYYY-MM-DD' → 'YYYY년 M월 D일' */
+export const dateText = (value) => {
+  const [year, month, day] = value.split('-').map(Number)
+  return `${year}년 ${month}월 ${day}일`
+}
+
+/** 앱 달력을 열어 'YYYY-MM-DD' 날짜를 고른다. 보이는 달에서 목표 달까지 이전·다음 달로 옮긴다. */
+export async function pickDate(field, value) {
+  const [year, month, day] = value.split('-').map(Number)
+  await field.click()
+  const panel = field.page().getByRole('dialog', { name: /고르기$/ })
+  const [shownYear, shownMonth] = (await panel.locator('[aria-live]').innerText()).match(/\d+/g).map(Number)
+  const steps = year * 12 + month - (shownYear * 12 + shownMonth)
+  const nav = panel.getByRole('button', { name: steps < 0 ? '이전 달' : '다음 달' })
+  for (let i = 0; i < Math.abs(steps); i += 1) await nav.click()
+  await panel.getByRole('button', { name: `${month}월 ${day}일`, exact: true }).click()
+  await panel.waitFor({ state: 'hidden' })
+}
+
 /**
  * 테스트 로그인한 브라우저 세션. call은 같은 회원으로 API를 직접 부른다.
  * Access Token은 3분이면 만료되므로 call은 따로 로그인한 세션을 쓰고 남은 시간이 절반이 되면 다시 로그인한다.
@@ -89,10 +114,10 @@ export async function submitOffer(partner, url, requestId, { base, detail, condi
   await page.getByLabel('조건부 추가 비용 1 이름').fill('사다리차')
   await page.getByLabel('조건부 추가 비용 1 금액 (원)').fill(String(conditional))
   await page.getByLabel('조건부 추가 비용 1 발생 조건').fill('엘리베이터를 쓸 수 없을 때')
-  await page.getByLabel('차량 규모').selectOption('TON_5')
+  await pickOption(page.getByLabel('차량 규모'), '5톤')
   await page.getByLabel('작업 인원 (명)').fill('3')
   await page.getByRole('checkbox', { name: '포장 이사 (요청함)' }).check()
-  await page.getByLabel('유효 종료일').fill(kstDate(5))
+  await pickDate(page.getByLabel('유효 종료일'), kstDate(5))
   await button('견적 확인하기').click()
   await page.getByRole('dialog', { name: '견적 제출 확인' }).getByRole('button', { name: '견적 제출하기' }).click()
   await page.waitForURL(/\/partner\/console\/offers\/\d+$/)

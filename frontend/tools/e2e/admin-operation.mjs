@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 
 import { chromium } from 'playwright'
 
-import { expect, kstDate, log, openSession, publishRequest, submitOffer } from './support/quote-session.mjs'
+import { dateText, expect, kstDate, log, openSession, pickDate, publishRequest, submitOffer } from './support/quote-session.mjs'
 
 const [url = 'http://127.0.0.1:4173', backend = 'http://127.0.0.1:8080', adminId = '3', shots] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: 'chrome' })
@@ -83,17 +83,17 @@ try {
   await page.getByTestId(`request-${requestId}`).waitFor({ state: 'detached' })
   await page.getByRole('group', { name: '상태' }).getByRole('button', { name: '전체', exact: true }).click()
   await page.getByLabel('업체명·번호').fill(String(requestId))
-  await page.getByLabel('시작일').fill(today)
-  await page.getByLabel('종료일').fill(kstDate(-1))
+  await pickDate(page.getByLabel('시작일'), today)
+  await pickDate(page.getByLabel('종료일'), kstDate(-1))
   await admin.button('조회').click()
   await page.getByText('시작일이 종료일보다 늦어요.').waitFor()
-  await page.getByLabel('종료일').fill(today)
+  await pickDate(page.getByLabel('종료일'), today)
   await admin.button('조회').click()
   await page.waitForURL(new RegExp(`q=${requestId}`))
   await page.getByTestId(`request-${requestId}`).waitFor()
   await page.reload()
   await page.getByTestId(`request-${requestId}`).waitFor()
-  expect((await page.getByLabel('시작일').inputValue()) === today, '새로고침 뒤 조건 유지')
+  expect((await page.getByLabel('시작일').innerText()).includes(dateText(today)), '새로고침 뒤 조건 유지')
   await shot('21-01-quotes')
   await page.getByRole('link', { name: `요청 #${requestId}` }).click()
   await page.getByTestId(`offer-${offerId}`).getByText('매칭됨').waitFor()
@@ -240,7 +240,7 @@ try {
   }
   const outside = (await stats(yesterday)).counts
   expect(Object.entries(outside).every(([key, value]) => value === beforeYesterday.counts[key]), '어제 통계는 그대로(오늘 기록은 들어가지 않는다)')
-  await page.getByLabel('시작일').fill(kstDate(-400))
+  await pickDate(page.getByLabel('시작일'), kstDate(-400))
   await admin.button('조회').click()
   await page.getByText('기간은 366일까지 고를 수 있어요.').waitFor()
   log('운영 통계: 카드·업체별 수 = 같은 조건의 목록 건수, 기간 경계')

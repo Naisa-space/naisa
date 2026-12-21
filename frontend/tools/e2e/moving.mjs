@@ -3,6 +3,8 @@
 // 사용법: node tools/e2e/moving.mjs <화면 주소> <backend 주소> [스크린샷 폴더]
 import { chromium } from 'playwright'
 
+import { pickOption } from './support/quote-session.mjs'
+
 const [url = 'http://127.0.0.1:4173', backend = 'http://127.0.0.1:8080', shots] = process.argv.slice(2)
 const browser = await chromium.launch({ channel: 'chrome' })
 
@@ -60,7 +62,7 @@ try {
   await button('박스·기타 추가').click()
   const form = page.getByRole('dialog', { name: '박스·기타 짐 추가' })
   await form.getByLabel('이름').fill('책 박스')
-  await form.getByLabel('방').selectOption({ label: '침실' })
+  await pickOption(form.getByLabel('방'), '침실')
   await form.getByLabel('수량').fill('3')
   await form.getByRole('button', { name: '추가하기' }).click()
   await page.getByRole('button', { name: '책 박스 미산정, 치수 입력' }).waitFor()
@@ -81,7 +83,8 @@ try {
   await shot('02-list')
 
   // 방별 필터: 침실 + 박스. 요약은 전체 기준과 선택 범위 기준을 따로 표시한다.
-  await page.getByRole('group', { name: '이삿짐 필터' }).getByLabel('방').selectOption({ label: '침실 (3)' })
+  await page.getByRole('group', { name: '이삿짐 필터' }).getByLabel('방').click()
+  await page.getByRole('option', { name: '침실 (3)', exact: true }).click()
   await page.getByText('선택 범위 기준').waitFor()
   await page.getByRole('group', { name: '종류' }).getByRole('button', { name: '박스', exact: true }).click()
   await page.waitForURL(/room=.*&kind=BOX|kind=BOX.*room=/)
