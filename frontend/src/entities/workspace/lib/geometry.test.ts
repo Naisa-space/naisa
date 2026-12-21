@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest'
 import { createSamplePlan } from '../model/sample'
 import type { Furniture, Page, Room } from '../model/types'
 import {
+  doorAreas,
+  doorSwingPath,
   findPlacementIssues,
   findRoomAt,
   footprint,
   formatSize,
   keepInRoom,
+  nextDoorDirection,
   snapPosition,
 } from './geometry'
 
@@ -116,4 +119,44 @@ it('50mm 간격에 맞추고 벽 가까이에서는 벽에 붙인다', () => {
 
 it('벽에 붙은 가구를 돌려도 방 안에 남는다', () => {
   expect(keepInRoom(item('a', { x: 300, z: 2000 }), [room])).toEqual({ x: 600, z: 2000 })
+})
+
+describe('문 열리는 방향', () => {
+  const box: Room = {
+    id: 'box',
+    name: '방',
+    x: 0,
+    z: 0,
+    width: 3000,
+    depth: 3000,
+    height: 2300,
+    openings: [],
+  }
+  const door = { type: 'door', wall: 'south', offset: 1000, width: 900 } as const
+
+  it('정하지 않은 문은 안쪽으로, 경첩은 시작 쪽이다', () => {
+    expect(doorSwingPath(box, door)).toBe('M 1000 3000 L 1000 2100 A 900 900 0 0 1 1900 3000')
+    expect(doorAreas({ ...box, openings: [door] })).toEqual([
+      { left: 1000, top: 2100, right: 1900, bottom: 3000 },
+    ])
+  })
+
+  it('바깥으로 열리면 벽 너머에서 열린다', () => {
+    const out = { ...door, hinge: 'end', swing: 'out' } as const
+    expect(doorSwingPath(box, out)).toBe('M 1900 3120 L 1900 4020 A 900 900 0 0 1 1000 3120')
+    expect(doorAreas({ ...box, openings: [out] })).toEqual([
+      { left: 1000, top: 3120, right: 1900, bottom: 4020 },
+    ])
+  })
+
+  it('방향을 네 가지로 돌아가며 바꾼다', () => {
+    const seen = [nextDoorDirection(door)]
+    for (let i = 0; i < 3; i++) seen.push(nextDoorDirection({ ...door, ...seen.at(-1) }))
+    expect(seen).toEqual([
+      { hinge: 'end', swing: 'in' },
+      { hinge: 'end', swing: 'out' },
+      { hinge: 'start', swing: 'out' },
+      { hinge: 'start', swing: 'in' },
+    ])
+  })
 })

@@ -73,9 +73,9 @@ describe('toRooms', () => {
           w: 400,
           h: 600,
           openings: [
-            { type: 'window', wall: 'south', from: 200, to: 400 },
-            { type: 'door', wall: 'south', from: 380, to: 450 },
-            { type: 'door', wall: 'west', from: 300, to: 302 },
+            { type: 'window', wall: 'south', from: 200, to: 400, hinge: 'start', swing: 'in' },
+            { type: 'door', wall: 'south', from: 380, to: 450, hinge: 'start', swing: 'in' },
+            { type: 'door', wall: 'west', from: 300, to: 302, hinge: 'end', swing: 'out' },
           ],
         },
       ]),
@@ -84,8 +84,9 @@ describe('toRooms', () => {
     )
     // 창: x 200~400px = 2000~4000mm, 방 안쪽 왼쪽은 1060mm
     // 문: y 300~302 → z 1500~1510mm(너무 좁음) → 가운데를 지켜 300mm로, 방 안쪽 위쪽 560mm에서 잰다.
+    // 문은 AI가 읽은 경첩·열리는 쪽을 지키고, 창에는 붙이지 않는다.
     expect(room!.openings).toEqual([
-      { type: 'door', wall: 'west', offset: 800, width: 300 },
+      { type: 'door', wall: 'west', offset: 800, width: 300, hinge: 'end', swing: 'out' },
       { type: 'window', wall: 'south', offset: 2000 - (1000 + WALL_THICKNESS / 2), width: 2000 },
     ])
     expect(findStructureErrors([room!]).size).toBe(0)

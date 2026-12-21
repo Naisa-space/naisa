@@ -19,7 +19,9 @@ const LAYOUT: ScannedLayout = {
       y: 167,
       w: 500,
       h: 666,
-      openings: [{ type: 'window', wall: 'south', from: 200, to: 450 }],
+      openings: [
+        { type: 'window', wall: 'south', from: 200, to: 450, hinge: 'start', swing: 'in' },
+      ],
     },
     {
       name: '방',
@@ -27,7 +29,7 @@ const LAYOUT: ScannedLayout = {
       y: 167,
       w: 250,
       h: 400,
-      openings: [{ type: 'door', wall: 'west', from: 400, to: 520 }],
+      openings: [{ type: 'door', wall: 'west', from: 400, to: 520, hinge: 'start', swing: 'in' }],
     },
   ],
 }

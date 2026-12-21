@@ -19,12 +19,17 @@ export interface ScannedRoom {
   openings: ScannedOpening[]
 }
 
-/** from·to는 벽을 따라 잰 0~1000 좌표다. 위·아래 벽은 x, 왼쪽·오른쪽 벽은 y. */
+/**
+ * from·to는 벽을 따라 잰 0~1000 좌표다. 위·아래 벽은 x, 왼쪽·오른쪽 벽은 y.
+ * hinge는 문의 경첩이 from 쪽(start)인지 to 쪽(end)인지, swing은 이 방 안(in)·밖(out)으로 열리는지다.
+ */
 export interface ScannedOpening {
   type: 'door' | 'window'
   wall: 'north' | 'east' | 'south' | 'west'
   from: number
   to: number
+  hinge: 'start' | 'end'
+  swing: 'in' | 'out'
 }
 
 export interface FloorPlanScan extends PolledJob {
