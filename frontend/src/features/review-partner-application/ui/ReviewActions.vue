@@ -79,7 +79,7 @@ async function reject(): Promise<void> {
       <div class="flex flex-col gap-1">
         <label :for="reasonId" class="text-gray700-label">반려 사유</label>
         <textarea :id="reasonId" v-model="reason" class="input-white-base min-h-28" maxlength="500"
-          placeholder="예: 사업자등록증이 흐려 확인할 수 없어요. 선명한 파일로 다시 올려 주세요." />
+          placeholder="반려 사유를 입력해 주세요" />
         <p v-if="reasonError" class="text-xs text-red600-error">{{ reasonError }}</p>
         <p v-else class="text-gray500-small">신청자가 이 사유를 보고 정보를 보완해 다시 제출할 수 있어요.</p>
       </div>

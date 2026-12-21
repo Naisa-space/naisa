@@ -25,7 +25,7 @@ const remove = (id: number) => { lines.value = lines.value.filter((line) => line
             class="sm:col-span-2"
             :label="`${title} ${index + 1} 발생 조건`"
             :maxlength="offerLimits.condition"
-            placeholder="예: 작업 시작이 1시간 이상 늦어질 때"
+            placeholder="이 비용이 생기는 조건을 입력해 주세요"
             :error="errors[`${errorPrefix}.${index}.condition`]"
           />
         </div>

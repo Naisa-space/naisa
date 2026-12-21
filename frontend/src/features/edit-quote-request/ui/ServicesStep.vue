@@ -54,7 +54,7 @@ function toggle(code: string): void {
     <div class="flex flex-col gap-1">
       <label :for="memoId" class="text-gray700-label">요청 사항 (선택)</label>
       <textarea :id="memoId" v-model="form.memo" class="input-white-base min-h-24" maxlength="1000"
-        placeholder="예: 피아노가 있어요, 사다리차가 필요해요" />
+        placeholder="업체가 미리 알아야 할 점을 입력해 주세요" />
     </div>
   </div>
 </template>
