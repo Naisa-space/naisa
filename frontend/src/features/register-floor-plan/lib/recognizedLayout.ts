@@ -1,4 +1,10 @@
-import { type Opening, type Room, WALL_THICKNESS, type WallSide } from '@/entities/workspace'
+import {
+  type Opening,
+  type Room,
+  roomTypeOf,
+  WALL_THICKNESS,
+  type WallSide,
+} from '@/entities/workspace'
 
 import type { ScannedLayout, ScannedRoom } from '../api/floorPlanScanApi'
 import {
@@ -130,6 +136,7 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
     const room: Room = {
       id: crypto.randomUUID(),
       name: names[index]!,
+      type: roomTypeOf(scanned.name),
       x: left,
       z: top,
       width: right - left,

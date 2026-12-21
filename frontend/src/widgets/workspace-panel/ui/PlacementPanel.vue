@@ -10,6 +10,7 @@ import {
   FURNITURE_STATUS_LABEL,
   furnitureImage,
   type Room,
+  roomTypeHint,
 } from '@/entities/workspace'
 import {
   FurnitureCatalog,
@@ -132,7 +133,11 @@ function removeRoom() {
               :aria-label="`${room.name} 이름 바꾸기`"
               @click="openRename(room)"
             >
-              {{ room.name }}<Pencil class="size-3" aria-hidden="true" />
+              {{ room.name }}
+              <span v-if="roomTypeHint(room)" class="text-xs font-normal text-gray500">
+                {{ roomTypeHint(room) }}
+              </span>
+              <Pencil class="size-3" aria-hidden="true" />
             </UiButton>
           </li>
         </ul>

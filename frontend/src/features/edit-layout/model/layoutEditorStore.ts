@@ -31,6 +31,7 @@ import {
   reuploadFloorPlanImages,
   type Participant,
   renameSharedWorkspace,
+  roomTypeOf,
   type Rotation,
   type SharedWorkspace,
   snapPosition,
@@ -677,7 +678,11 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const next = name.trim().slice(0, 20)
     const room = rooms.value.find(({ id }) => id === roomId)
     if (!room || !next || next === room.name) return
-    commit({ rooms: rooms.value.map((item) => (item.id === roomId ? { ...item, name: next } : item)) })
+    // 처음 바꿀 때 원래 종류를 남겨, 새 이름 옆에 흐리게 보여 준다.
+    const type = room.type ?? roomTypeOf(room.name)
+    commit({
+      rooms: rooms.value.map((item) => (item.id === roomId ? { ...item, name: next, type } : item)),
+    })
   }
 
   /** 방의 콘센트 목록을 바꾼다. 벽 길이를 넘는 위치는 벽 끝에 맞춘다. */

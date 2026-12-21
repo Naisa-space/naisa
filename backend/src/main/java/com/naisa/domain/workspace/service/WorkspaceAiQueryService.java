@@ -69,7 +69,7 @@ public class WorkspaceAiQueryService {
 			for (JsonNode room : array(page.get("rooms"))) {
 				hasRooms = true;
 				ObjectNode roomOutput = rooms.addObject();
-				copyTexts(room, roomOutput, "id", "name");
+				copyTexts(room, roomOutput, "id", "name", "type");
 				copyNumbers(room, roomOutput, ROOM_NUMBERS);
 				ArrayNode openings = roomOutput.putArray("openings");
 				for (JsonNode opening : array(room.get("openings"))) {
