@@ -60,6 +60,13 @@ class JwtAuthenticationIntegrationTest {
 	}
 
 	@Test
+ void demoEndpointsAreAbsentByDefault() throws Exception {
+  mockMvc.perform(get("/api/auth/demo")).andExpect(status().isNotFound());
+  mockMvc.perform(post("/api/auth/demo").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+   .content("{}")).andExpect(status().isNotFound());
+ }
+
+	@Test
 	void authenticatesBearerAccessTokenAndRejectsRefreshToken() throws Exception {
 		TokenService.TokenPair pair = tokenService.issue(user.getId());
 		mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + pair.accessToken()))

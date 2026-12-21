@@ -803,3 +803,11 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 - AI 대화의 운영 보존 기간과 사용자 삭제 시 정리 정책은 확정이 필요하다.
 - 회원 인증은 카카오 OAuth2 뒤 나이사 JWT를 사용한다. 이메일은 회원 식별이나 병합에 사용하지 않는다.
 - 운영 마이그레이션 도구와 MySQL 버전, JSON 인덱싱, 삭제/보존 기간을 확정해야 한다.
+
+# 시연 로그인 추가 결정
+
+Notion OAuth 원문과 별도로 팀 요청에 따라 `V40__demo_login.sql`에서 `app_user.demo_login_id`
+(`VARCHAR(60) NULL`, UNIQUE)를 추가한다. 카카오 계정은 NULL이며 이메일로 시연 계정을 연결하지 않는다.
+시연 비밀번호는 기존 `password_hash`에 BCrypt 해시만 저장한다. 역할은 기존 `role`을 사용한다.
+시연 계정은 가입 완료·MIBT 건너뜀 상태로 초기화하며 두 업체는 기존 업체·지역·서비스 테이블을 사용한다.
+새 칼럼은 모든 환경에서 마이그레이션하지만 데이터 초기화는 명시적으로 활성화한 로컬·시연 환경에 한정한다.
