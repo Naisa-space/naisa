@@ -15,6 +15,9 @@ spring:
     baseline-version: 1
 
 naisa:
+  demo:
+    enabled: ${DEMO_LOGIN_ENABLED:false}
+    credentials-file: ${DEMO_CREDENTIALS_FILE:../.local/demo-credentials.properties}
   ai:
     provider: ${AI_PROVIDER:gms}
     base-url: ${AI_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}

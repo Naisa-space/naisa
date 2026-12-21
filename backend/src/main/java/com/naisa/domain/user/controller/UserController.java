@@ -65,7 +65,7 @@ public class UserController {
 
 		static UserResponse from(AppUser user, MibtResult latest) {
 			return new UserResponse(user.getId(), user.getDisplayName(), user.getEmail(),
-				user.isSignupCompleted(), user.getRole().name(), "KAKAO", user.getCreatedAt(),
+				user.isSignupCompleted(), user.getRole().name(), user.getDemoLoginId() == null ? "KAKAO" : "DEMO", user.getCreatedAt(),
 				user.getMibtOnboardingStatus().name(),
 				latest == null ? null : new LatestMibtResult(latest.getId(), latest.getResultType(), latest.getCompletedAt()));
 		}
