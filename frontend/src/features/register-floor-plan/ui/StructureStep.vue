@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { Trash2 } from '@lucide/vue'
+import { RefreshCcw, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiSegmentedControl, UiTextField } from '@naisa/ui'
 import { computed, ref, shallowRef } from 'vue'
 
-import { type Opening, type Room, WALL_THICKNESS, type WallSide } from '@/entities/workspace'
+import {
+  doorSwingPath,
+  nextDoorDirection,
+  type Opening,
+  type Room,
+  WALL_THICKNESS,
+  type WallSide,
+} from '@/entities/workspace'
 
 import {
   createOpening,
@@ -142,6 +149,20 @@ const setOpeningWidth = (room: Room, index: number, value: unknown) =>
       i === index ? { ...item, width: Number(value) } : item,
     ),
   })
+const turnDoor = (room: Room, index: number) =>
+  replace({
+    ...room,
+    openings: room.openings.map((item, i) =>
+      i === index ? { ...item, ...nextDoorDirection(item) } : item,
+    ),
+  })
+/** 경첩 쪽은 벽을 방 안에서 바라본 왼쪽·오른쪽으로 말한다. */
+function doorDirection({ wall, hinge = 'start', swing = 'in' }: Opening) {
+  // 방 안에서 보면 위쪽·오른쪽 벽은 offset이 왼쪽에서, 아래쪽·왼쪽 벽은 오른쪽에서 시작한다.
+  const startIsLeft = wall === 'north' || wall === 'east'
+  const left = (hinge === 'start') === startIsLeft
+  return `${swing === 'in' ? '안쪽' : '바깥쪽'}으로 열림 · 경첩 ${left ? '왼쪽' : '오른쪽'}`
+}
 const removeOpening = (room: Room, index: number) =>
   replace({ ...room, openings: room.openings.filter((_, i) => i !== index) })
 function removeRoom(room: Room) {
@@ -198,6 +219,16 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
               :stroke-width="8 * unit * scale"
               :class="opening.type === 'door' ? 'stroke-orange700' : 'stroke-blue700'"
             />
+            <template v-for="(opening, index) in room.openings" :key="`swing-${index}`">
+              <path
+                v-if="opening.type === 'door'"
+                :d="doorSwingPath(room, opening)"
+                fill="none"
+                class="stroke-orange700"
+                stroke-dasharray="6 5"
+                :stroke-width="1.5 * unit * scale"
+              />
+            </template>
             <text
               :x="room.x + room.width / 2"
               :y="room.z + room.depth / 2"
@@ -280,6 +311,16 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
                 @update:model-value="setOpeningWidth(selected, index, $event)"
               />
             </div>
+            <button
+              v-if="opening.type === 'door'"
+              type="button"
+              :aria-label="`${wallNames[opening.wall]} 문 열리는 방향 바꾸기, 지금 ${doorDirection(opening)}`"
+              :title="doorDirection(opening)"
+              class="flex size-11 shrink-0 items-center justify-center rounded-button text-gray500 hover:bg-green50 hover:text-evergreen"
+              @click="turnDoor(selected, index)"
+            >
+              <RefreshCcw class="size-4" aria-hidden="true" />
+            </button>
             <button
               type="button"
               :aria-label="`${wallNames[opening.wall]} ${opening.type === 'door' ? '문' : '창'} 삭제`"

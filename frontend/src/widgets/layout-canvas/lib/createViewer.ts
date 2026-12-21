@@ -286,11 +286,37 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
   let drag: { id: string; offsetX: number; offsetZ: number; moved: boolean } | undefined
   let pressed: { x: number; y: number } | undefined
 
+  /** 문·창을 여닫는 동안만 매 프레임 그린다. */
+  let swinging = 0
+  let lastSwing = 0
+  const swing = (now: number) => {
+    const dt = Math.min((now - lastSwing) / 1000, 0.05)
+    lastSwing = now
+    const more = plan?.animateOpenings(dt) ?? false
+    invalidate()
+    swinging = more ? requestAnimationFrame(swing) : 0
+  }
+
   const onPointerDown = (event: PointerEvent) => {
-    if (events.readOnly || event.button !== 0 || !plan) return
+    if (event.button !== 0 || !plan) return
     pressed = { x: event.clientX, y: event.clientY }
     aim(event)
-    const hit = raycaster.intersectObjects([...plan.furniture.values()], true)[0]
+    const hit = events.readOnly
+      ? undefined
+      : raycaster.intersectObjects([...plan.furniture.values()], true)[0]
+    // 문·창이 가구보다 앞에 있으면 누른 문·창을 여닫는다. 보기 전용 화면에서도 된다.
+    const opening = plan.pickOpening(raycaster)
+    if (opening && (!hit || opening.distance < hit.distance)) {
+      event.stopImmediatePropagation()
+      pressed = undefined
+      opening.toggle()
+      if (!swinging) {
+        lastSwing = performance.now()
+        swinging = requestAnimationFrame(swing)
+      }
+      return
+    }
+    if (events.readOnly) return
     const id = furnitureIdOf(hit?.object)
     const item = state.furniture.find((entry) => entry.id === id)
     const point = floorPoint()
@@ -309,7 +335,13 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
   const isClick = (event: PointerEvent) =>
     !!pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 4
   const onPointerMove = (event: PointerEvent) => {
-    if (!drag) return
+    if (!drag) {
+      // 누를 수 있는 문·창 위에서는 손가락 모양으로 알려 준다.
+      if (!plan || event.buttons) return
+      aim(event)
+      element.style.cursor = plan.pickOpening(raycaster) ? 'pointer' : ''
+      return
+    }
     if (!drag.moved) {
       if (isClick(event)) return
       drag.moved = true
@@ -348,6 +380,7 @@ export function createViewer(container: HTMLElement, events: ViewerEvents) {
     zoom,
     dispose() {
       cancelAnimationFrame(frame)
+      cancelAnimationFrame(swinging)
       observer.disconnect()
       controls.dispose()
       retired?.dispose()

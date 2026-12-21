@@ -11,6 +11,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
+  type Raycaster,
   RepeatWrapping,
   Scene,
   ShadowMaterial,
@@ -23,7 +24,7 @@ import type { Furniture, Page } from '../model/types'
 import { type Wallpaper, wallpaperOf } from '../model/wallpaper'
 import { createFurnitureModel, isSharedGeometry, toWorld } from './createFurnitureModel'
 import { createSunBlockers, SUN_BLOCKER_LAYER } from './createSunBlockers'
-import { createWalls } from './createWalls'
+import { createWalls, type OpeningMotion } from './createWalls'
 import { FURNITURE_TONES, STATUS_TOKEN, tokenColor } from './palette'
 
 const FLOOR_THICKNESS = 0.12
@@ -44,7 +45,32 @@ export interface PlanScene {
    * 창으로만 빛이 들도록 보이지 않는 벽·천장이 그림자를 드리운다. 비우면 평소 조명으로 돌아간다.
    */
   setSunlight: (sun?: PlanSun) => void
+  /**
+   * 광선이 닿은 보이는 문·창을 여닫기 시작한다.
+   * @returns 문·창에 닿았으면 그 거리(m). 가구와 어느 쪽이 가까운지 비교한다.
+   */
+  pickOpening: (raycaster: Raycaster) => { distance: number; toggle: () => void } | undefined
+  /**
+   * 여닫는 중인 문·창을 dt초만큼 움직인다.
+   * @returns 아직 움직이는 것이 있는지
+   */
+  animateOpenings: (dt: number) => boolean
   dispose: () => void
+}
+
+/** 문·창이 끝까지 여닫히는 데 걸리는 시간(초) */
+const OPENING_DURATION = 0.45
+
+const motionOf = (object: Object3D | null | undefined): OpeningMotion | undefined => {
+  for (let part = object; part; part = part.parent)
+    if (part.userData.motion) return part.userData.motion as OpeningMotion
+  return undefined
+}
+const valueOf = ({ target, property }: OpeningMotion) =>
+  property === 'rotation' ? target.rotation.y : target.position.x
+function setValue({ target, property }: OpeningMotion, value: number) {
+  if (property === 'rotation') target.rotation.y = value
+  else target.position.x = value
 }
 
 export interface PlanSun {
@@ -141,6 +167,7 @@ export function createPlanScene({
 
   const walls = createWalls(rooms, tokenColor(wallpaperOf(wallpaper).token))
   scene.add(...walls)
+  const moving = new Set<OpeningMotion>()
 
   const models = new Map<string, Group>()
   for (const item of furniture) {
@@ -236,6 +263,34 @@ export function createPlanScene({
       sun.color.copy(DUSK).lerp(DAYLIGHT, Math.min(1, Math.max(0, next.altitude) / 25))
       sky.intensity = 0.25 + 0.45 * strength
       ambient.intensity = 0.12
+    },
+    pickOpening(raycaster) {
+      // 숨긴 벽의 문·창은 보이지 않으므로 누를 수 없다.
+      const targets = walls
+        .filter((wall) => wall.visible)
+        .flatMap((wall) => (wall.userData.motions as OpeningMotion[]).map(({ target }) => target))
+      const hit = raycaster.intersectObjects(targets, true)[0]
+      const motion = motionOf(hit?.object)
+      if (!hit || !motion) return undefined
+      return {
+        distance: hit.distance,
+        toggle: () => {
+          motion.open = !motion.open
+          moving.add(motion)
+        },
+      }
+    },
+    animateOpenings(dt) {
+      for (const motion of moving) {
+        const goal = motion.open ? motion.opened : motion.closed
+        const step = (Math.abs(motion.opened - motion.closed) * dt) / OPENING_DURATION
+        const value = valueOf(motion)
+        if (Math.abs(goal - value) <= step) {
+          setValue(motion, goal)
+          moving.delete(motion)
+        } else setValue(motion, value + Math.sign(goal - value) * step)
+      }
+      return moving.size > 0
     },
     dispose() {
       disposeObject(scene)
