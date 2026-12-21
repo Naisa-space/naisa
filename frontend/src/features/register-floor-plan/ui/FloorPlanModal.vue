@@ -29,7 +29,7 @@ import StructureStep from './StructureStep.vue'
 /**
  * 평면도 등록: 이미지 → AI 인식 → 방·문·창 확인·수정 → 3D.
  * AI 결과가 마음에 들지 않으면 직접 고치거나, 알려 줄 점을 덧붙여 다시 인식한다. 축척은 '이전'의 기준 길이 단계에서 고친다.
- * AI를 쓸 수 없으면(한도·실패·설정 없음) 기준 길이 → 직접 그리기로 이어 간다.
+ * 인식이 실패하면 이유를 보여 주고 이미지 단계에서 다시 시도한다.
  * 워크스페이스의 페이지 하나에 적용한다. 이미 등록한 페이지에서는 마지막 단계만 다시 연다. 닫아도 입력한 내용은 남는다.
  */
 const {
@@ -185,7 +185,7 @@ function apply(layout: ScannedLayout, size: PlanImage) {
   rooms.value = toRooms(layout, size, scale.value)
   scanError.value = rooms.value.length
     ? ''
-    : '방을 찾지 못했어요. 직접 그리거나, 알려 줄 점을 적어 다시 인식해 주세요.'
+    : '방을 찾지 못했어요. 직접 방을 그리거나, 알려 줄 점을 적어 다시 인식해 주세요.'
   notice.value = rooms.value.length
     ? `방 ${rooms.value.length}개를 찾았어요. 다르면 직접 고치거나 다시 인식해 주세요.` +
       (editing.value ? '' : ' 크기가 이상하면 ‘이전’에서 기준 길이를 고쳐 주세요.')
@@ -227,17 +227,17 @@ async function recognize(fresh = false) {
     if (signal.aborted) return
     if (result.status === 'FAILED' || !result.layout)
       throw new Error(
-        result.error ?? '평면도를 인식하지 못했어요. 다시 시도하거나 직접 그려 주세요.',
+        result.error ?? '평면도를 인식하지 못했어요. 잠시 후 다시 시도해 주세요.',
       )
     if (!result.layout.plan)
-      throw new Error('평면도로 보이지 않아요. 다른 이미지를 고르거나 직접 그려 주세요.')
+      throw new Error('평면도로 보이지 않아요. 다른 이미지를 골라 주세요.')
     apply(result.layout, size)
   } catch (cause) {
     if (signal.aborted) return
     scanError.value =
       cause instanceof ApiClientError || cause instanceof Error
         ? cause.message
-        : '평면도를 인식하지 못했어요. 다시 시도하거나 직접 그려 주세요.'
+        : '평면도를 인식하지 못했어요. 잠시 후 다시 시도해 주세요.'
     step.value = scanFrom
   }
 }
@@ -247,20 +247,14 @@ function cancelScan() {
   step.value = scanFrom
 }
 
+/** 기준 길이를 고친 뒤 구조로 돌아간다. 그려 둔 방도 새 축척에 맞춘다. */
 function next() {
   submitted.value = true
-  if (step.value === 'image') {
-    // 직접 그리기: 기준 길이부터 손으로 맞춘다.
-    if (!image.value) return
-    scanError.value = ''
-    step.value = 'scale'
-  } else {
-    if (!measured.value) return
-    if (rooms.value.length && measured.value !== scale.value)
-      rooms.value = rescaleRooms(rooms.value, measured.value / scale.value)
-    scale.value = measured.value
-    step.value = 'structure'
-  }
+  if (!measured.value) return
+  if (rooms.value.length && measured.value !== scale.value)
+    rooms.value = rescaleRooms(rooms.value, measured.value / scale.value)
+  scale.value = measured.value
+  step.value = 'structure'
   submitted.value = false
 }
 function back() {
@@ -401,7 +395,6 @@ async function complete() {
       <UiButton v-if="step === 'scan'" variant="ghost" @click="cancelScan">인식 취소</UiButton>
       <template v-else-if="step === 'image'">
         <UiButton variant="ghost" @click="open = false">취소</UiButton>
-        <UiButton variant="outline" @click="next">직접 그리기</UiButton>
         <UiButton @click="recognize()">AI로 인식하기</UiButton>
       </template>
       <template v-else>
