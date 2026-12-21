@@ -208,9 +208,12 @@ node tools/measure/api.mjs http://127.0.0.1:8080 100 50 10
 저장소 루트에서 PowerShell로 실행한다(기존 `.env`의 JWT·DB 설정 사용).
 
 ```powershell
-$env:DEMO_LOGIN_ENABLED = 'true'
-docker compose up -d --build
+docker compose -f compose.yaml -f compose.demo.yaml up -d --build
 ```
+
+시연 모드를 다시 기동할 때도 두 Compose 파일을 함께 지정한다. `compose.demo.yaml`이 로그인 활성 값을
+명시하므로 터미널 환경변수나 Git에서 제외된 `.env` 수정 없이 같은 설정을 재현할 수 있다.
+기본 `compose.yaml`만 사용하는 실행은 기존 `DEMO_LOGIN_ENABLED` 설정을 따르며 기본값은 `false`다.
 
 `http://localhost:5173/login`의 **아이디·비밀번호 로그인 폼**을 사용한다.
 아이디와 계정별 임시 비밀번호는 Git에서 제외한 `.local/demo-credentials.properties`에 생성된다.

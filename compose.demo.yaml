@@ -1,0 +1,5 @@
+# Explicit local demo mode. Include after compose.yaml when starting or restarting the demo.
+services:
+  backend:
+    environment:
+      DEMO_LOGIN_ENABLED: "true"
