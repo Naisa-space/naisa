@@ -605,3 +605,23 @@ CREATE TABLE IF NOT EXISTS furniture_scan (
     CONSTRAINT fk_furniture_scan_project FOREIGN KEY (project_id) REFERENCES move_project (id),
     CONSTRAINT fk_furniture_scan_user FOREIGN KEY (requested_by) REFERENCES app_user (id)
 );
+
+CREATE TABLE IF NOT EXISTS floor_plan_scan (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    project_id BIGINT NOT NULL,
+    requested_by BIGINT NOT NULL,
+    image_hash BINARY(32) NOT NULL,
+    prompt_version SMALLINT NOT NULL,
+    status VARCHAR(12) NOT NULL,
+    layout VARCHAR(65535),
+    error_message VARCHAR(200),
+    cached BOOLEAN NOT NULL DEFAULT FALSE,
+    attempts TINYINT NOT NULL DEFAULT 0,
+    input_tokens INT,
+    output_tokens INT,
+    latency_ms INT,
+    created_at TIMESTAMP(3) NOT NULL,
+    updated_at TIMESTAMP(3) NOT NULL,
+    CONSTRAINT fk_floor_plan_scan_project FOREIGN KEY (project_id) REFERENCES move_project (id),
+    CONSTRAINT fk_floor_plan_scan_user FOREIGN KEY (requested_by) REFERENCES app_user (id)
+);
