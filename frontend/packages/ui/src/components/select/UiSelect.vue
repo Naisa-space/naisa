@@ -39,7 +39,7 @@ function place() {
   const rect = trigger.value?.getBoundingClientRect()
   if (!rect) return
   const room = window.innerHeight - rect.bottom
-  above.value = room < Math.min(LIST_MAX, options.length * 40 + 8) && rect.top > room
+  above.value = room < Math.min(LIST_MAX, options.length * 46 + 14) && rect.top > room
   position.value = {
     left: rect.left,
     top: above.value ? rect.top : rect.bottom,
@@ -176,6 +176,9 @@ onBeforeUnmount(() => {
     <span class="min-w-0 flex-1 truncate text-left" :class="{ 'text-gray500': selectedIndex < 0 }">
       {{ label }}
     </span>
+    <span v-if="options[selectedIndex]?.hint" class="shrink-0 text-xs font-normal text-gray500">
+      {{ options[selectedIndex]?.hint }}
+    </span>
     <ChevronDown
       class="size-4 shrink-0 text-gray500 transition-transform duration-150"
       :class="{ 'rotate-180': open }"
@@ -210,6 +213,9 @@ onBeforeUnmount(() => {
         @click="choose(index)"
       >
         <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+        <span v-if="option.hint" class="shrink-0 text-xs font-normal text-gray500">
+          {{ option.hint }}
+        </span>
         <Check v-if="index === selectedIndex" class="size-4 shrink-0" aria-hidden="true" />
       </li>
     </ul>

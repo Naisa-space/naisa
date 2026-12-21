@@ -7,6 +7,7 @@ import UiSelect from './UiSelect.vue'
 const ROOMS = [
   { value: '', label: '전체 공간' },
   { value: 'living', label: '거실' },
+  { value: 'study', label: '서재', hint: '방' },
   { value: 'bath', label: '욕실', disabled: true },
   { value: 'kitchen', label: '주방' },
   { value: 'bed', label: '침실' },
@@ -55,8 +56,8 @@ export const PickWithKeyboard: Story = {
     box.focus()
     await userEvent.keyboard('{ArrowDown}')
     await expect(page().getByRole('listbox')).toBeVisible()
-    // 거실 → 욕실(못 고름)을 건너 주방
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    // 거실 → 서재 → 욕실(못 고름)을 건너 주방
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
     await expect(canvas.getByText('kitchen')).toBeVisible()
     await userEvent.keyboard('{ArrowDown}{Escape}')
     await expect(page().queryByRole('listbox')).toBeNull()
@@ -70,5 +71,16 @@ export const ClosesOutside: Story = {
     await userEvent.click(canvas.getByRole('combobox', { name: '방' }))
     await userEvent.click(canvas.getByText('전체'))
     await expect(page().queryByRole('listbox')).toBeNull()
+  },
+}
+
+export const ShowsHint: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const box = canvas.getByRole('combobox', { name: '방' })
+    await userEvent.click(box)
+    await userEvent.click(page().getByRole('option', { name: /서재/ }))
+    // 이름을 바꾼 방은 원래 종류를 흐리게 함께 보여 준다.
+    await expect(box).toHaveTextContent('서재방')
   },
 }
