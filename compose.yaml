@@ -27,6 +27,8 @@ services:
       context: ./backend
     environment:
       SPRING_PROFILES_ACTIVE: local
+      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-false}
+      DEMO_CREDENTIALS_FILE: /app/demo/demo-credentials.properties
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/naisa?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-naisa}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-naisa}
@@ -56,6 +58,7 @@ services:
     volumes:
       # 업로드한 평면도 이미지. 컨테이너를 다시 만들어도 남는다.
       - file-data:/app/data/files
+      - ./.local:/app/demo
     depends_on:
       db:
         condition: service_healthy
