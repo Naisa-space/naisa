@@ -18,6 +18,9 @@ public class MibtResult {
 	private String questionVersion;
 	private String scoringVersion;
 	private LocalDateTime completedAt;
+	private int testVersion;
+	private String typeVersion;
+	private String scoresJson;
 
 	public MibtResult(Long userId, MibtMode mode, String resultType, String tiedTypes, String nearbyTypes,
 		String questionVersion, String scoringVersion, LocalDateTime completedAt) {
@@ -29,5 +32,11 @@ public class MibtResult {
 		this.questionVersion = questionVersion;
 		this.scoringVersion = scoringVersion;
 		this.completedAt = completedAt;
+	}
+
+	public void captureScores(int testVersion, String typeVersion, String scoresJson) {
+		this.testVersion = testVersion;
+		this.typeVersion = typeVersion;
+		this.scoresJson = scoresJson;
 	}
 }

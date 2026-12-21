@@ -2,7 +2,7 @@ package com.naisa.domain.mibt.domain;
 
 public enum MibtMode {
 	QUICK("quick-v1"),
-	DETAILED("detailed-v1");
+	DETAILED("detailed-v2");
 
 	private final String activeQuestionVersion;
 
@@ -12,5 +12,9 @@ public enum MibtMode {
 
 	public String getActiveQuestionVersion() {
 		return activeQuestionVersion;
+	}
+
+	public int getTestVersion() {
+		return this == DETAILED ? 2 : 1;
 	}
 }

@@ -19,29 +19,40 @@ export interface MibtQuestion {
 export interface MibtQuestionSet {
   mode: MibtMode
   version: string
+  testVersion: number
   totalCount: number
   questions: MibtQuestion[]
 }
 
 export interface MibtRecommendation {
+  id: string
   name: string
   description: string
   style: string
   keywords: string[]
   colors: string[]
   imageUrl: string
+  materials: string[]
 }
 
 export interface MibtResult {
   id: number
   mode: MibtMode
-  resultType: string
+  resultType: string | null
   tiedTypes: string[]
   nearbyTypes: string[]
   questionVersion: string
   scoringVersion: string
   completedAt: string
-  recommendation: MibtRecommendation
+  recommendation: MibtRecommendation | null
+  testVersion: number
+  typeVersion: string
+  preference: {
+    primaryTypes: MibtRecommendation[]
+    secondaryTypes: MibtRecommendation[]
+    scores: Record<string, number>
+    types: MibtRecommendation[]
+  }
 }
 
 export interface MibtAnswer {

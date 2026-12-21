@@ -39,3 +39,19 @@ export async function skipMibtOnboarding(): Promise<void> {
     headers: { 'X-XSRF-TOKEN': token },
   })
 }
+
+export async function getMibtHistory(): Promise<MibtResult[]> {
+  const response = await apiClient.get<ApiSuccessResponse<MibtResult[]>>('/mibt/results')
+  return response.data.data
+}
+
+export async function applyMibtToProject(projectId: number, resultId: number): Promise<void> {
+  const token = await getCsrfToken()
+  await apiClient.put(
+    `/projects/${projectId}/mibt-preference`,
+    { resultId },
+    {
+      headers: { 'X-XSRF-TOKEN': token },
+    },
+  )
+}

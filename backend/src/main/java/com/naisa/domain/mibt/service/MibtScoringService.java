@@ -23,7 +23,7 @@ public class MibtScoringService {
 	private final MibtCatalog catalog;
 
 	public ScoreCard score(MibtMode mode, String questionVersion, List<Answer> answers) {
-		if (!mode.getActiveQuestionVersion().equals(questionVersion) || answers == null) {
+		if (mode == null || !mode.getActiveQuestionVersion().equals(questionVersion) || answers == null) {
 			throw invalid();
 		}
 		List<MibtQuestion> questions = catalog.questions(mode);
@@ -53,7 +53,11 @@ public class MibtScoringService {
 		if (!selectedByQuestion.keySet().equals(expectedQuestions)) {
 			throw invalid();
 		}
-		return new ScoreCard(Map.copyOf(scores), questions.size());
+		Map<String, Integer> maximumScores = new LinkedHashMap<>();
+		catalog.typeIds().forEach(type -> maximumScores.put(type, questions.stream()
+			.mapToInt(question -> question.options().stream()
+				.mapToInt(option -> option.weights().getOrDefault(type, 0)).max().orElse(0)).sum()));
+		return new ScoreCard(Map.copyOf(scores), Map.copyOf(maximumScores));
 	}
 
 	private static BusinessException invalid() {
@@ -63,6 +67,10 @@ public class MibtScoringService {
 	public record Answer(String questionId, String optionId) {
 	}
 
-	public record ScoreCard(Map<String, Integer> scores, int questionCount) {
+	public record ScoreCard(Map<String, Integer> scores, Map<String, Integer> maximumScores) {
+		public ScoreCard(Map<String, Integer> scores, int questionCount) {
+			this(scores, scores.keySet().stream().collect(java.util.stream.Collectors.toMap(
+				id -> id, id -> questionCount)));
+		}
 	}
 }
