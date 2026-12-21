@@ -35,6 +35,18 @@ class MibtMigrationMySqlTest {
 			statement.executeUpdate();
 		}
 
+		Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
+			.target("40").load().migrate();
+		try (var connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+			var statement = connection.createStatement()) {
+			statement.executeUpdate("""
+				INSERT INTO mibt_result (user_id, mode, result_type, tied_types, nearby_types,
+				question_version, scoring_version, completed_at)
+				SELECT id, 'DETAILED', 'M12', 'M12', 'M03', 'detailed-v1', 'score-v1', CURRENT_TIMESTAMP(3)
+				FROM app_user WHERE email = 'existing@example.com'
+				""");
+		}
+
 		Flyway.configure()
 			.dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
 			.load()
@@ -96,5 +108,19 @@ class MibtMigrationMySqlTest {
 			assertThat(history.next()).isTrue();
 			assertThat(history.getBoolean("success")).isTrue();
 		}
+		try (var connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+			var result = connection.createStatement().executeQuery("SELECT * FROM mibt_result")) {
+			assertThat(result.next()).isTrue();
+			assertThat(result.getString("result_type")).isEqualTo("M12");
+			assertThat(result.getString("nearby_types")).isEqualTo("M03");
+			assertThat(result.getString("question_version")).isEqualTo("detailed-v1");
+			assertThat(result.getString("scoring_version")).isEqualTo("score-v1");
+			assertThat(result.getString("scores_json")).isNull();
+			assertThat(result.getInt("test_version")).isEqualTo(1);
+			assertThat(result.next()).isFalse();
+		}
+		assertThat(Flyway.configure().dataSource(MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword())
+			.load().migrate().migrationsExecuted).isZero();
+
 	}
 }

@@ -49,6 +49,9 @@ class MibtIntegrationTest {
 	@Autowired MibtResultRepository resultRepository;
 	@Autowired AppUserRepository userRepository;
 	@Autowired JdbcTemplate jdbcTemplate;
+	@Autowired com.naisa.domain.project.service.ProjectService projectService;
+	@Autowired com.naisa.domain.mibt.service.ProjectMibtService projectMibtService;
+	@Autowired com.naisa.domain.chat.service.MyMibtTool mibtTool;
 
 	private AppUser user;
 
@@ -78,13 +81,13 @@ class MibtIntegrationTest {
 	@Test
 	void detailedThirtyQuestionResultIsPersistedAndBecomesLatest() {
 		var submission = resultService.submit(
-			user.getId(), MibtMode.DETAILED, "detailed-v1", answers(MibtMode.DETAILED, 0));
+			user.getId(), MibtMode.DETAILED, "detailed-v2", answers(MibtMode.DETAILED, 0));
 
 		assertThat(submission.result().getMode()).isEqualTo(MibtMode.DETAILED);
 		assertThat(resultService.getLatest(user.getId()).getId()).isEqualTo(submission.result().getId());
 		assertThat(resultService.getHistory(user.getId())).singleElement()
 			.extracting(result -> result.getQuestionVersion())
-			.isEqualTo("detailed-v1");
+			.isEqualTo("detailed-v2");
 	}
 
 	@Test
@@ -242,6 +245,103 @@ class MibtIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.latestMibtResult.id").value(resultId))
 			.andExpect(jsonPath("$.data.latestMibtResult.type").isNotEmpty());
+	}
+
+	@Test
+	void exposesQuickDetailedAndTwelveTypesWithExplicitVersions() throws Exception {
+		mockMvc.perform(get("/api/mibt/questions").param("mode", "QUICK")
+			.with(oauth2Login().oauth2User(principal(user))))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(10))
+			.andExpect(jsonPath("$.data.testVersion").value(1))
+			.andExpect(jsonPath("$.data.version").value("quick-v1"));
+		mockMvc.perform(get("/api/mibt/questions").param("mode", "DETAILED")
+			.with(oauth2Login().oauth2User(principal(user))))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(30))
+			.andExpect(jsonPath("$.data.testVersion").value(2))
+			.andExpect(jsonPath("$.data.version").value("detailed-v2"));
+		mockMvc.perform(get("/api/mibt/types").with(oauth2Login().oauth2User(principal(user))))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(12))
+			.andExpect(jsonPath("$.data[0].name").value("여백 수집가"))
+			.andExpect(jsonPath("$.data[0].materials").isNotEmpty());
+		mockMvc.perform(get("/mibt/images/v2/D01_A.webp"))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void scoresAreStoredAndLegacyResultsAreNeverRescored() {
+		jdbcTemplate.update("""
+			INSERT INTO mibt_result (user_id, mode, result_type, tied_types, nearby_types,
+			question_version, scoring_version, completed_at)
+			VALUES (?, 'DETAILED', 'M12', 'M12', 'M03', 'detailed-v1', 'score-v1', CURRENT_TIMESTAMP)
+			""", user.getId());
+		var old = resultService.getHistory(user.getId()).getFirst();
+		var submitted = resultService.submit(user.getId(), MibtMode.DETAILED, "detailed-v2", answers(MibtMode.DETAILED, 0));
+		var reloaded = resultService.getOwned(user.getId(), submitted.result().getId());
+		assertThat(catalog.scores(reloaded.getScoresJson())).isEqualTo(submitted.classification().percentages());
+		assertThat(reloaded.getTestVersion()).isEqualTo(2);
+		assertThat(reloaded.getTypeVersion()).isEqualTo("mibt-types-v1");
+		assertThat(reloaded.getScoringVersion()).isEqualTo("score-v2");
+		var historical = MibtController.ResultResponse.from(resultService.getOwned(user.getId(), old.getId()), catalog);
+		assertThat(historical.resultType()).isEqualTo("M12");
+		assertThat(historical.preference().scores()).isEmpty();
+		assertThat(historical.testVersion()).isEqualTo(1);
+		assertThat(historical.recommendation().imageUrl()).isEqualTo("/mibt/images/M12.webp");
+		assertThat(resultService.getHistory(user.getId())).hasSize(2);
+	}
+
+	@Test
+	void appliesOwnedResultExplicitlyAndAiKeepsThatSnapshotAfterRetest() throws Exception {
+		Long projectId = projectService.createProject(user.getId(), "MIBT project", null,
+			java.util.UUID.randomUUID().toString()).id();
+		try {
+			var first = resultService.submit(user.getId(), MibtMode.QUICK, "quick-v1", answers(0)).result();
+			assertThat(projectMibtService.findApplied(projectId, user.getId())).isEmpty();
+			mockMvc.perform(put("/api/projects/{id}/mibt-preference", projectId)
+				.with(oauth2Login().oauth2User(principal(user))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content("{\"resultId\":" + first.getId() + "}"))
+				.andExpect(status().isOk());
+			resultService.submit(user.getId(), MibtMode.QUICK, "quick-v1", answers(1));
+			var output = mibtTool.execute(new com.naisa.domain.chat.service.ChatTool.Context(projectId, user.getId()));
+			assertThat(output.get("source").textValue()).isEqualTo("PROJECT");
+			assertThat(output.get("resultId").longValue()).isEqualTo(first.getId());
+			assertThat(output.at("/preference/scores").size()).isEqualTo(12);
+			assertThat(output.at("/preference/primaryTypes/0/materials").isArray()).isTrue();
+			assertThat(jdbcTemplate.queryForObject("SELECT head_seq FROM move_project WHERE id = ?", Long.class, projectId)).isZero();
+			mockMvc.perform(get("/api/projects/{id}/mibt-preference", projectId)
+				.with(oauth2Login().oauth2User(principal(user))))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(first.getId()));
+			AppUser other = completedUser("unrelated");
+			mockMvc.perform(put("/api/projects/{id}/mibt-preference", projectId)
+				.with(oauth2Login().oauth2User(principal(other))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content("{\"resultId\":" + first.getId() + "}"))
+				.andExpect(status().isForbidden());
+			var foreign = resultService.submit(other.getId(), MibtMode.QUICK, "quick-v1", answers(0)).result();
+			assertThatThrownBy(() -> projectMibtService.apply(projectId, user.getId(), foreign.getId()))
+				.isInstanceOf(BusinessException.class);
+		} finally {
+			jdbcTemplate.update("DELETE FROM workspace_document WHERE project_id = ?", projectId);
+			jdbcTemplate.update("DELETE FROM move_project WHERE id = ?", projectId);
+		}
+	}
+
+	@Test
+	void persistsActualJointRepresentativesAndIgnoresClientSuppliedScores() throws Exception {
+		var answers = new java.util.ArrayList<>(answers(0));
+		answers.set(9, new MibtScoringService.Answer("Q10", "Q10_B"));
+		String request = new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of(
+			"mode", "QUICK", "questionVersion", "quick-v1", "answers", answers,
+			"scores", Map.of("M01", 100), "resultType", "M01"));
+		mockMvc.perform(post("/api/mibt/results").with(oauth2Login().oauth2User(principal(user))).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content(request))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data.resultType").doesNotExist())
+			.andExpect(jsonPath("$.data.recommendation").doesNotExist())
+			.andExpect(jsonPath("$.data.tiedTypes.length()").value(4))
+			.andExpect(jsonPath("$.data.preference.primaryTypes.length()").value(4));
+		var stored = resultService.getLatest(user.getId());
+		assertThat(stored.getResultType()).isNull();
+		assertThat(stored.getTiedTypes()).isEqualTo("M06,M08,M09,M12");
+		assertThat(catalog.scores(stored.getScoresJson()).get("M01")).isNotEqualByComparingTo("100");
 	}
 
 	private void submitAfter(CountDownLatch start, int optionIndex) {

@@ -26,6 +26,7 @@ public class MibtResultService {
 	private final MibtClassificationService classificationService;
 	private final MibtResultRepository resultRepository;
 	private final UserService userService;
+	private final MibtCatalog catalog;
 
 	@Transactional
 	public Submission submit(Long userId, MibtMode mode, String questionVersion,
@@ -37,6 +38,8 @@ public class MibtResultService {
 			String.join(",", classification.tiedTypes()), String.join(",", classification.nearbyTypes()),
 			questionVersion, MibtCatalog.SCORING_VERSION,
 			LocalDateTime.now(ZoneOffset.UTC));
+		result.captureScores(mode.getTestVersion(), MibtCatalog.TYPE_VERSION,
+			catalog.storeScores(classification.percentages()));
 		resultRepository.insert(result);
 		userService.completeMibt(user, result.getId());
 		return new Submission(result, classification);

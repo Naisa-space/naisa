@@ -14,6 +14,7 @@ import com.naisa.domain.mibt.domain.MibtMode;
 import com.naisa.domain.mibt.domain.MibtCatalog;
 import com.naisa.domain.mibt.domain.MibtQuestion;
 import com.naisa.domain.mibt.domain.MibtResult;
+import com.naisa.domain.mibt.domain.MibtPreference;
 import com.naisa.domain.mibt.service.MibtQuestionService;
 import com.naisa.domain.mibt.service.MibtResultService;
 import com.naisa.domain.mibt.service.MibtScoringService;
@@ -82,31 +83,31 @@ public class MibtController {
 	}
 
 	public record ResultResponse(Long id, MibtMode mode, String resultType, List<String> tiedTypes,
-		List<String> nearbyTypes,
-		String questionVersion, String scoringVersion, java.time.LocalDateTime completedAt,
-		RecommendationResponse recommendation) {
+		List<String> nearbyTypes, String questionVersion, String scoringVersion,
+		java.time.LocalDateTime completedAt, MibtPreference.TypeRecommendation recommendation,
+		int testVersion, String typeVersion, MibtPreference preference) {
 		static ResultResponse from(MibtResult result, MibtCatalog catalog) {
-			var type = catalog.type(result.getResultType());
+			MibtPreference preference = MibtPreference.from(result, catalog);
 			return new ResultResponse(result.getId(), result.getMode(), result.getResultType(),
-				csvValues(result.getTiedTypes()), csvValues(result.getNearbyTypes()), result.getQuestionVersion(),
-				result.getScoringVersion(), result.getCompletedAt(),
-				new RecommendationResponse(type.name(), type.description(), type.style(), type.keywords(),
-					type.colors(), "/mibt/" + type.image()));
-		}
-
-		private static List<String> csvValues(String values) {
-			return values == null || values.isBlank() ? List.of() : List.of(values.split(","));
+				preference.primaryTypes().stream().map(MibtPreference.TypeRecommendation::id).toList(),
+				preference.secondaryTypes().stream().map(MibtPreference.TypeRecommendation::id).toList(),
+				result.getQuestionVersion(), result.getScoringVersion(), result.getCompletedAt(),
+				result.getResultType() == null ? null : MibtPreference.TypeRecommendation.from(
+					catalog.type(result.getResultType()), catalog, result.getScoringVersion()),
+				result.getTestVersion(), result.getTypeVersion(), preference);
 		}
 	}
 
-	public record RecommendationResponse(String name, String description, String style,
-		List<String> keywords, List<String> colors, String imageUrl) {
+	@GetMapping("/types")
+	public ApiResponse<List<MibtPreference.TypeRecommendation>> getTypes() {
+		return ApiResponse.ok(catalog.typeIds().stream().map(id -> MibtPreference.TypeRecommendation.from(
+			catalog.type(id), catalog, MibtCatalog.SCORING_VERSION)).toList());
 	}
 
-	public record QuestionSetResponse(MibtMode mode, String version, int totalCount,
+	public record QuestionSetResponse(MibtMode mode, String version, int testVersion, int totalCount,
 		List<QuestionResponse> questions) {
 		static QuestionSetResponse from(MibtQuestionService.QuestionSet set) {
-			return new QuestionSetResponse(set.mode(), set.version(), set.questions().size(),
+			return new QuestionSetResponse(set.mode(), set.version(), set.mode().getTestVersion(), set.questions().size(),
 				set.questions().stream().map(QuestionResponse::from).toList());
 		}
 	}
@@ -126,7 +127,7 @@ public class MibtController {
 	public record OptionResponse(String id, String label, int displayOrder, String imageUrl,
 		String imageAlt) {
 		static OptionResponse from(MibtQuestion.Option option) {
-			String imageUrl = option.image() == null ? null : "/mibt/" + option.image();
+			String imageUrl = option.image() == null ? null : "/mibt/images/v2/" + option.image().substring("images/".length());
 			return new OptionResponse(option.id(), option.label(),
 				option.id().charAt(option.id().length() - 1) - 'A' + 1,
 				imageUrl, option.image() == null ? null : option.label());
