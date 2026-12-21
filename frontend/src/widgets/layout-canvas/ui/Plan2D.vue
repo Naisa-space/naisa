@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 
 import {
   doorSwingPath,
@@ -114,6 +114,19 @@ let gesture:
   | { type: 'drag'; id: string; dx: number; dz: number; moved: boolean }
   | undefined
 let pressed = { x: 0, y: 0 }
+/** 가구를 끄는 중이면 벽·가구에 맞춘 기준선을 보여 준다. */
+const dragging = ref(false)
+const guides = computed(() =>
+  dragging.value
+    ? editor.snapGuides.map(({ axis, at, from, to, target }) => ({
+        key: `${axis}-${at}`,
+        target,
+        ...(axis === 'x'
+          ? { x1: at, x2: at, y1: from, y2: to }
+          : { x1: from, x2: to, y1: at, y2: at }),
+      }))
+    : [],
+)
 
 function onPointerDown(event: PointerEvent, item?: Furniture) {
   if (event.button !== 0) return
@@ -138,7 +151,10 @@ function onPointerMove(event: PointerEvent) {
   if (!gesture.moved) {
     if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < 4) return
     gesture.moved = true
-    if (gesture.type === 'drag') editor.checkpoint()
+    if (gesture.type === 'drag') {
+      editor.checkpoint()
+      dragging.value = true
+    }
   }
   const point = toPlan(event)
   if (gesture.type === 'drag') {
@@ -150,6 +166,8 @@ function onPointerMove(event: PointerEvent) {
 }
 function onPointerUp() {
   if (gesture?.type === 'pan' && !gesture.moved) editor.select(undefined)
+  if (dragging.value) editor.endDrag()
+  dragging.value = false
   gesture = undefined
 }
 
@@ -367,6 +385,20 @@ defineExpose({ fit, zoom })
           stroke-width="4"
           stroke-linecap="round"
           stroke-dasharray="1 9"
+          vector-effect="non-scaling-stroke"
+        />
+        <!-- 끄는 가구가 벽·다른 가구에 딱 맞으면 그 기준선을 보여 준다. -->
+        <line
+          v-for="guide in guides"
+          :key="guide.key"
+          :x1="guide.x1"
+          :y1="guide.y1"
+          :x2="guide.x2"
+          :y2="guide.y2"
+          :data-snap="guide.target"
+          class="stroke-evergreen"
+          stroke-width="2"
+          stroke-dasharray="6 4"
           vector-effect="non-scaling-stroke"
         />
       </g>

@@ -34,7 +34,8 @@ import {
   roomTypeOf,
   type Rotation,
   type SharedWorkspace,
-  snapPosition,
+  snapFurniture,
+  type SnapGuide,
   type SyncSession,
   useVersionStore,
   useWorkspaceStore,
@@ -80,6 +81,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   /** 페이지를 받아 오는 중인 서버 버전 */
   const opening = ref<string>()
   const selectedId = ref<string>()
+  /** 끄는 가구를 벽·다른 가구에 맞춘 기준선. 화면 안내용이라 저장하지 않는다. */
+  const snapGuides = shallowRef<SnapGuide[]>([])
   const focusedRoomId = ref('')
   const mode = ref<ViewMode>('3d')
   /** 도면에 문과 문 사이 길을 그린다. 길은 2D 도면에만 그리므로 켜면 2D로 바꾼다. */
@@ -751,9 +754,14 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   function dragFurniture(id: string, x: number, z: number) {
     const item = furniture.value.find((entry) => entry.id === id)
     if (!item) return
-    const position = snapPosition({ ...item, x, z }, rooms.value)
+    const { guides, ...position } = snapFurniture({ ...item, x, z }, rooms.value, furniture.value)
+    snapGuides.value = guides
     if (position.x === item.x && position.z === item.z) return
     apply({ furniture: replaceFurniture(id, position) })
+  }
+  /** 끌기를 마치면 기준선을 지운다. */
+  function endDrag() {
+    snapGuides.value = []
   }
 
   function nudgeSelected(dx: number, dz: number) {
@@ -852,6 +860,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     addFurniture,
     updateFurniture,
     dragFurniture,
+    endDrag,
+    snapGuides,
     nudgeSelected,
     rotateSelected,
     removeSelected,

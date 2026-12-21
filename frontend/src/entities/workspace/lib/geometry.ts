@@ -165,22 +165,123 @@ export function planBounds(rooms: readonly Room[]): Rect {
 }
 
 const GRID = 50
-const WALL_SNAP = 90
+/** 벽에서 이 거리 안이면 벽에 딱 붙인다(mm). */
+const WALL_SNAP = 150
+/** 다른 가구 가장자리에서 이 거리 안이면 맞닿거나 줄을 맞춘다(mm). */
+const FURNITURE_SNAP = 100
+/** 반대 축으로 이만큼 넘게 떨어진 가구는 맞춤 대상으로 보지 않는다(mm). */
+const FURNITURE_REACH = 1500
 
-/** 50mm 간격에 맞추고, 벽 가까이에서는 벽에 딱 붙인다. */
-export function snapPosition(item: Furniture, rooms: readonly Room[]): { x: number; z: number } {
+/** 가구를 붙인 기준선. axis가 x면 x = at인 세로선, z면 z = at인 가로선이고 from~to는 반대 축 범위다. */
+export interface SnapGuide {
+  axis: 'x' | 'z'
+  at: number
+  from: number
+  to: number
+  target: 'wall' | 'furniture'
+}
+
+interface SnapCandidate {
+  delta: number
+  at: number
+  /** 맞춘 대상의 반대 축 범위. 안내선은 이 범위와 가구 범위를 합쳐 그린다. */
+  span: [number, number]
+  target: SnapGuide['target']
+}
+
+const gapBetween = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, b0 - a1, a0 - b1)
+
+/**
+ * 가구를 놓을 자리를 정한다. 게임에서 가구를 놓듯 벽에 가까우면 벽에 딱 붙이고,
+ * 같은 방의 다른 가구 가장자리에 가까우면 맞닿게(옆에 나란히) 하거나 같은 선에 맞춘다.
+ * 축마다 가장 가까운 대상 하나에 맞추고, 맞출 대상이 없으면 50mm 간격에 맞춘다.
+ */
+export function snapFurniture(
+  item: Furniture,
+  rooms: readonly Room[],
+  others: readonly Furniture[] = [],
+): { x: number; z: number; guides: SnapGuide[] } {
   const room = findRoomAt(item, rooms)
   const rect = footprint(item)
-  const snap = (value: number, start: number, end: number, near?: number, far?: number) => {
-    if (near !== undefined && Math.abs(start - near) < WALL_SNAP) return value + near - start
-    if (far !== undefined && Math.abs(end - far) < WALL_SNAP) return value + far - end
-    return Math.round(value / GRID) * GRID
-  }
   const bounds = room && roomRect(room)
-  return {
-    x: snap(item.x, rect.left, rect.right, bounds?.left, bounds?.right),
-    z: snap(item.z, rect.top, rect.bottom, bounds?.top, bounds?.bottom),
+  const neighbors = room
+    ? others
+        .filter((other) => other.id !== item.id && findRoomAt(other, rooms) === room)
+        .map(footprint)
+    : []
+
+  const pick = (axis: 'x' | 'z'): SnapCandidate | undefined => {
+    const [lo, hi] = axis === 'x' ? [rect.left, rect.right] : [rect.top, rect.bottom]
+    const [crossLo, crossHi] = axis === 'x' ? [rect.top, rect.bottom] : [rect.left, rect.right]
+    const found: SnapCandidate[] = []
+    if (bounds) {
+      const [near, far] = axis === 'x' ? [bounds.left, bounds.right] : [bounds.top, bounds.bottom]
+      const span: [number, number] =
+        axis === 'x' ? [bounds.top, bounds.bottom] : [bounds.left, bounds.right]
+      for (const [edge, wall] of [
+        [lo, near],
+        [hi, far],
+      ] as const) {
+        if (Math.abs(wall - edge) < WALL_SNAP)
+          found.push({ delta: wall - edge, at: wall, span, target: 'wall' })
+      }
+    }
+    for (const other of neighbors) {
+      const [oLo, oHi] = axis === 'x' ? [other.left, other.right] : [other.top, other.bottom]
+      const [cLo, cHi] = axis === 'x' ? [other.top, other.bottom] : [other.left, other.right]
+      if (gapBetween(crossLo, crossHi, cLo, cHi) > FURNITURE_REACH) continue
+      // 맞닿기(내 왼쪽 = 상대 오른쪽 등)와 줄 맞추기(같은 쪽 가장자리)
+      for (const [edge, line] of [
+        [lo, oHi],
+        [hi, oLo],
+        [lo, oLo],
+        [hi, oHi],
+      ] as const) {
+        if (Math.abs(line - edge) < FURNITURE_SNAP)
+          found.push({ delta: line - edge, at: line, span: [cLo, cHi], target: 'furniture' })
+      }
+    }
+    // 가장 가까운 대상. 거리가 같으면 벽을 먼저 본다.
+    return found.sort(
+      (a, b) =>
+        Math.abs(a.delta) - Math.abs(b.delta) ||
+        Number(a.target === 'furniture') - Number(b.target === 'furniture'),
+    )[0]
   }
+
+  const snapX = pick('x')
+  const snapZ = pick('z')
+  const x = snapX ? item.x + snapX.delta : Math.round(item.x / GRID) * GRID
+  const z = snapZ ? item.z + snapZ.delta : Math.round(item.z / GRID) * GRID
+  const placed = footprint({ ...item, x, z })
+  const guides: SnapGuide[] = []
+  if (snapX)
+    guides.push({
+      axis: 'x',
+      at: snapX.at,
+      from: Math.min(placed.top, snapX.span[0]),
+      to: Math.max(placed.bottom, snapX.span[1]),
+      target: snapX.target,
+    })
+  if (snapZ)
+    guides.push({
+      axis: 'z',
+      at: snapZ.at,
+      from: Math.min(placed.left, snapZ.span[0]),
+      to: Math.max(placed.right, snapZ.span[1]),
+      target: snapZ.target,
+    })
+  return { x, z, guides }
+}
+
+/** 50mm 간격에 맞추고, 벽이나 다른 가구 가까이에서는 딱 붙인다. */
+export function snapPosition(
+  item: Furniture,
+  rooms: readonly Room[],
+  others: readonly Furniture[] = [],
+): { x: number; z: number } {
+  const { x, z } = snapFurniture(item, rooms, others)
+  return { x, z }
 }
 
 /** 돌린 가구가 벽을 넘지 않게 방 안으로 밀어 넣는다. 방보다 크면 그대로 둔다. */

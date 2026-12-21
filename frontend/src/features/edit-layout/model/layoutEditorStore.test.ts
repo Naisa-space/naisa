@@ -156,6 +156,24 @@ describe('배치 편집', () => {
     expect(editor.rooms[0]!.name).toBe(room!.name)
   })
 
+  it('끄는 가구가 벽에 붙으면 기준선을 내고, 끌기를 마치면 지운다', () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    editor.addFurniture(sofa)
+    const room = editor.rooms[0]!
+    const { id, width, depth } = editor.selected!
+    editor.checkpoint()
+    // 왼쪽 벽에서 120mm 떨어진 자리로 끌면 벽에 딱 붙는다.
+    editor.dragFurniture(id, room.x + width / 2 + 120, room.z + depth / 2 + 1000)
+    expect(editor.selected!.x).toBe(room.x + width / 2)
+    expect(editor.snapGuides).toContainEqual(
+      expect.objectContaining({ axis: 'x', at: room.x, target: 'wall' }),
+    )
+    editor.endDrag()
+    expect(editor.snapGuides).toEqual([])
+  })
+
   it('드래그 한 번은 실행 취소 한 번으로 되돌아간다', () => {
     const editor = useLayoutEditorStore()
     editor.openNew()
