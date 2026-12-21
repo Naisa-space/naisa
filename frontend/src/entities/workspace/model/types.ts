@@ -92,6 +92,8 @@ export interface Outlet {
 export interface Room extends Size {
   id: string
   name: string
+  /** 원래 공간 종류(방, 욕실, 주방…). 평면도 인식이나 이름 바꾸기에서 남긴다. 이름이 바뀌어도 무슨 공간인지 보여 준다. */
+  type?: string
   /** 방 안쪽 왼쪽 위 모서리 */
   x: number
   z: number

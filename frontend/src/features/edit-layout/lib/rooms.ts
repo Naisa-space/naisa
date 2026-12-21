@@ -46,6 +46,7 @@ export function toRoom(input: RoomInput, previous?: Room): Room {
   return {
     id: previous?.id ?? crypto.randomUUID(),
     name: name.trim(),
+    ...(previous?.type ? { type: previous.type } : {}),
     width,
     depth,
     height,

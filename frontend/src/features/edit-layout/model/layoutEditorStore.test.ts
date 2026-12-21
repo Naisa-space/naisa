@@ -8,6 +8,7 @@ import {
   createSamplePlan,
   FURNITURE_CATALOG,
   type Page,
+  roomTypeOf,
   type SharedWorkspace,
   useVersionStore,
   useWorkspaceStore,
@@ -134,6 +135,25 @@ describe('배치 편집', () => {
     setItem.mockRestore()
     await editor.save()
     expect(editor.saveState).toBe('saved')
+  })
+
+  it('방 이름만 바꾸고, 빈 이름은 무시하며 실행 취소로 되돌아간다', () => {
+    const editor = useLayoutEditorStore()
+    editor.openNew()
+    editor.saveRoom(livingRoom)
+    const [room] = editor.rooms
+    editor.renameRoom(room!.id, '  아이 방  ')
+    // 원래 이름에서 번호를 뗀 종류를 남겨 새 이름 옆에 보여 준다.
+    expect(editor.rooms[0]).toMatchObject({
+      name: '아이 방',
+      type: roomTypeOf(room!.name),
+      x: room!.x,
+      width: room!.width,
+    })
+    editor.renameRoom(room!.id, '   ')
+    expect(editor.rooms[0]!.name).toBe('아이 방')
+    editor.undo()
+    expect(editor.rooms[0]!.name).toBe(room!.name)
   })
 
   it('드래그 한 번은 실행 취소 한 번으로 되돌아간다', () => {

@@ -39,13 +39,17 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		}
 	}
 
-	/** @param outlets 넣은 콘센트. 넣지 않았으면 없다. */
-	record Room(String id, String name, Double width, Double depth, Double height, Double x, Double z,
+	/**
+	 * @param type    원래 공간 종류(방, 욕실…). 이름을 바꿔도 무슨 공간인지 보여 주려고 남긴다. 없을 수 있다.
+	 * @param outlets 넣은 콘센트. 넣지 않았으면 없다.
+	 */
+	record Room(String id, String name, String type, Double width, Double depth, Double height, Double x, Double z,
 		List<Opening> openings, List<Outlet> outlets) {
 
 		Room {
 			requireId(id);
 			requireText(name, 20);
+			require(type == null || !type.isBlank() && type.length() <= 20, "방 종류");
 			requireLength(width);
 			requireLength(depth);
 			requireLength(height);
