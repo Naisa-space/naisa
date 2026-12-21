@@ -24,6 +24,7 @@ public class AppUser {
 	private Long latestMibtResultId;
 
 	private String passwordHash;
+	private String demoLoginId;
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 
