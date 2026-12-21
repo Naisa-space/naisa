@@ -1,4 +1,4 @@
-package com.naisa.domain.furniturescan.domain;
+package com.naisa.global.image;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,9 +20,23 @@ import com.naisa.global.exception.ErrorCode;
 
 class ScanImageTest {
 
+	private static final ScanImage.Errors ERRORS = new ScanImage.Errors(ErrorCode.FURNITURE_SCAN_INVALID_IMAGE,
+		ErrorCode.FURNITURE_SCAN_TOO_LARGE);
+
+	private static ScanImage normalize(byte[] content) {
+		return ScanImage.normalize(content, 512, ERRORS);
+	}
+
+	@Test
+	void usesTheGivenLongSide() throws IOException {
+		ScanImage image = ScanImage.normalize(png(4000, 3000, BufferedImage.TYPE_INT_RGB), 1024, ERRORS);
+		assertThat(image.width()).isEqualTo(1024);
+		assertThat(image.height()).isEqualTo(768);
+	}
+
 	@Test
 	void shrinksTheLongSideTo512AndKeepsTheShape() throws IOException {
-		ScanImage image = ScanImage.normalize(png(4000, 3000, BufferedImage.TYPE_INT_RGB));
+		ScanImage image = normalize(png(4000, 3000, BufferedImage.TYPE_INT_RGB));
 
 		BufferedImage result = ImageIO.read(new ByteArrayInputStream(image.jpeg()));
 		assertThat(result.getWidth()).isEqualTo(512);
@@ -35,7 +49,7 @@ class ScanImageTest {
 
 	@Test
 	void smallPhotosAreNotEnlarged() throws IOException {
-		ScanImage image = ScanImage.normalize(png(300, 200, BufferedImage.TYPE_INT_RGB));
+		ScanImage image = normalize(png(300, 200, BufferedImage.TYPE_INT_RGB));
 		assertThat(image.width()).isEqualTo(300);
 		assertThat(image.height()).isEqualTo(200);
 	}
@@ -45,17 +59,17 @@ class ScanImageTest {
 		byte[] withExif = insertExif(jpeg(800, 600), "GPS 37.5665N 126.9780E");
 		assertThat(contains(withExif, "Exif")).isTrue();
 
-		byte[] cleaned = ScanImage.normalize(withExif).jpeg();
+		byte[] cleaned = normalize(withExif).jpeg();
 
 		assertThat(contains(cleaned, "Exif")).isFalse();
 		assertThat(contains(cleaned, "GPS")).isFalse();
 		// 메타데이터만 다른 같은 사진은 같은 해시가 돼 결과를 재사용한다.
-		assertThat(ScanImage.normalize(withExif).sha256()).isEqualTo(ScanImage.normalize(jpeg(800, 600)).sha256());
+		assertThat(normalize(withExif).sha256()).isEqualTo(normalize(jpeg(800, 600)).sha256());
 	}
 
 	@Test
 	void transparentAreasBecomeWhiteInsteadOfBlack() throws IOException {
-		ScanImage image = ScanImage.normalize(png(100, 100, BufferedImage.TYPE_INT_ARGB));
+		ScanImage image = normalize(png(100, 100, BufferedImage.TYPE_INT_ARGB));
 		int corner = ImageIO.read(new ByteArrayInputStream(image.jpeg())).getRGB(0, 0) & 0xFFFFFF;
 		assertThat(corner).isGreaterThan(0xF0F0F0);
 	}
@@ -63,29 +77,29 @@ class ScanImageTest {
 	@Test
 	void samePhotoGivesTheSameHashSoTheResultCanBeReused() throws IOException {
 		byte[] photo = png(1000, 800, BufferedImage.TYPE_INT_RGB);
-		assertThat(ScanImage.normalize(photo).sha256()).isEqualTo(ScanImage.normalize(photo).sha256());
-		assertThat(ScanImage.normalize(photo).sha256()).hasSize(32);
+		assertThat(normalize(photo).sha256()).isEqualTo(normalize(photo).sha256());
+		assertThat(normalize(photo).sha256()).hasSize(32);
 	}
 
 	@Test
 	void rejectsHugeImagesBeforeDecodingThem() throws IOException {
 		// 머리말만 6만×1만 픽셀로 고친 작은 PNG: 풀면 6억 화소다.
 		byte[] bomb = withPngSize(png(10, 10, BufferedImage.TYPE_INT_RGB), 60_000, 10_000);
-		assertThatThrownBy(() -> ScanImage.normalize(bomb))
+		assertThatThrownBy(() -> normalize(bomb))
 			.isInstanceOf(BusinessException.class)
 			.hasMessageContaining("5,000만 화소");
 	}
 
 	@Test
 	void rejectsFilesThatAreNotPhotos() {
-		assertThatThrownBy(() -> ScanImage.normalize(new byte[0])).isInstanceOf(BusinessException.class);
-		assertThatThrownBy(() -> ScanImage.normalize("GIF89a....".getBytes(StandardCharsets.US_ASCII)))
+		assertThatThrownBy(() -> normalize(new byte[0])).isInstanceOf(BusinessException.class);
+		assertThatThrownBy(() -> normalize("GIF89a....".getBytes(StandardCharsets.US_ASCII)))
 			.isInstanceOf(BusinessException.class)
 			.extracting(exception -> ((BusinessException) exception).getErrorCode())
 			.isEqualTo(ErrorCode.FURNITURE_SCAN_INVALID_IMAGE);
 		byte[] truncated = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00, 0x01};
-		assertThatThrownBy(() -> ScanImage.normalize(truncated)).isInstanceOf(BusinessException.class);
-		assertThatThrownBy(() -> ScanImage.normalize(new byte[ScanImage.MAX_BYTES + 1]))
+		assertThatThrownBy(() -> normalize(truncated)).isInstanceOf(BusinessException.class);
+		assertThatThrownBy(() -> normalize(new byte[ScanImage.MAX_BYTES + 1]))
 			.extracting(exception -> ((BusinessException) exception).getErrorCode())
 			.isEqualTo(ErrorCode.FURNITURE_SCAN_TOO_LARGE);
 	}

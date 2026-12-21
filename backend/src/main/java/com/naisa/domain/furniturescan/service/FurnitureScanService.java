@@ -16,8 +16,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.chat.integration.AiProperties;
+import com.naisa.domain.furniturescan.domain.FurniturePhoto;
 import com.naisa.domain.furniturescan.domain.FurnitureScan;
-import com.naisa.domain.furniturescan.domain.ScanImage;
 import com.naisa.domain.furniturescan.integration.FurnitureScanPrompt;
 import com.naisa.domain.furniturescan.integration.FurnitureScanProperties;
 import com.naisa.domain.furniturescan.repository.FurnitureScanRepository;
@@ -26,6 +26,7 @@ import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.service.ProjectService;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
+import com.naisa.global.image.ScanImage;
 
 /**
  * 가구 사진 분석 요청과 조회. 요청은 작업을 만들고 바로 돌아간다(202). 화면은 작업 ID로 결과를 물어본다.
@@ -79,7 +80,7 @@ public class FurnitureScanService {
 		if (projectService.getProject(projectId, userId).role() == ProjectRole.VIEWER) {
 			throw new BusinessException(ErrorCode.PROJECT_FORBIDDEN, "보기 권한으로는 가구를 추가할 수 없습니다.");
 		}
-		ScanImage image = ScanImage.normalize(content);
+		ScanImage image = FurniturePhoto.normalize(content);
 		LocalDateTime now = now();
 
 		String cached = repository.findCachedSpec(image.sha256(), FurnitureScanPrompt.VERSION).orElse(null);
