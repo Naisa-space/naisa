@@ -672,6 +672,14 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     commit(arrangeRooms(rooms.value, next, furniture.value))
   }
 
+  /** 방 이름만 바꾼다. 평면도로 만든 방도 자리를 그대로 두고 이름만 고칠 수 있다. */
+  function renameRoom(roomId: string, name: string) {
+    const next = name.trim().slice(0, 20)
+    const room = rooms.value.find(({ id }) => id === roomId)
+    if (!room || !next || next === room.name) return
+    commit({ rooms: rooms.value.map((item) => (item.id === roomId ? { ...item, name: next } : item)) })
+  }
+
   /** 방의 콘센트 목록을 바꾼다. 벽 길이를 넘는 위치는 벽 끝에 맞춘다. */
   function setOutlets(roomId: string, outlets: readonly Outlet[]) {
     const room = rooms.value.find(({ id }) => id === roomId)
@@ -831,6 +839,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     applySuggestion,
     cancelSuggestion,
     saveRoom,
+    renameRoom,
     setOutlets,
     removeRoom,
     startWithSample,
