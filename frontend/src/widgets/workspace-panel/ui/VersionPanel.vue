@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiBadge, UiButton, UiSkeleton, UiTextField } from '@naisa/ui'
+import { UiAlert, UiBadge, UiButton, UiSkeleton, UiTextField, UiTooltip } from '@naisa/ui'
 import { computed, onMounted, ref } from 'vue'
 
 import { formatUpdatedAt, useVersionStore, type WorkspaceVersion } from '@/entities/workspace'
@@ -114,9 +114,9 @@ const restore = () =>
                 <template v-if="editor.opening === version.id"> · 여는 중</template>
               </span>
             </span>
-            <UiBadge v-if="version.local" title="서버로 옮기기 전 이 브라우저에만 남은 버전이에요"
-              >이 브라우저</UiBadge
-            >
+            <UiTooltip v-if="version.local" text="서버로 옮기기 전 이 브라우저에만 남은 버전이에요">
+              <UiBadge>이 브라우저</UiBadge>
+            </UiTooltip>
             <UiBadge v-else-if="!version.name">자동 저장</UiBadge>
           </button>
         </li>

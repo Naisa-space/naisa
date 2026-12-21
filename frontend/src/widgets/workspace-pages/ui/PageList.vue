@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Copy, Pencil, Plus, Trash2 } from '@lucide/vue'
-import { UiButton, UiModal } from '@naisa/ui'
+import { UiButton, UiModal, UiTooltip } from '@naisa/ui'
 import { nextTick, ref, useTemplateRef } from 'vue'
 
 import { type Page, PAGE_NAME_MAX, ParticipantAvatar, wallpaperOf } from '@/entities/workspace'
@@ -45,16 +45,17 @@ function remove() {
   >
     <div class="flex items-center justify-between py-2 pr-2 pl-4 xl:pt-4">
       <h2 class="text-black-h4 max-xl:sr-only">페이지</h2>
-      <button
-        type="button"
-        aria-label="페이지 추가"
-        title="같은 집 구조로 페이지 추가"
-        :disabled="editor.readOnly"
-        class="flex size-8 items-center justify-center rounded-button text-gray700 not-disabled:hover:bg-gray100 disabled:text-gray400"
-        @click="editor.addPage"
-      >
-        <Plus class="size-4" aria-hidden="true" />
-      </button>
+      <UiTooltip text="같은 집 구조로 페이지 추가">
+        <button
+          type="button"
+          aria-label="페이지 추가"
+          :disabled="editor.readOnly"
+          class="flex size-8 items-center justify-center rounded-button text-gray700 disabled:text-gray400"
+          @click="editor.addPage"
+        >
+          <Plus class="size-4" aria-hidden="true" />
+        </button>
+      </UiTooltip>
     </div>
     <ul
       class="flex min-h-0 min-w-0 gap-1 p-2 max-xl:overflow-x-auto xl:flex-1 xl:flex-col xl:overflow-y-auto"
@@ -84,11 +85,12 @@ function remove() {
             @click="editor.openPage(page.id)"
             @dblclick="startRename(page)"
           >
-            <span
-              class="size-4 shrink-0 rounded-full border border-gray300"
-              :style="{ backgroundColor: `var(--color-${wallpaperOf(page.wallpaper).token})` }"
-              :title="`벽지 ${wallpaperOf(page.wallpaper).label}`"
-            />
+            <UiTooltip :text="`벽지 ${wallpaperOf(page.wallpaper).label}`" class="shrink-0">
+              <span
+                class="size-4 rounded-full border border-gray300"
+                :style="{ backgroundColor: `var(--color-${wallpaperOf(page.wallpaper).token})` }"
+              />
+            </UiTooltip>
             <span class="truncate max-xl:max-w-40">{{ page.name }}</span>
           </button>
           <ul
@@ -104,34 +106,36 @@ function remove() {
             v-if="page.id === editor.page?.id && !editor.readOnly"
             class="flex shrink-0 pr-1 text-gray500"
           >
-            <button
-              type="button"
-              :aria-label="`${page.name} 이름 바꾸기`"
-              title="이름 바꾸기"
-              class="flex size-7 items-center justify-center rounded-button"
-              @click="startRename(page)"
-            >
-              <Pencil class="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              :aria-label="`${page.name} 복제`"
-              title="복제"
-              class="flex size-7 items-center justify-center rounded-button"
-              @click="editor.duplicatePage(page.id)"
-            >
-              <Copy class="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              v-if="editor.pages.length > 1"
-              type="button"
-              :aria-label="`${page.name} 삭제`"
-              title="삭제"
-              class="flex size-7 items-center justify-center rounded-button"
-              @click="askRemove(page)"
-            >
-              <Trash2 class="size-3.5" aria-hidden="true" />
-            </button>
+            <UiTooltip text="이름 바꾸기">
+              <button
+                type="button"
+                :aria-label="`${page.name} 이름 바꾸기`"
+                class="flex size-7 items-center justify-center rounded-button"
+                @click="startRename(page)"
+              >
+                <Pencil class="size-3.5" aria-hidden="true" />
+              </button>
+            </UiTooltip>
+            <UiTooltip text="복제">
+              <button
+                type="button"
+                :aria-label="`${page.name} 복제`"
+                class="flex size-7 items-center justify-center rounded-button"
+                @click="editor.duplicatePage(page.id)"
+              >
+                <Copy class="size-3.5" aria-hidden="true" />
+              </button>
+            </UiTooltip>
+            <UiTooltip v-if="editor.pages.length > 1" text="삭제">
+              <button
+                type="button"
+                :aria-label="`${page.name} 삭제`"
+                class="flex size-7 items-center justify-center rounded-button"
+                @click="askRemove(page)"
+              >
+                <Trash2 class="size-3.5" aria-hidden="true" />
+              </button>
+            </UiTooltip>
           </span>
         </template>
       </li>
