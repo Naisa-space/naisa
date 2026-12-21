@@ -12,10 +12,10 @@ import {
 } from '@/entities/workspace'
 import { FURNITURE_TONES } from '@/entities/workspace/scene'
 import { ApiClientError } from '@/shared/api'
+import { resizeImage } from '@/shared/lib/resizeImage'
+import { waitForJob } from '@/shared/lib/waitForJob'
 
 import { fetchScan, type FurnitureSpec, requestScan } from '../api/furnitureScanApi'
-import { resizePhoto } from '../lib/resizePhoto'
-import { waitForScan } from '../lib/waitForScan'
 
 export type ScannedFurniture = CatalogItem & { tone: FurnitureTone }
 
@@ -87,11 +87,11 @@ async function choose(event: Event) {
   controller = new AbortController()
   const { signal } = controller
   try {
-    const photo = await resizePhoto(file)
+    const photo = await resizeImage(file)
     // 줄이는 사이 닫았으면 올리지 않는다(한도를 쓰지 않게).
     if (signal.aborted) return
     const first = await scan(projectId, photo, signal)
-    const result = await waitForScan(first, {
+    const result = await waitForJob(first, {
       fetch: (id, abort) => poll(projectId, id, abort),
       signal,
     })

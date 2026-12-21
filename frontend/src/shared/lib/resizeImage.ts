@@ -1,4 +1,4 @@
-/** 올리기 전에 줄일 긴 변. 서버는 다시 512px로 줄이므로 그보다 넉넉하면 충분하다. */
+/** 올리기 전에 줄일 긴 변. 서버는 다시 같거나 더 작게 줄이므로 이보다 크게 올릴 필요가 없다. */
 export const UPLOAD_SIDE = 1024
 const QUALITY = 0.85
 
@@ -7,7 +7,7 @@ const QUALITY = 0.85
  * 회전 정보(EXIF orientation)를 반영해 그리므로 세로 사진이 눕지 않는다. 새로 그린 JPEG에는 위치 같은 메타데이터가 없다.
  * 줄일 수 없는 브라우저면 원본을 그대로 올리고 서버가 줄인다.
  */
-export async function resizePhoto(file: Blob, side = UPLOAD_SIDE): Promise<Blob> {
+export async function resizeImage(file: Blob, side = UPLOAD_SIDE): Promise<Blob> {
   if (typeof createImageBitmap !== 'function') return file
   let bitmap: ImageBitmap
   try {

@@ -1,21 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import type { FurnitureScan } from '../api/furnitureScanApi'
-import { ScanTimeoutError, waitForScan } from './waitForScan'
+import { JobTimeoutError, type PolledJob, waitForJob } from './waitForJob'
 
-const scan = (status: FurnitureScan['status']): FurnitureScan => ({
-  id: 7,
-  status,
-  spec: null,
-  error: null,
-  cached: false,
-})
+const scan = (status: PolledJob['status']): PolledJob => ({ id: 7, status })
 
-describe('waitForScan', () => {
+describe('waitForJob', () => {
   it('끝날 때까지 점점 드물게 다시 묻는다', async () => {
     const answers = [scan('PROCESSING'), scan('PROCESSING'), scan('PROCESSING'), scan('DONE')]
     const delays: number[] = []
-    const result = await waitForScan(scan('PENDING'), {
+    const result = await waitForJob(scan('PENDING'), {
       fetch: async () => answers.shift()!,
       sleep: async (ms) => void delays.push(ms),
     })
@@ -25,7 +18,7 @@ describe('waitForScan', () => {
 
   it('처음부터 끝난 작업(같은 사진의 이전 결과)은 묻지 않는다', async () => {
     let calls = 0
-    const result = await waitForScan(scan('DONE'), {
+    const result = await waitForJob(scan('DONE'), {
       fetch: async () => (calls++, scan('DONE')),
       sleep: async () => undefined,
     })
@@ -37,13 +30,13 @@ describe('waitForScan', () => {
     let time = 0
     const asked: number[] = []
     await expect(
-      waitForScan(scan('PENDING'), {
+      waitForJob(scan('PENDING'), {
         fetch: async () => (asked.push(time), scan('PROCESSING')),
         sleep: async (ms) => void (time += ms),
         now: () => time,
         timeout: 5_000,
       }),
-    ).rejects.toBeInstanceOf(ScanTimeoutError)
+    ).rejects.toBeInstanceOf(JobTimeoutError)
     expect(time).toBe(5_000)
     expect(asked.every((at) => at < 5_000)).toBe(true)
   })
@@ -53,7 +46,7 @@ describe('waitForScan', () => {
     controller.abort()
     let calls = 0
     await expect(
-      waitForScan(scan('PENDING'), {
+      waitForJob(scan('PENDING'), {
         fetch: async () => (calls++, scan('PROCESSING')),
         signal: controller.signal,
       }),
@@ -63,7 +56,7 @@ describe('waitForScan', () => {
 
   it('화면을 닫으면 기다리기를 멈춘다', async () => {
     const controller = new AbortController()
-    const waiting = waitForScan(scan('PENDING'), {
+    const waiting = waitForJob(scan('PENDING'), {
       fetch: async () => scan('PROCESSING'),
       signal: controller.signal,
     })
