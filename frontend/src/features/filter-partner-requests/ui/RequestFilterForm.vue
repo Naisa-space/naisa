@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiButton, UiSelect, UiTextField } from '@naisa/ui'
+import { UiButton, UiDateField, UiSelect } from '@naisa/ui'
 import { computed, ref, useId, watch } from 'vue'
 
 import type { PartnerOptions } from '@/entities/partner'
@@ -30,8 +30,8 @@ function search(): void {
       <label :for="`${id}-${select.key}`" class="text-gray700-label">{{ select.label }}</label>
       <UiSelect :id="`${id}-${select.key}`" v-model="form[select.key]" :options="[{ value: '', label: '전체' }, ...select.options.map((option) => ({ value: option.code, label: option.label }))]" />
     </div>
-    <UiTextField v-model="form.moveDateFrom" type="date" label="이사일 시작" />
-    <UiTextField v-model="form.moveDateTo" type="date" label="이사일 끝" :error="error" />
+    <UiDateField v-model="form.moveDateFrom" label="이사일 시작" />
+    <UiDateField v-model="form.moveDateTo" label="이사일 끝" :error="error" />
     <div class="flex items-end gap-2">
       <UiButton type="submit" :disabled="!!error">검색</UiButton>
       <UiButton v-if="isFiltered(applied)" type="button" variant="ghost" @click="emit('search', filterFromQuery({}))">초기화</UiButton>

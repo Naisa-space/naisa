@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiSelect, UiTextField } from '@naisa/ui'
+import { UiDateField, UiSelect, UiTextField } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
 import type { PartnerOption } from '@/entities/partner'
@@ -52,7 +52,7 @@ const vehicleId = useId()
 
     <section class="card-white-base p-5" aria-labelledby="offer-validity-title">
       <h2 id="offer-validity-title" class="text-black-h3">견적 유효기간</h2>
-      <UiTextField v-model="form.validUntilDate" class="mt-4 sm:max-w-60" label="유효 종료일" type="date" :min="kstToday()" :max="moveDate" hint="고른 날 밤 12시 직전까지 유효해요. 이사일까지 고를 수 있어요." :error="errors.validUntilDate" />
+      <UiDateField v-model="form.validUntilDate" class="mt-4 sm:max-w-60" label="유효 종료일" :min="kstToday()" :max="moveDate" hint="고른 날 밤 12시 직전까지 유효해요. 이사일까지 고를 수 있어요." :error="errors.validUntilDate" />
     </section>
 
     <section class="card-white-base flex flex-wrap items-center justify-between gap-2 p-5" aria-label="확정 총액">

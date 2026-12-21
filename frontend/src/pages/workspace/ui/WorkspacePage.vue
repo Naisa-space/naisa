@@ -24,6 +24,7 @@ import { LayoutShareModal } from '@/features/manage-layout-share'
 import { FloorPlanModal } from '@/features/register-floor-plan'
 import { ShareWorkspaceModal } from '@/features/share-workspace'
 import { ApiClientError } from '@/shared/api'
+import { confirmAction } from '@/shared/ui'
 import { LayoutCanvas } from '@/widgets/layout-canvas'
 import { WorkspaceHeader } from '@/widgets/workspace-header'
 import { PageList } from '@/widgets/workspace-pages'
@@ -204,10 +205,14 @@ async function confirmLeave(to: RouteLocationNormalized) {
       const timer = setTimeout(finish, LEAVE_WAIT)
     })
   }
-  return (
-    !editor.hasUnsent ||
-    window.confirm('아직 서버에 저장하지 못한 작업이 있어요. 나가면 사라져요. 나갈까요?')
-  )
+  if (!editor.hasUnsent) return true
+  return confirmAction({
+    title: '저장하지 못한 작업이 있어요',
+    message: '아직 서버에 저장하지 못한 작업이 있어요. 나가면 사라져요.',
+    confirmLabel: '나가기',
+    cancelLabel: '머무르기',
+    danger: true,
+  })
 }
 onBeforeRouteLeave(confirmLeave)
 onBeforeRouteUpdate(confirmLeave)

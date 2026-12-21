@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UiAlert, UiButton, UiModal, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiDateField, UiModal, UiTextField } from '@naisa/ui'
 import { ref } from 'vue'
 
 import type { Project } from '@/entities/project'
@@ -43,9 +43,9 @@ async function submit(): Promise<void> {
 
 <template>
   <UiModal v-model:open="open" :title="action === 'edit' ? '프로젝트 수정' : '프로젝트 삭제'">
-    <form v-if="action === 'edit'" id="project-edit-form" class="grid gap-4" @submit.prevent="submit">
+    <form v-if="action === 'edit'" id="project-edit-form" class="grid gap-4" novalidate @submit.prevent="submit">
       <UiTextField v-model="name" label="프로젝트 이름" maxlength="100" required />
-      <UiTextField v-model="moveDate" label="이사 예정일 (선택)" type="date" />
+      <UiDateField v-model="moveDate" label="이사 예정일 (선택)" />
       <UiTextField v-model="address" label="주소 (선택)" maxlength="255" />
     </form>
     <p v-else class="text-gray700-sub">
