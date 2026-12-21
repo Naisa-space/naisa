@@ -32,7 +32,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WorkspaceAiQueryService {
 	private static final String[] ROOM_NUMBERS = {"x", "z", "width", "depth", "height"};
-	private static final String[] OPENING_TEXTS = {"type", "wall"};
+	private static final String[] OPENING_TEXTS = {"type", "wall", "hinge", "swing"};
 	private static final String[] OPENING_NUMBERS = {"offset", "width"};
 	private static final String[] FURNITURE_TEXTS = {"id", "kind", "name", "status"};
 	private static final String[] FURNITURE_NUMBERS = {"width", "depth", "height", "x", "z"};
@@ -69,7 +69,7 @@ public class WorkspaceAiQueryService {
 			for (JsonNode room : array(page.get("rooms"))) {
 				hasRooms = true;
 				ObjectNode roomOutput = rooms.addObject();
-				copyTexts(room, roomOutput, "id", "name");
+				copyTexts(room, roomOutput, "id", "name", "type");
 				copyNumbers(room, roomOutput, ROOM_NUMBERS);
 				ArrayNode openings = roomOutput.putArray("openings");
 				for (JsonNode opening : array(room.get("openings"))) {

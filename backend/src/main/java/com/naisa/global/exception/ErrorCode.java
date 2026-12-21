@@ -47,7 +47,7 @@ public enum ErrorCode {
 	FLOOR_PLAN_SCAN_HINT_TOO_LONG(HttpStatus.BAD_REQUEST, "FLOOR_PLAN_SCAN_400_HINT", "요청은 100자 이하로 적어 주세요."),
 	FLOOR_PLAN_SCAN_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "FLOOR_PLAN_SCAN_413", "평면도 이미지는 10MB 이하여야 합니다."),
 	FLOOR_PLAN_SCAN_NOT_FOUND(HttpStatus.NOT_FOUND, "FLOOR_PLAN_SCAN_404", "평면도 인식 작업을 찾을 수 없습니다."),
-	FLOOR_PLAN_SCAN_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "FLOOR_PLAN_SCAN_429", "최근 24시간의 평면도 인식 한도를 모두 썼어요. 직접 그리거나 잠시 후 다시 시도해 주세요."),
+	FLOOR_PLAN_SCAN_DAILY_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "FLOOR_PLAN_SCAN_429", "최근 24시간의 평면도 인식 한도를 모두 썼어요. 잠시 후 다시 시도해 주세요."),
 	FLOOR_PLAN_SCAN_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "FLOOR_PLAN_SCAN_503", "평면도 인식 요청이 많아요. 잠시 후 다시 시도해 주세요."),
 	INVITE_NOT_FOUND(HttpStatus.NOT_FOUND, "INVITE_404", "초대 링크를 찾을 수 없습니다. 링크가 바뀌었거나 꺼졌을 수 있습니다."),
 	INVITE_PASSWORD_MISMATCH(HttpStatus.FORBIDDEN, "INVITE_403", "초대 비밀번호가 맞지 않습니다."),

@@ -12,7 +12,7 @@ import {
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
 
-import type { Room } from '@/entities/workspace'
+import { type Room, roomTypeHint } from '@/entities/workspace'
 import { SunlightPanel, useLayoutEditorStore, type ViewMode } from '@/features/edit-layout'
 
 import Plan2D from './Plan2D.vue'
@@ -148,7 +148,7 @@ function onKeydown(event: KeyboardEvent) {
           class="pointer-events-auto w-36 font-semibold shadow-card"
           :options="[
             { value: '', label: '전체 공간' },
-            ...editor.rooms.map((room) => ({ value: room.id, label: room.name })),
+            ...editor.rooms.map((room) => ({ value: room.id, label: room.name, hint: roomTypeHint(room) })),
           ]"
         />
         <div class="flex flex-col items-end gap-2">

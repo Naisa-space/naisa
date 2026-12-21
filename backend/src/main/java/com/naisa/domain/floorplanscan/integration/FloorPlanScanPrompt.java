@@ -14,7 +14,7 @@ package com.naisa.domain.floorplanscan.integration;
  */
 public final class FloorPlanScanPrompt {
 
-	public static final int VERSION = 1;
+	public static final int VERSION = 2;
 
 	public static final String TEXT = """
 		You convert one floor plan image of a single home into axis-aligned rectangles for a simple room editor. \
@@ -39,7 +39,9 @@ public final class FloorPlanScanPrompt {
 		parallel lines inside an exterior wall. wall = side of that room (north top, south bottom, west left, \
 		east right). from, to = start and end along that wall in the same coordinates (x for north/south, \
 		y for west/east). A door between two rooms goes on one room only. Skip cabinet and shower doors and \
-		open boundaries between parts of one split space.
+		open boundaries between parts of one split space. For a swing door read its arc: hinge = start if the \
+		hinge (arc center) is at from, end if at to; swing = in if the arc lies inside this room, out if \
+		outside. For windows, sliding doors and doorways use start and in.
 
 		scale: one segment with a known real length in mm. Prefer a printed dimension (3600, 3,600 or 3.6 means \
 		3600 mm) with the endpoints of its dimension line. Otherwise use the width of a clear interior door \

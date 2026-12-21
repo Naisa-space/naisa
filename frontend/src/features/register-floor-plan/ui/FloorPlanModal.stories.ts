@@ -19,7 +19,9 @@ const LAYOUT: ScannedLayout = {
       y: 167,
       w: 500,
       h: 666,
-      openings: [{ type: 'window', wall: 'south', from: 200, to: 450 }],
+      openings: [
+        { type: 'window', wall: 'south', from: 200, to: 450, hinge: 'start', swing: 'in' },
+      ],
     },
     {
       name: '방',
@@ -27,7 +29,7 @@ const LAYOUT: ScannedLayout = {
       y: 167,
       w: 250,
       h: 400,
-      openings: [{ type: 'door', wall: 'west', from: 400, to: 520 }],
+      openings: [{ type: 'door', wall: 'west', from: 400, to: 520, hinge: 'start', swing: 'in' }],
     },
   ],
 }
@@ -135,21 +137,21 @@ export const RecognizePlan: Story = {
   },
 }
 
-export const RecognitionFailsThenDrawByHand: Story = {
+export const RecognitionFailsThenRetry: Story = {
   play: async ({ canvasElement }) => {
-    scan.mockImplementation(async () =>
-      done(
-        null,
-        '최근 24시간의 평면도 인식 한도를 모두 썼어요. 직접 그리거나 잠시 후 다시 시도해 주세요.',
-      ),
+    scan.mockImplementationOnce(async () =>
+      done(null, '최근 24시간의 평면도 인식 한도를 모두 썼어요. 잠시 후 다시 시도해 주세요.'),
     )
     const canvas = within(canvasElement)
     await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
     await canvas.findByAltText('선택한 평면도')
     await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
     await expect(await canvas.findByText(/한도를 모두 썼어요/)).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', { name: '직접 그리기' }))
-    await expect(canvas.getByRole('img', { name: /기준 길이/ })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: '직접 그리기' })).toBeNull()
+
+    // 이미지 단계에 남아 같은 이미지로 다시 시도한다.
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
+    await expect(await canvas.findByText(/방 2개를 찾았어요/)).toBeVisible()
   },
 }
 
@@ -162,15 +164,48 @@ export const BrokenImage: Story = {
   },
 }
 
-export const RegisterPlan: Story = {
+/** AI가 방을 못 찾으면 기준 길이를 고치고 방을 직접 그린다. */
+export const BackToEditedStructure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
     await canvas.findByAltText('선택한 평면도')
-    await userEvent.click(canvas.getByRole('button', { name: '직접 그리기' }))
+    // 인식 전에는 돌아갈 구조가 없다.
+    await expect(canvas.queryByRole('button', { name: '편집하던 구조로' })).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
+    await canvas.findByText(/방 2개를 찾았어요/)
 
-    // 600px = 6000mm
+    // 이전을 두 번 눌러 이미지 단계로 가도 다시 인식하지 않고 편집하던 구조로 돌아간다.
+    await userEvent.click(canvas.getByRole('button', { name: '이전' }))
+    await userEvent.click(canvas.getByRole('button', { name: '이전' }))
+    await canvas.findByAltText('선택한 평면도')
+    await userEvent.click(canvas.getByRole('button', { name: '편집하던 구조로' }))
+    await expect(await canvas.findByText(/방 2개를 찾았어요/)).toBeVisible()
+    await expect(scan).toHaveBeenCalledTimes(1)
+
+    // 다른 이미지를 고르면 예전 구조로는 돌아가지 않는다.
+    await userEvent.click(canvas.getByRole('button', { name: '이전' }))
+    await userEvent.click(canvas.getByRole('button', { name: '이전' }))
+    await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
+    await waitFor(() =>
+      expect(canvas.queryByRole('button', { name: '편집하던 구조로' })).toBeNull(),
+    )
+  },
+}
+
+export const FixScaleThenDrawRoom: Story = {
+  play: async ({ canvasElement }) => {
+    scan.mockImplementation(async () => done({ ...LAYOUT, rooms: [] }))
+    const canvas = within(canvasElement)
+    await userEvent.upload(canvas.getByLabelText('평면도 이미지'), await createPlanFile())
+    await canvas.findByAltText('선택한 평면도')
+    await userEvent.click(canvas.getByRole('button', { name: 'AI로 인식하기' }))
+    await expect(await canvas.findByText(/방을 찾지 못했어요/)).toBeVisible()
+
+    // AI가 고른 기준선(100px = 1000mm)을 600px = 6000mm로 고친다.
+    await userEvent.click(canvas.getByRole('button', { name: '이전' }))
     await drag(canvas.getByRole('img', { name: /기준 길이/ }), [100, 100], [700, 100])
+    await userEvent.clear(canvas.getByLabelText('선의 실제 길이(mm)'))
     await userEvent.type(canvas.getByLabelText('선의 실제 길이(mm)'), '6000')
     await userEvent.click(canvas.getByRole('button', { name: '다음' }))
 
