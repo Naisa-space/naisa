@@ -1,36 +1,60 @@
 <script setup lang="ts">
 import { Bell } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
-import { UiIconNav } from '@naisa/ui'
+import { UiAlert, UiButton, UiIconNav } from '@naisa/ui'
 import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import mypageIcon from '@naisa/ui/assets/nav-mypage.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 
 import { useNotificationStore } from '@/entities/notification'
 import { useAuthStore } from '@/entities/user'
+import { logout } from '@/features/logout'
+import { ApiClientError } from '@/shared/api'
 import { BrandLogo } from '@/shared/ui'
 
 const auth = useAuthStore()
+const router = useRouter()
+const loggingOut = ref(false)
+const logoutError = ref('')
 const notifications = useNotificationStore()
 const unread = computed(() => notifications.unreadCount)
 const accountPath = computed(() => auth.status === 'authenticated'
-  ? auth.user?.signupCompleted ? '/mypage' : '/signup/complete' : '/login')
+  ? '/signup/complete' : '/login')
 const accountLabel = computed(() => auth.status === 'authenticated'
-  ? auth.user?.signupCompleted ? '내 정보' : '가입 마무리' : '로그인')
+  ? '가입 마무리' : '로그인')
 
 const links = [
   { to: '/', label: 'home', icon: homeIcon },
   { to: '/work-spaces', label: 'work-spaces', icon: workspacesIcon },
   { to: '/mypage', label: 'mypage', icon: mypageIcon },
 ]
+
+async function signOut(): Promise<void> {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  logoutError.value = ''
+  try {
+    await logout()
+  } catch (error) {
+    if (!(error instanceof ApiClientError && error.status === 401)) {
+      logoutError.value = '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.'
+      return
+    }
+  } finally {
+    loggingOut.value = false
+  }
+  auth.clearAuth()
+  await router.replace('/')
+}
 </script>
 
 <template>
   <header class="relative z-20 border-b border-gray200 bg-white">
-    <div class="mx-auto flex h-header max-w-content items-center justify-between gap-2 px-4">
+    <div class="mx-auto flex min-h-header max-w-content flex-wrap items-center justify-between gap-2 px-4 py-2">
       <RouterLink to="/" class="rounded-button"><BrandLogo /></RouterLink>
-      <nav class="flex items-center gap-1 sm:gap-3" aria-label="주요 메뉴">
+      <nav class="flex flex-wrap items-center justify-end gap-1 sm:gap-3" aria-label="주요 메뉴">
         <RouterLink
           v-for="link in links"
           :key="link.to"
@@ -56,13 +80,23 @@ const links = [
           >{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
         <RouterLink v-if="auth.user?.role === 'ADMIN'" to="/admin" class="btn btn-sm btn-red600-dangerline max-sm:px-2">관리자</RouterLink>
-        <!-- 좁은 화면에서는 같은 곳으로 가는 mypage 아이콘만 남겨 가로로 넘치지 않게 한다. -->
         <RouterLink
+          v-if="auth.status !== 'authenticated' || !auth.user?.signupCompleted"
           :to="accountPath"
           class="btn btn-sm btn-gray700-ghost"
-          :class="{ 'max-sm:hidden': accountPath === '/mypage' }"
         >{{ accountLabel }}</RouterLink>
+        <UiButton
+          v-if="auth.status === 'authenticated'"
+          variant="ghost"
+          size="sm"
+          :loading="loggingOut"
+          loading-text="로그아웃 중…"
+          @click="signOut"
+        >로그아웃</UiButton>
       </nav>
+    </div>
+    <div v-if="logoutError" class="mx-auto max-w-content px-4 pb-3">
+      <UiAlert variant="danger">{{ logoutError }}</UiAlert>
     </div>
   </header>
 </template>

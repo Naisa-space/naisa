@@ -8,6 +8,9 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
+# Local demo credentials
+.local/
+
 # Secrets
 .env
 .env.*

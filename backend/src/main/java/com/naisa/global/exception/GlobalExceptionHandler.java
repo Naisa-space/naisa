@@ -61,6 +61,12 @@ public class GlobalExceptionHandler {
 			.body(ApiResponse.fail(code.getCode(), code.getMessage()));
 	}
 
+	@ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+	public ResponseEntity<ApiResponse<Void>> handleMissingResource(org.springframework.web.servlet.resource.NoResourceFoundException e) {
+		ErrorCode code = ErrorCode.NOT_FOUND;
+		return ResponseEntity.status(code.getStatus()).body(ApiResponse.fail(code.getCode(), code.getMessage()));
+	}
+
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception e) {
 		log.error("Unhandled exception", e);
