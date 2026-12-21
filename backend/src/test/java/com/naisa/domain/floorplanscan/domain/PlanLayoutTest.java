@@ -71,13 +71,19 @@ class PlanLayoutTest {
 	}
 
 	@Test
+	void planWithoutRoomsIsLeftToDraw() {
+		// 평면도인데 방을 못 찾았으면 실패가 아니라 빈 결과로 넘긴다. 사용자가 확인 단계에서 직접 그린다.
+		PlanLayout layout = PlanLayout.read(json("""
+			{"plan":true,"scale":{"x1":0,"y1":0,"x2":10,"y2":0,"mm":900},"rooms":[]}
+			"""));
+		assertThat(layout.plan()).isTrue();
+		assertThat(layout.rooms()).isEmpty();
+	}
+
+	@Test
 	void wrongShapesAreAskedAgain() {
 		assertThatThrownBy(() -> PlanLayout.read(null)).isInstanceOf(InvalidLayoutException.class);
 		assertThatThrownBy(() -> PlanLayout.read(json("{\"plan\":true}"))).isInstanceOf(InvalidLayoutException.class);
-		// 평면도라면서 방이 없다.
-		assertThatThrownBy(() -> PlanLayout.read(json("""
-			{"plan":true,"scale":{"x1":0,"y1":0,"x2":10,"y2":0,"mm":900},"rooms":[]}
-			"""))).isInstanceOf(InvalidLayoutException.class);
 		// 모르는 문·창 종류
 		assertThatThrownBy(() -> PlanLayout.read(json("""
 			{"plan":true,"scale":{"x1":0,"y1":0,"x2":10,"y2":0,"mm":900},

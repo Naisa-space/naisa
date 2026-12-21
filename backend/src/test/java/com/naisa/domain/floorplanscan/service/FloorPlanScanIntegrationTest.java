@@ -202,7 +202,7 @@ class FloorPlanScanIntegrationTest {
 		JsonNode failed = awaitDone(request(owner, image(400, 300, 3)).andReturn().getResponse()
 			.getHeader("Location"), owner);
 		assertThat(failed.get("status").asString()).isEqualTo("FAILED");
-		assertThat(failed.get("error").asString()).contains("직접 그려");
+		assertThat(failed.get("error").asString()).contains("다시 시도해 주세요");
 		assertThat(failed.get("layout").isNull()).isTrue();
 		assertThat(jdbcTemplate.queryForObject("SELECT input_tokens FROM floor_plan_scan", Integer.class))
 			.isEqualTo(2800);

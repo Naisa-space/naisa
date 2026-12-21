@@ -53,7 +53,7 @@ public class FloorPlanScanWorker {
 		long started = System.nanoTime();
 		int inputTokens = 0;
 		int outputTokens = 0;
-		String lastError = "평면도를 인식하지 못했어요. 다시 시도하거나 직접 그려 주세요.";
+		String lastError = "평면도를 인식하지 못했어요. 잠시 후 다시 시도해 주세요.";
 		for (int attempt = 1; attempt <= properties.getMaxAttempts(); attempt++) {
 			if (repository.recordAttempt(scanId, attempt, now()) == 0) return;
 			try {
@@ -70,7 +70,7 @@ public class FloorPlanScanWorker {
 			} catch (InvalidLayoutException | TransientVisionException exception) {
 				log.warn("floor plan scan {} attempt {} failed: {}", scanId, attempt, exception.getMessage());
 				lastError = exception instanceof InvalidLayoutException
-					? "평면도에서 방을 읽지 못했어요. 다른 이미지로 시도하거나 직접 그려 주세요."
+					? "평면도에서 방을 읽지 못했어요. 다른 이미지로 다시 시도해 주세요."
 					: "AI 응답이 늦어요. 잠시 후 다시 시도해 주세요.";
 				if (attempt < properties.getMaxAttempts() && !backoff(attempt)) break;
 			} catch (BusinessException exception) {
