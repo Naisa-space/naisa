@@ -19,7 +19,7 @@ const error = computed(() =>
       v-model="hint"
       class="grow"
       label="다시 인식할 때 알려 줄 점(선택)"
-      placeholder="예: 욕실이 두 개예요, 발코니는 빼 주세요"
+      placeholder="AI가 다르게 본 점을 입력해 주세요"
       :maxlength="MAX_HINT"
       :error="error"
       hint="지금 고친 방·문·창은 새 결과로 바뀌어요."

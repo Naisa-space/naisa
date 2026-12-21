@@ -20,7 +20,7 @@ const vehicleId = useId()
   <div class="grid gap-4">
     <section class="card-white-base grid gap-6 p-5" aria-labelledby="offer-cost-title">
       <h2 id="offer-cost-title" class="text-black-h3">비용</h2>
-      <UiTextField v-model="form.base" label="기본 비용 (원)" inputmode="numeric" placeholder="예: 1,000,000" :error="errors.base" />
+      <UiTextField v-model="form.base" label="기본 비용 (원)" inputmode="numeric" placeholder="기본 비용을 숫자로 입력해 주세요" :error="errors.base" />
       <CostLines v-model="form.details" title="상세 항목" hint="포장 자재처럼 기본 비용과 따로 받는 비용이에요. 총액에 들어가요." error-prefix="details" :errors="errors" />
       <CostLines v-model="form.fixedExtras" title="확정 추가 비용" hint="사다리차처럼 반드시 받는 추가 비용이에요. 총액에 들어가요." error-prefix="fixedExtras" :errors="errors" />
       <CostLines v-model="form.conditionalExtras" title="조건부 추가 비용" hint="조건이 생길 때만 받는 비용이에요. 총액에는 들어가지 않고 요청자에게 따로 보여요." error-prefix="conditionalExtras" :errors="errors" conditional />

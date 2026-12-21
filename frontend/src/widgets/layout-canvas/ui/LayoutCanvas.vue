@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Maximize, Minus, Plus, Sun } from '@lucide/vue'
+import { Maximize, Minus, Pencil, Plus, Sun } from '@lucide/vue'
 import {
   UiAlert,
   UiButton,
@@ -13,7 +13,12 @@ import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { computed, defineAsyncComponent, h, ref, useTemplateRef, watch } from 'vue'
 
 import { type Room, roomTypeHint } from '@/entities/workspace'
-import { SunlightPanel, useLayoutEditorStore, type ViewMode } from '@/features/edit-layout'
+import {
+  RenameRoomModal,
+  SunlightPanel,
+  useLayoutEditorStore,
+  type ViewMode,
+} from '@/features/edit-layout'
 
 import Plan2D from './Plan2D.vue'
 
@@ -24,6 +29,9 @@ interface PlanView {
 
 const emit = defineEmits<{ register: [] }>()
 const editor = useLayoutEditorStore()
+/** 방 이름을 드롭다운 옆 연필 버튼으로 바로 바꾼다. 보기 전용이면 숨긴다. */
+const canRename = computed(() => !editor.readOnly && !editor.isViewer && !editor.locked)
+const renameOpen = ref(false)
 const failed = ref(false)
 const attempt = ref(0)
 const Plan3D = computed(() => {
@@ -142,15 +150,31 @@ function onKeydown(event: KeyboardEvent) {
       <div
         class="pointer-events-none absolute inset-x-4 top-4 flex items-start justify-between gap-2"
       >
-        <UiSelect
-          v-model="editor.focusedRoomId"
-          aria-label="방 선택"
-          class="pointer-events-auto w-36 font-semibold shadow-card"
-          :options="[
-            { value: '', label: '전체 공간' },
-            ...editor.rooms.map((room) => ({ value: room.id, label: room.name, hint: roomTypeHint(room) })),
-          ]"
-        />
+        <div class="pointer-events-auto flex items-center gap-2">
+          <UiSelect
+            v-model="editor.focusedRoomId"
+            aria-label="방 선택"
+            class="w-48 font-semibold shadow-card"
+            :options="[
+              { value: '', label: '전체 공간' },
+              ...editor.rooms.map((room) => ({
+                value: room.id,
+                label: room.name,
+                hint: roomTypeHint(room),
+              })),
+            ]"
+          />
+          <UiTooltip v-if="focusedRoom && canRename" text="방 이름 바꾸기">
+            <button
+              type="button"
+              :aria-label="`${focusedRoom.name} 이름 바꾸기`"
+              class="flex size-10 items-center justify-center rounded-input bg-white text-gray700 shadow-card"
+              @click="renameOpen = true"
+            >
+              <Pencil class="size-4" aria-hidden="true" />
+            </button>
+          </UiTooltip>
+        </div>
         <div class="flex flex-col items-end gap-2">
           <div class="flex gap-2">
             <button
@@ -205,5 +229,6 @@ function onKeydown(event: KeyboardEvent) {
         </UiTooltip>
       </div>
     </template>
+    <RenameRoomModal v-model:open="renameOpen" :room="focusedRoom" />
   </section>
 </template>

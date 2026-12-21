@@ -79,9 +79,9 @@ async function submit(): Promise<void> {
 <template>
   <UiModal v-model:open="open" title="새 워크스페이스" persistent>
     <form id="project-create-form" class="grid gap-4" novalidate @submit.prevent="submit">
-      <UiTextField v-model="name" label="워크스페이스 이름" placeholder="예: 우리 집 이사" maxlength="100" :error="nameError" required />
+      <UiTextField v-model="name" label="워크스페이스 이름" placeholder="워크스페이스 이름을 입력해 주세요" maxlength="100" :error="nameError" required />
       <UiDateField v-model="moveDate" label="이사 예정일 (선택)" :error="dateError" />
-      <UiTextField v-model="address" label="주소 (선택)" placeholder="예: 서울시 마포구" maxlength="255" :error="addressError" />
+      <UiTextField v-model="address" label="주소 (선택)" placeholder="주소를 입력해 주세요" maxlength="255" :error="addressError" />
       <div class="grid gap-1">
         <span class="text-gray700-label">평면도 이미지 (선택)</span>
         <label class="flex cursor-pointer items-center gap-3 rounded-input border border-gray300 p-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-evergreen">

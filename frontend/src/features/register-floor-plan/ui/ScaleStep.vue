@@ -74,7 +74,7 @@ function end(cancelled: boolean) {
         :max="LENGTH_RANGE.max"
         label="선의 실제 길이(mm)"
         :error="lengthError"
-        hint="예: 4.2m는 4200"
+        placeholder="길이를 mm 단위로 입력해 주세요"
       />
     </div>
   </div>
