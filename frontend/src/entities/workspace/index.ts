@@ -34,6 +34,8 @@ export { roomTypeHint, roomTypeOf } from './lib/roomType'
 export { furnitureImage, openingImage } from './lib/furnitureImage'
 export {
   doorAreas,
+  doorSwingPath,
+  nextDoorDirection,
   findPlacementIssues,
   findRoomAt,
   footprint,

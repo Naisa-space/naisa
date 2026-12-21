@@ -49,6 +49,9 @@ export interface PublicLayoutPage {
       wall: 'north' | 'east' | 'south' | 'west'
       offset: number
       width: number
+      /** 문의 경첩 쪽·열리는 쪽. 정하지 않은 문은 null */
+      hinge: 'start' | 'end' | null
+      swing: 'in' | 'out' | null
     }>
   }>
   furniture: Array<{

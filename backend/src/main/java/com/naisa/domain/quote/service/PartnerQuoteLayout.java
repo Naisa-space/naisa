@@ -17,7 +17,7 @@ public record PartnerQuoteLayout(LocalDateTime pinnedAt, int pageCount, JsonNode
 	private static final List<String> PAGE = List.of("id", "name", "wallpaper");
 	private static final List<String> FLOOR_PLAN = List.of("width", "depth");
 	private static final List<String> ROOM = List.of("id", "name", "width", "depth", "height", "x", "z");
-	private static final List<String> OPENING = List.of("type", "wall", "offset", "width");
+	private static final List<String> OPENING = List.of("type", "wall", "offset", "width", "hinge", "swing");
 	private static final List<String> FURNITURE = List.of("id", "number", "kind", "name", "status", "width", "depth",
 		"height", "x", "z", "rotation");
 

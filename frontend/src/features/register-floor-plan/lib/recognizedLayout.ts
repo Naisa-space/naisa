@@ -144,17 +144,22 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
       height: DEFAULT_HEIGHT,
       openings: [],
     }
-    const openings = scanned.openings.flatMap(({ type, wall, from, to }): Opening[] => {
-      const horizontal = wall === 'north' || wall === 'south'
-      const toMm = horizontal ? mmX : mmZ
-      const origin = horizontal ? room.x : room.z
-      const fitted = fitOpening(
-        toMm(from) - origin,
-        toMm(to) - origin,
-        wallLength(room, wall as WallSide),
-      )
-      return fitted ? [{ type, wall, offset: fitted[0], width: fitted[1] }] : []
-    })
+    const openings = scanned.openings.flatMap(
+      ({ type, wall, from, to, hinge, swing }): Opening[] => {
+        const horizontal = wall === 'north' || wall === 'south'
+        const toMm = horizontal ? mmX : mmZ
+        const origin = horizontal ? room.x : room.z
+        const fitted = fitOpening(
+          toMm(from) - origin,
+          toMm(to) - origin,
+          wallLength(room, wall as WallSide),
+        )
+        if (!fitted) return []
+        const opening: Opening = { type, wall, offset: fitted[0], width: fitted[1] }
+        // from·to와 offset은 같은 방향으로 잰다. 그래서 AI의 경첩 쪽을 그대로 쓴다.
+        return [type === 'door' ? { ...opening, hinge, swing } : opening]
+      },
+    )
     return [{ ...room, openings: withoutOverlaps(openings) }]
   })
 }

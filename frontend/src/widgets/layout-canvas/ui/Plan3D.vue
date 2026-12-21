@@ -48,10 +48,9 @@ const sync = () =>
     wallpaper: editor.page?.wallpaper ?? 'ivory',
     selectedId: editor.selectedId,
     sunlight: editor.sun?.plan,
+    // 겹침과 문 열리는 자리 모두 빨갛게 보인다.
     collisionIds: new Set(
-      [...editor.issues].flatMap(([id, issues]) =>
-        issues.some(({ type }) => type === 'collision') ? [id] : [],
-      ),
+      [...editor.issues].flatMap(([id, issues]) => (issues.length ? [id] : [])),
     ),
   })
 
