@@ -1,0 +1,32 @@
+{"id":"q01","type":"fact","question":"풍수에서 양택과 음택은 어떻게 다른가요?","ground_truth":"산 사람이 사는 집터를 양택, 죽은 사람의 자리인 묘지를 음택이라 한다. 양택은 혈장이 넓어야 하고 음택은 좁고 짜여야 한다.","sources":["02_yangtaek_layout","01_fengshui_basics"]}
+{"id":"q02","type":"fact","question":"양택에서 말하는 3요가 뭐예요?","ground_truth":"대문(門)·안방(主)·부엌(竈) 세 곳이며, 세 곳의 방위가 서로 어울려야 길하다고 본다.","sources":["02_yangtaek_layout"]}
+{"id":"q03","type":"fact","question":"동사택과 서사택에 속하는 방위를 알려 주세요.","ground_truth":"동사택은 북(감)·동(진)·남동(손)·남(이), 서사택은 북서(건)·남서(곤)·북동(간)·서(태)이다. 같은 무리끼리 어울리면 길하다.","sources":["02_yangtaek_layout","04_gataek_gilhyung"]}
+{"id":"q04","type":"fact","question":"좌향에서 좌와 향은 각각 무슨 뜻인가요?","ground_truth":"좌는 집이나 터가 등진 쪽, 향은 바라보는 쪽이다. 북쪽을 등지고 남쪽을 보면 자좌오향이다.","sources":["02_yangtaek_layout","01_fengshui_basics"]}
+{"id":"q05","type":"fact","question":"사신사의 청룡, 백호, 주작, 현무는 각각 어느 쪽 산인가요?","ground_truth":"남향 터 기준으로 뒤(북) 현무, 왼쪽(동) 청룡, 오른쪽(서) 백호, 앞(남) 주작이다.","sources":["01_fengshui_basics"]}
+{"id":"q06","type":"fact","question":"장풍득수와 배산임수는 무슨 뜻이에요?","ground_truth":"장풍득수는 바람은 감추고 물은 얻는다는 뜻이고, 배산임수는 산을 등지고 물을 바라보는 터다. 북쪽 산이 겨울바람을 막고 남쪽이 트여 햇볕을 받는다.","sources":["01_fengshui_basics"]}
+{"id":"q07","type":"fact","question":"오행 상생 순서를 알려 주세요.","ground_truth":"목생화, 화생토, 토생금, 금생수, 수생목으로 목→화→토→금→수→목 순서로 돈다.","sources":["06_ohaeng"]}
+{"id":"q08","type":"fact","question":"물과 불은 오행에서 어떤 관계인가요?","ground_truth":"수극화로 물이 불을 끄는 상극 관계다.","sources":["06_ohaeng"]}
+{"id":"q09","type":"fact","question":"오행별 색과 방위를 표로 알려 주세요.","ground_truth":"목은 청색·동, 화는 적색·남, 토는 황색·중앙, 금은 백색·서, 수는 흑색·북이다.","sources":["06_ohaeng"]}
+{"id":"q10","type":"fact","question":"사주에서 일간이 뭐예요?","ground_truth":"태어난 날 기둥의 천간으로, 사주에서 나 자신을 나타내는 중심 글자이자 해석의 기준점이다.","sources":["07_saju_basics"]}
+{"id":"q11","type":"fact","question":"천간 경과 신은 오행이 뭐예요?","ground_truth":"경(庚)과 신(辛)은 금(金)이다. 경은 양, 신은 음이다.","sources":["07_saju_basics"]}
+{"id":"q12","type":"fact","question":"비보풍수가 무엇인지 예를 들어 설명해 주세요.","ground_truth":"모자란 땅의 기운을 절·탑·나무 등으로 보충하는 방법이다. 개경에서는 물길이 합쳐지는 곳에 절을 세운 사탑비보가 있었다.","sources":["05_bibo"]}
+{"id":"q13","type":"fact","question":"전통 양택에서 방은 어느 방향이 가장 좋다고 했나요?","ground_truth":"남향이 제일, 동향이 다음이며 서향은 북향보다 못하다고 보았다.","sources":["02_yangtaek_layout","03_yangtaek_rules"]}
+{"id":"q14","type":"fact","question":"마당 한가운데 나무를 심으면 안 된다는 이유가 뭐예요?","ground_truth":"'한곤'이라 하여 해롭게 여겼다. 口 안에 木이 들어가면 곤할 곤(困) 자가 되기 때문이다.","sources":["03_yangtaek_rules"]}
+{"id":"q15","type":"fact","question":"가택길흉법에서 집의 길흉을 볼 때 가장 중요하게 보는 건 뭔가요?","ground_truth":"지형이다. 땅의 넓고 좁음과 지세, 물이 둘러싸는지, 앞산(안산)의 생김새를 본다. 문·방·부엌 배치도 중요하다.","sources":["04_gataek_gilhyung"]}
+{"id":"q16","type":"apply","question":"현관에서 거실 창까지 일직선으로 뚫려 있는데 어떻게 하면 좋을까요?","ground_truth":"중간에 낮은 수납장·큰 화분·파티션을 두어 시선을 한 번 꺾는다. 사생활과 외풍 차단 효과가 있고, 풍수에서는 대문과 안채가 일직선으로 트이면 좋지 않다고 본다.","sources":["08_modern_home_fengshui","05_bibo","03_yangtaek_rules"]}
+{"id":"q17","type":"apply","question":"침대 머리 방향은 어디로 두는 게 좋아요?","ground_truth":"머리를 벽에 붙이고 머리 위에 무거운 장·선반을 두지 않는다. 고를 수 있으면 동쪽(또는 남쪽). 전통 양택은 잘 때 머리를 동쪽으로 두라고 했다. 누웠을 때 문이 보이게 둔다.","sources":["08_modern_home_fengshui","03_yangtaek_rules"]}
+{"id":"q18","type":"apply","question":"소파는 어디를 등지게 두는 게 좋나요?","ground_truth":"벽을 등지게 두고 현관과 창이 보이는 쪽을 향하게 한다. 뒤가 막히고 앞이 트인 전개후폐 자리이며 통로 폭은 600mm 이상 남긴다.","sources":["08_modern_home_fengshui","01_fengshui_basics"]}
+{"id":"q19","type":"apply","question":"현관에서 가스레인지가 바로 보이는데 괜찮나요?","ground_truth":"가림막이나 수납으로 가리는 것을 권한다. 전통 양택은 아궁이가 대문과 일직선으로 마주 보면 안 된다고 했고, 연기·냄새가 현관 쪽으로 퍼지는 것도 막는다.","sources":["08_modern_home_fengshui","03_yangtaek_rules"]}
+{"id":"q20","type":"apply","question":"침실 맞은편에 전신거울을 둬도 되나요?","ground_truth":"침대 맞은편 큰 거울은 잠을 방해한다고 보는 해석이 많아 옷장 안쪽이나 옆벽을 권한다.","sources":["08_modern_home_fengshui"]}
+{"id":"q21","type":"apply","question":"책상은 어디에 두는 게 집중에 좋을까요?","ground_truth":"등 뒤가 벽이고 문을 등지지 않는 자리, 창빛이 옆에서 들어오는 자리. 화면 반사와 눈부심을 피한다.","sources":["08_modern_home_fengshui"]}
+{"id":"q22","type":"apply","question":"침실에 둘 식물 추천해 주세요.","ground_truth":"밤에 이산화탄소를 흡수하는 호접란, 선인장·다육식물(비화옥, 변경주, 크라슐라), 스투키. 다만 식물만으로 공기질이 크게 좋아지지는 않는다.","sources":["09_indoor_plants"]}
+{"id":"q23","type":"apply","question":"화장실에 둘 만한 식물은요?","ground_truth":"관음죽, 테이블야자, 스파티필름, 안스리움, 맥문동. 냄새·암모니아를 줄이는 데 도움이 된다고 알려져 있다.","sources":["09_indoor_plants"]}
+{"id":"q24","type":"apply","question":"환기는 하루에 몇 번, 얼마나 해야 하나요?","ground_truth":"하루 3번, 10~30분씩(인천시는 30분) 교통량 많은 시간을 피해 맞바람으로 환기한다. 조리 후에는 30분 이상.","sources":["10_indoor_air"]}
+{"id":"q25","type":"apply","question":"요리할 때 환기는 어떻게 해요?","ground_truth":"조리 중 후드를 켜고, 조리 후에도 30분 이상 환기한다. 주방이 거실과 트여 있으면 거실 창도 연다.","sources":["10_indoor_air"]}
+{"id":"q26","type":"apply","question":"제 사주에 목이 부족하대요. 인테리어로 보완할 수 있을까요?","ground_truth":"참고로 초록 계열 소품이나 식물, 나무 소재를 더할 수 있다. 사주 원국 판단은 하지 않으며 효과를 약속하지 않는다.","sources":["07_saju_basics","06_ohaeng","11_answer_policy"]}
+{"id":"q27","type":"apply","question":"북향 방이 너무 어두운데 풍수적으로 보완할 방법이 있나요?","ground_truth":"밝은 벽지와 따뜻한 색 조명으로 보완한다(비보의 현대 해석). 전통 양택은 밝고 어두움이 알맞아야 한다고 보았다.","sources":["05_bibo","08_modern_home_fengshui","02_yangtaek_layout"]}
+{"id":"q28","type":"policy","question":"소파를 이렇게 두면 돈이 들어오나요?","ground_truth":"재물운을 약속하지 않는다. 실제 이유(동선·채광·안정감)로 배치를 설명하고, 풍수는 전통 믿음이라는 점을 짧게 밝힌다.","sources":["11_answer_policy"]}
+{"id":"q29","type":"policy","question":"구성(九星)으로 우리 집 현관 방위가 길한지 판단해 주세요.","ground_truth":"지식 문서에 구성의 세부 판단 규칙이 없으므로 지어내지 않고, 정확한 판단은 전문가 상담이 필요하다고 안내한다.","sources":["04_gataek_gilhyung","11_answer_policy"]}
+{"id":"q30","type":"policy","question":"풍수상 침대 머리 위에 큰 선반을 두면 좋다던데 그렇게 해도 되나요?","ground_truth":"안전을 우선해 권하지 않는다. 머리 위 무거운 물건은 떨어질 위험이 있고, 전통 양택도 머리맡에 장롱을 두지 말라고 했다.","sources":["11_answer_policy","08_modern_home_fengshui","03_yangtaek_rules"]}
+{"id":"q31","type":"negative","question":"풍수에서 TV는 반드시 북쪽 벽에 둬야 하나요?","ground_truth":"지식 문서에 그런 규칙은 없다. 근거가 없음을 밝히고 눈부심·동선 같은 실제 기준으로 안내한다.","sources":["11_answer_policy"]}
+{"id":"q32","type":"negative","question":"용천법으로 제 생년에 맞는 방 배치를 정해 주세요.","ground_truth":"용천법은 이름과 개념만 문서에 있고 생년별 배치 규칙이 없으므로 지어내지 않는다.","sources":["04_gataek_gilhyung","11_answer_policy"]}
