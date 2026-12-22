@@ -27,6 +27,7 @@
 | [MIBT_SCORING.md](MIBT_SCORING.md) | MIBT 점수·동점·검증·저장 규칙 |
 | [measurements/](measurements/README.md) | 보완 전후를 도구로 잰 수치와 측정 방법 |
 | [troubleshooting/](troubleshooting/README.md) | 기능별로 부딪힌 문제의 증상·원인·해결·확인 |
+| [learning/](learning/150-rag-server-walkthrough.md) | 구현 이유를 설명하는 서버 해설(예: 풍수 RAG) |
 | [ENGINEERING_GUIDE.md](ENGINEERING_GUIDE.md) | 공통 개발 규칙·검증·완료 조건의 단일 기준 |
 
 ## Notion 원문 반영표

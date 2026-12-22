@@ -118,6 +118,8 @@ export interface Page {
   floorPlan?: FloorPlan
   /** 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0~359°). 정하지 않았으면 위쪽이 북쪽이다. */
   north?: number
+  /** 페이지 메모. AI 추천안으로 만든 페이지에는 추천 요약과 가구별 이유가 들어간다. */
+  note?: string
   rooms: Room[]
   furniture: Furniture[]
 }

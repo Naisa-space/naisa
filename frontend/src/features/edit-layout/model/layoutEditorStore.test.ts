@@ -961,6 +961,7 @@ describe('AI 배치 추천 미리보기', () => {
     expect(editor.suggestionReport).toEqual({
       summary: '소파를 북쪽 벽에 붙여 문 앞을 비워요',
       moved: 1,
+      added: 0,
       missing: 0,
       issuesBefore: 1,
       issuesAfter: 0,
@@ -999,9 +1000,97 @@ describe('AI 배치 추천 미리보기', () => {
     expect(sofaOf(editor.pages)).toMatchObject({ x: 2000, z: 2500, rotation: 0 })
   })
 
+  it('남이사에게 맡긴 추천은 새 가구를 미리 보여 주고, 적용하면 한 번에 넣고 실행 취소로 뺀다', () => {
+    const editor = openExample()
+    const before = editor.pages[0]!.furniture.length
+    editor.showSuggestion({
+      pageId: editor.pages[0]!.id,
+      summary: '협탁을 새로 놓아요',
+      moves: [],
+      adds: [{ kind: 'nightstand', name: '협탁', width: 450, depth: 400, height: 500, x: 1000, z: 1000, rotation: 0 }],
+    })
+
+    expect(editor.suggestionReport).toMatchObject({ moved: 0, added: 1 })
+    expect(editor.furniture).toHaveLength(before + 1)
+    expect(editor.workspace!.pages[0]!.furniture).toHaveLength(before)
+
+    editor.applySuggestion()
+    expect(editor.workspace!.pages[0]!.furniture.at(-1)).toMatchObject({ name: '협탁', status: 'PLANNED' })
+    editor.undo()
+    expect(editor.workspace!.pages[0]!.furniture).toHaveLength(before)
+  })
+
+  it('MIBT 취향을 반영한 추천은 미리보기와 추천안 메모에 취향을 남긴다', () => {
+    const editor = openExample()
+    editor.showSuggestion({ ...(clearDoor as object), mibt: { name: '내추럴 우드', source: 'PROJECT' } })
+
+    expect(editor.suggestionReport?.mibt).toBe('내추럴 우드')
+    editor.saveSuggestionAsPage()
+
+    expect(editor.workspace!.pages[1]!.note).toContain('MIBT 취향 반영: 내추럴 우드')
+  })
+
+  it('새 추천안으로 저장하면 원본은 두고 추천 배치로 새 페이지를 만든다', async () => {
+    const editor = openExample()
+    editor.showSuggestion({ ...(clearDoor as object), topic: '풍수' })
+
+    expect(editor.saveSuggestionAsPage()).toBeUndefined()
+
+    expect(editor.suggestion).toBeUndefined()
+    const [original, saved] = editor.workspace!.pages
+    expect(sofaOf([original!])).toMatchObject({ x: 2000, z: 2500, rotation: 0 })
+    expect(saved!.name).toBe('AI 추천 · 풍수')
+    expect(saved!.id).not.toBe(original!.id)
+    expect(sofaOf([saved!])).toMatchObject({ x: 2000, z: 600, rotation: 180 })
+    expect(saved!.rooms).toEqual(original!.rooms)
+    expect(saved!.note).toContain('소파를 북쪽 벽에 붙여 문 앞을 비워요')
+    expect(editor.page!.id).toBe(saved!.id)
+    await vi.runAllTimersAsync()
+    expect(editor.saveState).toBe('saved')
+
+    editor.undo()
+    expect(editor.workspace!.pages).toHaveLength(1)
+    expect(sofaOf(editor.workspace!.pages)).toMatchObject({ x: 2000, z: 2500 })
+  })
+
+  it('추천안 이름이 겹치면 번호를 붙이고 주제가 없으면 배치로 짓는다', () => {
+    const editor = openExample()
+    editor.showSuggestion({ ...(clearDoor as object), topic: '풍수' })
+    editor.saveSuggestionAsPage()
+    editor.showSuggestion({ ...(clearDoor as object), topic: '풍수' })
+    editor.saveSuggestionAsPage()
+    editor.showSuggestion(clearDoor)
+    editor.saveSuggestionAsPage()
+
+    expect(editor.workspace!.pages.map(({ name }) => name)).toEqual([
+      example.page.name,
+      'AI 추천 · 배치',
+      'AI 추천 · 풍수 2',
+      'AI 추천 · 풍수',
+    ])
+  })
+
+  it('페이지 한도를 넘으면 추천안을 만들지 않고 이유를 알린다', () => {
+    const editor = openExample()
+    for (let index = 1; index < 50; index++) editor.addPage()
+    editor.openPage('page-1')
+    editor.showSuggestion(clearDoor)
+
+    expect(editor.saveSuggestionAsPage()).toMatch(/50개까지/)
+    expect(editor.workspace!.pages).toHaveLength(50)
+    expect(editor.suggestion).toBeDefined()
+  })
+
+  it('보던 추천이 없으면 추천안을 만들지 않는다', () => {
+    const editor = openExample()
+    editor.showSuggestion(clearDoor)
+    editor.cancelSuggestion()
+    expect(editor.saveSuggestionAsPage()).toBe('저장할 추천이 없어요.')
+  })
+
   it('읽을 수 없는 추천은 열지 않고 이유를 알린다', () => {
     const editor = openExample()
-    expect(editor.showSuggestion({ pageId: 'page-1', moves: [] })).toBe('옮길 가구가 없어요.')
+    expect(editor.showSuggestion({ pageId: 'page-1', moves: [] })).toBe('옮기거나 놓을 가구가 없어요.')
     expect(editor.showSuggestion({ ...(clearDoor as object), pageId: 'gone' })).toBe(
       '추천한 페이지가 없어요.',
     )

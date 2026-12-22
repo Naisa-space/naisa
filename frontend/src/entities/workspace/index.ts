@@ -73,7 +73,15 @@ export {
 } from './lib/sun'
 export { appendOperations, applyOperations, diffPages, type EditOperation } from './lib/operations'
 export { type CatalogItem, FURNITURE_CATALOG } from './model/catalog'
-export { coverPage, createPage, nextPageName, PAGE_NAME_MAX } from './model/page'
+export {
+  coverPage,
+  createPage,
+  MAX_PAGES,
+  nextPageName,
+  PAGE_NAME_MAX,
+  PAGE_NOTE_MAX,
+  suggestionPageName,
+} from './model/page'
 export { ROLE_LABEL } from './model/roles'
 export { createSamplePlan } from './model/sample'
 export { type ConnectionState, createSyncSession, type SyncSession } from './model/syncSession'

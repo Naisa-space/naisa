@@ -199,6 +199,21 @@ function onKeydown(event: KeyboardEvent) {
               :options="failed ? modes.slice(0, 1) : modes"
             />
           </div>
+          <!-- 확대·축소·전체 보기. 오른쪽 아래의 챗봇 버튼과 겹치지 않게 보기 방식 밑에 둔다. -->
+          <div
+            class="pointer-events-auto flex flex-col overflow-hidden rounded-input border border-gray200 bg-white shadow-card"
+          >
+            <UiTooltip v-for="tool in tools" :key="tool.label" :text="tool.label">
+              <button
+                type="button"
+                :aria-label="tool.label"
+                class="flex size-10 items-center justify-center text-gray700 -outline-offset-2"
+                @click="tool.run"
+              >
+                <component :is="tool.icon" class="size-4" aria-hidden="true" />
+              </button>
+            </UiTooltip>
+          </div>
           <SunlightPanel v-if="editor.sunlight && editor.mode === '3d'" />
         </div>
       </div>
@@ -214,20 +229,6 @@ function onKeydown(event: KeyboardEvent) {
         </template>
       </UiAlert>
 
-      <div
-        class="absolute right-4 bottom-4 flex flex-col overflow-hidden rounded-input border border-gray200 bg-white"
-      >
-        <UiTooltip v-for="tool in tools" :key="tool.label" :text="tool.label">
-          <button
-            type="button"
-            :aria-label="tool.label"
-            class="flex size-10 items-center justify-center text-gray700 -outline-offset-2"
-            @click="tool.run"
-          >
-            <component :is="tool.icon" class="size-4" aria-hidden="true" />
-          </button>
-        </UiTooltip>
-      </div>
     </template>
     <RenameRoomModal v-model:open="renameOpen" :room="focusedRoom" />
   </section>

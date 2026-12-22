@@ -10,14 +10,19 @@ import java.util.function.Function;
  * 저장할 수 있는 페이지의 형식. 길이와 좌표는 mm다.
  * 한 사람이 보낸 잘못된 값이 다른 사람의 화면까지 전달되지 않도록 저장 전에 이 형식으로 검사한다.
  */
-/** @param north 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0 이상 360 미만). 없으면 위쪽이 북쪽이다. */
+/**
+ * @param north 실제 북쪽 방향. 도면 위쪽에서 시계 방향 각도(0 이상 360 미만). 없으면 위쪽이 북쪽이다.
+ * @param note  페이지 메모. AI 추천안으로 만든 페이지에는 추천 요약과 가구별 이유가 들어간다. 없을 수 있다.
+ */
 record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan, List<Room> rooms,
-	List<Furniture> furniture, Double north) {
+	List<Furniture> furniture, Double north, String note) {
 
 	private static final Set<String> WALLPAPERS =
 		Set.of("ivory", "white", "gray", "sand", "blush", "sky", "lily", "aloe");
 	private static final int MAX_ROOMS = 100;
 	private static final int MAX_FURNITURE = 500;
+	/** 추천 요약 200자 + 가구 10개의 이유 100자씩이 들어가는 길이. */
+	static final int NOTE_MAX = 1_500;
 
 	PageContent {
 		requireId(id);
@@ -28,6 +33,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		requireUnique(rooms, Room::id);
 		requireUnique(furniture, Furniture::id);
 		require(north == null || north >= 0 && north < 360, "북쪽 방향");
+		require(note == null || note.length() <= NOTE_MAX, "페이지 메모");
 	}
 
 	record FloorPlan(String imageId, Double width, Double depth) {
@@ -89,9 +95,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 	record Furniture(String id, Integer number, String kind, String name, String status, Double width, Double depth,
 		Double height, Double x, Double z, Integer rotation, String tone) {
 
-		private static final Set<String> KINDS = Set.of("sofa", "bed", "table", "desk", "chair", "wardrobe", "shelf",
-			"tv", "fridge", "lamp", "plant", "rug", "box", "armchair", "dining", "nightstand", "drawer", "vanity",
-			"mirror", "hanger", "curtain", "aircon", "washer", "shoerack");
+		private static final Set<String> KINDS = FurnitureKinds.ALL;
 		private static final Set<String> STATUSES = Set.of("OWNED", "PLANNED", "DISPOSAL");
 		private static final Set<Integer> ROTATIONS = Set.of(0, 90, 180, 270);
 		/** 사진으로 넣은 가구의 실물 색 단계. furniturescan의 FurnitureSpec.TONES와 같아야 한다(테스트로 확인). */

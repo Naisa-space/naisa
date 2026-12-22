@@ -184,6 +184,13 @@ AI feature
   → 읽기 전용 Tool loop
   → SSE 답변·완료·오류
 
+풍수 지식 검색(#150)
+  → search_knowledge Tool
+  → knowledge service(처음 한 번: Markdown을 ## 단위로 나눔 → DB에 없는 조각만 임베딩 → 메모리 색인)
+  → 질문 임베딩 → 코사인 유사도 상위 4개
+  → 임베딩 실패 시 5분간 두 글자 묶음 키워드 검색으로 대체
+  → 본문은 모델에, 문서 제목·출처는 SSE sources로 화면에
+
 Floorplan upload
   → floorplan service
   → file integration(S3 후보)

@@ -140,6 +140,27 @@ class ChatIntegrationTest {
 	}
 
 	@Test
+	void generalChatStreamsWithoutAProjectAndSavesNothing() throws Exception {
+		MvcResult pending = mockMvc.perform(post("/api/ai/general/messages:stream")
+				.with(oauth2Login().oauth2User(principal(owner))).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"content\":\"현관 거울은 어디에 둬요?\","
+					+ "\"history\":[{\"role\":\"USER\",\"content\":\"안녕\"},{\"role\":\"ASSISTANT\",\"content\":\"반가워요\"}]}"))
+			.andExpect(request().asyncStarted())
+			.andReturn();
+		mockMvc.perform(asyncDispatch(pending))
+			.andExpect(status().isOk())
+			.andExpect(content().string(containsString("event:message")))
+			.andExpect(content().string(containsString("event:done")));
+
+		AiModelClient.Request sent = fakeAi.requests.getLast();
+		assertThat(sent.general()).isTrue();
+		assertThat(sent.history()).extracting(ChatMessage::getContent)
+			.containsExactly("안녕", "반가워요", "현관 거울은 어디에 둬요?");
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ai_message", Integer.class)).isZero();
+	}
+
+	@Test
 	void rejectsAnotherProjectMemberFromOwnedConversation() throws Exception {
 		Long conversationId = createConversation(owner);
 		mockMvc.perform(get(

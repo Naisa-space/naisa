@@ -32,6 +32,7 @@ import com.naisa.global.exception.ErrorCode;
 
 @Component
 public class GmsResponsesClient implements AiModelClient {
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GmsResponsesClient.class);
 	private final AiProperties properties;
 	private final ChatToolRegistry toolRegistry;
 	private final ChatToolAccessService toolAccessService;
@@ -75,18 +76,26 @@ public class GmsResponsesClient implements AiModelClient {
 		int inputTokens = 0;
 		int outputTokens = 0;
 		int toolCalls = 0;
+		List<Integer> rounds = new ArrayList<>();
 		Set<String> executedCalls = new HashSet<>();
 		StringBuilder answer = new StringBuilder();
-		ChatTool.Context toolContext = toolAccessService.authorizedContext(request.projectId(), request.userId());
+		ChatTool.Context toolContext = request.general()
+			? new ChatTool.Context(null, request.userId())
+			: toolAccessService.authorizedContext(request.projectId(), request.userId());
 		long deadline = System.nanoTime() + properties.getAgentTimeout().toNanos();
 
 		while (true) {
-			StreamResult result = send(input, onDelta, answer, deadline);
+			StreamResult result = send(input, onDelta, answer, deadline, request.general());
 			inputTokens += result.inputTokens();
 			outputTokens += result.outputTokens();
+			rounds.add(result.inputTokens());
+			if (result.inputTokens() > properties.getMaxInputTokens()) {
+				log.warn("AI 요청 하나의 입력 토큰이 한도를 넘었습니다: {} > {} (Tool 호출 {}회째)",
+					result.inputTokens(), properties.getMaxInputTokens(), toolCalls);
+			}
 			if (result.calls().isEmpty()) {
 				if (answer.isEmpty()) throw providerError();
-				return new Answer(answer.toString(), inputTokens, outputTokens);
+				return new Answer(answer.toString(), inputTokens, outputTokens, rounds);
 			}
 			if (toolCalls + result.calls().size() > properties.getMaxToolCalls()) {
 				throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "한 답변의 Tool 호출 한도를 초과했습니다.");
@@ -118,12 +127,13 @@ public class GmsResponsesClient implements AiModelClient {
 		}
 	}
 
-	private StreamResult send(ArrayNode input, Consumer<String> onDelta, StringBuilder answer, long deadline) {
+	private StreamResult send(ArrayNode input, Consumer<String> onDelta, StringBuilder answer, long deadline,
+		boolean general) {
 		ObjectNode body = objectMapper.createObjectNode();
 		body.put("model", properties.getModel());
-		body.put("instructions", systemPrompt.text());
+		body.put("instructions", systemPrompt.text(general));
 		body.set("input", input);
-		body.set("tools", toolRegistry.definitions());
+		body.set("tools", toolRegistry.definitions(general));
 		body.put("max_output_tokens", properties.getMaxOutputTokens());
 		body.put("stream", true);
 		body.put("store", properties.isStore());

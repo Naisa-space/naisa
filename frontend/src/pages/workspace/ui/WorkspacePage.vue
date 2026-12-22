@@ -29,7 +29,7 @@ import { LayoutCanvas } from '@/widgets/layout-canvas'
 import { WorkspaceHeader } from '@/widgets/workspace-header'
 import { PageList } from '@/widgets/workspace-pages'
 import {
-  ChatPanel,
+  ChatLauncher,
   type PanelName,
   PlacementPanel,
   VersionPanel,
@@ -47,6 +47,12 @@ const registering = ref(false)
 const sharing = ref(false)
 const inviting = ref(false)
 const layoutSharing = ref(false)
+/** 추천안으로 저장하지 못한 이유. 다른 추천을 열면 지운다. */
+const suggestionSaveError = ref<string>()
+watch(
+  () => editor.suggestion,
+  () => (suggestionSaveError.value = undefined),
+)
 const auth = useAuthStore()
 const moveFailed = ref(false)
 /** 같은 요청으로 이미 만들어진 서버 프로젝트에 배치가 있어 옮기지 않았을 때 */
@@ -292,7 +298,9 @@ onBeforeUnmount(() => {
       v-if="editor.suggestionReport"
       :report="editor.suggestionReport"
       :can-apply="!editor.isViewer && !editor.locked"
+      :save-error="suggestionSaveError"
       @apply="editor.applySuggestion"
+      @save="suggestionSaveError = editor.saveSuggestionAsPage()"
       @cancel="editor.cancelSuggestion"
     />
     <main
@@ -334,11 +342,15 @@ onBeforeUnmount(() => {
           >
             <PlacementPanel @register="registering = true" />
           </fieldset>
-          <VersionPanel v-else-if="panel === 'history'" />
-          <ChatPanel v-else :project-id="editor.shared?.id ?? null" />
+          <VersionPanel v-else />
         </div>
       </aside>
     </main>
+    <!-- 넓은 화면에서 작업 패널이 열려 있으면 패널을 가리지 않게 왼쪽으로 비킨다. -->
+    <ChatLauncher
+      :project-id="editor.shared?.id ?? null"
+      :offset-class="panelOpen ? 'lg:right-[calc(var(--spacing-panel)+1.5rem)]' : ''"
+    />
     <FloorPlanModal
       v-if="editor.workspace && editor.page && !editor.readOnly"
       :key="editor.page.id"

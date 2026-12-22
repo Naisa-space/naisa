@@ -636,3 +636,12 @@ CREATE TABLE IF NOT EXISTS project_mibt_preference (
     applied_by BIGINT NOT NULL REFERENCES app_user(id),
     applied_at TIMESTAMP(3) NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS knowledge_embedding (
+    content_hash CHAR(64) NOT NULL,
+    model VARCHAR(64) NOT NULL,
+    dimensions SMALLINT NOT NULL,
+    vector CLOB NOT NULL,
+    created_at DATETIME(3) NOT NULL,
+    PRIMARY KEY (content_hash, model)
+);

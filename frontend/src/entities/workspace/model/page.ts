@@ -1,6 +1,10 @@
 import type { Page, Workspace } from './types'
 
 export const PAGE_NAME_MAX = 30
+/** 서버(WorkspaceDocument.MAX_PAGES)와 같은 한도 */
+export const MAX_PAGES = 50
+/** 서버(PageContent.NOTE_MAX)와 같은 한도 */
+export const PAGE_NOTE_MAX = 1_500
 
 export const createPage = (name: string, base: Partial<Page> = {}): Page => ({
   wallpaper: 'ivory',
@@ -16,6 +20,16 @@ export function nextPageName(pages: readonly Page[]): string {
   let number = pages.length + 1
   while (pages.some(({ name }) => name === `페이지 ${number}`)) number++
   return `페이지 ${number}`
+}
+
+/** "AI 추천 · 풍수", 이미 있으면 "AI 추천 · 풍수 2"처럼 비어 있는 번호를 붙인다. */
+export function suggestionPageName(pages: readonly Page[], topic = '배치'): string {
+  const base = `AI 추천 · ${topic}`.slice(0, PAGE_NAME_MAX - 3)
+  const taken = new Set(pages.map(({ name }) => name))
+  if (!taken.has(base)) return base
+  let number = 2
+  while (taken.has(`${base} ${number}`)) number++
+  return `${base} ${number}`
 }
 
 /** 목록과 홈에서 대표로 보여 줄 페이지 */

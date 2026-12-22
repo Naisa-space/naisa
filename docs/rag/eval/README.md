@@ -41,3 +41,21 @@
 5. 4번 + 재순위(reranker)
 
 실험마다 Langfuse에 실행 이름(`run_name`: 예 `chunk-header-v2`)으로 트레이스를 남기고, RAGAS 점수를 같은 트레이스에 score로 붙인다. 결과는 표로 남겨 "무엇을 바꿨더니 어떤 지표가 얼마나 올랐다"를 기록한다.
+
+## 지금까지 결과(검색, #150)
+
+생성(RAGAS)은 아직이고, 검색 지표만 쟀다. `backend`의 `KnowledgeRetrievalEvalTest`가 이 질문 세트를 그대로 읽는다.
+
+| 실행 | 바꾼 것 | hit@4 | MRR |
+| --- | --- | ---: | ---: |
+| keyword-bigram | 임베딩 없이 두 글자 묶음 + IDF(장애 대비 경로) | 0.933 | 0.878 |
+| emb-header-prefix | `##` 분할 + `제목 > 섹션` 접두어, `text-embedding-3-small`, 하한 0.2 | **0.967** | **0.911** |
+| emb-header-prefix-0.25 | 위와 같고 하한만 0.25 | 0.933 | 0.900 |
+
+`negative` 질문(q31·q32)의 최고 점수가 0.36·0.39로 정답 질문보다 높을 때가 있어, 점수 하한으로는 거를 수 없었다. 생성 단계에서 "지어내지 않았는가"를 따로 봐야 한다.
+
+```bash
+cd backend
+./gradlew test --tests '*KnowledgeRetrievalEvalTest'                                   # 키워드(항상 실행, hit@4 0.75 이상이어야 통과)
+NAISA_RAG_EVAL=true GMS_KEY=... ./gradlew test --tests '*KnowledgeRetrievalEvalTest' -i  # 실제 임베딩(비용 발생)
+```

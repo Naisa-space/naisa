@@ -747,6 +747,24 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 | `ai_message.reply_to_message_id` | AI 답변이 응답한 USER 메시지 ID |
 | `ai_message.status` | `PROCESSING`, `COMPLETED`, `FAILED` |
 
+### 4.6.1 풍수 지식 임베딩 (#150, V42)
+
+#### `knowledge_embedding` — 지식 문서 조각의 임베딩 캐시
+
+지식 문서(`backend/src/main/resources/knowledge`, 원본 `docs/rag/knowledge`)를 `## ` 단위로 나눈 조각의 임베딩을 저장해 서버를
+다시 켜도 임베딩 API를 다시 부르지 않는다. 문서 자체는 DB가 아니라 jar 안의 Markdown이 원본이다.
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| `content_hash` | `CHAR(64)` PK | `문서 제목 > 섹션\n본문`의 SHA-256. 글이 바뀌면 새 행이 생긴다 |
+| `model` | `VARCHAR(64)` PK | 임베딩 모델(기본 `text-embedding-3-small`). 모델이 바뀌면 다시 만든다 |
+| `dimensions` | `SMALLINT UNSIGNED` | 벡터 차원(1536) |
+| `vector` | `MEDIUMTEXT` | float32 리틀 엔디언 바이트의 Base64(약 8KB) |
+| `created_at` | `DATETIME(3)` | 저장 시각 |
+
+- 저장은 `INSERT IGNORE`로 한다. 서버 여러 대가 같은 조각을 동시에 저장해도 한 행만 남고 실패하지 않는다.
+- 문서가 바뀌어 쓰지 않게 된 행은 지우지 않는다(조각 86개 × 약 8KB 수준이라 정리보다 단순함을 택함).
+
 ### 4.7 서비스 알림 (확장)
 
 #### `service_notification` — 견적·매칭 알림 (19단계 구현, V29)
@@ -792,6 +810,7 @@ V26에서 `quote_request.status`에 `MATCHED`, `quote_offer.status`에 `MATCHED`
 
 - `floor_plan.calibration`: `aPx[x,y], bPx[x,y], realMm`; `mm/px = realMm / pixelDistance`.
 - `floor_plan.structure`: `schemaVersion`, walls, rooms(방향 있는 닫힌 wall 경계), openings. 좌표는 화면 왼쪽 위 원점, +X 오른쪽, +Z 아래, 3D +Y 높이, 단위 mm. 문 기본 개방각 90°.
+- `workspace_document.pages[]`: 페이지마다 선택 필드 `north`(실제 북쪽 각도 0 이상 360 미만), `note`(페이지 메모 1,500자 이하, AI 추천안의 요약·이유, #150)가 있다. 서버는 `PageContent`로 검사하고 모르는 필드는 거절한다.
 - `layout_version.scene`: plan/calibration/rooms/walls/openings/items/placements/manualCargo/assets의 고정본. 공개 응답에서 이메일·주소·원본 object key 제외.
 - `edit_event.delta`(원문): `schemaVersion, changes[{type,id,before,after,baseVersion,resultVersion}]`.
 - `quote_request.brief`: 이사일, 출발/도착 조건, cargoRows, knownVolumeM3, unknownRowCount의 발송 당시 고정본.

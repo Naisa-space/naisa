@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Armchair, ClipboardList, History, MessageCircle, Package, Recycle } from '@lucide/vue'
+import { Armchair, ClipboardList, History, Package, Recycle } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 import type { PanelName } from '../model/types'
@@ -18,7 +18,6 @@ const items: { panel?: PanelName; link?: 'moving' | 'quote'; label: string; icon
   { link: 'moving', label: '이삿짐 목록', icon: Package },
   { link: 'quote', label: '이사 견적', icon: ClipboardList },
   { label: '처분 목록', icon: Recycle },
-  { panel: 'chat', label: '남이사 챗봇', icon: MessageCircle },
 ]
 const itemClass =
   'flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-input px-1 py-2 text-xs font-medium whitespace-nowrap text-gray700 -outline-offset-2 disabled:cursor-not-allowed disabled:text-gray500 aria-[current]:bg-green50 aria-[current]:font-bold aria-[current]:text-evergreen lg:flex-none'

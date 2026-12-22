@@ -25,9 +25,19 @@ public class ChatToolRegistry {
 		this.objectMapper = objectMapper;
 	}
 
+	/** 일반 상담(프로젝트 없음)에서 쓰는 Tool. 프로젝트 데이터를 읽지 않는 것만 둔다. */
+	public static final java.util.Set<String> GENERAL_TOOLS = java.util.Set.of(SearchKnowledgeTool.NAME);
+
 	public ArrayNode definitions() {
+		return definitions(false);
+	}
+
+	public ArrayNode definitions(boolean general) {
 		ArrayNode definitions = objectMapper.createArrayNode();
-		tools.values().stream().sorted((left, right) -> left.name().compareTo(right.name())).forEach(tool -> {
+		tools.values().stream()
+			.filter(tool -> !general || GENERAL_TOOLS.contains(tool.name()))
+			.sorted((left, right) -> left.name().compareTo(right.name()))
+			.forEach(tool -> {
 			ObjectNode definition = definitions.addObject();
 			definition.put("type", "function");
 			definition.put("name", tool.name());
@@ -48,6 +58,8 @@ public class ChatToolRegistry {
 
 	public JsonNode execute(String name, String arguments, ChatTool.Context context) {
 		ChatTool tool = tools.get(name);
+		// 일반 상담에서는 프로젝트가 없으므로, 모델이 목록에 없는 Tool을 불러도 실행하지 않는다.
+		if (tool != null && context.projectId() == null && !GENERAL_TOOLS.contains(name)) tool = null;
 		if (tool == null) {
 			throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "등록되지 않은 AI Tool입니다.");
 		}

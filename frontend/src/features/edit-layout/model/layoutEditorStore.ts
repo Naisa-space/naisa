@@ -24,10 +24,12 @@ import {
   type FurnitureTone,
   keepInRoom,
   type LoadedVersion,
+  MAX_PAGES,
   nextPageName,
   type Outlet,
   type Page,
   PAGE_NAME_MAX,
+  PAGE_NOTE_MAX,
   reuploadFloorPlanImages,
   type Participant,
   renameSharedWorkspace,
@@ -35,6 +37,7 @@ import {
   type Rotation,
   type SharedWorkspace,
   snapFurniture,
+  suggestionPageName,
   type SnapGuide,
   type SyncSession,
   useVersionStore,
@@ -173,7 +176,9 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const count = (target: Page) => (target.rooms.length ? findPlacementIssues(target).size : 0)
     return {
       summary: suggestion.value.summary,
+      mibt: suggestion.value.mibt,
       moved: shown.moved.length,
+      added: shown.added.length,
       missing: shown.missing.length,
       issuesBefore: count(shown.before),
       issuesAfter: count(shown.page),
@@ -660,9 +665,40 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (!shown || isViewer.value || locked.value) return
     suggestion.value = undefined
     // 바뀌는 가구가 없으면 실행 취소 지점을 만들지 않는다. 만들면 다시 실행 기록이 지워진다.
-    if (!shown.moved.length) return
+    if (!shown.moved.length && !shown.added.length) return
     checkpoint()
     replacePage(shown.page.id, { furniture: shown.page.furniture })
+  }
+
+  /**
+   * 보던 추천을 새 페이지(추천안)로 저장한다. 원래 페이지는 그대로 두고, 실행 취소 한 번으로 추천안이 사라진다.
+   * 이름은 "AI 추천 · 주제"이고 겹치면 번호를 붙인다. 추천 요약과 가구별 이유는 페이지 메모로 남긴다.
+   * @returns 저장하지 못했으면 사용자에게 보여 줄 이유
+   */
+  function saveSuggestionAsPage(): string | undefined {
+    const shown = suggested.value
+    const target = suggestion.value
+    if (!shown || !target) return '저장할 추천이 없어요.'
+    if (isViewer.value || locked.value) return '지금은 저장할 수 없어요.'
+    const current = workspace.value?.pages ?? []
+    if (current.length >= MAX_PAGES)
+      return `페이지는 ${MAX_PAGES}개까지 만들 수 있어요. 쓰지 않는 페이지를 지운 뒤 다시 저장해 주세요.`
+    const names = new Map(shown.page.furniture.map(({ id, name }) => [id, name]))
+    const reasons = target.moves
+      .filter(({ furnitureId, reason }) => reason && shown.moved.includes(furnitureId))
+      .map(({ furnitureId, reason }) => `- ${names.get(furnitureId) ?? '가구'}: ${reason}`)
+      .concat(target.adds.filter(({ reason }) => reason).map(({ name, reason }) => `- 새 ${name}: ${reason}`))
+    const taste = target.mibt && `MIBT 취향 반영: ${target.mibt}`
+    const note = [target.summary, taste, ...reasons].filter(Boolean).join('\n').slice(0, PAGE_NOTE_MAX)
+    const next = createPage(suggestionPageName(current, target.topic), {
+      ...shown.page,
+      ...(note ? { note } : { note: undefined }),
+    })
+    // 미리보기 중에는 편집이 잠겨 있으므로 먼저 닫고 넣는다.
+    suggestion.value = undefined
+    pageId.value = shown.before.id
+    insertPage(next)
+    return undefined
   }
 
   const cancelSuggestion = () => (suggestion.value = undefined)
@@ -850,6 +886,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     restoreVersion,
     showSuggestion,
     applySuggestion,
+    saveSuggestionAsPage,
     cancelSuggestion,
     saveRoom,
     renameRoom,

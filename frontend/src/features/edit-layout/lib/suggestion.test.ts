@@ -60,6 +60,21 @@ describe('AI 배치 추천 읽기', () => {
     expect(readSuggestion(null)).toEqual({ error: '추천 형식이 아니에요.' })
   })
 
+  it('주제는 추천안 이름에 쓰려고 읽고, 틀리면 읽지 않는다', () => {
+    expect(readSuggestion({ pageId: 'p', topic: ' 풍수 ', moves: [move] }).suggestion?.topic).toBe('풍수')
+    expect(readSuggestion({ pageId: 'p', moves: [move] }).suggestion).not.toHaveProperty('topic')
+    expect(readSuggestion({ pageId: 'p', topic: 3, moves: [move] }).error).toMatch(/주제/)
+    expect(readSuggestion({ pageId: 'p', topic: '가'.repeat(11), moves: [move] }).error).toMatch(/주제/)
+  })
+
+  it('MIBT 취향 이름은 읽고, 틀리면 추천은 두고 취향만 뺀다', () => {
+    const read = (mibt: unknown) => readSuggestion({ pageId: 'p', mibt, moves: [move] }).suggestion
+    expect(read({ name: ' 내추럴 우드 ', source: 'PROJECT' })?.mibt).toBe('내추럴 우드')
+    expect(read(undefined)).not.toHaveProperty('mibt')
+    expect(read('내추럴')).not.toHaveProperty('mibt')
+    expect(read({ name: '가'.repeat(61) })).not.toHaveProperty('mibt')
+  })
+
   it('요약이 없으면 빈 글로 둔다', () => {
     expect(readSuggestion({ pageId: 'p', moves: [move] }).suggestion?.summary).toBe('')
   })
@@ -94,8 +109,47 @@ describe('AI 배치 추천 읽기', () => {
       pageId: example.page.id,
       summary: '',
       moves: [{ furnitureId: sofa.id, x: sofa.x, z: sofa.z, rotation: sofa.rotation }],
+      adds: [],
     })
     expect(page.furniture[0]).toBe(sofa)
     expect(moved).toEqual([])
+  })
+
+  const bed = {
+    kind: 'bed',
+    name: ' 퀸 침대 ',
+    width: 1600.4,
+    depth: 2100,
+    height: 1000,
+    x: 1200,
+    z: 1500,
+    rotation: 90,
+    reason: '문 열리는 쪽을 피해요',
+  }
+
+  it('맡긴 추천의 새 가구는 구매 예정으로 기존 가구 뒤에 놓는다', () => {
+    const read = readSuggestion({ pageId: example.page.id, moves: [], adds: [bed] })
+    expect(read.error).toBeUndefined()
+    const [added] = read.suggestion!.adds
+    expect(added).toMatchObject({ kind: 'bed', name: '퀸 침대', width: 1600, rotation: 90 })
+    expect(added!.id).toBeTruthy()
+
+    const { page, added: ids } = placeSuggestion(example.page, read.suggestion!)
+    const last = Math.max(...example.page.furniture.map(({ number }) => number))
+    expect(ids).toEqual([added!.id])
+    expect(page.furniture).toHaveLength(example.page.furniture.length + 1)
+    expect(page.furniture.at(-1)).toMatchObject({ id: added!.id, status: 'PLANNED', number: last + 1 })
+    expect(page.furniture.at(-1)).not.toHaveProperty('reason')
+  })
+
+  it('새 가구가 저장 형식에 맞지 않으면 추천을 읽지 않는다', () => {
+    const read = (change: object) =>
+      readSuggestion({ pageId: 'p', moves: [], adds: [{ ...bed, ...change }] }).error
+    expect(read({ kind: 'piano' })).toMatch(/종류/)
+    expect(read({ name: '가'.repeat(31) })).toMatch(/이름/)
+    expect(read({ width: 0 })).toMatch(/크기/)
+    expect(read({ x: '1200' })).toMatch(/위치/)
+    expect(read({ rotation: 45 })).toMatch(/회전/)
+    expect(readSuggestion({ pageId: 'p', moves: [], adds: [] }).error).toMatch(/가구가 없어요/)
   })
 })
