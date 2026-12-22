@@ -60,10 +60,8 @@ export async function fetchMessages(
 }
 
 async function streamResponse(
-  projectId: number,
-  conversationId: number,
-  content: string,
-  requestId: string,
+  path: string,
+  body: unknown,
   signal: AbortSignal,
   forceRefresh: boolean,
 ): Promise<Response> {
@@ -76,21 +74,18 @@ async function streamResponse(
   ) {
     throw new ApiClientError('AUTH_SUBJECT_CHANGED', '로그인 사용자가 변경되었습니다.', 401)
   }
-  return fetch(
-    `${env.apiBaseUrl}${conversationsPath(projectId)}/${conversationId}/messages:stream`,
-    {
-      method: 'POST',
-      credentials: 'include',
-      signal,
-      headers: {
-        Accept: 'text/event-stream',
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'X-XSRF-TOKEN': csrf,
-      },
-      body: JSON.stringify({ requestId, content }),
+  return fetch(`${env.apiBaseUrl}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    signal,
+    headers: {
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'X-XSRF-TOKEN': csrf,
     },
-  )
+    body: JSON.stringify(body),
+  })
 }
 
 async function responseError(response: Response): Promise<ApiClientError> {
@@ -126,38 +121,49 @@ export function readSources(value: unknown): ChatSource[] {
   })
 }
 
+export interface ChatStreamHandlers {
+  signal: AbortSignal
+  onDelta: (event: ChatDeltaEvent) => void
+  onDone: (event: ChatDoneEvent) => void
+  /** 배치 추천처럼 답변과 함께 온 것. 형식은 받는 쪽(편집 화면)이 검사한다. */
+  onSuggestion?: (value: unknown) => void
+  /** 답변의 근거 문서. 형식이 틀린 항목은 버린다. */
+  onSources?: (sources: ChatSource[]) => void
+}
+
 export async function streamChat(
   projectId: number,
   conversationId: number,
   content: string,
   requestId: string,
-  handlers: {
-    signal: AbortSignal
-    onDelta: (event: ChatDeltaEvent) => void
-    onDone: (event: ChatDoneEvent) => void
-    /** 배치 추천처럼 답변과 함께 온 것. 형식은 받는 쪽(편집 화면)이 검사한다. */
-    onSuggestion?: (value: unknown) => void
-    /** 답변의 근거 문서. 형식이 틀린 항목은 버린다. */
-    onSources?: (sources: ChatSource[]) => void
-  },
+  handlers: ChatStreamHandlers,
 ): Promise<void> {
-  let response = await streamResponse(
-    projectId,
-    conversationId,
-    content,
-    requestId,
-    handlers.signal,
-    false,
+  await readStream(
+    `${conversationsPath(projectId)}/${conversationId}/messages:stream`,
+    { requestId, content },
+    handlers,
   )
+}
+
+/** 일반 상담에서 함께 보내는 이전 대화. 서버는 최근 10개만 쓴다. */
+export interface GeneralChatTurn {
+  role: 'USER' | 'ASSISTANT'
+  content: string
+}
+
+/** 프로젝트 없이 묻는 일반 상담. 서버에 저장되지 않아 이전 대화를 함께 보낸다. */
+export async function streamGeneralChat(
+  content: string,
+  history: GeneralChatTurn[],
+  handlers: Omit<ChatStreamHandlers, 'onSuggestion'>,
+): Promise<void> {
+  await readStream('/ai/general/messages:stream', { content, history: history.slice(-10) }, handlers)
+}
+
+async function readStream(path: string, body: unknown, handlers: ChatStreamHandlers): Promise<void> {
+  let response = await streamResponse(path, body, handlers.signal, false)
   if (response.status === 401) {
-    response = await streamResponse(
-      projectId,
-      conversationId,
-      content,
-      requestId,
-      handlers.signal,
-      true,
-    )
+    response = await streamResponse(path, body, handlers.signal, true)
   }
   if (!response.ok) throw await responseError(response)
   if (!response.body) throw new ApiClientError('NETWORK_ERROR', '스트리밍 응답이 비어 있어요.')

@@ -15,6 +15,7 @@ import {
 } from '@/entities/chat'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 import { ApiClientError } from '@/shared/api'
+import { FengshuiBox } from '@/shared/ui'
 
 import { createChatTaskGate, type ChatTask } from '../model/chatTask'
 import ChatSources from './ChatSources.vue'
@@ -338,13 +339,14 @@ onBeforeUnmount(() => {
       </UiButton>
       </div>
     </template>
+    <template v-if="$slots.tabs" #tabs><slot name="tabs" /></template>
 
-    <slot name="context" />
     <div v-if="projectId && conversations.length" class="mb-4">
       <label for="chat-history" class="mb-1 block text-gray700-caption">대화 내역</label>
+      <!-- 흰 창 위에서 잘 보이게 기본 선택 상자보다 진한 회색을 입힌다. -->
       <UiSelect
         id="chat-history"
-        class="w-full"
+        class="w-full border border-gray300 bg-gray200!"
         :model-value="activeId"
         :disabled="busy"
         :options="
@@ -373,13 +375,13 @@ onBeforeUnmount(() => {
         title="공유 워크스페이스에서 만나요"
         description="프로젝트를 함께 작업으로 옮기면 남이사에게 질문할 수 있어요."
       />
-      <div v-else-if="messages.length === 0" class="flex flex-col items-center pt-6">
-        <UiEmptyState
-          :image="characterWave"
-          :image-height="112"
-          title="안녕하세요, 남이사예요"
-          description="공간 치수, 가구 배치, 풍수 문서, MIBT 취향을 바탕으로 함께 고민해 드릴게요."
-        />
+      <div v-else-if="messages.length === 0" class="flex flex-col items-center pt-4 text-center">
+        <!-- 프로젝트 탭의 남이사는 풍수 선생 차림이다. -->
+        <FengshuiBox :size="120" />
+        <p class="mt-3 text-black-h3">풍수 선생 남이사예요</p>
+        <p class="mt-1 text-gray700-sub">
+          이 프로젝트의 공간 치수, 가구 배치, 풍수 문서, MIBT 취향을 보고 함께 고민해 드릴게요.
+        </p>
         <!-- 첫 질문을 보내면 대화가 생기면서 사라진다. -->
         <ul class="mt-6 flex w-full flex-col gap-3" aria-label="AI 가구 배치">
           <li v-for="action in actions" :key="action.label">
@@ -408,7 +410,7 @@ onBeforeUnmount(() => {
             class="mt-0.5 flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-green50"
             aria-hidden="true"
           >
-            <img :src="characterWave" alt="" class="size-7 object-contain" />
+            <FengshuiBox :size="28" />
           </span>
           <div
             class="min-w-0 max-w-[85%] whitespace-pre-wrap break-words text-sm leading-relaxed"
@@ -419,7 +421,7 @@ onBeforeUnmount(() => {
             "
           >
             <p v-if="message.role !== 'USER'" class="mb-1 text-xs font-semibold text-gray700">
-              남이사
+              풍수 선생 남이사
             </p>
             <div
               v-if="message.role !== 'USER'"

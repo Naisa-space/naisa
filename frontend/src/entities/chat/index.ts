@@ -3,7 +3,9 @@ export {
   fetchConversations,
   fetchMessages,
   streamChat,
+  streamGeneralChat,
 } from './api/chatApi'
+export type { ChatStreamHandlers, GeneralChatTurn } from './api/chatApi'
 export type {
   ChatConversation,
   ChatDoneEvent,

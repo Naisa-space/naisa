@@ -1,44 +1,36 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
-import { UiSelect } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-import { useProjectStore } from '@/entities/project'
-
 import ChatPanel from './ChatPanel.vue'
+import ChatTabs, { type ChatTab } from './ChatTabs.vue'
+import GeneralChatPanel from './GeneralChatPanel.vue'
 
 /**
  * 화면 오른쪽 아래에 떠 있는 챗봇. 버튼을 누르면 대화 창이 열린다.
- * 워크스페이스에서는 지금 연 프로젝트로 묻고(projectId), 그 밖의 화면에서는 내 프로젝트를 골라 묻는다.
+ * 창 위의 탭으로 일반 상담과 프로젝트 상담을 오간다. 프로젝트 탭은 워크스페이스에서만(projectId를 받았을 때) 쓸 수 있다.
  */
 const { projectId, offsetClass = '' } = defineProps<{
-  /** 정해진 프로젝트. null이면 공유 전 워크스페이스, 주지 않으면 프로젝트를 고른다. */
+  /** 워크스페이스에서 연 프로젝트. null이면 공유 전 워크스페이스, 주지 않으면 워크스페이스 밖이다. */
   projectId?: number | null
   /** 오른쪽 패널을 피하려고 버튼·창을 옮기는 클래스 */
   offsetClass?: string
 }>()
 
+const inWorkspace = computed(() => projectId !== undefined)
 const open = ref(false)
 /** 처음 열 때 대화 창을 만들고, 닫아도 대화를 유지하려고 지우지 않는다. */
 const mounted = ref(false)
-const projects = useProjectStore()
-const picked = ref<number>()
-const picking = computed(() => projectId === undefined)
-const target = computed(() => (picking.value ? (picked.value ?? null) : projectId!))
+/** 워크스페이스에서는 프로젝트 탭으로 시작한다. */
+const tab = ref<ChatTab>(inWorkspace.value ? 'project' : 'general')
 
 watch(open, (value) => {
-  if (!value) return
-  mounted.value = true
-  if (picking.value && projects.status === 'idle') void projects.load(0)
+  if (value) mounted.value = true
 })
-watch(
-  () => projects.items,
-  (items) => {
-    if (picked.value === undefined || !items.some(({ id }) => id === picked.value)) picked.value = items[0]?.id
-  },
-  { immediate: true },
-)
+watch(inWorkspace, (inside) => {
+  if (!inside) tab.value = 'general'
+})
 
 const closeOnEscape = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && open.value) open.value = false
@@ -55,25 +47,38 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape))
     class="fixed right-6 bottom-26 z-40 flex h-[min(680px,calc(100dvh-8rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-gray200 bg-white shadow-[0_12px_40px_rgb(0_0_0/0.16)] max-sm:right-4"
     :class="offsetClass"
   >
-    <ChatPanel :project-id="target" closable class="min-h-0 flex-1" @close="open = false">
-      <template v-if="picking" #context>
-        <div class="mb-4">
-          <label for="chat-project" class="mb-1 block text-gray700-caption">프로젝트</label>
-          <UiSelect
-            v-if="projects.items.length"
-            id="chat-project"
-            class="w-full"
-            :model-value="picked"
-            :options="projects.items.map(({ id, name }) => ({ value: id, label: name }))"
-            @update:model-value="(value) => (picked = Number(value))"
-          />
-          <p v-else-if="projects.status === 'loading'" class="text-gray500-small">
-            프로젝트를 불러오는 중…
-          </p>
-          <p v-else class="text-gray500-small">
-            프로젝트를 만들면 공간과 가구를 보면서 답해 드릴게요.
-          </p>
-        </div>
+    <!-- 두 탭의 대화를 모두 유지하려고 숨기기만 한다. -->
+    <GeneralChatPanel
+      v-show="tab === 'general'"
+      id="naisa-chat-panel-general"
+      role="tabpanel"
+      aria-labelledby="naisa-chat-tab-general"
+      closable
+      class="min-h-0 flex-1"
+      @close="open = false"
+    >
+      <template #tabs>
+        <ChatTabs
+          :active="tab"
+          :project-enabled="inWorkspace"
+          :ids="tab === 'general'"
+          @select="tab = $event"
+        />
+      </template>
+    </GeneralChatPanel>
+    <ChatPanel
+      v-if="inWorkspace"
+      v-show="tab === 'project'"
+      id="naisa-chat-panel-project"
+      role="tabpanel"
+      aria-labelledby="naisa-chat-tab-project"
+      :project-id="projectId ?? null"
+      closable
+      class="min-h-0 flex-1"
+      @close="open = false"
+    >
+      <template #tabs>
+        <ChatTabs :active="tab" project-enabled :ids="tab === 'project'" @select="tab = $event" />
       </template>
     </ChatPanel>
   </div>
