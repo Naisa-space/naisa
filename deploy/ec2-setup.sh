@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# EC2(Ubuntu 24.04) 처음 한 번 실행한다. Docker 설치, 스왑 추가, 저장소 받기까지 한다.
+# EC2(Ubuntu 24.04) 처음 한 번 실행한다. Docker 설치, 스왑 추가, 배포 파일 받기까지 한다.
+# 서버에서는 빌드하지 않으므로 저장소는 compose·deploy 파일을 처음 받는 데만 쓴다. 이후 갱신은 GitHub Actions가 한다.
 #   curl -fsSL https://raw.githubusercontent.com/Naisa-space/naisa/main/deploy/ec2-setup.sh | bash
 set -euo pipefail
 
-APP_DIR=${APP_DIR:-/opt/naisa}
+APP_DIR=${APP_DIR:-$HOME/naisa}
 REPO_URL=${REPO_URL:-https://github.com/Naisa-space/naisa.git}
 SWAP_SIZE=${SWAP_SIZE:-4G}
 
@@ -31,11 +32,10 @@ if ! swapon --show | grep -q /swapfile; then
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
 fi
 
-if [ ! -d "$APP_DIR/.git" ]; then
-  echo "[setup] 저장소 받기: $APP_DIR"
-  sudo mkdir -p "$APP_DIR"
-  sudo chown "$USER":"$USER" "$APP_DIR"
-  git clone "$REPO_URL" "$APP_DIR"
+if [ ! -f "$APP_DIR/compose.prod.yaml" ]; then
+  echo "[setup] 배포 파일 받기: $APP_DIR"
+  mkdir -p "$APP_DIR"
+  git clone --depth 1 "$REPO_URL" "$APP_DIR"
 fi
 
 if [ ! -f "$APP_DIR/.env" ]; then
