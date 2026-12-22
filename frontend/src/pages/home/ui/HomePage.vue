@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { ClipboardCheck, Package, Sofa } from '@lucide/vue'
-import { UiBadge } from '@naisa/ui'
 import heroRoom from '@naisa/ui/assets/hero-room.webp'
-
 
 const steps = [
   { icon: Sofa, title: '새 집 배치', text: '방 크기를 넣고 가구를 실제 치수로 놓아 보세요.' },
@@ -10,13 +8,11 @@ const steps = [
     icon: Package,
     title: '이삿짐 정리',
     text: '가져갈 짐과 부피를 한눈에 정리해요.',
-    soon: true,
   },
   {
     icon: ClipboardCheck,
     title: '이사 준비',
     text: '견적 비교와 처분 일정까지 이어서 챙겨요.',
-    soon: true,
   },
 ]
 </script>
@@ -59,7 +55,6 @@ const steps = [
       <component :is="step.icon" class="size-6 text-evergreen" aria-hidden="true" />
       <h2 class="mt-4 flex items-center gap-2 text-black-h3">
         {{ step.title }}
-        <UiBadge v-if="step.soon">준비 중</UiBadge>
       </h2>
       <p class="mt-1 text-gray700-psm">{{ step.text }}</p>
     </li>

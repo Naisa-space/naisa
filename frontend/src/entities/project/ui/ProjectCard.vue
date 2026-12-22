@@ -32,8 +32,8 @@ defineEmits<{ edit: [project: Project]; remove: [project: Project] }>()
           워크스페이스 열기
         </RouterLink>
         <template v-if="project.role === 'OWNER'">
-          <UiButton size="sm" variant="outline" @click="$emit('edit', project)">수정</UiButton>
-          <UiButton size="sm" variant="dangerline" @click="$emit('remove', project)">삭제</UiButton>
+          <UiButton size="md" variant="outline" @click="$emit('edit', project)">수정</UiButton>
+          <UiButton size="md" variant="dangerline" @click="$emit('remove', project)">삭제</UiButton>
         </template>
       </div>
     </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MessageCircle, X } from '@lucide/vue'
+import { X } from '@lucide/vue'
 import { UiSelect } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -52,7 +52,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape))
     v-if="mounted"
     v-show="open"
     id="naisa-chat-window"
-    class="fixed right-6 bottom-24 z-40 flex h-[min(680px,calc(100dvh-8rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-gray200 bg-white shadow-[0_12px_40px_rgb(0_0_0/0.16)] max-sm:right-4"
+    class="fixed right-6 bottom-26 z-40 flex h-[min(680px,calc(100dvh-8rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-gray200 bg-white shadow-[0_12px_40px_rgb(0_0_0/0.16)] max-sm:right-4"
     :class="offsetClass"
   >
     <ChatPanel :project-id="target" closable class="min-h-0 flex-1" @close="open = false">
@@ -77,9 +77,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape))
       </template>
     </ChatPanel>
   </div>
+  <!-- 버튼 자체가 말풍선 모양이다(오른쪽 아래 모서리만 덜 둥근 꼬리). -->
   <button
     type="button"
-    class="fixed right-6 bottom-6 z-40 flex size-14 items-center justify-center overflow-hidden rounded-full bg-evergreen text-white shadow-[0_8px_24px_rgb(0_0_0/0.2)] transition-transform hover:scale-105 motion-reduce:transition-none max-sm:right-4 max-sm:bottom-4"
+    class="fixed right-6 bottom-6 z-40 flex size-16 items-center justify-center rounded-[32px_32px_8px_32px] bg-evergreen text-white shadow-[0_8px_24px_rgb(0_0_0/0.2)] transition-transform hover:scale-105 motion-reduce:transition-none max-sm:right-4 max-sm:bottom-4"
     :class="offsetClass"
     :aria-expanded="open"
     aria-controls="naisa-chat-window"
@@ -87,12 +88,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape))
     @click="open = !open"
   >
     <X v-if="open" class="size-6" aria-hidden="true" />
-    <template v-else>
-      <img :src="characterWave" alt="" class="size-11 object-contain" />
-      <MessageCircle
-        class="absolute right-1.5 bottom-1.5 size-4 rounded-full bg-white p-0.5 text-evergreen"
-        aria-hidden="true"
-      />
-    </template>
+    <img v-else :src="characterWave" alt="" class="size-12 object-contain" />
   </button>
 </template>
