@@ -84,7 +84,7 @@ class RagChatEvalTest {
 			recording(new SearchKnowledgeTool(search.apply(realSearch), MAPPER), called),
 			recording(new SpaceDimensionsTool(workspace), called),
 			recording(new FurnitureLayoutTool(workspace), called),
-			recording(new ProposeLayoutTool(workspace, MAPPER), called));
+			recording(new ProposeLayoutTool(workspace, (project, user) -> java.util.Optional.empty(), MAPPER), called));
 		ChatToolAccessService access = mock(ChatToolAccessService.class);
 		when(access.authorizedContext(any(), any())).thenReturn(new ChatTool.Context(1L, 2L));
 		GmsResponsesClient client = new GmsResponsesClient(ai, new ChatToolRegistry(tools, MAPPER), access,

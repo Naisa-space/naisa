@@ -32,11 +32,14 @@ public class ProposeLayoutTool implements ChatTool {
 	private static final double POSITION_MAX = 100_000;
 
 	private final WorkspaceAiQueryService workspaceQueryService;
+	private final MibtTasteLookup mibtTasteLookup;
 	private final ObjectMapper objectMapper;
 	private final JsonNode parameters;
 
-	public ProposeLayoutTool(WorkspaceAiQueryService workspaceQueryService, ObjectMapper objectMapper) {
+	public ProposeLayoutTool(WorkspaceAiQueryService workspaceQueryService, MibtTasteLookup mibtTasteLookup,
+		ObjectMapper objectMapper) {
 		this.workspaceQueryService = workspaceQueryService;
+		this.mibtTasteLookup = mibtTasteLookup;
 		this.objectMapper = objectMapper;
 		this.parameters = schema(objectMapper);
 	}
@@ -108,10 +111,16 @@ public class ProposeLayoutTool implements ChatTool {
 		suggestion.put("topic", topic != null && TOPICS.contains(topic) ? topic : TOPICS.getFirst());
 		suggestion.put("summary", summary.strip());
 		suggestion.set("moves", accepted);
+		// 모델이 취향을 반영했다고 해도 취향 이름은 서버가 MIBT 결과에서 다시 찾는다. 결과가 없으면 표시하지 않는다.
+		JsonNode mibtApplied = arguments.get("mibtApplied");
+		boolean mibtRequested = mibtApplied != null && mibtApplied.isBoolean() && mibtApplied.booleanValue();
+		var taste = mibtRequested ? mibtTasteLookup.find(context.projectId(), context.userId()) : java.util.Optional.<MibtTasteLookup.Taste>empty();
+		taste.ifPresent(found -> suggestion.putObject("mibt").put("name", found.name()).put("source", found.source()));
 		ObjectNode result = objectMapper.createObjectNode();
 		result.put("accepted", true);
 		result.put("moves", accepted.size());
-		result.put("note", "편집 화면에 미리보기를 보냈어요. 사용자가 확인하고 적용합니다. 배치가 바뀌었다고 말하지 마세요.");
+		result.put("note", "편집 화면에 미리보기를 보냈어요. 사용자가 확인하고 적용합니다. 배치가 바뀌었다고 말하지 마세요."
+			+ (mibtRequested && taste.isEmpty() ? " MIBT 결과가 없어 취향 반영 표시는 뺐어요. 취향을 반영했다고 말하지 마세요." : ""));
 		result.putObject(CLIENT_EVENT).put("name", EVENT).set("data", suggestion);
 		return result;
 	}
@@ -152,9 +161,11 @@ public class ProposeLayoutTool implements ChatTool {
 		properties.putObject("summary").put("type", "string").put("description", SUMMARY_MAX + "자 이하 한 문장");
 		ObjectNode topic = properties.putObject("topic").put("type", "string").put("description", "추천의 주된 근거");
 		TOPICS.forEach(topic.putArray("enum")::add);
+		properties.putObject("mibtApplied").put("type", "boolean")
+			.put("description", "get_my_mibt 결과의 색·소재·분위기를 이유에 반영했으면 true");
 		ObjectNode moves = properties.putObject("moves").put("type", "array");
 		moves.set("items", move);
-		root.putArray("required").add("pageId").add("summary").add("topic").add("moves");
+		root.putArray("required").add("pageId").add("summary").add("topic").add("mibtApplied").add("moves");
 		return root;
 	}
 

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +27,9 @@ class ProposeLayoutToolTest {
 		JsonNode fixture = MAPPER.readTree(getClass().getResourceAsStream("/placement-suggestion.json"));
 		WorkspaceAiQueryService query = mock(WorkspaceAiQueryService.class);
 		when(query.findPages(1L, 2L)).thenReturn(MAPPER.createArrayNode().add(fixture.get("page")));
-		tool = new ProposeLayoutTool(query, MAPPER);
+		tool = new ProposeLayoutTool(query, (project, user) -> project == 1L && user == 2L
+			? Optional.of(new MibtTasteLookup.Taste("내추럴 우드", "PROJECT"))
+			: Optional.empty(), MAPPER);
 	}
 
 	private JsonNode call(String arguments) {
@@ -102,7 +106,7 @@ class ProposeLayoutToolTest {
 
 		assertThat(schema.get("additionalProperties").booleanValue()).isFalse();
 		assertThat(schema.get("required").valueStream().map(JsonNode::stringValue))
-			.containsExactlyInAnyOrder("pageId", "summary", "topic", "moves");
+			.containsExactlyInAnyOrder("pageId", "summary", "topic", "mibtApplied", "moves");
 		JsonNode move = schema.get("properties").get("moves").get("items");
 		assertThat(move.get("required")).hasSize(move.get("properties").size());
 	}
@@ -127,5 +131,34 @@ class ProposeLayoutToolTest {
 
 		assertThat(fengshui.get(ChatTool.CLIENT_EVENT).get("data").get("topic").stringValue()).isEqualTo("풍수");
 		assertThat(unknown.get(ChatTool.CLIENT_EVENT).get("data").get("topic").stringValue()).isEqualTo("배치");
+	}
+
+	private static final String MIBT_REQUEST = """
+		{"pageId":"page-1","summary":"원목 협탁을 창가로","topic":"배치","mibtApplied":%s,
+		 "moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":0,"reason":""}]}
+		""";
+
+	@Test
+	void attachesTheMibtTasteOnlyWhenTheModelSaysItUsedIt() {
+		JsonNode used = call(MIBT_REQUEST.formatted("true")).get(ChatTool.CLIENT_EVENT).get("data");
+		JsonNode unused = call(MIBT_REQUEST.formatted("false")).get(ChatTool.CLIENT_EVENT).get("data");
+
+		assertThat(used.get("mibt")).isEqualTo(MAPPER.readTree("""
+			{"name":"내추럴 우드","source":"PROJECT"}
+			"""));
+		assertThat(unused.has("mibt")).isFalse();
+	}
+
+	@Test
+	void dropsTheTasteAndWarnsTheModelWhenThereIsNoMibtResult() throws Exception {
+		JsonNode fixture = MAPPER.readTree(getClass().getResourceAsStream("/placement-suggestion.json"));
+		WorkspaceAiQueryService query = mock(WorkspaceAiQueryService.class);
+		when(query.findPages(1L, 2L)).thenReturn(MAPPER.createArrayNode().add(fixture.get("page")));
+		ProposeLayoutTool noResult = new ProposeLayoutTool(query, (project, user) -> Optional.empty(), MAPPER);
+
+		JsonNode result = noResult.execute(CONTEXT, MAPPER.readTree(MIBT_REQUEST.formatted("true")));
+
+		assertThat(result.get(ChatTool.CLIENT_EVENT).get("data").has("mibt")).isFalse();
+		assertThat(result.get("note").stringValue()).contains("취향을 반영했다고 말하지 마세요");
 	}
 }
