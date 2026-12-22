@@ -117,6 +117,15 @@ POST /api/v1/projects/{id}/ai/conversations/{cid}/messages/stream   (SSE)
 - 실제 호출 테스트는 `@EnabledIfEnvironmentVariable`로 평소에는 꺼 둔다. CI가 돈을 쓰거나 GMS 장애로 실패하지 않게 하려는 것이다.
 - 모델 답은 매번 달라 문장을 `equals`로 검사하지 않는다. 부른 Tool, 화면 이벤트, 토큰처럼 **구조**를 검사하고 문장은 사람이 읽는다.
 
+## 4.5 MIBT 취향 반영: 모델 말을 그대로 믿지 않기
+
+배치 추천에 "내 취향(MIBT)을 반영했다"를 붙일 때, 취향 이름을 모델이 직접 쓰게 하지 않았다.
+
+- 모델은 `propose_layout`의 `mibtApplied`(boolean)만 보낸다. 이름을 쓰게 하면 없는 유형을 지어낼 수 있다.
+- 서버(`ProposeLayoutTool`)가 `mibtApplied: true`일 때 `MibtTasteLookup`으로 실제 결과를 찾아 `mibt: {name, source}`를 붙인다. 결과가 없으면 붙이지 않고, 모델에게 "취향을 반영했다고 말하지 마세요"를 돌려준다.
+- `MibtTasteLookup`은 함수형 인터페이스로 뺐다. 실제 구현(`DefaultMibtTasteLookup`)은 `get_my_mibt`와 같은 순서(프로젝트 적용 결과 → 본인 최신 결과)를 따르고, 테스트에서는 람다 한 줄로 바꿔 끼운다. 의존성을 인터페이스로 받으면 DB 없이 단위 테스트할 수 있다는 예다.
+- strict 스키마는 모든 속성이 required라 `mibtApplied`도 필수로 넣었다. 화면은 `mibt`를 덤으로 보고, 형식이 틀려도 추천 자체는 버리지 않는다.
+
 ## 5. 설명할 때 자주 받을 질문
 
 - **RAG가 뭔가요?** 모델이 답하기 전에 관련 문서를 찾아 같이 넣어 주는 방식이다. 모델이 모르는 내용이나 틀리기 쉬운 내용을 문서 근거로 답하게 한다.
