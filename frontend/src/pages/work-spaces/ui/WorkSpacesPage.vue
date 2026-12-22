@@ -133,7 +133,7 @@ async function removeLocal() {
         <button type="button" class="new-card" @click="creating = true">
           <span class="new-plus"><Plus class="size-6" aria-hidden="true" /></span>
           새 프로젝트 만들기
-          <span class="text-gray500-small">방 크기를 넣고 새집 배치를 시작해요</span>
+          <span class="text-gray500-small">평면도를 넣고 새집 배치를 시작해요</span>
         </button>
       </li>
     </ul>
