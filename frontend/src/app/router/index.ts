@@ -14,13 +14,6 @@ export const router = createRouter({
       component: () => import('@/pages/home').then((m) => m.HomePage),
     },
     {
-      // 로그인 없이 예시 공간에서 가구를 배치해 본다. 저장하지 않는다.
-      path: '/try',
-      name: 'try-workspace',
-      component: () => import('@/pages/try-workspace').then((m) => m.TryWorkspacePage),
-      meta: { layout: 'workspace', anonymous: true },
-    },
-    {
       path: '/work-spaces',
       name: 'work-spaces',
       component: () => import('@/pages/work-spaces').then((m) => m.WorkSpacesPage),

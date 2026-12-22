@@ -99,8 +99,6 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
    */
   const sunlight = ref<{ day: string; minutes: number; regionId: string }>()
   const saveState = ref<SaveState>('empty')
-  /** 로그인 없이 체험하는 예시 공간. 편집은 되지만 이 브라우저에도 저장하지 않는다. */
-  const demo = ref(false)
   const past = shallowRef<Step[]>([])
   const future = shallowRef<Step[]>([])
   const shared = shallowRef<SharedWorkspace>()
@@ -200,7 +198,6 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     clearTimeout(timer)
     timer = undefined
     leave()
-    demo.value = false
     locked.value = false
     workspace.value = next
     preview.value = undefined
@@ -222,13 +219,6 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   function open(target: Workspace) {
     reset(target, 'saved')
     opened = target
-  }
-
-  /** 체험용 예시 공간을 연다. 저장·버전 기록을 하지 않아 창을 닫으면 사라진다. */
-  function openDemo(target: Workspace) {
-    reset(target, 'saved')
-    demo.value = true
-    opened = undefined
   }
 
   /** 공동 편집 연결을 끝낸다. */
@@ -335,9 +325,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
   }
 
   /** 자동 버전은 보조 기록이라 실패해도 편집과 저장을 막지 않는다. */
-  const recordQuietly = (target: Workspace) => {
-    if (!demo.value) void versions.record(target).catch(() => undefined)
-  }
+  const recordQuietly = (target: Workspace) => void versions.record(target).catch(() => undefined)
 
   /** 함께 편집하면 서버가 편집 전 상태를 자동 버전으로 남긴다. */
   function recordRegularly() {
@@ -352,10 +340,6 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     timer = undefined
     const target = workspace.value
     if (!target || saveState.value === 'empty') return
-    if (demo.value) {
-      saveState.value = 'saved'
-      return
-    }
     try {
       await library.save(target)
       if (workspace.value === target) saveState.value = 'saved'
@@ -877,8 +861,6 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     uploadSkipped,
     hasUnsent,
     open,
-    openDemo,
-    demo,
     openShared,
     leave,
     reconnect,
