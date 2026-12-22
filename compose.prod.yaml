@@ -1,0 +1,54 @@
+# 운영(EC2) 설정. compose.yaml 위에 겹쳐 쓴다.
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# 값은 서버의 저장소 루트 .env에서 읽는다. 예시는 deploy/prod.env.example에 있다.
+
+services:
+  db:
+    # DB는 같은 Docker 네트워크 안에서만 연다.
+    ports: !reset []
+    environment:
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
+    restart: unless-stopped
+
+  backend:
+    ports: !reset []
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      KAKAO_LOGIN_KEY: ${KAKAO_LOGIN_KEY:?Set KAKAO_LOGIN_KEY}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:?Set KAKAO_CLIENT_SECRET}
+      KAKAO_REDIRECT_URI: https://${DOMAIN:?Set DOMAIN}/login/oauth2/code/kakao
+      FRONTEND_BASE_URL: https://${DOMAIN:?Set DOMAIN}
+      SESSION_COOKIE_SECURE: "true"
+      AUTH_COOKIE_SECURE: "true"
+      DEMO_LOGIN_ENABLED: "false"
+      # Caddy → nginx가 넘긴 X-Forwarded-Proto로 HTTPS 요청임을 안다.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    restart: unless-stopped
+
+  frontend:
+    # 밖에서는 Caddy로만 들어온다.
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # 발급받은 인증서. 지우면 다시 발급받다가 Let's Encrypt 한도에 걸릴 수 있다.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
+  caddy-config:

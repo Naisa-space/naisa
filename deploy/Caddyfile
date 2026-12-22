@@ -1,0 +1,18 @@
+# HTTPS 인증서를 Let's Encrypt에서 자동으로 받고, 모든 요청을 frontend nginx로 넘긴다.
+# /api, WebSocket, OAuth 경로는 nginx가 다시 backend로 나눈다.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# 평면도·가구 사진 업로드(10MB)를 nginx까지 넘긴다.
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy frontend:80
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}
