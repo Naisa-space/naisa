@@ -60,6 +60,13 @@ describe('AI 배치 추천 읽기', () => {
     expect(readSuggestion(null)).toEqual({ error: '추천 형식이 아니에요.' })
   })
 
+  it('주제는 추천안 이름에 쓰려고 읽고, 틀리면 읽지 않는다', () => {
+    expect(readSuggestion({ pageId: 'p', topic: ' 풍수 ', moves: [move] }).suggestion?.topic).toBe('풍수')
+    expect(readSuggestion({ pageId: 'p', moves: [move] }).suggestion).not.toHaveProperty('topic')
+    expect(readSuggestion({ pageId: 'p', topic: 3, moves: [move] }).error).toMatch(/주제/)
+    expect(readSuggestion({ pageId: 'p', topic: '가'.repeat(11), moves: [move] }).error).toMatch(/주제/)
+  })
+
   it('요약이 없으면 빈 글로 둔다', () => {
     expect(readSuggestion({ pageId: 'p', moves: [move] }).suggestion?.summary).toBe('')
   })

@@ -17,6 +17,7 @@ import type {
   ChatDoneEvent,
   ChatErrorEvent,
   ChatMessage,
+  ChatSource,
   PageResponse,
 } from '../model/types'
 
@@ -106,6 +107,25 @@ async function responseError(response: Response): Promise<ApiClientError> {
   )
 }
 
+/** 서버가 보낸 근거 목록을 읽는다. 링크는 https만 남긴다. */
+export function readSources(value: unknown): ChatSource[] {
+  const items = (value as { items?: unknown } | null)?.items
+  if (!Array.isArray(items)) return []
+  const text = (item: unknown, key: string) => {
+    const field = (item as Record<string, unknown>)[key]
+    return typeof field === 'string' ? field : undefined
+  }
+  return items.flatMap((item): ChatSource[] => {
+    if (typeof item !== 'object' || item === null) return []
+    const docId = text(item, 'docId')
+    const title = text(item, 'title')
+    const section = text(item, 'section')
+    if (!docId || !title || !section) return []
+    const url = text(item, 'url')
+    return [{ docId, title, section, ...(url?.startsWith('https://') && { url }) }]
+  })
+}
+
 export async function streamChat(
   projectId: number,
   conversationId: number,
@@ -117,6 +137,8 @@ export async function streamChat(
     onDone: (event: ChatDoneEvent) => void
     /** 배치 추천처럼 답변과 함께 온 것. 형식은 받는 쪽(편집 화면)이 검사한다. */
     onSuggestion?: (value: unknown) => void
+    /** 답변의 근거 문서. 형식이 틀린 항목은 버린다. */
+    onSources?: (sources: ChatSource[]) => void
   },
 ): Promise<void> {
   let response = await streamResponse(
@@ -151,6 +173,7 @@ export async function streamChat(
     }
     else if (event === 'error') streamError = value as ChatErrorEvent
     else if (event === 'suggestion') handlers.onSuggestion?.(value)
+    else if (event === 'sources') handlers.onSources?.(readSources(value))
   })
   const reader = response.body.getReader()
   const decoder = new TextDecoder()

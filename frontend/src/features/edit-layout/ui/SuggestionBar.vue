@@ -13,12 +13,18 @@ export interface SuggestionReport {
   issuesAfter: number
 }
 
-const { report, canApply = true } = defineProps<{
+const {
+  report,
+  canApply = true,
+  saveError,
+} = defineProps<{
   report: SuggestionReport
   /** 보기 권한이거나 서버와 맞추는 중이면 적용할 수 없다. */
   canApply?: boolean
+  /** 추천안으로 저장하지 못한 이유(페이지 한도 등) */
+  saveError?: string
 }>()
-const emit = defineEmits<{ apply: []; cancel: [] }>()
+const emit = defineEmits<{ apply: []; save: []; cancel: [] }>()
 
 /** 간섭이 늘면 주의를 준다. 줄거나 같으면 알리기만 한다. */
 const variant = computed(() => (report.issuesAfter > report.issuesBefore ? 'warning' : 'info'))
@@ -41,9 +47,13 @@ const issues = computed(() => {
       </template>
     </p>
     <p v-if="!canApply">지금은 적용할 수 없어요. 미리보기만 할 수 있어요.</p>
+    <p v-if="saveError" role="alert">{{ saveError }}</p>
     <template #action>
       <div class="flex shrink-0 gap-2">
         <UiButton size="sm" variant="ghost" @click="emit('cancel')">닫기</UiButton>
+        <UiButton v-if="canApply" size="sm" variant="outline" @click="emit('save')">
+          새 추천안으로 저장
+        </UiButton>
         <UiButton v-if="canApply" size="sm" @click="emit('apply')">이대로 적용</UiButton>
       </div>
     </template>

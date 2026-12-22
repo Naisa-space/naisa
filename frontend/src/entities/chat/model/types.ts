@@ -44,3 +44,11 @@ export interface ChatErrorEvent {
   code: string
   message: string
 }
+
+/** 답변의 근거로 찾은 지식 문서 조각. 본문은 모델만 받고 화면에는 제목과 출처만 온다. */
+export interface ChatSource {
+  docId: string
+  title: string
+  section: string
+  url?: string
+}

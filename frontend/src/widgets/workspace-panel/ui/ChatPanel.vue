@@ -11,11 +11,13 @@ import {
   streamChat,
   type ChatConversation,
   type ChatMessage,
+  type ChatSource,
 } from '@/entities/chat'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 import { ApiClientError } from '@/shared/api'
 
 import { createChatTaskGate, type ChatTask } from '../model/chatTask'
+import ChatSources from './ChatSources.vue'
 import ChatSuggestions, { type ChatSuggestionItem } from './ChatSuggestions.vue'
 import PanelFrame from './PanelFrame.vue'
 
@@ -25,6 +27,8 @@ interface DisplayMessage extends ChatMessage {
   pending?: boolean
   /** 답변과 함께 온 배치 추천. 한 답변에 여러 개 올 수 있고, 대화를 다시 불러오면 남지 않는다. */
   suggestions?: (ChatSuggestionItem & { value: unknown })[]
+  /** 답변의 근거 문서. 대화를 다시 불러오면 없다. */
+  sources?: ChatSource[]
 }
 
 const editor = useLayoutEditorStore()
@@ -219,6 +223,11 @@ async function send(content: string = draft.value, requestId: string = crypto.ra
         const assistant = messages.value.find(({ id }) => id === assistantId)
         if (assistant) (assistant.suggestions ??= []).push({ value, summary: summaryOf(value) })
       },
+      onSources: (sources) => {
+        if (!current(task) || !sources.length) return
+        const assistant = messages.value.find(({ id }) => id === assistantId)
+        if (assistant) assistant.sources = [...(assistant.sources ?? []), ...sources]
+      },
       onDone: ({ messageId, inputTokens, outputTokens }) => {
         if (!current(task)) return
         const assistant = messages.value.find(({ id }) => id === assistantId)
@@ -337,6 +346,7 @@ onBeforeUnmount(() => {
           <LoaderCircle class="size-4 animate-spin" aria-hidden="true" /> 공간을 살펴보고 있어요…
         </span>
         <template v-else>{{ message.content }}</template>
+        <ChatSources v-if="message.sources?.length && !message.pending" :sources="message.sources" />
         <ChatSuggestions
           v-if="message.suggestions?.length && !message.pending"
           :suggestions="message.suggestions"

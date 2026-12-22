@@ -47,6 +47,12 @@ const registering = ref(false)
 const sharing = ref(false)
 const inviting = ref(false)
 const layoutSharing = ref(false)
+/** 추천안으로 저장하지 못한 이유. 다른 추천을 열면 지운다. */
+const suggestionSaveError = ref<string>()
+watch(
+  () => editor.suggestion,
+  () => (suggestionSaveError.value = undefined),
+)
 const auth = useAuthStore()
 const moveFailed = ref(false)
 /** 같은 요청으로 이미 만들어진 서버 프로젝트에 배치가 있어 옮기지 않았을 때 */
@@ -292,7 +298,9 @@ onBeforeUnmount(() => {
       v-if="editor.suggestionReport"
       :report="editor.suggestionReport"
       :can-apply="!editor.isViewer && !editor.locked"
+      :save-error="suggestionSaveError"
       @apply="editor.applySuggestion"
+      @save="suggestionSaveError = editor.saveSuggestionAsPage()"
       @cancel="editor.cancelSuggestion"
     />
     <main
