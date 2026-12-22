@@ -52,7 +52,7 @@ async function signOut(): Promise<void> {
 
 <template>
   <header class="relative z-20 border-b border-gray200 bg-white">
-    <div class="mx-auto flex min-h-header max-w-content flex-wrap items-center justify-between gap-2 px-4 py-2">
+    <div class="mx-auto flex min-h-header max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-8 lg:px-12">
       <RouterLink to="/" class="rounded-button"><BrandLogo /></RouterLink>
       <nav class="flex flex-wrap items-center justify-end gap-1 sm:gap-3" aria-label="주요 메뉴">
         <RouterLink
@@ -95,7 +95,7 @@ async function signOut(): Promise<void> {
         >로그아웃</UiButton>
       </nav>
     </div>
-    <div v-if="logoutError" class="mx-auto max-w-content px-4 pb-3">
+    <div v-if="logoutError" class="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 pb-3">
       <UiAlert variant="danger">{{ logoutError }}</UiAlert>
     </div>
   </header>
