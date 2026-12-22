@@ -29,7 +29,7 @@ import { LayoutCanvas } from '@/widgets/layout-canvas'
 import { WorkspaceHeader } from '@/widgets/workspace-header'
 import { PageList } from '@/widgets/workspace-pages'
 import {
-  ChatPanel,
+  ChatLauncher,
   type PanelName,
   PlacementPanel,
   VersionPanel,
@@ -342,11 +342,15 @@ onBeforeUnmount(() => {
           >
             <PlacementPanel @register="registering = true" />
           </fieldset>
-          <VersionPanel v-else-if="panel === 'history'" />
-          <ChatPanel v-else :project-id="editor.shared?.id ?? null" />
+          <VersionPanel v-else />
         </div>
       </aside>
     </main>
+    <!-- 넓은 화면에서 작업 패널이 열려 있으면 패널을 가리지 않게 왼쪽으로 비킨다. -->
+    <ChatLauncher
+      :project-id="editor.shared?.id ?? null"
+      :offset-class="panelOpen ? 'lg:right-[calc(var(--spacing-panel)+1.5rem)]' : ''"
+    />
     <FloorPlanModal
       v-if="editor.workspace && editor.page && !editor.readOnly"
       :key="editor.page.id"

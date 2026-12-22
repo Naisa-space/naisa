@@ -1,4 +1,5 @@
 export type { PanelName } from './model/types'
+export { default as ChatLauncher } from './ui/ChatLauncher.vue'
 export { default as ChatPanel } from './ui/ChatPanel.vue'
 export { default as PlacementPanel } from './ui/PlacementPanel.vue'
 export { default as VersionPanel } from './ui/VersionPanel.vue'

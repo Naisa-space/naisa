@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, Plus, RotateCw, Send } from '@lucide/vue'
+import { LoaderCircle, Plus, RotateCw, Send, X } from '@lucide/vue'
 import { UiButton, UiEmptyState, UiSelect } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -21,7 +21,12 @@ import ChatSources from './ChatSources.vue'
 import ChatSuggestions, { type ChatSuggestionItem } from './ChatSuggestions.vue'
 import PanelFrame from './PanelFrame.vue'
 
-const { projectId } = defineProps<{ projectId: number | null }>()
+const { projectId, closable = false } = defineProps<{
+  projectId: number | null
+  /** 떠 있는 창에서 열면 머리에 닫기 버튼을 둔다. */
+  closable?: boolean
+}>()
+const emit = defineEmits<{ close: [] }>()
 
 interface DisplayMessage extends ChatMessage {
   pending?: boolean
@@ -35,7 +40,12 @@ const editor = useLayoutEditorStore()
 
 function preview(message: DisplayMessage, index: number) {
   const item = message.suggestions?.[index]
-  if (item) item.error = editor.showSuggestion(item.value)
+  if (!item) return
+  // 미리보기는 같은 프로젝트의 편집 화면에서만 열 수 있다(메인 화면의 떠 있는 챗봇 등).
+  item.error =
+    editor.shared?.id === projectId
+      ? editor.showSuggestion(item.value)
+      : '이 프로젝트의 워크스페이스를 열면 미리 볼 수 있어요.'
 }
 /** 미리보기 전에 요약만 읽는다. 형식 검사는 미리보기를 열 때 편집 화면이 한다. */
 function summaryOf(value: unknown) {
@@ -59,6 +69,13 @@ let temporaryId = 0
 const loadGate = createChatTaskGate()
 const actionGate = createChatTaskGate()
 const busy = computed(() => loading.value || sending.value || creating.value)
+/** 첫 화면에서 눌러 바로 보내는 예시 질문. 남이사가 쓰는 Tool(공간·배치·풍수 문서·MIBT)을 하나씩 보여 준다. */
+const starters = [
+  '침대는 어느 벽에 두는 게 좋을까요?',
+  '풍수로 보면 현관 앞에 거울을 둬도 되나요?',
+  '내 MIBT 취향에 맞게 거실 배치를 추천해 줘',
+  '소파와 TV 사이 거리는 얼마가 적당해요?',
+]
 
 function errorMessage(value: unknown) {
   if (value instanceof ApiClientError) {
@@ -273,6 +290,7 @@ onBeforeUnmount(() => {
 <template>
   <PanelFrame title="남이사 챗봇">
     <template #header>
+      <div class="flex shrink-0 items-center gap-1">
       <UiButton
         size="sm"
         variant="outline"
@@ -281,8 +299,20 @@ onBeforeUnmount(() => {
       >
         <Plus class="size-4" aria-hidden="true" /> 새 대화
       </UiButton>
+      <UiButton
+        v-if="closable"
+        size="sm"
+        variant="ghost"
+        class="px-2!"
+        aria-label="챗봇 창 닫기"
+        @click="emit('close')"
+      >
+        <X class="size-4" aria-hidden="true" />
+      </UiButton>
+      </div>
     </template>
 
+    <slot name="context" />
     <div v-if="projectId && conversations.length" class="mb-4">
       <label for="chat-history" class="mb-1 block text-gray700-caption">대화 내역</label>
       <UiSelect
@@ -300,7 +330,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div ref="messageList" class="min-h-0 space-y-3" role="log" aria-live="polite">
+    <div ref="messageList" class="min-h-0 space-y-5" role="log" aria-live="polite">
       <p
         v-if="loading"
         role="status"
@@ -316,43 +346,87 @@ onBeforeUnmount(() => {
         title="공유 워크스페이스에서 만나요"
         description="프로젝트를 함께 작업으로 옮기면 남이사에게 질문할 수 있어요."
       />
-      <div v-else-if="messages.length === 0" class="flex flex-col items-center pt-8">
+      <div v-else-if="messages.length === 0" class="flex flex-col items-center pt-6">
         <UiEmptyState
           :image="characterWave"
           :image-height="112"
           title="안녕하세요, 남이사예요"
-          description="공간 치수, 가구 배치, MIBT 취향을 바탕으로 함께 고민해 드릴게요."
+          description="공간 치수, 가구 배치, 풍수 문서, MIBT 취향을 바탕으로 함께 고민해 드릴게요."
         />
         <!-- 첫 질문을 보내면 대화가 생기면서 사라진다. -->
-        <p class="mt-4 max-w-[88%] rounded-xl bg-gray100 px-4 py-3 text-center text-sm text-gray700">
-          남이사는 실수할 수 있어요.<br />중요한 치수는 직접 확인해 주세요.
-        </p>
+        <ul class="mt-5 flex w-full flex-col gap-2" aria-label="이렇게 물어보세요">
+          <li v-for="starter in starters" :key="starter">
+            <button
+              type="button"
+              class="w-full rounded-xl border border-gray200 bg-white px-4 py-3 text-left text-sm text-gray700 transition-colors hover:border-evergreen hover:bg-green50 hover:text-evergreen disabled:opacity-50"
+              :disabled="busy"
+              @click="send(starter)"
+            >
+              {{ starter }}
+            </button>
+          </li>
+        </ul>
       </div>
-      <article
-        v-for="message in messages"
-        v-else
-        :key="message.id"
-        class="max-w-[88%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm"
-        :class="
-          message.role === 'USER'
-            ? 'ml-auto bg-evergreen600 text-white'
-            : 'mr-auto bg-gray100 text-gray900'
-        "
-      >
-        <span
-          v-if="message.pending && !message.content"
-          class="inline-flex items-center gap-2 text-gray700-sub"
+      <template v-else>
+        <article
+          v-for="message in messages"
+          :key="message.id"
+          class="flex gap-2"
+          :class="message.role === 'USER' ? 'justify-end' : 'justify-start'"
+          :aria-label="message.role === 'USER' ? '내 질문' : '남이사 답변'"
         >
-          <LoaderCircle class="size-4 animate-spin" aria-hidden="true" /> 공간을 살펴보고 있어요…
-        </span>
-        <template v-else>{{ message.content }}</template>
-        <ChatSources v-if="message.sources?.length && !message.pending" :sources="message.sources" />
-        <ChatSuggestions
-          v-if="message.suggestions?.length && !message.pending"
-          :suggestions="message.suggestions"
-          @preview="(index) => preview(message, index)"
-        />
-      </article>
+          <span
+            v-if="message.role !== 'USER'"
+            class="mt-0.5 flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-green50"
+            aria-hidden="true"
+          >
+            <img :src="characterWave" alt="" class="size-7 object-contain" />
+          </span>
+          <div
+            class="min-w-0 max-w-[85%] whitespace-pre-wrap break-words text-sm leading-relaxed"
+            :class="
+              message.role === 'USER'
+                ? 'rounded-2xl rounded-br-md bg-evergreen px-4 py-2.5 text-white'
+                : 'flex-1'
+            "
+          >
+            <p v-if="message.role !== 'USER'" class="mb-1 text-xs font-semibold text-gray700">
+              남이사
+            </p>
+            <div
+              v-if="message.role !== 'USER'"
+              class="rounded-2xl rounded-tl-md bg-gray100 px-4 py-2.5 text-black"
+            >
+              <span
+                v-if="message.pending && !message.content"
+                class="inline-flex items-center gap-2 text-gray700-sub"
+                role="status"
+              >
+                <span class="flex gap-1" aria-hidden="true">
+                  <span
+                    v-for="dot in 3"
+                    :key="dot"
+                    class="size-1.5 animate-bounce rounded-full bg-gray400 motion-reduce:animate-none"
+                    :style="{ animationDelay: `${(dot - 1) * 150}ms` }"
+                  />
+                </span>
+                공간을 살펴보고 있어요…
+              </span>
+              <template v-else>{{ message.content }}</template>
+            </div>
+            <template v-else>{{ message.content }}</template>
+            <ChatSources
+              v-if="message.sources?.length && !message.pending"
+              :sources="message.sources"
+            />
+            <ChatSuggestions
+              v-if="message.suggestions?.length && !message.pending"
+              :suggestions="message.suggestions"
+              @preview="(index) => preview(message, index)"
+            />
+          </div>
+        </article>
+      </template>
     </div>
 
     <div
@@ -374,10 +448,13 @@ onBeforeUnmount(() => {
     </div>
 
     <template #footer>
-      <form class="flex items-end gap-2" @submit.prevent="send()">
+      <form
+        class="flex items-end gap-2 rounded-2xl border border-gray300 bg-white py-2 pr-2 pl-4 transition-shadow focus-within:border-evergreen focus-within:shadow-[0_0_0_1px_var(--color-evergreen)]"
+        @submit.prevent="send()"
+      >
         <textarea
           v-model="draft"
-          class="input-white-base max-h-40 flex-1 resize-none field-sizing-content"
+          class="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none field-sizing-content placeholder:text-gray400 focus-visible:outline-none disabled:cursor-not-allowed"
           aria-label="남이사에게 질문"
           maxlength="2000"
           rows="1"
@@ -391,7 +468,8 @@ onBeforeUnmount(() => {
         />
         <UiButton
           type="submit"
-          class="h-[46px] shrink-0"
+          size="sm"
+          class="size-9! shrink-0 rounded-full! px-0!"
           :disabled="!projectId || !draft.trim() || busy"
           aria-label="질문 보내기"
         >
@@ -399,6 +477,10 @@ onBeforeUnmount(() => {
           <Send v-else class="size-4" aria-hidden="true" />
         </UiButton>
       </form>
+      <p class="mt-2 flex justify-between gap-2 text-gray500-small">
+        <span>남이사는 실수할 수 있어요. 중요한 치수는 직접 확인해 주세요.</span>
+        <span v-if="draft.length" class="shrink-0">{{ draft.length }}/2000</span>
+      </p>
     </template>
   </PanelFrame>
 </template>
