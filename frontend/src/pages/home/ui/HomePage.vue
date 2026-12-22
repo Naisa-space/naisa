@@ -82,6 +82,8 @@ const faqs = [
   },
 ]
 
+const stageFlat = ref(false)
+
 /** 스크롤해서 보이는 섹션을 천천히 올린다. 동작 감소 설정이면 바로 보여 준다. */
 const root = ref<HTMLElement>()
 let observer: IntersectionObserver | undefined
@@ -131,7 +133,15 @@ onBeforeUnmount(() => observer?.disconnect())
       </p>
     </section>
 
-    <section class="stage" aria-label="나이사 편집 화면">
+    <!-- 마우스를 올리거나 화면을 누르면 기울어진 화면이 정면으로 펴진다. -->
+    <section
+      class="stage"
+      :class="{ 'is-flat': stageFlat }"
+      aria-label="나이사 편집 화면"
+      @pointerenter="(event) => event.pointerType === 'mouse' && (stageFlat = true)"
+      @pointerleave="(event) => event.pointerType === 'mouse' && (stageFlat = false)"
+      @click="stageFlat = true"
+    >
       <div class="stage-glow" aria-hidden="true" />
       <figure class="browser">
         <div class="browser-bar" aria-hidden="true"><span /><span /><span /></div>
@@ -546,8 +556,8 @@ onBeforeUnmount(() => observer?.disconnect())
   transform-origin: center top;
   transition: transform 0.6s ease;
 }
-.stage:hover .browser {
-  transform: perspective(1800px) rotateX(4deg) rotateZ(-1deg);
+.stage.is-flat .browser {
+  transform: none;
 }
 .browser-bar {
   display: flex;
@@ -1013,8 +1023,7 @@ onBeforeUnmount(() => observer?.disconnect())
   .stage {
     padding: 32px 16px 96px;
   }
-  .browser,
-  .stage:hover .browser {
+  .browser {
     transform: none;
   }
   .sticker {
