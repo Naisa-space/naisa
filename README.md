@@ -196,6 +196,7 @@ node tools/measure/api.mjs http://127.0.0.1:8080 100 50 10
 - [구현 계획](docs/10_IMPLEMENTATION_PLAN.md)
 - [팀 역할](docs/11_TEAM_OWNERSHIP.md)
 - [Phase 0 도메인·기술 결정](docs/13_PHASE0_DECISIONS.md)
+- [운영 배포(AWS EC2)](docs/17_DEPLOYMENT.md)
 - [공통 개발 가이드](docs/ENGINEERING_GUIDE.md)
 - [Git·GitHub 협업 규칙](docs/12_GIT_CONVENTION.md)
 

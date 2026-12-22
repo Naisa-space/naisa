@@ -23,7 +23,7 @@
 카카오 OAuth2 로그인 뒤 나이사 JWT를 발급한다. Access Token은 FE 메모리에만 두고 정확히 3분간
 사용하며, Refresh Token은 HttpOnly·SameSite=Lax 쿠키와 서버의 해시 저장소로 관리한다. 갱신할 때
 Refresh Token을 회전하고 이전 토큰을 즉시 폐기한다. OAuth2 인가 요청 중에만 Spring Security 세션을
-사용하고 로그인 성공 직후 세션을 폐기한다. AWS 배포 구성, GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
+사용하고 로그인 성공 직후 세션을 폐기한다. 배포는 AWS EC2 한 대로 정했다(7절). GPT 모델·안전 정책은 문서 충돌/상세 부재로 확정하지 않았다.
 회원 저장 계층은 팀 요청에 따라 Notion 원문의 JPA에서 MyBatis로 변경했다. 현재 `app_user`와
 `oauth_identity`만 SQL 매퍼를 사용하며, 로컬 MySQL과 H2 테스트용 초기 스키마를 분리한다.
 
@@ -205,9 +205,12 @@ Floorplan upload
 
 공동 편집의 접속자 목록과 전달 순서는 backend 메모리에 있다. 그래서 **backend는 한 대로 실행한다.** 두 대로 나누면 다른 서버에 연결한 사람의 편집이 다시 연결할 때까지 보이지 않는다.
 
-## 7. 결정 대기
+## 7. 운영 배포
 
-- AWS와 OCI 중 실제 배포 기준. Docker Compose는 로컬·CI 통합 검증 기준으로 적용했다.
+실제 배포는 AWS EC2 한 대에 `compose.yaml`과 `compose.prod.yaml`을 겹쳐 띄우고, Caddy가 HTTPS를 맡는다. main CI가 통과하면 GitHub Actions가 EC2에 SSH로 들어가 다시 배포한다. 절차는 [운영 배포](17_DEPLOYMENT.md)에 있다. 기획서의 OCI 안은 쓰지 않는다.
+
+## 8. 결정 대기
+
 - Refresh Token 유효 시간과 다중 기기 세션 종료 정책은 운영 정책으로 추가 확정한다.
 - AI 기능 목록, 모델, 평가·안전·비용·대화 보존.
 - backend를 여러 대로 늘릴 때 서버 사이에 편집과 접속자를 전달할 방법.
