@@ -1,6 +1,7 @@
 package com.naisa.domain.chat.service;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -25,6 +26,8 @@ public class ProposeLayoutTool implements ChatTool {
 	static final int SUMMARY_MAX = 200;
 	static final int REASON_MAX = 100;
 	private static final Set<Integer> ROTATIONS = Set.of(0, 90, 180, 270);
+	/** 추천의 주제. 화면이 "AI 추천 · 풍수"처럼 추천안 이름을 짓는 데 쓴다. */
+	static final List<String> TOPICS = List.of("배치", "풍수", "동선", "채광", "수납");
 	/** 화면(readSuggestion)과 같은 한도. 서버가 받은 것을 화면이 거절하지 않게 한다. */
 	private static final double POSITION_MAX = 100_000;
 
@@ -99,8 +102,10 @@ public class ProposeLayoutTool implements ChatTool {
 			}
 		}
 
+		String topic = text(arguments, "topic");
 		ObjectNode suggestion = objectMapper.createObjectNode();
 		suggestion.put("pageId", pageId);
+		suggestion.put("topic", topic != null && TOPICS.contains(topic) ? topic : TOPICS.getFirst());
 		suggestion.put("summary", summary.strip());
 		suggestion.set("moves", accepted);
 		ObjectNode result = objectMapper.createObjectNode();
@@ -145,9 +150,11 @@ public class ProposeLayoutTool implements ChatTool {
 		ObjectNode properties = root.putObject("properties");
 		properties.putObject("pageId").put("type", "string");
 		properties.putObject("summary").put("type", "string").put("description", SUMMARY_MAX + "자 이하 한 문장");
+		ObjectNode topic = properties.putObject("topic").put("type", "string").put("description", "추천의 주된 근거");
+		TOPICS.forEach(topic.putArray("enum")::add);
 		ObjectNode moves = properties.putObject("moves").put("type", "array");
 		moves.set("items", move);
-		root.putArray("required").add("pageId").add("summary").add("moves");
+		root.putArray("required").add("pageId").add("summary").add("topic").add("moves");
 		return root;
 	}
 

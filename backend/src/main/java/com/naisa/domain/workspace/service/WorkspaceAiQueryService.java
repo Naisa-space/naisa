@@ -65,6 +65,10 @@ public class WorkspaceAiQueryService {
 		boolean hasRooms = false;
 		for (JsonNode page : findPages(projectId, userId)) {
 			ObjectNode pageOutput = pageHeader(page, output);
+			// 풍수 상담은 실제 방위가 필요하다. 사용자가 정하지 않았으면 모른다고 알려 모델이 묻게 한다.
+			JsonNode north = page.get("north");
+			if (north != null && north.isNumber()) pageOutput.put("north", north.doubleValue());
+			else pageOutput.put("northUnknown", true);
 			ArrayNode rooms = pageOutput.putArray("rooms");
 			for (JsonNode room : array(page.get("rooms"))) {
 				hasRooms = true;

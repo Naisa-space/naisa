@@ -15,7 +15,7 @@ public class SpaceDimensionsTool implements ChatTool {
 
 	@Override public String name() { return "get_space_dimensions"; }
 	@Override public String description() {
-		return "현재 워크스페이스의 페이지별 방 위치·가로·깊이·높이와 문·창 위치를 mm 단위로 조회합니다.";
+		return "현재 워크스페이스의 페이지별 방 위치·가로·깊이·높이와 문·창 위치를 mm 단위로, 실제 북쪽 각도(north, 없으면 northUnknown)와 함께 조회합니다.";
 	}
 
 	@Override

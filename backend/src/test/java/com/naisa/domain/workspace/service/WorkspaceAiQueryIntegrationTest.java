@@ -79,6 +79,19 @@ class WorkspaceAiQueryIntegrationTest {
 		assertThat(door.get("wall").asString()).isEqualTo("south");
 		assertThat(door.get("offset").doubleValue()).isZero();
 		assertThat(door.get("width").doubleValue()).isEqualTo(900);
+		assertThat(result.get("pages").get(0).get("northUnknown").booleanValue())
+			.as("방향을 정하지 않은 페이지는 모른다고 알려 챗봇이 묻게 한다").isTrue();
+		assertThat(result.get("pages").get(0).has("north")).isFalse();
+	}
+
+	@Test
+	void spacesIncludeTheRealNorthWhenTheUserSetIt() throws Exception {
+		storeExample("남쪽 문이 열리는 자리를 막으면 알린다", true, 90.0);
+
+		JsonNode page = queryService.findSpaces(projectId, owner.getId()).get("pages").get(0);
+
+		assertThat(page.get("north").doubleValue()).isEqualTo(90);
+		assertThat(page.has("northUnknown")).isFalse();
 	}
 
 	@Test
@@ -172,6 +185,10 @@ class WorkspaceAiQueryIntegrationTest {
 
 	/** 방을 빼고 저장하면 방을 모두 지운 뒤 가구만 남은 페이지가 된다. */
 	private void storeExample(String name, boolean withRooms) throws Exception {
+		storeExample(name, withRooms, null);
+	}
+
+	private void storeExample(String name, boolean withRooms, Double north) throws Exception {
 		JsonNode examples = objectMapper.readTree(getClass().getResourceAsStream("/placement-issues.json"));
 		JsonNode example = examples.valueStream()
 			.filter(each -> each.get("name").asString().equals(name))
@@ -186,6 +203,7 @@ class WorkspaceAiQueryIntegrationTest {
 			.put("wallpaper", "ivory")
 			.set("rooms", withRooms ? example.get("page").get("rooms").deepCopy() : objectMapper.createArrayNode())
 			.set("furniture", example.get("page").get("furniture").deepCopy());
+		if (north != null) ((tools.jackson.databind.node.ObjectNode) pages.get(pages.size() - 1)).put("north", north);
 		if (documentRepository.update(projectId, 1, pages.toString(), LocalDateTime.now()) == 0) {
 			documentRepository.insertIfAbsent(projectId, pages.toString(), LocalDateTime.now());
 		}

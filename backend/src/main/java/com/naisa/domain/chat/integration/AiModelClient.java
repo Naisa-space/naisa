@@ -18,5 +18,21 @@ public interface AiModelClient {
 	record Event(String name, JsonNode data) { }
 
 	record Request(Long projectId, Long userId, List<ChatMessage> history) { }
-	record Answer(String content, int inputTokens, int outputTokens) { }
+	/**
+	 * @param roundInputTokens Tool을 부를 때마다 모델에 다시 보낸 요청 하나하나의 입력 토큰. 한도 확인과 측정에 쓴다.
+	 */
+	record Answer(String content, int inputTokens, int outputTokens, List<Integer> roundInputTokens) {
+		public Answer(String content, int inputTokens, int outputTokens) {
+			this(content, inputTokens, outputTokens, List.of());
+		}
+
+		public Answer {
+			roundInputTokens = List.copyOf(roundInputTokens);
+		}
+
+		/** 요청 하나의 가장 큰 입력 토큰 */
+		public int maxRoundInputTokens() {
+			return roundInputTokens.stream().mapToInt(Integer::intValue).max().orElse(inputTokens);
+		}
+	}
 }

@@ -44,7 +44,7 @@ class ProposeLayoutToolTest {
 		JsonNode event = result.get(ChatTool.CLIENT_EVENT);
 		assertThat(event.get("name").stringValue()).isEqualTo("suggestion");
 		assertThat(event.get("data")).isEqualTo(MAPPER.readTree("""
-			{"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 비워요",
+			{"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 비워요","topic":"배치",
 			 "moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":180,"reason":"문이 열리는 자리를 비워요"}]}
 			"""));
 	}
@@ -102,7 +102,7 @@ class ProposeLayoutToolTest {
 
 		assertThat(schema.get("additionalProperties").booleanValue()).isFalse();
 		assertThat(schema.get("required").valueStream().map(JsonNode::stringValue))
-			.containsExactlyInAnyOrder("pageId", "summary", "moves");
+			.containsExactlyInAnyOrder("pageId", "summary", "topic", "moves");
 		JsonNode move = schema.get("properties").get("moves").get("items");
 		assertThat(move.get("required")).hasSize(move.get("properties").size());
 	}
@@ -112,5 +112,20 @@ class ProposeLayoutToolTest {
 		assertThat(result.get("accepted").booleanValue()).as(arguments).isFalse();
 		assertThat(result.get("reason").stringValue()).as(arguments).startsWith(reason);
 		assertThat(result.has(ChatTool.CLIENT_EVENT)).isFalse();
+	}
+
+	@Test
+	void passesTheTopicSoTheScreenCanNameTheSuggestion() {
+		JsonNode fengshui = call("""
+			{"pageId":"page-1","summary":"침대 머리를 벽에 붙여요","topic":"풍수",
+			 "moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":180,"reason":"머리 뒤를 받쳐요"}]}
+			""");
+		JsonNode unknown = call("""
+			{"pageId":"page-1","summary":"침대 머리를 벽에 붙여요","topic":"행운",
+			 "moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":180,"reason":""}]}
+			""");
+
+		assertThat(fengshui.get(ChatTool.CLIENT_EVENT).get("data").get("topic").stringValue()).isEqualTo("풍수");
+		assertThat(unknown.get(ChatTool.CLIENT_EVENT).get("data").get("topic").stringValue()).isEqualTo("배치");
 	}
 }

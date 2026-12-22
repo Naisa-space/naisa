@@ -32,6 +32,7 @@ import com.naisa.global.exception.ErrorCode;
 
 @Component
 public class GmsResponsesClient implements AiModelClient {
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GmsResponsesClient.class);
 	private final AiProperties properties;
 	private final ChatToolRegistry toolRegistry;
 	private final ChatToolAccessService toolAccessService;
@@ -75,6 +76,7 @@ public class GmsResponsesClient implements AiModelClient {
 		int inputTokens = 0;
 		int outputTokens = 0;
 		int toolCalls = 0;
+		List<Integer> rounds = new ArrayList<>();
 		Set<String> executedCalls = new HashSet<>();
 		StringBuilder answer = new StringBuilder();
 		ChatTool.Context toolContext = toolAccessService.authorizedContext(request.projectId(), request.userId());
@@ -84,9 +86,14 @@ public class GmsResponsesClient implements AiModelClient {
 			StreamResult result = send(input, onDelta, answer, deadline);
 			inputTokens += result.inputTokens();
 			outputTokens += result.outputTokens();
+			rounds.add(result.inputTokens());
+			if (result.inputTokens() > properties.getMaxInputTokens()) {
+				log.warn("AI 요청 하나의 입력 토큰이 한도를 넘었습니다: {} > {} (Tool 호출 {}회째)",
+					result.inputTokens(), properties.getMaxInputTokens(), toolCalls);
+			}
 			if (result.calls().isEmpty()) {
 				if (answer.isEmpty()) throw providerError();
-				return new Answer(answer.toString(), inputTokens, outputTokens);
+				return new Answer(answer.toString(), inputTokens, outputTokens, rounds);
 			}
 			if (toolCalls + result.calls().size() > properties.getMaxToolCalls()) {
 				throw new BusinessException(ErrorCode.AI_INVALID_REQUEST, "한 답변의 Tool 호출 한도를 초과했습니다.");

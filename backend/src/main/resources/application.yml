@@ -31,8 +31,14 @@ naisa:
     max-input-chars: ${AI_MAX_INPUT_CHARS:2000}
     max-input-tokens: ${AI_MAX_INPUT_TOKENS:8000}
     max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1200}
-    max-tool-calls: ${AI_MAX_TOOL_CALLS:4}
+    max-tool-calls: ${AI_MAX_TOOL_CALLS:6}
     requests-per-minute: ${AI_REQUESTS_PER_MINUTE:10}
+  knowledge:
+    # 풍수 지식 문서 검색(#150). 키·주소는 naisa.ai를 쓰고, 임베딩은 DB(knowledge_embedding)에 저장해 재사용한다.
+    embedding-model: ${KNOWLEDGE_EMBEDDING_MODEL:text-embedding-3-small}
+    top-k: ${KNOWLEDGE_TOP_K:4}
+    min-score: ${KNOWLEDGE_MIN_SCORE:0.2}
+    warm-up: ${KNOWLEDGE_WARM_UP:true}
   furniture-scan:
     # 사진 가구 분석(#112). AI 공급자·키는 naisa.ai를 쓴다.
     daily-limit: ${FURNITURE_SCAN_DAILY_LIMIT:20}
