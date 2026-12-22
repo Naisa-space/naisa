@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { UiAlert, UiButton, UiTextField } from '@naisa/ui'
+import { ArrowUpRight, LayoutGrid, LogOut, Sparkles, Truck } from '@lucide/vue'
+import { UiAlert, UiBadge, UiButton, UiTextField } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
 
 import { useAuthStore } from '@/entities/user'
@@ -23,6 +24,32 @@ const message = ref('')
 const errorMessage = ref('')
 
 watch(() => auth.user?.displayName, (value) => { if (!saving.value) displayName.value = value ?? '' })
+
+/** 가입일을 2026. 12. 21. 형태로 보인다. */
+const joinedAt = computed(() => {
+  const value = auth.user?.createdAt
+  return value ? value.slice(0, 10).replaceAll('-', '. ') + '.' : '-'
+})
+const mibt = computed(() => auth.user?.latestMibtResult ?? null)
+/** 자주 가는 곳. 칸을 나눈 표처럼 한 줄로 둔다. */
+const shortcuts = computed(() => [
+  {
+    to: '/work-spaces',
+    icon: LayoutGrid,
+    label: '워크스페이스',
+    description:
+      library.status === 'ready'
+        ? `이 브라우저에 저장한 작업 ${library.items.length}개`
+        : '프로젝트와 배치 작업',
+  },
+  { to: '/matches', icon: Truck, label: '업체 매칭 이력', description: '견적과 매칭 진행 상황' },
+  {
+    to: mibt.value ? `/mibt/results/${mibt.value.id}` : '/mibt',
+    icon: Sparkles,
+    label: 'MIBT 취향',
+    description: mibt.value ? '최근 결과 보기' : '검사하고 취향 찾기',
+  },
+])
 
 async function saveProfile(): Promise<void> {
   const name = displayName.value.trim()
@@ -69,52 +96,264 @@ async function signOut(): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-3xl gap-6">
-    <section
-      aria-labelledby="mypage-title"
-      class="card-white-base flex items-center gap-8 p-8 max-sm:flex-col max-sm:text-center"
-    >
-      <img :src="characterWave" alt="" width="480" height="480" class="size-48 shrink-0 object-contain" />
-      <div>
-        <h1 id="mypage-title" class="text-black-h1">마이페이지</h1>
-        <p class="mt-2 text-gray700-sub">{{ auth.user?.displayName }}님의 이사 준비 공간이에요.</p>
-        <p v-if="library.status === 'ready'" class="mt-6 text-gray700-psm">
-          이 브라우저에 저장한 워크스페이스 {{ library.items.length }}개
-        </p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <RouterLink to="/work-spaces" class="btn btn-md btn-green50-secondary">워크스페이스 보기</RouterLink>
-          <RouterLink to="/matches" class="btn btn-md btn-green50-secondary">업체 매칭 이력</RouterLink>
-        </div>
+  <section aria-labelledby="mypage-title" class="mypage">
+    <header class="mypage-head">
+      <div class="flex items-center justify-center gap-2">
+        <UiBadge variant="role">마이페이지</UiBadge>
+        <span class="text-gray500-small">내 계정</span>
       </div>
-    </section>
+      <h1 id="mypage-title" class="mypage-title">마이페이지</h1>
+      <p class="text-gray700-sub">{{ auth.user?.displayName }}님의 이사 준비 공간이에요.</p>
+    </header>
 
-    <section aria-labelledby="profile-title" class="card-white-base p-8">
-      <h2 id="profile-title" class="text-black-h2">내 정보</h2>
-      <form class="mt-6 grid gap-4" @submit.prevent="saveProfile">
-        <UiTextField v-model="displayName" label="표시 이름" maxlength="60" autocomplete="nickname" :disabled="saving || loggingOut" hint="보관함과 공동 작업에서 표시되는 이름입니다." />
-        <p class="text-gray700-sub">카카오 이메일: {{ auth.user?.email ?? '제공되지 않음' }}</p>
-        <p class="text-gray500-small">가입일: {{ auth.user?.createdAt?.slice(0, 10) ?? '-' }}</p>
-        <UiButton type="submit" :loading="saving" :disabled="loggingOut">변경사항 저장</UiButton>
-      </form>
-      <UiAlert v-if="message" variant="success" class="mt-4">{{ message }}</UiAlert>
-      <UiAlert v-if="errorMessage" variant="danger" class="mt-4">{{ errorMessage }}</UiAlert>
-      <UiButton variant="ghost" class="mt-6" :loading="loggingOut" :disabled="saving" @click="signOut">로그아웃</UiButton>
-    </section>
+    <!-- 계정 요약: 진한 초록 띠 위에 이름·이메일·가입일과 캐릭터 -->
+    <div class="profile-banner">
+      <div class="min-w-0">
+        <p class="banner-kicker">반가워요</p>
+        <p class="banner-name">{{ auth.user?.displayName }}<span>님</span></p>
+        <dl class="banner-meta">
+          <div>
+            <dt>카카오 이메일</dt>
+            <dd>{{ auth.user?.email ?? '제공되지 않음' }}</dd>
+          </div>
+          <div>
+            <dt>가입일</dt>
+            <dd>{{ joinedAt }}</dd>
+          </div>
+        </dl>
+      </div>
+      <img :src="characterWave" alt="" width="480" height="480" class="banner-character" />
+    </div>
 
-    <section aria-labelledby="mibt-summary-title" class="card-white-base p-8">
-      <h2 id="mibt-summary-title" class="text-black-h2">MIBT 인테리어 취향</h2>
-      <template v-if="auth.user?.latestMibtResult">
-        <p class="text-gray700-sub mt-3">최근 유형: <strong>{{ auth.user.latestMibtResult.type ?? '공동 대표 취향' }}</strong></p>
-        <p class="text-gray500-small mt-1">완료: {{ new Date(auth.user.latestMibtResult.completedAt).toLocaleString('ko-KR') }}</p>
-        <div class="mt-5 flex flex-wrap gap-3">
-          <RouterLink :to="`/mibt/results/${auth.user.latestMibtResult.id}`" class="btn btn-md btn-evergreen-primary">최근 결과 보기</RouterLink>
-          <RouterLink to="/mibt" class="btn btn-md btn-green50-secondary">다시 검사하기</RouterLink>
-        </div>
-      </template>
-      <template v-else>
-        <p class="text-gray700-sub mt-3">아직 완료한 검사가 없어요.</p>
-        <RouterLink to="/mibt" class="btn btn-md btn-evergreen-primary mt-5">MIBT 검사 시작</RouterLink>
-      </template>
+    <nav aria-label="바로 가기" class="shortcuts">
+      <RouterLink v-for="item in shortcuts" :key="item.label" :to="item.to" class="shortcut">
+        <component :is="item.icon" class="size-5 text-evergreen" aria-hidden="true" />
+        <span class="min-w-0 flex-1">
+          <span class="block font-bold text-black">{{ item.label }}</span>
+          <span class="mt-0.5 block truncate text-xs text-gray700">{{ item.description }}</span>
+        </span>
+        <ArrowUpRight class="shortcut-arrow size-4" aria-hidden="true" />
+      </RouterLink>
+    </nav>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+      <section aria-labelledby="profile-title" class="panel">
+        <h2 id="profile-title" class="text-black-h2">내 정보</h2>
+        <p class="mt-1 text-gray500-small">보관함과 공동 작업에서 보이는 이름을 바꿀 수 있어요.</p>
+        <form class="mt-6 grid gap-4" @submit.prevent="saveProfile">
+          <UiTextField
+            v-model="displayName"
+            label="표시 이름"
+            maxlength="60"
+            autocomplete="nickname"
+            :disabled="saving || loggingOut"
+            :hint="`${displayName.length}/60`"
+          />
+          <div class="flex justify-end">
+            <UiButton type="submit" :loading="saving" :disabled="loggingOut">변경사항 저장</UiButton>
+          </div>
+        </form>
+        <UiAlert v-if="message" variant="success" class="mt-4">{{ message }}</UiAlert>
+        <UiAlert v-if="errorMessage" variant="danger" class="mt-4">{{ errorMessage }}</UiAlert>
+      </section>
+
+      <section aria-labelledby="mibt-summary-title" class="panel flex flex-col">
+        <h2 id="mibt-summary-title" class="text-black-h2">MIBT 인테리어 취향</h2>
+        <template v-if="mibt">
+          <div class="mibt-type">
+            <p class="text-xs font-semibold text-evergreen">최근 유형</p>
+            <p class="mt-1 text-2xl font-extrabold text-black">{{ mibt.type ?? '공동 대표 취향' }}</p>
+            <p class="mt-2 text-gray500-small">
+              완료 {{ new Date(mibt.completedAt).toLocaleString('ko-KR') }}
+            </p>
+          </div>
+          <div class="mt-auto flex flex-wrap gap-2 pt-5">
+            <RouterLink :to="`/mibt/results/${mibt.id}`" class="btn btn-md btn-evergreen-primary">
+              최근 결과 보기
+            </RouterLink>
+            <RouterLink to="/mibt" class="btn btn-md btn-green50-secondary">다시 검사하기</RouterLink>
+          </div>
+        </template>
+        <template v-else>
+          <div class="mibt-type">
+            <p class="text-gray700-sub">아직 완료한 검사가 없어요.</p>
+            <p class="mt-1 text-gray500-small">취향을 알면 남이사가 배치를 추천할 때 반영해요.</p>
+          </div>
+          <div class="mt-auto pt-5">
+            <RouterLink to="/mibt" class="btn btn-md btn-evergreen-primary">MIBT 검사 시작</RouterLink>
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <section aria-labelledby="account-title" class="panel account">
+      <div>
+        <h2 id="account-title" class="font-bold text-black">계정</h2>
+        <p class="mt-0.5 text-gray500-small">이 기기에서 나이사 로그인을 끝내요.</p>
+      </div>
+      <UiButton variant="outline" :loading="loggingOut" :disabled="saving" @click="signOut">
+        <LogOut class="size-4" aria-hidden="true" /> 로그아웃
+      </UiButton>
     </section>
-  </div>
+  </section>
 </template>
+
+<style scoped>
+.mypage {
+  margin: 0 auto;
+  max-width: 960px;
+}
+.mypage-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.mypage-title {
+  font-family: 'Wanted Sans Variable', 'Wanted Sans', 'Pretendard Variable', Pretendard, sans-serif;
+  font-size: clamp(40px, 6vw, 72px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--color-black);
+}
+.profile-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 40px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #173f34;
+  padding: 36px 40px;
+  color: #ffffff;
+}
+.banner-kicker {
+  display: inline-block;
+  border-radius: 999px;
+  background: #ffd94d;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #173f34;
+}
+.banner-name {
+  margin-top: 14px;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.banner-name span {
+  margin-left: 4px;
+  font-size: 0.6em;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin-top: 18px;
+}
+.banner-meta dt {
+  font-size: 12px;
+  opacity: 0.65;
+}
+.banner-meta dd {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.banner-character {
+  width: 180px;
+  height: 180px;
+  flex-shrink: 0;
+  margin: -24px -8px -48px 0;
+  object-fit: contain;
+}
+/* 칸을 나눈 바로 가기 표 */
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-black);
+  border-radius: 16px;
+  background: var(--color-white);
+}
+.shortcut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  transition: background 0.15s ease;
+}
+.shortcut + .shortcut {
+  border-left: 1px solid var(--color-black);
+}
+.shortcut:hover {
+  background: var(--color-green50);
+}
+.shortcut-arrow {
+  flex-shrink: 0;
+  color: var(--color-gray500);
+  transition: translate 0.15s ease;
+}
+.shortcut:hover .shortcut-arrow {
+  translate: 2px -2px;
+}
+.panel {
+  border: 1px solid var(--color-gray200);
+  border-radius: 20px;
+  background: var(--color-white);
+  padding: 28px;
+}
+.mibt-type {
+  margin-top: 16px;
+  border-radius: 14px;
+  background: var(--color-green50);
+  padding: 18px 20px;
+}
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 20px 28px;
+}
+@media (max-width: 640px) {
+  .profile-banner {
+    padding: 28px 24px;
+  }
+  .banner-character {
+    position: absolute;
+    right: -24px;
+    bottom: -32px;
+    width: 120px;
+    height: 120px;
+    opacity: 0.9;
+  }
+  .shortcuts {
+    grid-template-columns: 1fr;
+  }
+  .shortcut + .shortcut {
+    border-top: 1px solid var(--color-black);
+    border-left: 0;
+  }
+  .account {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-arrow {
+    transition: none;
+  }
+}
+</style>
