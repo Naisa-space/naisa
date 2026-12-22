@@ -17,7 +17,10 @@ public interface AiModelClient {
 
 	record Event(String name, JsonNode data) { }
 
-	record Request(Long projectId, Long userId, List<ChatMessage> history) { }
+	/** projectId가 null이면 프로젝트 없이 묻는 일반 상담이다. 공간·가구 Tool은 쓰지 않는다. */
+	record Request(Long projectId, Long userId, List<ChatMessage> history) {
+		public boolean general() { return projectId == null; }
+	}
 	/**
 	 * @param roundInputTokens Tool을 부를 때마다 모델에 다시 보낸 요청 하나하나의 입력 토큰. 한도 확인과 측정에 쓴다.
 	 */

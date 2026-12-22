@@ -63,4 +63,23 @@ class ChatToolRegistryTest {
 		assertThat(definitions.get(1).get("parameters").get("properties")).isEmpty();
 		assertThat(definitions.get(1).get("strict").booleanValue()).isTrue();
 	}
+
+	@Test
+	void generalChatOnlyOffersAndRunsToolsThatNeedNoProject() {
+		ChatTool search = new ChatTool() {
+			@Override public String name() { return SearchKnowledgeTool.NAME; }
+			@Override public String description() { return "검색"; }
+			@Override public JsonNode execute(Context context) { return MAPPER.createObjectNode().put("searched", true); }
+		};
+		ChatToolRegistry withSearch = new ChatToolRegistry(List.of(READ, search), MAPPER);
+		ChatTool.Context general = new ChatTool.Context(null, 2L);
+
+		assertThat(withSearch.definitions(true)).extracting(node -> node.get("name").stringValue())
+			.containsExactly(SearchKnowledgeTool.NAME);
+		assertThat(withSearch.definitions(false)).hasSize(2);
+		assertThat(withSearch.execute(SearchKnowledgeTool.NAME, "{}", general).get("searched").booleanValue()).isTrue();
+		assertThatThrownBy(() -> withSearch.execute("read", "{}", general))
+			.isInstanceOf(BusinessException.class)
+			.hasMessageContaining("등록되지 않은");
+	}
 }

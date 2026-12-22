@@ -79,11 +79,13 @@ public class GmsResponsesClient implements AiModelClient {
 		List<Integer> rounds = new ArrayList<>();
 		Set<String> executedCalls = new HashSet<>();
 		StringBuilder answer = new StringBuilder();
-		ChatTool.Context toolContext = toolAccessService.authorizedContext(request.projectId(), request.userId());
+		ChatTool.Context toolContext = request.general()
+			? new ChatTool.Context(null, request.userId())
+			: toolAccessService.authorizedContext(request.projectId(), request.userId());
 		long deadline = System.nanoTime() + properties.getAgentTimeout().toNanos();
 
 		while (true) {
-			StreamResult result = send(input, onDelta, answer, deadline);
+			StreamResult result = send(input, onDelta, answer, deadline, request.general());
 			inputTokens += result.inputTokens();
 			outputTokens += result.outputTokens();
 			rounds.add(result.inputTokens());
@@ -125,12 +127,13 @@ public class GmsResponsesClient implements AiModelClient {
 		}
 	}
 
-	private StreamResult send(ArrayNode input, Consumer<String> onDelta, StringBuilder answer, long deadline) {
+	private StreamResult send(ArrayNode input, Consumer<String> onDelta, StringBuilder answer, long deadline,
+		boolean general) {
 		ObjectNode body = objectMapper.createObjectNode();
 		body.put("model", properties.getModel());
-		body.put("instructions", systemPrompt.text());
+		body.put("instructions", systemPrompt.text(general));
 		body.set("input", input);
-		body.set("tools", toolRegistry.definitions());
+		body.set("tools", toolRegistry.definitions(general));
 		body.put("max_output_tokens", properties.getMaxOutputTokens());
 		body.put("stream", true);
 		body.put("store", properties.isStore());

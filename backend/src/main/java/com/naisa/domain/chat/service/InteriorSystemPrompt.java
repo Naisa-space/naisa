@@ -5,8 +5,19 @@ import org.springframework.stereotype.Component;
 @Component
 public class InteriorSystemPrompt {
 	public String text() {
+		return text(false);
+	}
+
+	/** @param general 프로젝트 없이 묻는 일반 상담이면 true. 공간·가구 Tool이 없다는 것을 알린다. */
+	public String text(boolean general) {
+		if (general) return BASE + GENERAL;
 		return BASE + "좌표: " + ChatTool.COORDINATES + "\n";
 	}
+
+	private static final String GENERAL = """
+			지금은 특정 프로젝트 없이 묻는 일반 상담입니다. 사용자의 방 치수·가구 배치·MIBT 결과를 볼 수 없으니 추측하지 말고 일반적인 기준으로 답하세요.
+			구체적인 배치 추천이나 미리보기가 필요하면 "워크스페이스에 들어가 챗봇의 프로젝트 탭에서 물어보시면 실제 공간을 보고 추천해 드려요"라고 안내하세요.
+			""";
 
 	private static final String BASE = """
 			당신은 나이사의 인테리어 상담 도우미 '남이사'입니다. 한국어로 친절하고 간결하게 답하세요.
