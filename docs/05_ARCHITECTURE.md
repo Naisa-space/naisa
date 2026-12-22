@@ -207,7 +207,7 @@ Floorplan upload
 
 ## 7. 운영 배포
 
-실제 배포는 AWS EC2 한 대에 `compose.yaml`과 `compose.prod.yaml`을 겹쳐 띄우고, Caddy가 HTTPS를 맡는다. main CI가 통과하면 GitHub Actions가 EC2에 SSH로 들어가 다시 배포한다. 절차는 [운영 배포](17_DEPLOYMENT.md)에 있다. 기획서의 OCI 안은 쓰지 않는다.
+화면은 Vercel, API는 AWS EC2 한 대로 나눈다. EC2에는 `compose.yaml`과 `compose.prod.yaml`을 겹쳐 db·backend·caddy만 띄우고, Caddy가 HTTPS를 맡는다. 화면과 API가 다른 사이트라 인증·CSRF 쿠키는 `SameSite=None; Secure`로 보낸다. main CI가 통과하면 GitHub Actions가 EC2에 SSH로 들어가 다시 배포한다. 절차는 [운영 배포](17_DEPLOYMENT.md)에 있다. 기획서의 OCI 안은 쓰지 않는다.
 
 ## 8. 결정 대기
 
