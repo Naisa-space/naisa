@@ -961,6 +961,7 @@ describe('AI 배치 추천 미리보기', () => {
     expect(editor.suggestionReport).toEqual({
       summary: '소파를 북쪽 벽에 붙여 문 앞을 비워요',
       moved: 1,
+      added: 0,
       missing: 0,
       issuesBefore: 1,
       issuesAfter: 0,
@@ -997,6 +998,26 @@ describe('AI 배치 추천 미리보기', () => {
     expect(editor.saveState).toBe('saved')
     editor.undo()
     expect(sofaOf(editor.pages)).toMatchObject({ x: 2000, z: 2500, rotation: 0 })
+  })
+
+  it('남이사에게 맡긴 추천은 새 가구를 미리 보여 주고, 적용하면 한 번에 넣고 실행 취소로 뺀다', () => {
+    const editor = openExample()
+    const before = editor.pages[0]!.furniture.length
+    editor.showSuggestion({
+      pageId: editor.pages[0]!.id,
+      summary: '협탁을 새로 놓아요',
+      moves: [],
+      adds: [{ kind: 'nightstand', name: '협탁', width: 450, depth: 400, height: 500, x: 1000, z: 1000, rotation: 0 }],
+    })
+
+    expect(editor.suggestionReport).toMatchObject({ moved: 0, added: 1 })
+    expect(editor.furniture).toHaveLength(before + 1)
+    expect(editor.workspace!.pages[0]!.furniture).toHaveLength(before)
+
+    editor.applySuggestion()
+    expect(editor.workspace!.pages[0]!.furniture.at(-1)).toMatchObject({ name: '협탁', status: 'PLANNED' })
+    editor.undo()
+    expect(editor.workspace!.pages[0]!.furniture).toHaveLength(before)
   })
 
   it('MIBT 취향을 반영한 추천은 미리보기와 추천안 메모에 취향을 남긴다', () => {
@@ -1069,7 +1090,7 @@ describe('AI 배치 추천 미리보기', () => {
 
   it('읽을 수 없는 추천은 열지 않고 이유를 알린다', () => {
     const editor = openExample()
-    expect(editor.showSuggestion({ pageId: 'page-1', moves: [] })).toBe('옮길 가구가 없어요.')
+    expect(editor.showSuggestion({ pageId: 'page-1', moves: [] })).toBe('옮기거나 놓을 가구가 없어요.')
     expect(editor.showSuggestion({ ...(clearDoor as object), pageId: 'gone' })).toBe(
       '추천한 페이지가 없어요.',
     )

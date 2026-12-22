@@ -6,6 +6,8 @@ export interface SuggestionReport {
   summary: string
   /** 추천에 반영한 MIBT 취향 이름 */
   mibt?: string
+  /** 새로 놓는 가구 수 */
+  added?: number
   /** 추천대로 옮긴 가구 수 */
   moved: number
   /** 추천에 있지만 지금 페이지에 없는 가구 수 */
@@ -44,7 +46,8 @@ const issues = computed(() => {
     <p v-if="report.summary">{{ report.summary }}</p>
     <p v-if="report.mibt">내 MIBT 취향({{ report.mibt }})을 반영했어요.</p>
     <p>
-      가구 {{ report.moved }}개를 옮겨요. {{ issues }}
+      <template v-if="report.moved">가구 {{ report.moved }}개를 옮겨요.</template>
+      <template v-if="report.added">새 가구 {{ report.added }}개를 구매 예정으로 놓아요.</template> {{ issues }}
       <template v-if="report.missing">
         지금 없는 가구 {{ report.missing }}개는 빼고 보여 줘요.
       </template>

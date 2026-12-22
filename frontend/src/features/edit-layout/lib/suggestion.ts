@@ -1,4 +1,4 @@
-import type { Page, Rotation } from '@/entities/workspace'
+import { FURNITURE_CATALOG, type Furniture, type FurnitureKind, type Page, type Rotation } from '@/entities/workspace'
 
 /**
  * AI가 추천한 가구 위치 하나. 좌표와 회전은 편집 화면·챗봇 조회(findLayout)와 같다.
@@ -13,7 +13,24 @@ export interface FurnitureMove {
   reason?: string
 }
 
-/** AI 배치 추천. 페이지 하나의 기존 가구를 옮긴다. 형식은 docs/07_API_SPEC.md의 제안을 따른다. */
+/**
+ * "남이사 대신 도와주기"로 AI가 새로 놓는 가구. 크기는 회전 0 기준 mm다.
+ * id는 읽을 때 한 번 만들어, 미리보기를 다시 계산해도 같은 가구로 남는다.
+ */
+export interface FurnitureAdd {
+  id: string
+  kind: FurnitureKind
+  name: string
+  width: number
+  depth: number
+  height: number
+  x: number
+  z: number
+  rotation: Rotation
+  reason?: string
+}
+
+/** AI 배치 추천. 페이지 하나의 기존 가구를 옮기고, 맡긴 경우 새 가구를 놓는다. 형식은 docs/07_API_SPEC.md의 제안을 따른다. */
 export interface PlacementSuggestion {
   pageId: string
   summary: string
@@ -22,12 +39,19 @@ export interface PlacementSuggestion {
   /** 추천에 반영한 MIBT 취향 이름. 서버가 사용자의 MIBT 결과에서 찾아 붙인다. */
   mibt?: string
   moves: FurnitureMove[]
+  /** 새로 놓는 가구. 없으면 빈 배열 */
+  adds: FurnitureAdd[]
 }
 
 export const MAX_MOVES = 200
 export const SUMMARY_MAX = 200
 export const TOPIC_MAX = 10
 export const MIBT_NAME_MAX = 60
+export const MAX_ADDS = 20
+export const ADD_NAME_MAX = 30
+/** 가구 한 변의 상한(mm). 서버 ProposeLayoutTool.SIZE_MAX와 같다. */
+export const ADD_SIZE_MAX = 10_000
+const KINDS: ReadonlySet<string> = new Set(FURNITURE_CATALOG.map(({ kind }) => kind))
 /** 집 한 채보다 넉넉히 크다. 이보다 먼 좌표는 잘못 만든 값으로 본다. */
 const COORDINATE_LIMIT = 100_000
 const ROTATIONS: readonly number[] = [0, 90, 180, 270]
@@ -47,7 +71,7 @@ const fail = (error: string): ReadResult => ({ error })
  */
 export function readSuggestion(value: unknown): ReadResult {
   if (!isObject(value)) return fail('추천 형식이 아니에요.')
-  const { pageId, summary = '', topic, mibt, moves } = value
+  const { pageId, summary = '', topic, mibt, moves, adds = [] } = value
   if (typeof pageId !== 'string' || !pageId) return fail('어느 페이지의 추천인지 알 수 없어요.')
   if (typeof summary !== 'string' || summary.length > SUMMARY_MAX)
     return fail(`요약은 ${SUMMARY_MAX}자 이하 글이어야 해요.`)
@@ -58,7 +82,10 @@ export function readSuggestion(value: unknown): ReadResult {
     isObject(mibt) && typeof mibt.name === 'string' && mibt.name.trim() && mibt.name.length <= MIBT_NAME_MAX
       ? mibt.name.trim()
       : undefined
-  if (!Array.isArray(moves) || !moves.length) return fail('옮길 가구가 없어요.')
+  if (!Array.isArray(moves)) return fail('옮길 가구 목록이 아니에요.')
+  if (!Array.isArray(adds)) return fail('새 가구 목록이 아니에요.')
+  if (!moves.length && !adds.length) return fail('옮기거나 놓을 가구가 없어요.')
+  if (adds.length > MAX_ADDS) return fail(`새 가구는 한 번에 ${MAX_ADDS}개까지 놓을 수 있어요.`)
   if (moves.length > MAX_MOVES) return fail(`한 번에 가구 ${MAX_MOVES}개까지 옮길 수 있어요.`)
 
   const seen = new Set<string>()
@@ -84,7 +111,43 @@ export function readSuggestion(value: unknown): ReadResult {
       ...(move.reason && { reason: move.reason }),
     })
   }
-  return { suggestion: { pageId, summary, ...(topic && { topic: topic.trim() }), ...(mibtName && { mibt: mibtName }), moves: read } }
+  const placed: FurnitureAdd[] = []
+  for (const [index, add] of adds.entries()) {
+    const at = `새 가구 ${index + 1}번`
+    if (!isObject(add) || typeof add.kind !== 'string' || !KINDS.has(add.kind))
+      return fail(`${at}의 종류를 알 수 없어요.`)
+    if (typeof add.name !== 'string' || !add.name.trim() || add.name.trim().length > ADD_NAME_MAX)
+      return fail(`${at}의 이름은 ${ADD_NAME_MAX}자 이하 글이어야 해요.`)
+    const sizes = [add.width, add.depth, add.height]
+    if (!sizes.every((size) => typeof size === 'number' && size >= 1 && size <= ADD_SIZE_MAX))
+      return fail(`${at}의 크기가 올바르지 않아요.`)
+    if (!isCoordinate(add.x) || !isCoordinate(add.z)) return fail(`${at}의 위치가 숫자가 아니에요.`)
+    if (typeof add.rotation !== 'number' || !ROTATIONS.includes(add.rotation))
+      return fail(`${at}의 회전은 0·90·180·270 중 하나여야 해요.`)
+    if (add.reason !== undefined && typeof add.reason !== 'string') return fail(`${at}의 이유는 글이어야 해요.`)
+    placed.push({
+      id: crypto.randomUUID(),
+      kind: add.kind as FurnitureKind,
+      name: add.name.trim(),
+      width: Math.round(add.width as number),
+      depth: Math.round(add.depth as number),
+      height: Math.round(add.height as number),
+      x: Math.round(add.x),
+      z: Math.round(add.z),
+      rotation: add.rotation as Rotation,
+      ...(add.reason && { reason: add.reason }),
+    })
+  }
+  return {
+    suggestion: {
+      pageId,
+      summary,
+      ...(topic && { topic: topic.trim() }),
+      ...(mibtName && { mibt: mibtName }),
+      moves: read,
+      adds: placed,
+    },
+  }
 }
 
 /** 추천대로 옮긴 페이지. moved는 실제로 위치나 회전이 바뀐 가구, missing은 페이지에 없는 가구다. */
@@ -103,5 +166,17 @@ export function placeSuggestion(page: Page, suggestion: PlacementSuggestion) {
   const missing = suggestion.moves
     .map(({ furnitureId }) => furnitureId)
     .filter((id) => !present.has(id))
-  return { page: { ...page, furniture }, moved, missing }
+  // 새 가구는 사야 할 것이므로 구매 예정(PLANNED)으로 놓고, 번호는 기존 가구 뒤에 잇는다.
+  let number = Math.max(0, ...page.furniture.map((item) => item.number))
+  const added: Furniture[] = suggestion.adds.map(({ reason: _reason, ...add }) => ({
+    ...add,
+    number: ++number,
+    status: 'PLANNED',
+  }))
+  return {
+    page: { ...page, furniture: [...furniture, ...added] },
+    moved,
+    added: added.map(({ id }) => id),
+    missing,
+  }
 }

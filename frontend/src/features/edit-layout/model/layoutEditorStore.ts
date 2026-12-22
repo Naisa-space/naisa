@@ -178,6 +178,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
       summary: suggestion.value.summary,
       mibt: suggestion.value.mibt,
       moved: shown.moved.length,
+      added: shown.added.length,
       missing: shown.missing.length,
       issuesBefore: count(shown.before),
       issuesAfter: count(shown.page),
@@ -664,7 +665,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     if (!shown || isViewer.value || locked.value) return
     suggestion.value = undefined
     // 바뀌는 가구가 없으면 실행 취소 지점을 만들지 않는다. 만들면 다시 실행 기록이 지워진다.
-    if (!shown.moved.length) return
+    if (!shown.moved.length && !shown.added.length) return
     checkpoint()
     replacePage(shown.page.id, { furniture: shown.page.furniture })
   }
@@ -686,6 +687,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const reasons = target.moves
       .filter(({ furnitureId, reason }) => reason && shown.moved.includes(furnitureId))
       .map(({ furnitureId, reason }) => `- ${names.get(furnitureId) ?? '가구'}: ${reason}`)
+      .concat(target.adds.filter(({ reason }) => reason).map(({ name, reason }) => `- 새 ${name}: ${reason}`))
     const taste = target.mibt && `MIBT 취향 반영: ${target.mibt}`
     const note = [target.summary, taste, ...reasons].filter(Boolean).join('\n').slice(0, PAGE_NOTE_MAX)
     const next = createPage(suggestionPageName(current, target.topic), {
