@@ -49,8 +49,8 @@ const stats = computed(() => {
     { label: '프로젝트', value: String(projects.totalElements) },
     { label: '소유', value: String(items.filter(({ role }) => role === 'OWNER').length) },
     { label: '참여', value: String(items.filter(({ role }) => role !== 'OWNER').length) },
-    { label: 'Month', value: `${today.month}월` },
-    { label: 'Day', value: `${today.day}일` },
+    { label: 'Month', value: today.month },
+    { label: 'Day', value: today.day },
   ]
 })
 

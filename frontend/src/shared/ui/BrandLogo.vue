@@ -41,9 +41,12 @@ const { tone = 'dark', height = 34 } = defineProps<{
 }
 .letters {
   font-family: NanumSquareRoundEB, NanumSquareRound, 'Pretendard Variable', Pretendard, sans-serif;
-  font-size: calc(var(--logo-height) * 0.74);
+  font-size: calc(var(--logo-height) * 0.64);
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.02em;
+  /* 같은 색 테두리를 한 번 더 둘러 글자를 통통하게 만든다. 자간을 조금 넓혀 획이 붙지 않게 한다. */
+  -webkit-text-stroke: calc(var(--logo-height) * 0.07) currentColor;
+  paint-order: stroke fill;
   transition: translate 0.2s ease;
 }
 .tone-dark .letters {
