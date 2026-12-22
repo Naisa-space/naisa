@@ -31,27 +31,23 @@ function daysUntil(date: string) {
   today.setHours(0, 0, 0, 0)
   return Math.round((target.getTime() - today.getTime()) / 86_400_000)
 }
-/** 한국 시간 기준 오늘의 월·일. 다른 시간대에서 열어도 한국 날짜를 보인다. */
-function todayInKorea() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Seoul',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(new Date())
-  const part = (type: 'month' | 'day') => parts.find((item) => item.type === type)?.value ?? ''
-  return { month: part('month'), day: part('day') }
-}
-/** 머리의 숫자 칸. 프로젝트 수(전체는 서버 합계)와 오늘 날짜를 보인다. */
+/** 머리의 숫자 칸. 지금 불러온 프로젝트로 센다(전체 수만 서버 합계). */
 const stats = computed(() => {
   const items = projects.items
-  const today = todayInKorea()
   return [
     { label: '프로젝트', value: String(projects.totalElements) },
     { label: '소유', value: String(items.filter(({ role }) => role === 'OWNER').length) },
     { label: '참여', value: String(items.filter(({ role }) => role !== 'OWNER').length) },
-    { label: 'Month', value: today.month },
-    { label: 'Day', value: today.day },
   ]
+})
+/** 가장 최근(가장 늦은) 이사 예정일을 가진 프로젝트. 날짜가 없으면 없다. */
+const recentMove = computed(() => {
+  const latest = projects.items
+    .filter((project): project is Project & { moveDate: string } => !!project.moveDate)
+    .sort((a, b) => b.moveDate.localeCompare(a.moveDate))[0]
+  if (!latest) return undefined
+  const [, month, day] = latest.moveDate.split('-').map(Number)
+  return { name: latest.name, date: latest.moveDate, month: String(month), day: String(day) }
 })
 
 function manage(project: Project, nextAction: 'edit' | 'remove'): void {
@@ -93,12 +89,32 @@ async function removeLocal() {
       </div>
       <h1 id="dashboard-title" class="dashboard-title">내 프로젝트</h1>
       <p class="text-gray700-sub">내가 소유하거나 참여한 프로젝트를 확인하고 워크스페이스로 이동하세요.</p>
-      <dl v-if="projects.status === 'ready'" class="stats">
-        <div v-for="stat in stats" :key="stat.label" class="stat">
-          <dt>{{ stat.label }}</dt>
-          <dd>{{ stat.value }}</dd>
-        </div>
-      </dl>
+      <!-- 왼쪽은 프로젝트 수, 오른쪽은 떨어진 표로 가장 최근 이사 날짜 -->
+      <div v-if="projects.status === 'ready'" class="stats-row">
+        <dl class="stats">
+          <div v-for="stat in stats" :key="stat.label" class="stat">
+            <dt>{{ stat.label }}</dt>
+            <dd>{{ stat.value }}</dd>
+          </div>
+        </dl>
+        <section
+          class="stats recent"
+          aria-labelledby="recent-move-title"
+          :title="recentMove ? `${recentMove.name} · ${recentMove.date}` : undefined"
+        >
+          <h2 id="recent-move-title" class="recent-tag">Recent 이사</h2>
+          <dl class="contents">
+            <div class="stat">
+              <dt>Month</dt>
+              <dd>{{ recentMove?.month ?? '—' }}</dd>
+            </div>
+            <div class="stat">
+              <dt>Day</dt>
+              <dd>{{ recentMove?.day ?? '—' }}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
       <UiButton size="lg" class="mt-2" @click="creating = true">
         <Plus class="size-5" aria-hidden="true" /> 새 워크스페이스
       </UiButton>
@@ -230,15 +246,44 @@ async function removeLocal() {
   letter-spacing: -0.04em;
   color: var(--color-black);
 }
+.stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+}
 /* 칸을 나눈 숫자 표. 위는 이름, 아래는 큰 숫자. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-top: 16px;
+  grid-template-columns: repeat(3, 80px);
   overflow: hidden;
   border: 1px solid var(--color-black);
   border-radius: 12px;
   background: var(--color-white);
+}
+/* 최근 이사 표: 위 테두리에 이름표를 걸친다. */
+.recent {
+  position: relative;
+  grid-template-columns: repeat(2, 80px);
+  overflow: visible;
+  background: var(--color-green50);
+}
+.recent-tag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: var(--color-evergreen);
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--color-white);
+}
+.recent .stat dt {
+  padding-top: 14px;
 }
 .stat + .stat {
   border-left: 1px solid var(--color-black);
@@ -288,13 +333,10 @@ async function removeLocal() {
 }
 @media (max-width: 640px) {
   .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 72px));
   }
-  .stat:nth-child(4) {
-    border-left: 0;
-  }
-  .stat:nth-child(n + 4) {
-    border-top: 1px solid var(--color-black);
+  .recent {
+    grid-template-columns: repeat(2, minmax(0, 72px));
   }
 }
 </style>
