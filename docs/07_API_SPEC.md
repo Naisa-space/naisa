@@ -1893,11 +1893,18 @@ event: error
 data: {"code":"AI_TIMEOUT","message":"답변 시간이 초과됐어요. 다시 시도해 주세요."}
 
 event: suggestion
-data: {"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 비워요","moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":180,"reason":"문이 열리는 자리를 비워요"}]}
+data: {"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 비워요","topic":"배치","moves":[{"furnitureId":"sofa","x":2000,"z":600,"rotation":180,"reason":"문이 열리는 자리를 비워요"}]}
+
+event: sources
+data: {"items":[{"docId":"08_modern_home_fengshui","title":"현대 아파트에 풍수를 적용하는 방법","section":"침실과 침대","url":"https://..."}]}
 ```
 
 `suggestion`은 모델이 `propose_layout` Tool을 부르고 서버 검사를 통과했을 때 `done`보다 먼저 0회 이상 온다(#107).
 화면은 답변 아래에 "편집 화면에서 미리보기" 버튼을 붙인다. 대화 기록에는 저장하지 않아 목록을 다시 불러오면 버튼이 없다.
+
+`sources`는 모델이 `search_knowledge` Tool을 불러 관련 문서를 찾았을 때 `done`보다 먼저 0회 이상 온다(#150). 본문은
+모델에만 주고 화면에는 문서 id·제목·섹션·출처 URL만 보낸다. 화면은 같은 문서의 섹션을 묶어 답변 아래 "근거 문서"로
+보여 주고, `https://` 링크만 연다. `suggestion`과 같이 대화 기록에는 저장하지 않는다.
 
 연결이 쓰기 가능한 동안 `message`는 0회 이상, `done` 또는 `error`는 최대 한 번 전송한다. 전체 Agent 제한 시간이
 지나면 `AI_TIMEOUT`을 전송하고 작업을 취소한다. 클라이언트가 먼저 연결을 끊으면 terminal 이벤트를 받을 수 없으므로
@@ -1916,9 +1923,15 @@ data: {"pageId":"page-1","summary":"소파를 북쪽 벽에 붙여 문 앞을 �
 | `AI_PROVIDER_ERROR` | 모델 호출 실패 |
 | `AI_503` | API Key 등 AI 필수 설정 누락. 질문은 저장하지 않음 |
 
-읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt` 네 개이고, 배치를 바꾸지 않고
+읽기 전용 Tool은 `get_project`, `get_space_dimensions`, `get_furniture_layout`, `get_my_mibt`, `search_knowledge` 다섯 개이고, 배치를 바꾸지 않고
 미리보기만 보내는 `propose_layout`이 있다. 사용자·프로젝트 인자는 모델에 받지 않고 인증 사용자와 URL의 프로젝트 범위를 서버가 주입한다.
-읽기 전용 Tool은 어떤 인자도 받지 않고, 인자 스키마를 선언한 Tool(`propose_layout`)만 그 스키마의 인자를 받는다.
+조회 Tool은 사용자 범위 인자를 받지 않고, 인자 스키마를 선언한 Tool(`propose_layout`, `search_knowledge`)만 그 스키마의 인자를 받는다.
+한 답변의 Tool 호출 한도는 기본 6회(`AI_MAX_TOOL_CALLS`)다. 풍수 추천은 배치·공간·문서 검색·추천 전달로 4회를 쓰므로 4회에서 올렸다(#150).
+
+`search_knowledge`(#150)는 `{"query": "1~200자"}`를 받아 풍수·사주·실내 식물·공기 지식 문서(`docs/rag/knowledge`)에서 관련
+섹션을 최대 4개 돌려준다. 결과는 `found`, `results[]`(`source` 문서 id, `title`, `section`, `text`)이고, 찾지 못하면 `found:false`와
+"지어내지 말 것" 안내를, 검색이 실패하면 예외 대신 `found:false`와 "일반적인 내용이라고 밝힐 것" 안내를 돌려줘 답변이 끊기지 않는다.
+검색 방식과 성능은 [측정 기록](measurements/150-fengshui-rag.md)을 따른다.
 Tool 결과의 `clientEvent`(`name`, `data`)는 모델에 돌려보내지 않고 같은 이름의 SSE 이벤트로 화면에 보낸다. 한 질문에서
 커스텀 Tool은 설정된 횟수까지만 실행한다. 프로젝트·공간·가구 정보가 없으면 `notAvailable`로 반환하고 수치를
 추정하지 않는다. MIBT는 프로젝트에 명시적으로 적용한 결과를 우선하며, 없으면 로그인한 본인의 최신 완료 결과를 반환한다. 공동 대표·보조 유형·일치도·스타일·색상·소재·키워드를 함께 제공한다.
@@ -1930,7 +1943,7 @@ Tool 결과의 `clientEvent`(`name`, `data`)는 모델에 돌려보내지 않고
 
 | 조회 | 페이지별 내용 |
 | --- | --- |
-| `findSpaces` | 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`, 문이면 선택 `hinge` start·end, `swing` in·out). `offset`은 북·남쪽 벽이면 방 왼쪽 끝, 동·서쪽 벽이면 방 위쪽 끝에서 잰 mm |
+| `findSpaces` | 페이지 `north`(도면 위쪽에서 시계 방향으로 잰 실제 북쪽 각도, 사용자가 정했을 때만) 또는 `northUnknown: true`(#150). 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`, 문이면 선택 `hinge` start·end, `swing` in·out). `offset`은 북·남쪽 벽이면 방 왼쪽 끝, 동·서쪽 벽이면 방 위쪽 끝에서 잰 mm |
 | `findLayout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는
@@ -1948,6 +1961,7 @@ Tool 인자로 이 형식을 만들고, 서버가 검사한 뒤 SSE `suggestion`
 {
   "pageId": "page-1",
   "summary": "소파를 북쪽 벽에 붙여 문 앞을 비워요",
+  "topic": "배치",
   "moves": [
     { "furnitureId": "sofa", "x": 2000, "z": 600, "rotation": 180, "reason": "문이 열리는 자리를 비워요" }
   ]
@@ -1958,6 +1972,7 @@ Tool 인자로 이 형식을 만들고, 서버가 검사한 뒤 SSE `suggestion`
 | --- | --- |
 | `pageId` | 추천한 페이지. 없으면 열지 않는다 |
 | `summary` | 한 줄 요약, 200자 이하. 없으면 빈 글 |
+| `topic` | 선택. 추천의 주된 근거, 10자 이하. 서버는 `배치`·`풍수`·`동선`·`채광`·`수납` 중 하나만 보내고 다른 값은 `배치`로 바꾼다(#150) |
 | `moves[]` | 1~200개. 같은 가구를 두 번 넣을 수 없다 |
 | `moves[].furnitureId` | 기존 가구 ID. 지금 페이지에 없는 가구는 빼고 보여 주며 개수를 알린다 |
 | `moves[].x`, `z` | 가구 중심(mm), 절댓값 100,000 이하. mm 정수로 반올림한다 |
@@ -1966,6 +1981,12 @@ Tool 인자로 이 형식을 만들고, 서버가 검사한 뒤 SSE `suggestion`
 
 하나라도 규칙에 맞지 않으면 일부만 보여 주지 않고 열지 않는다. 미리보는 동안 배치는 바뀌지 않고, 적용하면 추천대로 옮긴
 결과를 편집 하나로 저장해 실행 취소 한 번으로 되돌린다. 예시와 기댓값은 `backend/src/test/resources/placement-suggestion.json`에 있다.
+
+**새 추천안으로 저장(#150)**: 미리보기에서 원본 페이지를 바꾸지 않고 추천 배치를 새 페이지로 만든다. 방·벽지·북쪽은 원본을 잇고
+가구는 추천 위치로 둔다. 이름은 `AI 추천 · {topic}`(주제가 없으면 `배치`)이고 같은 이름이 있으면 ` 2`, ` 3`을 붙인다. 추천 요약과
+실제로 옮긴 가구의 이유는 페이지 `note`(1,500자 이하)로 저장한다. 원본 바로 뒤에 넣고 새 페이지를 열며, 실행 취소 한 번으로
+추천안이 사라진다. 페이지가 이미 50개(`WorkspaceDocument.MAX_PAGES`)면 만들지 않고 "50개까지" 안내를 보여 준다.
+페이지 `note`는 공개 공유 응답과 업체 견적용 배치도에 넣지 않는다(두 응답 모두 필드를 골라 담는다).
 
 # 시연 아이디·비밀번호 인증 (팀 요청 추가 결정)
 

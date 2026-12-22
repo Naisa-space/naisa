@@ -26,3 +26,4 @@
 | #110 채광 보기 | [110-sunlight.md](110-sunlight.md) |
 | #112 사진 가구 분석 | [112-photo-furniture.md](112-photo-furniture.md) |
 | #64 워크스페이스 전체 흐름 통합 테스트 | [64-workspace-flow.md](64-workspace-flow.md) |
+| #150 풍수 지식 검색(RAG)·AI 추천안 저장 | [150-fengshui-rag.md](150-fengshui-rag.md) |

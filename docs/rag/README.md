@@ -45,3 +45,13 @@
 - front matter의 `category`·`kind`·`tags`는 청크 메타데이터로 복사한다.
 
 평가 질문과 실험 방법은 `eval/`에 둔다.
+
+## 서버 구현(#150)
+
+- 서버는 `backend/src/main/resources/knowledge/`의 복사본을 jar에 넣어 읽는다(Docker 빌드 컨텍스트가 `backend/`라서). **이 폴더의 문서를 고치면 같이 복사한다.** 두 곳이 다르면 `KnowledgeRetrievalEvalTest.shippedKnowledgeMatchesDocs`가 실패한다.
+  ```bash
+  cp docs/rag/knowledge/*.md backend/src/main/resources/knowledge/
+  ```
+- 지금 구현은 위 기준선 중 `## ` 분할 + `문서 제목 > 섹션` 접두어만 쓴다. 600자를 넘는 섹션이 없어 2차 분할은 하지 않는다(문서 11개 → 조각 86개).
+- 검색: `text-embedding-3-small` 코사인 유사도 상위 4개, 하한 0.2. 임베딩을 쓸 수 없으면 두 글자 묶음 키워드 검색으로 대체한다. 임베딩은 DB `knowledge_embedding`에 저장해 재사용한다.
+- 결과와 수치: [측정 기록](../measurements/150-fengshui-rag.md), 문제와 해결: [트러블슈팅](../troubleshooting/150-fengshui-rag.md).
