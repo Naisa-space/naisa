@@ -1,6 +1,7 @@
-# 운영(EC2) 설정. compose.yaml 위에 겹쳐 쓴다.
-#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# 운영(EC2) 설정. compose.yaml 위에 겹쳐 쓴다. 보통은 deploy/deploy.sh로 띄운다.
+#   docker compose -f compose.yaml -f compose.prod.yaml pull && ... up -d --no-build
 # EC2는 db·backend·caddy만 띄운다. 화면(frontend)은 Vercel이 배포한다.
+# backend는 서버에서 빌드하지 않고 GitHub Actions가 GHCR에 올린 이미지를 받는다(t3.micro 메모리 부족).
 # 값은 서버의 저장소 루트 .env에서 읽는다. 예시는 deploy/prod.env.example에 있다.
 
 services:
@@ -13,6 +14,10 @@ services:
     restart: unless-stopped
 
   backend:
+    # deploy.sh가 BACKEND_TAG에 배포할 커밋 SHA를 넣는다. 직접 띄우면 latest.
+    image: ${BACKEND_IMAGE:-ghcr.io/naisa-space/naisa-backend}:${BACKEND_TAG:-latest}
+    build: !reset null
+    pull_policy: missing
     ports: !reset []
     environment:
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}

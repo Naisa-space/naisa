@@ -1,6 +1,6 @@
 # 운영 배포 (Vercel + AWS EC2)
 
-화면은 Vercel이, API는 EC2가 맡는다. EC2에는 Docker Compose로 db·backend·caddy만 띄우고, Caddy가 HTTPS를 맡는다. main의 CI가 통과하면 GitHub Actions가 EC2에 SSH로 들어가 같은 커밋으로 다시 띄운다. Vercel은 Git 연동으로 따로 배포한다.
+화면은 Vercel이, API는 EC2가 맡는다. EC2에는 Docker Compose로 db·backend·caddy만 띄우고, Caddy가 HTTPS를 맡는다. main의 CI가 통과하면 GitHub Actions가 backend 이미지를 빌드해 GHCR(`ghcr.io/naisa-space/naisa-backend`)에 올리고, EC2는 그 이미지를 받아 재시작만 한다. t3.micro(1GB)에서는 빌드하지 않는다. Vercel은 Git 연동으로 따로 배포한다.
 
 ## 1. 구성
 
@@ -19,13 +19,13 @@
 | 파일 | 역할 |
 | --- | --- |
 | `compose.yaml` | 로컬·CI와 같은 서비스 정의 |
-| `compose.prod.yaml` | 운영 덮어쓰기. frontend는 `frontend` 프로필로 빼서 띄우지 않는다. DB·backend 포트를 닫고 Caddy만 80/443을 연다. 크로스사이트 보안 쿠키, 재시작 정책, 필수 비밀값 검사 |
+| `compose.prod.yaml` | 운영 덮어쓰기. backend는 빌드 대신 GHCR 이미지(`BACKEND_TAG`, 기본 `latest`)를 쓴다. frontend는 `frontend` 프로필로 빼서 띄우지 않는다. DB·backend 포트를 닫고 Caddy만 80/443을 연다. 크로스사이트 보안 쿠키, 재시작 정책, 필수 비밀값 검사 |
 | `deploy/Caddyfile` | Let's Encrypt 인증서 자동 발급, HTTP→HTTPS, HSTS, 업로드 12MB, backend로 직접 연결, 공유 링크 조회의 인증 헤더 제거 |
 | `frontend/vercel.json` | Vercel에서 새로고침해도 화면 경로가 404가 되지 않게 모든 경로를 `index.html`로 보낸다 |
 | `deploy/prod.env.example` | 서버 `.env` 예시 |
-| `deploy/ec2-setup.sh` | 처음 한 번: Docker 설치, 스왑 4GB, 저장소 받기, `.env` 만들기 |
-| `deploy/deploy.sh` | 배포: 지정 커밋으로 맞추고 빌드·재시작, healthcheck 대기 |
-| `.github/workflows/deploy.yml` | main CI 성공 뒤 자동 배포, 수동 실행도 가능 |
+| `deploy/ec2-setup.sh` | 처음 한 번: Docker 설치, 스왑 4GB, 배포 파일 받기(`~/naisa`), `.env` 만들기 |
+| `deploy/deploy.sh` | 배포: 올라온 설정 파일 반영(바뀐 기존 파일은 `.deploy-backup/`에 백업), 이미지 pull, 빌드 없이 재시작, healthcheck 대기 |
+| `.github/workflows/deploy.yml` | main CI 성공 뒤 backend 이미지 빌드·GHCR 푸시 → 설정 파일 업로드 → EC2에서 pull·재시작 → API 확인. 수동 실행도 가능 |
 
 - backend는 Caddy가 넘긴 `X-Forwarded-Proto`와 `SERVER_FORWARD_HEADERS_STRATEGY=native`로 HTTPS 요청임을 안다.
 - 로컬·CI처럼 frontend까지 한 번에 띄워야 하면 `--profile frontend`를 붙인다.
@@ -71,23 +71,26 @@ API 도메인은 DuckDNS(`naisa-app.duckdns.org`)를 탄력적 IP로 연결해 �
 
 ## 4. 처음 배포
 
+운영 위치는 `/home/ubuntu/naisa`(`~/naisa`)다. 이미 이 위치에 compose·`.env`가 있으면 1~2단계는 건너뛴다.
+
 ```bash
-ssh -i <키.pem> ubuntu@<탄력적 IP>
+ssh -i <키.pem> ubuntu@naisa-app.duckdns.org
 curl -fsSL https://raw.githubusercontent.com/Naisa-space/naisa/main/deploy/ec2-setup.sh | bash
 exit                       # docker 그룹 적용을 위해 다시 접속
-ssh -i <키.pem> ubuntu@<탄력적 IP>
-nano /opt/naisa/.env       # deploy/prod.env.example 설명대로 채운다
-bash /opt/naisa/deploy/deploy.sh
+ssh -i <키.pem> ubuntu@naisa-app.duckdns.org
+nano ~/naisa/.env          # deploy/prod.env.example 설명대로 채운다
 ```
 
-- 띄우는 서비스는 db·backend·caddy 셋이다. frontend는 프로필로 빠져 있어 빌드하지 않는다.
-- 첫 빌드는 Gradle 테스트까지 돌아서 t3.micro에서는 20분 넘게 걸릴 수 있다.
+첫 배포는 GitHub Actions의 `Deploy` > `Run workflow`로 한다(5절). backend 이미지가 GHCR에 있어야 서버가 받을 수 있다.
+
+- 띄우는 서비스는 db·backend·caddy 셋이다. frontend는 프로필로 빠져 있다.
 - 끝나면 `https://<DOMAIN>/api/auth/csrf`가 200인지 본다. 인증서는 Caddy가 받아 둔다. 80/443이 막혀 있으면 발급에 실패한다.
-- 서버에서 저장소 파일을 직접 고쳤다면 `deploy.sh`가 `git reset --hard`로 되돌린다. 바꿀 값은 `.env`에만 둔다.
+- 서버마다 다른 값(`FRONTEND_BASE_URL`, 비밀값)은 `.env`에만 둔다. compose 파일을 서버에서 고쳐 두면 다음 배포 때 새 파일로 바뀌고, 고친 파일은 `~/naisa/.deploy-backup/<시각>/`에 남는다.
+- compose 프로젝트 이름은 `naisa`다(`compose.yaml`의 `name`). 서버에 다른 이름으로 띄운 컨테이너가 있으면 80/443이 겹치므로 먼저 내린다(`docker ps`로 확인).
 
 ## 5. GitHub Actions 자동 배포
 
-수동 배포가 한 번 성공한 뒤에 켠다. 켜기 전에는 워크플로가 건너뛴다.
+켜기 전에는 워크플로가 건너뛴다. 흐름: CI 성공 → backend 이미지 빌드·GHCR 푸시(`<커밋 SHA>`, `latest`) → compose·deploy 파일을 서버 `~/naisa/.deploy-incoming`에 올림 → 서버에서 `deploy.sh <SHA>` 실행(pull·재시작) → `https://<API_DOMAIN>/api/auth/csrf` 확인.
 
 1. EC2에서 배포 전용 키를 만든다.
    ```bash
@@ -96,41 +99,46 @@ bash /opt/naisa/deploy/deploy.sh
    cat ~/.ssh/github_deploy     # 이 개인키를 Secret에 넣고 서버에서는 지워도 된다
    ```
 2. GitHub 저장소 Settings > Secrets and variables > Actions
-   - Secrets: `EC2_HOST`(탄력적 IP 또는 도메인), `EC2_USER`(`ubuntu`), `EC2_SSH_KEY`(위 개인키 전체)
+   - Secrets: `EC2_HOST`(`naisa-app.duckdns.org` 또는 탄력적 IP), `EC2_USER`(`ubuntu`), `EC2_SSH_KEY`(위 개인키 전체)
    - Variables: `DEPLOY_ENABLED` = `true`
+   - 선택 Variables: `DEPLOY_PATH`(기본 `/home/ubuntu/naisa`), `API_DOMAIN`(기본 `naisa-app.duckdns.org`)
 3. 이후 main에 머지되면 CI 통과 뒤 `Deploy` 워크플로가 그 커밋으로 배포한다. Actions 탭의 `Deploy` > `Run workflow`로 수동 실행도 된다.
+
+GHCR 이미지는 처음 올릴 때 비공개로 만들어진다. 워크플로는 그 작업의 토큰으로 서버에서 잠시 로그인해 받고 바로 로그아웃하므로 따로 설정하지 않아도 된다. 서버에서 손으로 `deploy.sh`를 돌릴 때도 받게 하려면 GitHub 조직 Packages > `naisa-backend` > Package settings에서 공개로 바꾸거나, 서버에서 `read:packages` 권한 토큰으로 `docker login ghcr.io`를 한다.
 
 보안 그룹의 22번을 내 IP로만 열어 두면 GitHub Actions가 들어오지 못한다. 자동 배포를 쓰려면 22번을 열고 비밀번호 로그인은 꺼 둔다(Ubuntu AMI 기본값).
 
 ## 6. 운영 명령
 
-서버의 `/opt/naisa`에서 실행한다.
+서버의 `~/naisa`에서 실행한다.
 
 ```bash
 alias dc='docker compose -f compose.yaml -f compose.prod.yaml'
 dc ps                                  # 상태
 dc logs -f --tail 100 backend          # 로그
-bash deploy/deploy.sh <커밋 SHA>        # 특정 커밋으로 되돌리기
+bash deploy/deploy.sh <커밋 SHA>        # 그 커밋 이미지로 되돌리기(GHCR에 있는 태그)
 dc exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction naisa' > backup-$(date +%F).sql
 ```
 
 - DB와 업로드 파일은 Docker 볼륨(`naisa_mysql-data`, `naisa_file-data`)에 있다. `dc down -v`는 이 데이터를 지우므로 쓰지 않는다.
 - `caddy-data` 볼륨을 지우면 인증서를 다시 받는다. 짧은 시간에 여러 번 지우면 Let's Encrypt 발급 한도에 걸린다.
-- `.env`와 `.local/`은 git이 무시하므로 배포 때 덮어써지지 않는다.
+- `.env`와 `.local/`은 배포 때 건드리지 않는다.
 
 ### 아이디·비밀번호 로그인
 
 로그인 화면의 아이디·비밀번호 폼(시연 로그인, #134)은 운영에서도 기본으로 켜 둔다. 카카오 로그인과 함께 보인다.
 
-- 계정(`demo-user`, `demo-partner-a`, `demo-partner-b`, `demo-admin`)과 임시 비밀번호는 첫 기동 때 서버의 `/opt/naisa/.local/demo-credentials.properties`에 만들어진다. 비밀번호는 이 파일에서만 확인하고 저장소나 채팅에 옮기지 않는다.
+- 계정(`demo-user`, `demo-partner-a`, `demo-partner-b`, `demo-admin`)과 임시 비밀번호는 첫 기동 때 서버의 `~/naisa/.local/demo-credentials.properties`에 만들어진다. 비밀번호는 이 파일에서만 확인하고 저장소나 채팅에 옮기지 않는다.
 - 끄려면 `.env`에 `DEMO_LOGIN_ENABLED=false`를 두고 `bash deploy/deploy.sh`로 다시 띄운다.
 
 ## 7. 로컬에서 운영 구성 확인
 
-가짜 값으로 `.env` 대신 쓸 파일을 만들고 다른 프로젝트 이름으로 띄운다. `DOMAIN=localhost`면 Caddy가 자체 인증서를 쓴다. `FRONTEND_BASE_URL`에는 아무 https 주소나 넣는다.
+가짜 값으로 `.env` 대신 쓸 파일을 만들고 **다른 프로젝트 이름(`-p naisaprod`)**으로 띄운다. 이름을 빼면 `compose.yaml`의 `naisa`가 쓰여 로컬 개발 컨테이너를 덮어쓴다. `DOMAIN=localhost`면 Caddy가 자체 인증서를 쓴다. `FRONTEND_BASE_URL`에는 아무 https 주소나 넣는다. 운영 구성은 backend를 빌드하지 않으므로 이미지를 먼저 만들어 `BACKEND_IMAGE`·`BACKEND_TAG`로 가리킨다.
 
 ```bash
-docker compose -p naisaprod --env-file <가짜값.env> -f compose.yaml -f compose.prod.yaml up -d --build --wait
+docker build -t naisa-backend-prodtest:local backend
+BACKEND_IMAGE=naisa-backend-prodtest BACKEND_TAG=local \
+  docker compose -p naisaprod --env-file <가짜값.env> -f compose.yaml -f compose.prod.yaml up -d --no-build --wait
 curl -k https://localhost/api/auth/csrf
 docker compose -p naisaprod --env-file <가짜값.env> -f compose.yaml -f compose.prod.yaml down -v
 ```
