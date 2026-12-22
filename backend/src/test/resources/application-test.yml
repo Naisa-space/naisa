@@ -28,6 +28,8 @@ spring:
             user-name-attribute: id
 
 naisa:
+  knowledge:
+    warm-up: false
   frontend-base-url: http://localhost:5173
   auth:
     allow-ephemeral-secret: true
