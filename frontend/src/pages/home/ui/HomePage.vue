@@ -23,11 +23,12 @@ import mobileShot from '../assets/mobile.webp'
 import collaborationShot from '../assets/workspace-collaboration.webp'
 import editor2dShot from '../assets/workspace-2d.webp'
 import editor3dShot from '../assets/workspace-3d.webp'
+import HomeDemo from './HomeDemo.vue'
 
 /** 바꾸기 쉽게 라우트와 이미지를 맨 위에 모은다. 이미지는 실제 편집 화면 캡처다(docs/assets/workspace). */
 const ROUTES = {
   start: '/work-spaces',
-  try: '/try',
+  try: '#try',
   mibt: '/mibt',
   partner: '/partner',
 } as const
@@ -127,9 +128,9 @@ onBeforeUnmount(() => observer?.disconnect())
           </RouterLink>
           <RouterLink :to="ROUTES.mibt" class="button button-soft">MIBT 검사</RouterLink>
         </div>
-        <RouterLink :to="ROUTES.try" class="try-link">
-          로그인 없이 예시 공간에서 먼저 체험해 보기 <ArrowRight class="icon" aria-hidden="true" />
-        </RouterLink>
+        <a :href="ROUTES.try" class="try-link">
+          로그인 없이 아래에서 먼저 체험해 보기 <ArrowRight class="icon" aria-hidden="true" />
+        </a>
         <ul class="hero-chips" aria-label="주요 기능">
           <li v-for="chip in heroChips" :key="chip.label">
             <component :is="chip.icon" class="icon" aria-hidden="true" /> {{ chip.label }}
@@ -190,25 +191,15 @@ onBeforeUnmount(() => observer?.disconnect())
       </div>
     </section>
 
-    <!-- 체험하기 -->
-    <section class="section" aria-labelledby="try-title" data-reveal>
-      <div class="try card-dark card">
-        <div class="try-copy">
-          <p class="eyebrow eyebrow-light"><MousePointerClick class="icon" aria-hidden="true" /> 로그인 없이 체험</p>
-          <h2 id="try-title" class="section-title">거실과 침실 예시에서<br />직접 놓아 보세요</h2>
-          <p>
-            가구를 끌어 옮기고, 새 가구를 더해 보세요. 겹치거나 문을 막는 자리는 바로 표시돼요. 체험한 내용은
-            저장되지 않아요.
-          </p>
-          <RouterLink :to="ROUTES.try" class="button button-yellow">
-            예시 공간 체험하기 <ArrowRight class="icon" aria-hidden="true" />
-          </RouterLink>
-        </div>
-        <RouterLink :to="ROUTES.try" class="try-shot" aria-label="예시 공간 체험하기">
-          <img :src="IMAGES.editor3d" alt="" width="1200" height="750" />
-          <span class="try-play" aria-hidden="true"><MousePointerClick class="icon" /> 눌러서 시작</span>
-        </RouterLink>
-      </div>
+    <!-- 체험하기: 메인에서 바로 가구를 끌어 본다. -->
+    <section id="try" class="section" aria-labelledby="try-title" data-reveal>
+      <p class="eyebrow"><MousePointerClick class="icon" aria-hidden="true" /> 로그인 없이 체험</p>
+      <h2 id="try-title" class="section-title">지금 여기서 직접 놓아 보세요</h2>
+      <p class="section-sub">
+        도면의 가구를 끌어 옮기고, 오른쪽으로 끌면 카드가 돼요. 카드를 다시 도면에 놓으면 그 자리에 배치돼요.
+        체험한 내용은 저장되지 않아요.
+      </p>
+      <HomeDemo />
     </section>
 
     <!-- 사용 순서 -->
@@ -701,50 +692,6 @@ onBeforeUnmount(() => observer?.disconnect())
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.try {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  align-items: center;
-  gap: 40px;
-  padding: 48px;
-}
-.try:hover {
-  transform: none;
-}
-.try-copy p {
-  margin: 16px 0 28px;
-}
-.try-shot {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: 18px;
-  transition: transform 0.2s ease;
-}
-.try-shot:hover {
-  transform: translateY(-3px);
-}
-.try-shot img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.try-play {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  border-radius: 999px;
-  background: var(--yellow);
-  font-weight: 800;
-  color: var(--deep);
-  transform: translate(-50%, -50%);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.2);
-}
-
 /* AI */
 .split {
   display: grid;
@@ -1033,7 +980,6 @@ onBeforeUnmount(() => observer?.disconnect())
 
 @media (max-width: 820px) {
   .hero,
-  .try,
   .split,
   .together,
   .duo,
@@ -1070,8 +1016,7 @@ onBeforeUnmount(() => observer?.disconnect())
   .hero-visual {
     padding-right: 24px;
   }
-  .together,
-  .try {
+  .together {
     padding: 28px;
   }
   .cta-inner {
