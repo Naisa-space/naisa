@@ -176,6 +176,7 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const count = (target: Page) => (target.rooms.length ? findPlacementIssues(target).size : 0)
     return {
       summary: suggestion.value.summary,
+      mibt: suggestion.value.mibt,
       moved: shown.moved.length,
       missing: shown.missing.length,
       issuesBefore: count(shown.before),
@@ -685,7 +686,8 @@ export const useLayoutEditorStore = defineStore('layout-editor', () => {
     const reasons = target.moves
       .filter(({ furnitureId, reason }) => reason && shown.moved.includes(furnitureId))
       .map(({ furnitureId, reason }) => `- ${names.get(furnitureId) ?? '가구'}: ${reason}`)
-    const note = [target.summary, ...reasons].filter(Boolean).join('\n').slice(0, PAGE_NOTE_MAX)
+    const taste = target.mibt && `MIBT 취향 반영: ${target.mibt}`
+    const note = [target.summary, taste, ...reasons].filter(Boolean).join('\n').slice(0, PAGE_NOTE_MAX)
     const next = createPage(suggestionPageName(current, target.topic), {
       ...shown.page,
       ...(note ? { note } : { note: undefined }),

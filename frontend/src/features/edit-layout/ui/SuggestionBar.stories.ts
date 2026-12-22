@@ -13,6 +13,7 @@ const meta = {
   args: {
     report: {
       summary: '소파를 북쪽 벽에 붙여 문 앞을 비워요',
+      mibt: '내추럴 우드',
       moved: 1,
       missing: 0,
       issuesBefore: 1,

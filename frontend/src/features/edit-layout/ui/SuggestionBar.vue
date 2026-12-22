@@ -4,6 +4,8 @@ import { computed } from 'vue'
 
 export interface SuggestionReport {
   summary: string
+  /** 추천에 반영한 MIBT 취향 이름 */
+  mibt?: string
   /** 추천대로 옮긴 가구 수 */
   moved: number
   /** 추천에 있지만 지금 페이지에 없는 가구 수 */
@@ -40,6 +42,7 @@ const issues = computed(() => {
   <UiAlert :variant="variant" class="rounded-none" aria-label="AI 배치 추천 미리보기">
     <p class="font-semibold">AI 추천 배치를 미리 보고 있어요</p>
     <p v-if="report.summary">{{ report.summary }}</p>
+    <p v-if="report.mibt">내 MIBT 취향({{ report.mibt }})을 반영했어요.</p>
     <p>
       가구 {{ report.moved }}개를 옮겨요. {{ issues }}
       <template v-if="report.missing">

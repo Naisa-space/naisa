@@ -19,12 +19,15 @@ export interface PlacementSuggestion {
   summary: string
   /** 추천의 주된 근거(배치·풍수·동선·채광·수납). 추천안 이름에 쓴다. */
   topic?: string
+  /** 추천에 반영한 MIBT 취향 이름. 서버가 사용자의 MIBT 결과에서 찾아 붙인다. */
+  mibt?: string
   moves: FurnitureMove[]
 }
 
 export const MAX_MOVES = 200
 export const SUMMARY_MAX = 200
 export const TOPIC_MAX = 10
+export const MIBT_NAME_MAX = 60
 /** 집 한 채보다 넉넉히 크다. 이보다 먼 좌표는 잘못 만든 값으로 본다. */
 const COORDINATE_LIMIT = 100_000
 const ROTATIONS: readonly number[] = [0, 90, 180, 270]
@@ -44,12 +47,17 @@ const fail = (error: string): ReadResult => ({ error })
  */
 export function readSuggestion(value: unknown): ReadResult {
   if (!isObject(value)) return fail('추천 형식이 아니에요.')
-  const { pageId, summary = '', topic, moves } = value
+  const { pageId, summary = '', topic, mibt, moves } = value
   if (typeof pageId !== 'string' || !pageId) return fail('어느 페이지의 추천인지 알 수 없어요.')
   if (typeof summary !== 'string' || summary.length > SUMMARY_MAX)
     return fail(`요약은 ${SUMMARY_MAX}자 이하 글이어야 해요.`)
   if (topic !== undefined && (typeof topic !== 'string' || !topic.trim() || topic.length > TOPIC_MAX))
     return fail(`주제는 ${TOPIC_MAX}자 이하 글이어야 해요.`)
+  // 취향 표시는 덤이다. 형식이 틀리면 추천은 그대로 보여 주고 취향만 뺀다.
+  const mibtName =
+    isObject(mibt) && typeof mibt.name === 'string' && mibt.name.trim() && mibt.name.length <= MIBT_NAME_MAX
+      ? mibt.name.trim()
+      : undefined
   if (!Array.isArray(moves) || !moves.length) return fail('옮길 가구가 없어요.')
   if (moves.length > MAX_MOVES) return fail(`한 번에 가구 ${MAX_MOVES}개까지 옮길 수 있어요.`)
 
@@ -76,7 +84,7 @@ export function readSuggestion(value: unknown): ReadResult {
       ...(move.reason && { reason: move.reason }),
     })
   }
-  return { suggestion: { pageId, summary, ...(topic && { topic: topic.trim() }), moves: read } }
+  return { suggestion: { pageId, summary, ...(topic && { topic: topic.trim() }), ...(mibtName && { mibt: mibtName }), moves: read } }
 }
 
 /** 추천대로 옮긴 페이지. moved는 실제로 위치나 회전이 바뀐 가구, missing은 페이지에 없는 가구다. */

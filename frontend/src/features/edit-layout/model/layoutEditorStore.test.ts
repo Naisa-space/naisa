@@ -999,6 +999,16 @@ describe('AI 배치 추천 미리보기', () => {
     expect(sofaOf(editor.pages)).toMatchObject({ x: 2000, z: 2500, rotation: 0 })
   })
 
+  it('MIBT 취향을 반영한 추천은 미리보기와 추천안 메모에 취향을 남긴다', () => {
+    const editor = openExample()
+    editor.showSuggestion({ ...(clearDoor as object), mibt: { name: '내추럴 우드', source: 'PROJECT' } })
+
+    expect(editor.suggestionReport?.mibt).toBe('내추럴 우드')
+    editor.saveSuggestionAsPage()
+
+    expect(editor.workspace!.pages[1]!.note).toContain('MIBT 취향 반영: 내추럴 우드')
+  })
+
   it('새 추천안으로 저장하면 원본은 두고 추천 배치로 새 페이지를 만든다', async () => {
     const editor = openExample()
     editor.showSuggestion({ ...(clearDoor as object), topic: '풍수' })

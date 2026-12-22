@@ -67,6 +67,14 @@ describe('AI 배치 추천 읽기', () => {
     expect(readSuggestion({ pageId: 'p', topic: '가'.repeat(11), moves: [move] }).error).toMatch(/주제/)
   })
 
+  it('MIBT 취향 이름은 읽고, 틀리면 추천은 두고 취향만 뺀다', () => {
+    const read = (mibt: unknown) => readSuggestion({ pageId: 'p', mibt, moves: [move] }).suggestion
+    expect(read({ name: ' 내추럴 우드 ', source: 'PROJECT' })?.mibt).toBe('내추럴 우드')
+    expect(read(undefined)).not.toHaveProperty('mibt')
+    expect(read('내추럴')).not.toHaveProperty('mibt')
+    expect(read({ name: '가'.repeat(61) })).not.toHaveProperty('mibt')
+  })
+
   it('요약이 없으면 빈 글로 둔다', () => {
     expect(readSuggestion({ pageId: 'p', moves: [move] }).suggestion?.summary).toBe('')
   })
