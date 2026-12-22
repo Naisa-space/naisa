@@ -56,7 +56,8 @@ class WorkspaceDocumentTest {
 		"{\"wallpaper\":null}",
 		"{\"north\":360}",
 		"{\"north\":-1}",
-		"{\"north\":\"south\"}"
+		"{\"north\":\"south\"}",
+		"{\"note\":123}"
 	})
 	void rejectsValuesThatWouldBreakOtherScreens(String value) {
 		WorkspaceDocument document = WorkspaceDocument.create();
@@ -88,6 +89,19 @@ class WorkspaceDocumentTest {
 		document.apply(insertPage("\"rooms\":[" + ROOM + "],\"furniture\":[" + BOX + "90}]"));
 
 		assertThat(document.pages()).hasSize(2);
+	}
+
+	@Test
+	void keepsThePageNoteOfAnAiSuggestionAndRejectsAnOverlongOne() {
+		WorkspaceDocument document = WorkspaceDocument.create();
+		document.apply(insertPage("\"rooms\":[" + ROOM + "],\"furniture\":[],\"note\":\"AI 추천: 침대 머리를 벽에\""));
+
+		JsonNode inserted = document.pages().valueStream().filter(page -> page.get("id").stringValue().equals("new"))
+			.findFirst().orElseThrow();
+		assertThat(inserted.get("note").stringValue()).isEqualTo("AI 추천: 침대 머리를 벽에");
+		assertThatThrownBy(() -> WorkspaceDocument.create().apply(insertPage(
+			"\"rooms\":[],\"furniture\":[],\"note\":\"" + "가".repeat(PageContent.NOTE_MAX + 1) + "\"")))
+			.isInstanceOf(InvalidEditException.class);
 	}
 
 	@Test
