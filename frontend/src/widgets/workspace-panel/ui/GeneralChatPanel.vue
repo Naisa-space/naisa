@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { LoaderCircle, Plus, RotateCw, Send, X } from '@lucide/vue'
-import { UiButton, UiEmptyState } from '@naisa/ui'
+import { UiButton, UiEmptyState, UiSelect } from '@naisa/ui'
 import characterWave from '@naisa/ui/assets/character-wave.webp'
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { streamGeneralChat, type ChatSource, type GeneralChatTurn } from '@/entities/chat'
+import { useAuthStore } from '@/entities/user'
 import { ApiClientError } from '@/shared/api'
 
+import {
+  conversationTitle,
+  loadGeneralChats,
+  saveGeneralChats,
+  type GeneralConversation,
+} from '../model/generalChats'
 import ChatSources from './ChatSources.vue'
 import PanelFrame from './PanelFrame.vue'
 
 /**
- * 프로젝트 없이 묻는 일반 상담. 대화는 서버에 남지 않고 이 창에만 있다(새 대화나 새로고침이면 지워진다).
- * 질문할 때 최근 대화를 함께 보내 앞의 이야기를 이어서 답하게 한다.
+ * 프로젝트 없이 묻는 일반 상담. 서버에 저장하지 않고 이 브라우저에 사용자별로 대화를 남긴다.
+ * 새 대화를 여러 개 만들고 대화 내역에서 골라 이어서 물을 수 있다. 질문할 때 최근 대화를 함께 보낸다.
  */
 const { closable = false } = defineProps<{ closable?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -31,6 +38,9 @@ const starters = [
   '이사 전에 어떤 치수를 재 두면 좋아요?',
 ]
 
+const auth = useAuthStore()
+const conversations = ref<GeneralConversation[]>([])
+const activeId = ref('')
 const messages = ref<GeneralMessage[]>([])
 const draft = ref('')
 const sending = ref(false)
@@ -39,6 +49,50 @@ const retryContent = ref('')
 const messageList = ref<HTMLElement>()
 let nextId = 0
 let controller: AbortController | undefined
+
+/** 대화 내역에는 질문을 한 번이라도 한 대화만 보인다. */
+const history = computed(() => conversations.value.filter(({ messages: items }) => items.length))
+
+function newConversation(): GeneralConversation {
+  return { id: crypto.randomUUID(), title: '새 대화', messages: [], updatedAt: new Date().toISOString() }
+}
+function show(conversation: GeneralConversation) {
+  activeId.value = conversation.id
+  messages.value = conversation.messages.map((message) => ({ ...message, id: ++nextId }))
+}
+/** 로그인한 사람이 바뀌면 그 사람의 대화를 불러온다. */
+watch(
+  () => auth.user?.id,
+  (userId) => {
+    controller?.abort()
+    sending.value = false
+    sendError.value = ''
+    retryContent.value = ''
+    conversations.value = userId === undefined ? [] : loadGeneralChats(userId)
+    show(conversations.value[0] ?? newConversation())
+  },
+  { immediate: true },
+)
+/** 지금 대화를 목록에 반영하고 저장한다. 답을 기다리는 중인 답변은 남기지 않는다. */
+function persist() {
+  const userId = auth.user?.id
+  const finished = messages.value
+    .filter((message) => !message.pending && message.content.trim())
+    .map(({ role, content, sources }) => ({ role, content, ...(sources?.length && { sources }) }))
+  const others = conversations.value.filter(({ id }) => id !== activeId.value)
+  conversations.value = finished.length
+    ? [
+        {
+          id: activeId.value,
+          title: conversationTitle(finished),
+          messages: finished,
+          updatedAt: new Date().toISOString(),
+        },
+        ...others,
+      ]
+    : others
+  if (userId !== undefined) saveGeneralChats(userId, conversations.value)
+}
 
 function errorMessage(value: unknown) {
   if (value instanceof ApiClientError) {
@@ -55,21 +109,32 @@ async function scrollToLatest() {
   messageList.value?.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' })
 }
 
-function reset() {
+function stopSending() {
   controller?.abort()
   controller = undefined
-  messages.value = []
-  draft.value = ''
   sending.value = false
   sendError.value = ''
   retryContent.value = ''
+}
+/** 새 대화를 연다. 지금 대화가 비어 있으면 그대로 쓴다. */
+function startConversation() {
+  stopSending()
+  draft.value = ''
+  if (!messages.value.length) return
+  show(newConversation())
+}
+function openConversation(id: unknown) {
+  const target = conversations.value.find((conversation) => conversation.id === id)
+  if (!target || target.id === activeId.value) return
+  stopSending()
+  show(target)
 }
 
 async function send(content: string = draft.value) {
   const question = content.trim()
   if (!question || sending.value) return
   // 끝난 대화만 이전 대화로 보낸다(실패해 비어 있는 답변은 뺀다).
-  const history = messages.value
+  const previous = messages.value
     .filter((message) => !message.pending && message.content.trim())
     .map(({ role, content: text }) => ({ role, content: text }))
   const current = new AbortController()
@@ -78,15 +143,16 @@ async function send(content: string = draft.value) {
   sendError.value = ''
   retryContent.value = ''
   draft.value = ''
-  const assistantId = ++nextId + 1
+  const questionId = ++nextId
+  const assistantId = ++nextId
   messages.value.push(
-    { id: nextId, role: 'USER', content: question },
-    { id: ++nextId, role: 'ASSISTANT', content: '', pending: true },
+    { id: questionId, role: 'USER', content: question },
+    { id: assistantId, role: 'ASSISTANT', content: '', pending: true },
   )
   const assistant = () => messages.value.find(({ id }) => id === assistantId)
   await scrollToLatest()
   try {
-    await streamGeneralChat(question, history, {
+    await streamGeneralChat(question, previous, {
       signal: current.signal,
       onDelta: ({ delta }) => {
         if (controller !== current) return
@@ -104,10 +170,11 @@ async function send(content: string = draft.value) {
         if (message) message.pending = false
       },
     })
+    if (controller === current) persist()
   } catch (value) {
     if (controller !== current || (value instanceof DOMException && value.name === 'AbortError')) return
     // 답을 받지 못한 질문과 빈 답변은 지우고, 다시 보낼 수 있게 남긴다.
-    messages.value = messages.value.filter(({ id }) => id !== assistantId && id !== assistantId - 1)
+    messages.value = messages.value.filter(({ id }) => id !== assistantId && id !== questionId)
     sendError.value = errorMessage(value)
     retryContent.value = question
   } finally {
@@ -125,12 +192,7 @@ onBeforeUnmount(() => controller?.abort())
   <PanelFrame title="남이사 챗봇">
     <template #header>
       <div class="flex shrink-0 items-center gap-1">
-        <UiButton
-          size="sm"
-          variant="outline"
-          :disabled="!messages.length && !sendError"
-          @click="reset"
-        >
+        <UiButton size="sm" variant="outline" @click="startConversation">
           <Plus class="size-4" aria-hidden="true" /> 새 대화
         </UiButton>
         <UiButton
@@ -146,6 +208,19 @@ onBeforeUnmount(() => controller?.abort())
       </div>
     </template>
     <template v-if="$slots.tabs" #tabs><slot name="tabs" /></template>
+
+    <div v-if="history.length" class="mb-4">
+      <label for="general-chat-history" class="mb-1 block text-gray700-caption">대화 내역</label>
+      <!-- 흰 창 위에서 잘 보이게 기본 선택 상자보다 진한 회색을 입힌다. -->
+      <UiSelect
+        id="general-chat-history"
+        class="w-full border border-gray300 bg-gray200!"
+        :model-value="history.some(({ id }) => id === activeId) ? activeId : undefined"
+        placeholder="새 대화"
+        :options="history.map(({ id, title }) => ({ value: id, label: title }))"
+        @update:model-value="openConversation"
+      />
+    </div>
 
     <div ref="messageList" class="min-h-0 space-y-5" role="log" aria-live="polite">
       <div v-if="messages.length === 0" class="flex flex-col items-center pt-6">

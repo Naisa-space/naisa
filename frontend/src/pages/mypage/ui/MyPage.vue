@@ -123,7 +123,7 @@ async function signOut(): Promise<void> {
         </dl>
       </div>
       <!-- 나이사 그림 로고를 흰 타일에 올려 둔다. -->
-      <span class="banner-mark"><BrandMark :size="150" /></span>
+      <span class="banner-mark"><BrandMark :size="140" /></span>
     </div>
 
     <nav aria-label="바로 가기" class="shortcuts">
@@ -280,7 +280,6 @@ async function signOut(): Promise<void> {
   border-radius: 36px;
   background: #ffffff;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
-  transform: rotate(-4deg);
 }
 /* 칸을 나눈 바로 가기 표 */
 .shortcuts {
