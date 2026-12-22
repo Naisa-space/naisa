@@ -31,19 +31,26 @@ function daysUntil(date: string) {
   today.setHours(0, 0, 0, 0)
   return Math.round((target.getTime() - today.getTime()) / 86_400_000)
 }
-/** 머리의 숫자 칸. 지금 불러온 프로젝트로 센다(전체 수만 서버 합계). */
+/** 한국 시간 기준 오늘의 월·일. 다른 시간대에서 열어도 한국 날짜를 보인다. */
+function todayInKorea() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(new Date())
+  const part = (type: 'month' | 'day') => parts.find((item) => item.type === type)?.value ?? ''
+  return { month: part('month'), day: part('day') }
+}
+/** 머리의 숫자 칸. 프로젝트 수(전체는 서버 합계)와 오늘 날짜를 보인다. */
 const stats = computed(() => {
   const items = projects.items
-  const upcoming = items
-    .filter(({ moveDate }) => moveDate && daysUntil(moveDate) >= 0)
-    .sort((a, b) => a.moveDate!.localeCompare(b.moveDate!))[0]
-  const days = upcoming ? daysUntil(upcoming.moveDate!) : undefined
+  const today = todayInKorea()
   return [
     { label: '프로젝트', value: String(projects.totalElements) },
     { label: '소유', value: String(items.filter(({ role }) => role === 'OWNER').length) },
     { label: '참여', value: String(items.filter(({ role }) => role !== 'OWNER').length) },
-    { label: '다음 이사', value: days === undefined ? '—' : days === 0 ? 'D-DAY' : `D-${days}` },
-    { label: '이 브라우저 작업', value: String(localWorkspaces.value.length) },
+    { label: 'Month', value: `${today.month}월` },
+    { label: 'Day', value: `${today.day}일` },
   ]
 })
 
