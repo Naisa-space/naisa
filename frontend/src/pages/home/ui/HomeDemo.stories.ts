@@ -23,7 +23,7 @@ export const PlaceAndTakeBack: Story = {
     await expect(cards()).toHaveLength(3)
     await expect(canvas.getByText(/책상/)).toBeInTheDocument()
 
-    await userEvent.click(canvas.getByRole('button', { name: '카드로 빼기' }))
+    await userEvent.click(canvas.getByRole('button', { name: '빼기' }))
     await expect(cards()).toHaveLength(4)
 
     await userEvent.click(canvas.getByRole('button', { name: '처음 상태로' }))

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { GripVertical, RotateCw, RotateCcw } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 
 import {
   createSamplePlan,
@@ -25,6 +25,13 @@ import {
  * 도면의 가구를 오른쪽으로 끌면 카드가 되고, 카드를 도면으로 끌면 그 자리에 놓인다.
  * 겹침·문 막힘은 실제 편집기와 같은 findPlacementIssues로 판정한다.
  */
+/** 3D는 눌렀을 때만 불러온다(Three.js가 커서 메인 첫 화면을 느리게 하지 않게). */
+const LayoutViewer3D = defineAsyncComponent(() =>
+  import('@/widgets/layout-canvas').then(({ LayoutViewer3D }) => LayoutViewer3D),
+)
+const mode = ref<'2d' | '3d'>('2d')
+const failed3d = ref(false)
+
 const TRAY_KINDS: FurnitureKind[] = ['desk', 'chair', 'nightstand', 'drawer']
 const PADDING = 500
 const GRID = 10
@@ -70,6 +77,7 @@ function openingLine(room: Room, { wall, offset, width }: Opening) {
 
 /* 끌기: 도면 안 이동, 도면 → 카드, 카드 → 도면을 포인터 하나로 다룬다(마우스·터치 공통). */
 const svg = useTemplateRef<SVGSVGElement>('svg')
+const planArea = useTemplateRef<HTMLElement>('planArea')
 const trayEl = useTemplateRef<HTMLElement>('trayEl')
 type Drag =
   | { from: 'plan'; id: string; dx: number; dz: number }
@@ -108,7 +116,7 @@ function onMove(event: PointerEvent) {
   const current = drag.value
   if (!current) return
   overTray.value = current.from === 'plan' && inside(trayEl.value, event.clientX, event.clientY)
-  overPlan.value = current.from === 'tray' && inside(svg.value, event.clientX, event.clientY)
+  overPlan.value = current.from === 'tray' && inside(planArea.value, event.clientX, event.clientY)
   if (current.from === 'tray') {
     ghost.value = { ...ghost.value!, x: event.clientX, y: event.clientY }
     return
@@ -123,8 +131,8 @@ function onUp(event: PointerEvent) {
   const current = drag.value
   if (current?.from === 'plan' && overTray.value) toTray(current.id)
   if (current?.from === 'tray' && overPlan.value) {
-    const point = toPlan(event.clientX, event.clientY)
-    toPlan2(current.id, point)
+    // 3D에서는 바닥 좌표를 알 수 없어 첫 방 가운데에 놓는다.
+    toPlan2(current.id, mode.value === '2d' ? toPlan(event.clientX, event.clientY) : undefined)
   }
   drag.value = undefined
   ghost.value = undefined
@@ -170,6 +178,11 @@ function rotate(step: 90 | -90) {
   )
 }
 
+const collisionIds = computed(() => new Set(issues.value.keys()))
+function move3d(id: string, x: number, z: number) {
+  furniture.value = furniture.value.map((item) => (item.id === id ? { ...item, x, z } : item))
+}
+
 const fill = (item: Furniture) =>
   issues.value.has(item.id) ? '#f3c2bd' : item.status === 'PLANNED' ? '#c9b48f' : '#5c7d6c'
 </script>
@@ -177,8 +190,33 @@ const fill = (item: Furniture) =>
 <template>
   <div class="demo">
     <div class="plan-box" :class="{ 'is-target': overPlan }">
-      <p class="plan-hint">가구를 끌어 옮기거나, 오른쪽으로 끌어 빼 보세요</p>
+      <div class="plan-top">
+        <p class="plan-hint">
+          {{
+            mode === '2d'
+              ? '가구를 끌어 옮기거나, 오른쪽으로 끌어 빼 보세요'
+              : '빈 곳을 끌면 돌아가고, 가구를 끌면 옮겨져요'
+          }}
+        </p>
+        <div class="mode" role="group" aria-label="보기 방식">
+          <button type="button" :aria-pressed="mode === '2d'" @click="mode = '2d'">2D</button>
+          <button type="button" :aria-pressed="mode === '3d'" @click="(mode = '3d'), (failed3d = false)">3D</button>
+        </div>
+      </div>
+      <div ref="planArea" class="plan-area">
+      <LayoutViewer3D
+        v-if="mode === '3d' && !failed3d"
+        class="viewer3d"
+        :rooms="rooms"
+        :furniture="furniture"
+        :selected-id="selectedId"
+        :collision-ids="collisionIds"
+        @select="(id) => (selectedId = id)"
+        @drag="move3d"
+        @failed="(failed3d = true), (mode = '2d')"
+      />
       <svg
+        v-else
         ref="svg"
         :viewBox="viewBox"
         role="img"
@@ -236,6 +274,8 @@ const fill = (item: Furniture) =>
           <text :x="item.x" :y="item.z" class="piece-number">{{ formatNumber(item.number) }}</text>
         </g>
       </svg>
+      </div>
+      <p v-if="failed3d" class="plan-hint">이 기기에서는 3D를 표시하지 못해 2D로 보여 드려요.</p>
       <p class="plan-status" role="status">
         <template v-if="issues.size">겹치거나 문을 막는 가구가 {{ issues.size }}개예요.</template>
         <template v-else>겹치거나 문을 막는 가구가 없어요.</template>
@@ -257,7 +297,7 @@ const fill = (item: Furniture) =>
           <button type="button" aria-label="오른쪽으로 돌리기" @click="rotate(90)">
             <RotateCw class="icon" aria-hidden="true" />
           </button>
-          <button type="button" class="text" @click="toTray(selected.id)">카드로 빼기</button>
+          <button type="button" class="text" @click="toTray(selected.id)">빼기</button>
         </div>
       </div>
 
@@ -312,6 +352,40 @@ const fill = (item: Furniture) =>
 .tray-hint {
   font-size: 13px;
   color: var(--sub, #555);
+}
+.plan-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mode {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f0f0f0;
+}
+.mode button {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--sub, #555);
+}
+.mode button[aria-pressed='true'] {
+  background: var(--deep, #173f34);
+  color: #ffffff;
+}
+.plan-area {
+  position: relative;
+}
+.viewer3d {
+  height: 460px;
+  margin-top: 8px;
+  border-radius: 16px;
+  background: #f4f4f2;
+  touch-action: none;
 }
 .plan {
   display: block;

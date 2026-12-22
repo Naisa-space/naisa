@@ -19,7 +19,6 @@ import {
 import characterWave from '@naisa/ui/assets/character-wave.webp'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-import mobileShot from '../assets/mobile.webp'
 import collaborationShot from '../assets/workspace-collaboration.webp'
 import editor2dShot from '../assets/workspace-2d.webp'
 import editor3dShot from '../assets/workspace-3d.webp'
@@ -35,7 +34,6 @@ const ROUTES = {
 const IMAGES = {
   editor3d: editor3dShot,
   editor2d: editor2dShot,
-  mobile: mobileShot,
   collaboration: collaborationShot,
   character: characterWave,
 } as const
@@ -111,53 +109,48 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div ref="root" class="home">
-    <!-- 히어로 -->
+    <!-- 히어로: 가운데 큰 제목 + 아래 대형 무대 -->
     <section class="hero" aria-labelledby="home-title">
-      <div class="hero-copy">
-        <p class="chip">이사 전 가구 배치, 미리 확인하세요</p>
-        <h1 id="home-title" class="hero-title">
-          새집에 들어가기 전,<br /><mark class="marker">먼저 배치</mark>해 보세요
-        </h1>
-        <p class="hero-sub">
-          방 크기와 가구 치수만 있으면 2D와 3D로 미리 놓아 볼 수 있어요. 겹치거나 문을 막는 자리는 바로 알려
-          드려요.
-        </p>
-        <div class="hero-actions">
-          <RouterLink :to="ROUTES.start" class="button button-primary">
-            내 프로젝트 시작하기 <ArrowRight class="icon" aria-hidden="true" />
-          </RouterLink>
-          <RouterLink :to="ROUTES.mibt" class="button button-soft">MIBT 검사</RouterLink>
-        </div>
-        <a :href="ROUTES.try" class="try-link">
-          로그인 없이 아래에서 먼저 체험해 보기 <ArrowRight class="icon" aria-hidden="true" />
-        </a>
-        <ul class="hero-chips" aria-label="주요 기능">
-          <li v-for="chip in heroChips" :key="chip.label">
-            <component :is="chip.icon" class="icon" aria-hidden="true" /> {{ chip.label }}
-          </li>
-        </ul>
-        <p class="partner-link">
-          이사업체이신가요?
-          <RouterLink :to="ROUTES.partner">업체 서비스 시작하기</RouterLink>
-        </p>
+      <p class="chip">이사 전 가구 배치, 미리 확인하세요</p>
+      <h1 id="home-title" class="hero-title">
+        새집에 들어가기 전,<br /><mark class="marker">먼저 배치</mark>해 보세요
+      </h1>
+      <p class="hero-sub">
+        방 크기와 가구 치수만 있으면 2D와 3D로 미리 놓아 볼 수 있어요.<br />
+        겹치거나 문을 막는 자리는 바로 알려 드려요.
+      </p>
+      <div class="hero-actions">
+        <RouterLink :to="ROUTES.start" class="button button-primary">
+          내 프로젝트 시작하기 <ArrowRight class="icon" aria-hidden="true" />
+        </RouterLink>
+        <RouterLink :to="ROUTES.mibt" class="button button-soft">MIBT 검사</RouterLink>
       </div>
+      <p class="partner-link">
+        이사업체이신가요?
+        <RouterLink :to="ROUTES.partner">업체 서비스 시작하기</RouterLink>
+      </p>
+    </section>
 
-      <div class="hero-visual">
-        <figure class="browser">
-          <div class="browser-bar" aria-hidden="true"><span /><span /><span /></div>
-          <img
-            :src="IMAGES.editor3d"
-            alt="나이사 3D 편집 화면. 거실과 침실에 소파·침대·옷장이 놓여 있고, 겹친 가구를 알려 준다."
-            width="1200"
-            height="750"
-          />
-        </figure>
-        <figure class="phone">
-          <img :src="IMAGES.mobile" alt="휴대폰에서 연 나이사 배치도" width="390" height="844" />
-        </figure>
-        <p class="sticker">웹에서 만들고, 폰으로 공유</p>
-        <img :src="IMAGES.character" alt="" class="character-sticker" aria-hidden="true" />
-      </div>
+    <section class="stage" aria-label="나이사 편집 화면">
+      <div class="stage-glow" aria-hidden="true" />
+      <figure class="browser">
+        <div class="browser-bar" aria-hidden="true"><span /><span /><span /></div>
+        <img
+          :src="IMAGES.editor3d"
+          alt="나이사 3D 편집 화면. 거실과 침실에 소파·침대·옷장이 놓여 있고, 겹친 가구를 알려 준다."
+          width="1200"
+          height="750"
+        />
+      </figure>
+      <img :src="IMAGES.character" alt="" class="character-sticker" aria-hidden="true" />
+      <p class="sticker">웹에서 만들고, 링크로 공유</p>
+      <nav class="pill-bar" aria-label="주요 기능">
+        <span class="pill-logo">나이사.</span>
+        <span v-for="chip in heroChips" :key="chip.label" class="pill">
+          <component :is="chip.icon" class="icon" aria-hidden="true" /> {{ chip.label }}
+        </span>
+        <a :href="ROUTES.try" class="pill pill-yellow">바로 체험하기</a>
+      </nav>
     </section>
 
     <!-- 기능 벤토 -->
@@ -467,11 +460,11 @@ onBeforeUnmount(() => observer?.disconnect())
 
 /* 히어로 */
 .hero {
-  display: grid;
-  grid-template-columns: 1fr 1.08fr;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 48px;
-  min-height: 560px;
+  padding-top: 24px;
+  text-align: center;
 }
 .chip {
   display: inline-block;
@@ -483,50 +476,33 @@ onBeforeUnmount(() => observer?.disconnect())
   color: var(--green);
 }
 .hero-title {
-  margin-top: 20px;
+  margin-top: 24px;
   font-family: var(--display);
   font-weight: 800;
-  font-size: 58px;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+  font-size: clamp(40px, 7.4vw, 92px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
 }
 .marker {
-  background: linear-gradient(transparent 58%, var(--yellow) 58%, var(--yellow) 92%, transparent 92%);
+  background: linear-gradient(transparent 60%, var(--yellow) 60%, var(--yellow) 92%, transparent 92%);
   color: inherit;
-  padding: 0 2px;
+  padding: 0 4px;
 }
 .hero-sub {
-  margin-top: 20px;
-  max-width: 480px;
-  font-size: 18px;
+  margin-top: 24px;
+  font-size: 19px;
   line-height: 1.7;
   color: var(--sub);
 }
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
   margin-top: 32px;
 }
-.hero-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 24px;
-}
-.hero-chips li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--deep);
-}
 .partner-link {
-  margin-top: 24px;
+  margin-top: 20px;
   font-size: 14px;
   color: var(--sub);
 }
@@ -538,17 +514,40 @@ onBeforeUnmount(() => observer?.disconnect())
   text-underline-offset: 3px;
 }
 
-.hero-visual {
+/* 대형 무대: 어두운 판 위에 기울어진 실제 화면 */
+.stage {
   position: relative;
-  padding: 24px 40px 72px 0;
+  margin-top: 56px;
+  padding: 72px 64px 120px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--deep);
+}
+.stage-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 20% 10%, rgb(47 122 99 / 0.75), transparent 70%),
+    radial-gradient(40% 40% at 85% 20%, rgb(255 217 77 / 0.28), transparent 70%),
+    radial-gradient(70% 60% at 50% 110%, rgb(47 122 99 / 0.6), transparent 70%);
+  pointer-events: none;
 }
 .browser {
+  position: relative;
   overflow: hidden;
-  border-radius: 20px;
+  max-width: 980px;
+  margin: 0 auto;
+  border-radius: 18px;
   background: #ffffff;
-  box-shadow: 0 30px 60px rgb(23 63 52 / 0.18);
-  transform: perspective(1600px) rotateY(-8deg) rotateX(3deg);
-  transform-origin: left center;
+  box-shadow:
+    0 40px 80px rgb(0 0 0 / 0.45),
+    0 0 0 1px rgb(255 255 255 / 0.08);
+  transform: perspective(1800px) rotateX(10deg) rotateZ(-2deg);
+  transform-origin: center top;
+  transition: transform 0.6s ease;
+}
+.stage:hover .browser {
+  transform: perspective(1800px) rotateX(4deg) rotateZ(-1deg);
 }
 .browser-bar {
   display: flex;
@@ -563,33 +562,25 @@ onBeforeUnmount(() => observer?.disconnect())
   background: #d9d9d9;
 }
 .browser img,
-.phone img,
 .card-shot,
 .together-shot {
   display: block;
   width: 100%;
   height: auto;
 }
-.phone {
+.character-sticker {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 30%;
-  overflow: hidden;
-  border: 6px solid var(--ink);
-  border-radius: 28px;
-  background: #ffffff;
-  box-shadow: 0 24px 48px rgb(0 0 0 / 0.22);
-}
-.phone img {
-  aspect-ratio: 390 / 600;
-  object-fit: cover;
-  object-position: top;
+  top: 36px;
+  right: 9%;
+  width: 96px;
+  height: auto;
+  object-fit: contain;
+  transform: rotate(10deg);
 }
 .sticker {
   position: absolute;
-  left: 8%;
-  bottom: 28px;
+  left: 7%;
+  bottom: 140px;
   padding: 10px 16px;
   border-radius: 14px;
   background: var(--yellow);
@@ -597,16 +588,49 @@ onBeforeUnmount(() => observer?.disconnect())
   font-size: 15px;
   color: var(--deep);
   transform: rotate(-4deg);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 0.12);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.2);
 }
-.character-sticker {
+.pill-bar {
   position: absolute;
-  top: -8px;
-  right: 18%;
-  width: 72px;
-  height: auto;
-  object-fit: contain;
-  transform: rotate(8deg);
+  left: 50%;
+  bottom: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgb(17 17 17 / 0.85);
+  backdrop-filter: blur(10px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.pill-logo {
+  padding: 0 12px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 18px;
+  color: #ffffff;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.pill-yellow {
+  background: var(--yellow);
+  font-weight: 800;
+  color: var(--deep);
+  transition: transform 0.2s ease;
+}
+.pill-yellow:hover {
+  transform: translateY(-2px);
 }
 
 /* 벤토 */
@@ -680,18 +704,6 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 /* 체험하기 */
-.try-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 16px;
-  font-weight: 700;
-  color: var(--green);
-}
-.try-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 /* AI */
 .split {
   display: grid;
@@ -979,7 +991,6 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 @media (max-width: 820px) {
-  .hero,
   .split,
   .together,
   .duo,
@@ -993,11 +1004,29 @@ onBeforeUnmount(() => observer?.disconnect())
   .card-main {
     grid-row: auto;
   }
-  .hero {
-    min-height: 0;
-  }
   .hero-title {
     font-size: 40px;
+  }
+  .hero-sub br {
+    display: none;
+  }
+  .stage {
+    padding: 32px 16px 96px;
+  }
+  .browser,
+  .stage:hover .browser {
+    transform: none;
+  }
+  .sticker {
+    display: none;
+  }
+  .character-sticker {
+    width: 64px;
+    top: 8px;
+    right: 8px;
+  }
+  .pill-bar .pill:not(.pill-yellow) {
+    display: none;
   }
   .section {
     margin-top: 80px;
@@ -1009,12 +1038,6 @@ onBeforeUnmount(() => observer?.disconnect())
   .step:nth-child(2),
   .step:nth-child(2):hover {
     transform: none;
-  }
-  .browser {
-    transform: none;
-  }
-  .hero-visual {
-    padding-right: 24px;
   }
   .together {
     padding: 28px;
