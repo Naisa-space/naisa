@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Bell } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { UiAlert, UiButton, UiIconNav } from '@naisa/ui'
 import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import mypageIcon from '@naisa/ui/assets/nav-mypage.webp'
+import notificationsIcon from '@naisa/ui/assets/nav-notifications.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 
 import { useNotificationStore } from '@/entities/notification'
@@ -68,14 +68,14 @@ async function signOut(): Promise<void> {
           v-if="auth.user?.signupCompleted"
           to="/notifications"
           :aria-label="unread ? `알림, 읽지 않음 ${unread}개` : '알림'"
-          class="relative flex size-9 items-center justify-center rounded-button text-gray700"
-          active-class="text-evergreen"
+          class="group relative rounded-card"
         >
-          <Bell class="size-5" aria-hidden="true" />
+          <!-- 다른 메뉴처럼 3D 아이콘을 쓴다. -->
+          <UiIconNav :src="notificationsIcon" label="알림" :active="$route.path === '/notifications'" />
           <span
             v-if="unread"
             data-testid="unread-count"
-            class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red600 px-1 text-center text-[0.625rem] leading-4 font-bold text-white"
+            class="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-red600 px-1 text-center text-[0.625rem] leading-4 font-bold text-white"
             aria-hidden="true"
           >{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
