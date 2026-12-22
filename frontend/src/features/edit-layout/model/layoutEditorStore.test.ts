@@ -951,6 +951,34 @@ describe('AI 배치 추천 미리보기', () => {
     return editor
   }
 
+  it('체험 모드는 편집해도 이 브라우저에 저장하거나 버전을 남기지 않는다', async () => {
+    const editor = useLayoutEditorStore()
+    editor.openDemo({
+      id: 'demo',
+      name: '예시 집',
+      createdAt: '2026-12-14T00:00:00Z',
+      updatedAt: '2026-12-14T00:00:00Z',
+      pages: [structuredClone(example.page)],
+    })
+    const versionsBefore = saved.length
+    const sofa = editor.furniture[0]!
+    editor.checkpoint()
+    editor.dragFurniture(sofa.id, sofa.x + 500, sofa.z)
+    editor.endDrag()
+    await vi.runAllTimersAsync()
+
+    expect(editor.demo).toBe(true)
+    expect(editor.furniture[0]!.x).not.toBe(sofa.x)
+    expect(editor.saveState).toBe('saved')
+    const library = useWorkspaceStore()
+    await library.load()
+    expect(library.items.some(({ id }) => id === 'demo')).toBe(false)
+    expect(saved.length).toBe(versionsBefore)
+
+    openExample()
+    expect(editor.demo).toBe(false)
+  })
+
   it('추천대로 옮긴 배치를 보여 주고 적용하기 전에는 바꾸지 않는다', async () => {
     const editor = openExample()
 
