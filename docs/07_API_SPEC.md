@@ -1873,6 +1873,15 @@ Access Token이 만료된 상태에서 정보 수정처럼 CSRF 검사가 필요
 | 내 대화 목록 | `GET /api/projects/{projectId}/ai/conversations?page=0&size=20` | `200`, 최신순 페이지 |
 | 이전 메시지 | `GET /api/projects/{projectId}/ai/conversations/{conversationId}/messages?page=0&size=50` | `200`, 오래된 순 페이지 |
 | 질문·스트림 | `POST /api/projects/{projectId}/ai/conversations/{conversationId}/messages:stream` | `text/event-stream` |
+| 일반 상담 스트림 | `POST /api/ai/general/messages:stream` | `text/event-stream` |
+
+일반 상담(#150)은 프로젝트 없이 묻는 챗봇 `일반` 탭이다. 대화를 서버에 저장하지 않으므로 화면이 최근 대화를
+함께 보낸다. 본문은 `{ "content": "현관에 거울을 둬도 될까요?", "history": [{ "role": "USER", "content": "…" },
+{ "role": "ASSISTANT", "content": "…" }] }`이다. `content` 규칙은 프로젝트 질문과 같고, `history`는 최대 40개까지
+받되 서버는 최근 10개만 쓰며 각 4,000자 넘는 부분은 자른다. 역할이 없거나 내용이 빈 항목은 버린다.
+모델에는 지식 문서 검색(`search_knowledge`)만 주고 공간·가구·MIBT·배치 제안 Tool은 주지 않는다. 모델이 다른
+Tool을 불러도 실행하지 않는다. 이벤트는 `message`(`{"delta"}`), `sources`, `done`(`{"inputTokens","outputTokens"}`),
+`error`이며 `suggestion`은 오지 않는다. 사용자별 요청 한도와 AI 비활성(`AI_NOT_READY`) 규칙은 같다.
 
 질문 본문은 `{ "requestId": "UUID", "content": "소파가 이 방에 맞을까?" }`이다. `content`는 양끝 공백을
 제거한 뒤 내부 공백을 포함해 1~2,000자이며, `requestId`는 재시도에도 동일하게 보내는 클라이언트 생성 UUID다.
