@@ -52,11 +52,16 @@ public class SecurityConfig {
 	private final NaisaOAuth2UserService naisaOAuth2UserService;
 	private final UserService userService;
 	private final PartnerAccessService partnerAccessService;
+	private final JwtProperties jwtProperties;
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
 		csrfTokenRepository.setCookiePath("/");
+		// 화면과 API가 다른 사이트면 CSRF 쿠키도 SameSite=None; Secure여야 요청에 실린다. 인증 쿠키와 같은 값을 쓴다.
+		csrfTokenRepository.setCookieCustomizer(cookie -> cookie
+			.sameSite(jwtProperties.cookieSameSite())
+			.secure(jwtProperties.cookieSecure()));
 		CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
 
 		http

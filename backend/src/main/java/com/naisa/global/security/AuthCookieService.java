@@ -38,6 +38,6 @@ public class AuthCookieService {
 
 	private void write(HttpServletResponse response, String name, String value, String path, Duration maxAge) {
 		response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(name, value)
-			.httpOnly(true).secure(properties.cookieSecure()).sameSite("Lax").path(path).maxAge(maxAge).build().toString());
+			.httpOnly(true).secure(properties.cookieSecure()).sameSite(properties.cookieSameSite()).path(path).maxAge(maxAge).build().toString());
 	}
 }
