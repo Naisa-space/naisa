@@ -86,7 +86,14 @@ dc exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction
 
 - DB와 업로드 파일은 Docker 볼륨(`naisa_mysql-data`, `naisa_file-data`)에 있다. `dc down -v`는 이 데이터를 지우므로 쓰지 않는다.
 - `caddy-data` 볼륨을 지우면 인증서를 다시 받는다. 짧은 시간에 여러 번 지우면 Let's Encrypt 발급 한도에 걸린다.
-- `.env`는 git이 무시하므로 배포 때 덮어써지지 않는다.
+- `.env`와 `.local/`은 git이 무시하므로 배포 때 덮어써지지 않는다.
+
+### 아이디·비밀번호 로그인
+
+로그인 화면의 아이디·비밀번호 폼(시연 로그인, #134)은 운영에서도 기본으로 켜 둔다. 카카오 로그인과 함께 보인다.
+
+- 계정(`demo-user`, `demo-partner-a`, `demo-partner-b`, `demo-admin`)과 임시 비밀번호는 첫 기동 때 서버의 `/opt/naisa/.local/demo-credentials.properties`에 만들어진다. 비밀번호는 이 파일에서만 확인하고 저장소나 채팅에 옮기지 않는다.
+- 끄려면 `.env`에 `DEMO_LOGIN_ENABLED=false`를 두고 `bash deploy/deploy.sh`로 다시 띄운다.
 
 ## 6. 로컬에서 운영 구성 확인
 
