@@ -20,7 +20,7 @@ const items: { panel?: PanelName; link?: 'moving' | 'quote'; label: string; icon
   { label: '처분 목록', icon: Recycle },
 ]
 const itemClass =
-  'flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-input px-1 py-2 text-xs font-medium whitespace-nowrap text-gray700 -outline-offset-2 disabled:cursor-not-allowed disabled:text-gray500 aria-[current]:bg-green50 aria-[current]:font-bold aria-[current]:text-evergreen lg:flex-none'
+  'relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-input px-1 py-2 text-xs font-medium whitespace-nowrap text-gray700 -outline-offset-2 disabled:cursor-not-allowed disabled:text-gray500 aria-[current]:bg-green50 aria-[current]:font-bold aria-[current]:text-evergreen lg:flex-none lg:aria-[current]:before:absolute lg:aria-[current]:before:inset-y-3 lg:aria-[current]:before:-left-2 lg:aria-[current]:before:w-1 lg:aria-[current]:before:rounded-r-full lg:aria-[current]:before:bg-evergreen'
 </script>
 
 <template>
