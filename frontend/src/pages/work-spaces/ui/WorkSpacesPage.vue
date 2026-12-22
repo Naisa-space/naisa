@@ -102,7 +102,7 @@ async function removeLocal() {
           aria-labelledby="recent-move-title"
           :title="recentMove ? `${recentMove.name} · ${recentMove.date}` : undefined"
         >
-          <h2 id="recent-move-title" class="recent-tag">Recent 이사</h2>
+          <h2 id="recent-move-title" class="recent-tag">Recent Move</h2>
           <dl class="contents">
             <div class="stat">
               <dt>Month</dt>
@@ -267,7 +267,8 @@ async function removeLocal() {
   position: relative;
   grid-template-columns: repeat(2, 80px);
   overflow: visible;
-  background: var(--color-green50);
+  /* 왼쪽 표와 구분되게 아주 옅은 초록만 섞는다. */
+  background: color-mix(in srgb, var(--color-green50) 40%, var(--color-white));
 }
 .recent-tag {
   position: absolute;
