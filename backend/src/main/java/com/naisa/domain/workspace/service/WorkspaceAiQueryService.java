@@ -80,6 +80,12 @@ public class WorkspaceAiQueryService {
 					ObjectNode openingOutput = openings.addObject();
 					copyTexts(opening, openingOutput, OPENING_TEXTS);
 					copyNumbers(opening, openingOutput, OPENING_NUMBERS);
+					// 화면은 문의 경첩·여는 방향이 없으면 start·in으로 그린다. AI도 같은 문을 보도록 기본값을 채운다.
+					JsonNode type = openingOutput.get("type");
+					if (type != null && type.isString() && "door".equals(type.stringValue())) {
+						if (!openingOutput.has("hinge")) openingOutput.put("hinge", "start");
+						if (!openingOutput.has("swing")) openingOutput.put("swing", "in");
+					}
 				}
 			}
 		}

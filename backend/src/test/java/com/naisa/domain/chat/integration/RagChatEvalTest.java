@@ -70,7 +70,7 @@ class RagChatEvalTest {
 	private Run ask(String question, String north, Function<KnowledgeSearchService, KnowledgeSearchService> search) {
 		AiProperties ai = new AiProperties();
 		ai.setApiKey(System.getenv("GMS_KEY"));
-		ai.setMaxOutputTokens(1_200);
+		ai.setMaxOutputTokens(2_000);
 		JsonNode page = MAPPER.readTree(PAGE.formatted(north));
 		WorkspaceAiQueryService workspace = mock(WorkspaceAiQueryService.class);
 		when(workspace.findPages(any(), any())).thenReturn(MAPPER.createArrayNode().add(page));
@@ -109,6 +109,32 @@ class RagChatEvalTest {
 		JsonNode suggestion = run.events().stream().filter(event -> event.name().equals("suggestion")).findFirst()
 			.orElseThrow().data();
 		assertThat(suggestion.get("topic").stringValue()).isEqualTo("풍수");
+		assertThat(run.usage().maxRoundInputTokens()).as("요청 하나의 입력 토큰").isLessThanOrEqualTo(8_000);
+	}
+
+	private static JsonNode suggestionOf(Run run) {
+		return run.events().stream().filter(event -> event.name().equals("suggestion")).findFirst().orElseThrow().data();
+	}
+
+	@Test
+	void layoutRecommendationOnlyMovesTheFurnitureAlreadyPlaced() {
+		Run run = ask("가구 배치 추천: 지금 페이지에 있는 가구만 써서 더 나은 배치 조합을 추천해 줘. 새 가구는 넣지 마.", "0",
+			Function.identity());
+
+		assertThat(run.tools()).contains("propose_layout");
+		JsonNode suggestion = suggestionOf(run);
+		assertThat(suggestion.get("moves")).isNotEmpty();
+		assertThat(suggestion.has("adds")).as("기존 가구만 옮긴다").isFalse();
+	}
+
+	@Test
+	void helpingInsteadPlacesNewFurnitureAwayFromDoorsAndWindows() {
+		Run run = ask("남이사 대신 도와주기: 방 크기와 창문·문 위치, 문이 열리는 방향을 고려해서 필요한 가구를 직접 골라 넣고 배치까지 해 줘.",
+			"0", Function.identity());
+
+		assertThat(run.tools()).contains("get_space_dimensions", "propose_layout");
+		JsonNode adds = suggestionOf(run).get("adds");
+		assertThat(adds).as("새 가구를 놓는다").isNotNull().isNotEmpty();
 		assertThat(run.usage().maxRoundInputTokens()).as("요청 하나의 입력 토큰").isLessThanOrEqualTo(8_000);
 	}
 

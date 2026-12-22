@@ -20,7 +20,7 @@ public class AiProperties {
 	private boolean store = false;
 	private int maxInputChars = 2_000;
 	private int maxInputTokens = 8_000;
-	private int maxOutputTokens = 1_200;
+	private int maxOutputTokens = 2_000;
 	private int maxToolCalls = 6;
 	private int requestsPerMinute = 10;
 

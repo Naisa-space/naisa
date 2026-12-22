@@ -79,6 +79,7 @@ class WorkspaceAiQueryIntegrationTest {
 		assertThat(door.get("wall").asString()).isEqualTo("south");
 		assertThat(door.get("offset").doubleValue()).isZero();
 		assertThat(door.get("width").doubleValue()).isEqualTo(900);
+		assertThat(door.has("hinge") && door.has("swing")).as("문은 경첩·여는 방향이 늘 있다(없으면 화면과 같은 기본값)").isTrue();
 		assertThat(result.get("pages").get(0).get("northUnknown").booleanValue())
 			.as("방향을 정하지 않은 페이지는 모른다고 알려 챗봇이 묻게 한다").isTrue();
 		assertThat(result.get("pages").get(0).has("north")).isFalse();

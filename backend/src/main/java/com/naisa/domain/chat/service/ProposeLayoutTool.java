@@ -11,6 +11,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import com.naisa.domain.workspace.domain.FurnitureKinds;
 import com.naisa.domain.workspace.service.WorkspaceAiQueryService;
 
 /**
@@ -21,10 +22,17 @@ import com.naisa.domain.workspace.service.WorkspaceAiQueryService;
 public class ProposeLayoutTool implements ChatTool {
 	public static final String NAME = "propose_layout";
 	public static final String EVENT = "suggestion";
-	/** 한 번 답변에 옮기는 가구. 출력 토큰 한도(기본 1,200)에서 이유까지 쓸 수 있는 개수다. */
+	/** 한 번 답변에 옮기는 가구. 출력 토큰 한도(기본 2,000)에서 이유까지 쓸 수 있는 개수다. */
 	static final int MAX_MOVES = 10;
 	static final int SUMMARY_MAX = 200;
 	static final int REASON_MAX = 100;
+	/** "남이사 대신 도와주기"로 새로 놓는 가구. 출력 토큰 한도 안에서 이유까지 쓸 수 있는 개수다. */
+	static final int MAX_ADDS = 8;
+	static final int NAME_MAX = 30;
+	/** 가구 한 변의 상한(mm). 방보다 큰 가구는 잘못 만든 값으로 본다. */
+	static final double SIZE_MAX = 10_000;
+	/** 가구 종류. 모델이 enum에서 고르고, 서버는 저장 형식(PageContent)과 같은 목록으로 다시 검사한다. */
+	static final List<String> KINDS = FurnitureKinds.ALL.stream().sorted().toList();
 	private static final Set<Integer> ROTATIONS = Set.of(0, 90, 180, 270);
 	/** 추천의 주제. 화면이 "AI 추천 · 풍수"처럼 추천안 이름을 짓는 데 쓴다. */
 	static final List<String> TOPICS = List.of("배치", "풍수", "동선", "채광", "수납");
@@ -46,8 +54,9 @@ public class ProposeLayoutTool implements ChatTool {
 
 	@Override public String name() { return NAME; }
 	@Override public String description() {
-		return "기존 가구를 옮길 위치를 편집 화면 미리보기로 보냅니다(배치는 바뀌지 않음). 먼저 get_furniture_layout으로 id를 확인하고, 옮길 가구만 최대 "
-			+ MAX_MOVES + "개 넣으세요.";
+		return "가구 배치 추천을 편집 화면 미리보기로 보냅니다(배치는 바뀌지 않음). moves에는 기존 가구를 옮길 위치를 최대 "
+			+ MAX_MOVES + "개(먼저 get_furniture_layout으로 id 확인), adds에는 새로 놓을 가구를 최대 " + MAX_ADDS
+			+ "개 넣습니다. adds는 사용자가 새 가구까지 맡겼을 때만 쓰고, 흔한 제품 크기(mm)와 문·창문 위치를 지키세요.";
 	}
 
 	@Override public JsonNode parameters() { return parameters; }
@@ -71,9 +80,15 @@ public class ProposeLayoutTool implements ChatTool {
 			return rejected("summary는 " + SUMMARY_MAX + "자 이하로 써 주세요.");
 		}
 		JsonNode moves = arguments.get("moves");
-		if (moves == null || !moves.isArray() || moves.isEmpty() || moves.size() > MAX_MOVES) {
-			return rejected("moves에는 옮길 가구를 1~" + MAX_MOVES + "개 넣어 주세요.");
+		if (moves == null || !moves.isArray() || moves.size() > MAX_MOVES) {
+			return rejected("moves에는 옮길 가구를 " + MAX_MOVES + "개까지 넣어 주세요.");
 		}
+		JsonNode adds = arguments.get("adds");
+		if (adds == null || adds.isNull()) adds = objectMapper.createArrayNode();
+		if (!adds.isArray() || adds.size() > MAX_ADDS) {
+			return rejected("adds에는 새 가구를 " + MAX_ADDS + "개까지 넣어 주세요.");
+		}
+		if (moves.isEmpty() && adds.isEmpty()) return rejected("moves나 adds에 가구를 하나 이상 넣어 주세요.");
 		Set<String> furnitureIds = new HashSet<>();
 		for (JsonNode item : array(page.get("furniture"))) {
 			String id = text(item, "id");
@@ -105,12 +120,47 @@ public class ProposeLayoutTool implements ChatTool {
 			}
 		}
 
+		ArrayNode added = objectMapper.createArrayNode();
+		for (int index = 0; index < adds.size(); index++) {
+			JsonNode add = adds.get(index);
+			String label = "새 가구 " + (index + 1) + "번";
+			String kind = text(add, "kind");
+			if (kind == null || !FurnitureKinds.ALL.contains(kind)) return rejected(label + "의 kind가 가구 종류가 아니에요.");
+			String name = text(add, "name");
+			if (name == null || name.isBlank() || name.strip().length() > NAME_MAX) {
+				return rejected(label + "의 name은 " + NAME_MAX + "자 이하로 써 주세요.");
+			}
+			for (String field : new String[] {"width", "depth", "height"}) {
+				JsonNode size = add.get(field);
+				if (size == null || !size.isNumber() || !(size.doubleValue() >= 1) || size.doubleValue() > SIZE_MAX) {
+					return rejected(label + "의 " + field + "는 1~" + (int) SIZE_MAX + "mm여야 해요.");
+				}
+			}
+			if (!position(add.get("x")) || !position(add.get("z"))) return rejected(label + "의 x·z가 올바른 mm 값이 아니에요.");
+			Integer rotation = rotation(add.get("rotation"));
+			if (rotation == null) return rejected(label + "의 회전은 0·90·180·270 중 하나여야 해요.");
+			ObjectNode output = added.addObject()
+				.put("kind", kind)
+				.put("name", name.strip())
+				.put("width", (int) Math.round(add.get("width").doubleValue()))
+				.put("depth", (int) Math.round(add.get("depth").doubleValue()))
+				.put("height", (int) Math.round(add.get("height").doubleValue()))
+				.put("x", (int) Math.round(add.get("x").doubleValue()))
+				.put("z", (int) Math.round(add.get("z").doubleValue()))
+				.put("rotation", rotation);
+			String reason = text(add, "reason");
+			if (reason != null && !reason.isBlank()) {
+				output.put("reason", reason.length() > REASON_MAX ? reason.substring(0, REASON_MAX) : reason);
+			}
+		}
+
 		String topic = text(arguments, "topic");
 		ObjectNode suggestion = objectMapper.createObjectNode();
 		suggestion.put("pageId", pageId);
 		suggestion.put("topic", topic != null && TOPICS.contains(topic) ? topic : TOPICS.getFirst());
 		suggestion.put("summary", summary.strip());
 		suggestion.set("moves", accepted);
+		if (!added.isEmpty()) suggestion.set("adds", added);
 		// 모델이 취향을 반영했다고 해도 취향 이름은 서버가 MIBT 결과에서 다시 찾는다. 결과가 없으면 표시하지 않는다.
 		JsonNode mibtApplied = arguments.get("mibtApplied");
 		boolean mibtRequested = mibtApplied != null && mibtApplied.isBoolean() && mibtApplied.booleanValue();
@@ -119,6 +169,7 @@ public class ProposeLayoutTool implements ChatTool {
 		ObjectNode result = objectMapper.createObjectNode();
 		result.put("accepted", true);
 		result.put("moves", accepted.size());
+		result.put("adds", added.size());
 		result.put("note", "편집 화면에 미리보기를 보냈어요. 사용자가 확인하고 적용합니다. 배치가 바뀌었다고 말하지 마세요."
 			+ (mibtRequested && taste.isEmpty() ? " MIBT 결과가 없어 취향 반영 표시는 뺐어요. 취향을 반영했다고 말하지 마세요." : ""));
 		result.putObject(CLIENT_EVENT).put("name", EVENT).set("data", suggestion);
@@ -165,7 +216,26 @@ public class ProposeLayoutTool implements ChatTool {
 			.put("description", "get_my_mibt 결과의 색·소재·분위기를 이유에 반영했으면 true");
 		ObjectNode moves = properties.putObject("moves").put("type", "array");
 		moves.set("items", move);
-		root.putArray("required").add("pageId").add("summary").add("topic").add("mibtApplied").add("moves");
+
+		ObjectNode add = mapper.createObjectNode().put("type", "object").put("additionalProperties", false);
+		ObjectNode addProperties = add.putObject("properties");
+		ObjectNode kind = addProperties.putObject("kind").put("type", "string");
+		KINDS.forEach(kind.putArray("enum")::add);
+		addProperties.putObject("name").put("type", "string").put("description", NAME_MAX + "자 이하, 예: 퀸 침대");
+		for (String field : new String[] {"width", "depth", "height"}) {
+			addProperties.putObject(field).put("type", "number").put("description", "mm, 회전 0 기준");
+		}
+		addProperties.putObject("x").put("type", "number").put("description", "가구 중심 mm");
+		addProperties.putObject("z").put("type", "number").put("description", "가구 중심 mm");
+		ObjectNode addRotation = addProperties.putObject("rotation").put("type", "integer");
+		addRotation.putArray("enum").add(0).add(90).add(180).add(270);
+		addProperties.putObject("reason").put("type", "string").put("description", REASON_MAX + "자 이하");
+		add.putArray("required").add("kind").add("name").add("width").add("depth").add("height").add("x").add("z")
+			.add("rotation").add("reason");
+		ObjectNode addsSchema = properties.putObject("adds").put("type", "array")
+			.put("description", "새로 놓을 가구. 기존 가구만 옮길 때는 빈 배열");
+		addsSchema.set("items", add);
+		root.putArray("required").add("pageId").add("summary").add("topic").add("mibtApplied").add("moves").add("adds");
 		return root;
 	}
 
