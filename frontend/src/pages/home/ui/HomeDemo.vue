@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GripVertical, RotateCw, RotateCcw } from '@lucide/vue'
+import { GripVertical, Maximize, Minus, Plus, RotateCw, RotateCcw } from '@lucide/vue'
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 
 import {
@@ -30,6 +30,42 @@ const LayoutViewer3D = defineAsyncComponent(() =>
   import('@/widgets/layout-canvas').then(({ LayoutViewer3D }) => LayoutViewer3D),
 )
 const mode = ref<'2d' | '3d'>('2d')
+const viewer3d = ref<{ zoom: (factor: number) => void; fit: () => void }>()
+/** 2D 확대 배율. 도면 가운데를 기준으로 viewBox를 줄인다. */
+const zoom2d = ref(1)
+const ZOOM_MIN = 0.6
+const ZOOM_MAX = 3
+function zoom(factor: number) {
+  if (mode.value === '3d') return viewer3d.value?.zoom(factor)
+  zoom2d.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom2d.value * factor))
+}
+function fit() {
+  if (mode.value === '3d') return viewer3d.value?.fit()
+  zoom2d.value = 1
+  pan.value = { x: 0, z: 0 }
+}
+/** 2D 빈 곳을 끌면 도면이 움직인다(확대한 뒤 다른 곳을 볼 때). */
+const pan = ref({ x: 0, z: 0 })
+let panning: { x: number; y: number; start: { x: number; z: number }; scale: number } | undefined
+function startPan(event: PointerEvent) {
+  if (event.target !== event.currentTarget && !(event.target as Element).closest('.room-floor')) return
+  const matrix = svg.value?.getScreenCTM()
+  panning = { x: event.clientX, y: event.clientY, start: { ...pan.value }, scale: matrix ? 1 / matrix.a : 1 }
+  window.addEventListener('pointermove', onPan)
+  window.addEventListener('pointerup', endPan)
+}
+function onPan(event: PointerEvent) {
+  if (!panning) return
+  pan.value = {
+    x: panning.start.x - (event.clientX - panning.x) * panning.scale,
+    z: panning.start.z - (event.clientY - panning.y) * panning.scale,
+  }
+}
+function endPan() {
+  panning = undefined
+  window.removeEventListener('pointermove', onPan)
+  window.removeEventListener('pointerup', endPan)
+}
 const failed3d = ref(false)
 
 const TRAY_KINDS: FurnitureKind[] = ['desk', 'chair', 'nightstand', 'drawer']
@@ -57,7 +93,11 @@ reset()
 const bounds = computed(() => planBounds(rooms.value))
 const viewBox = computed(() => {
   const { left, top, right, bottom } = bounds.value
-  return `${left - PADDING} ${top - PADDING} ${right - left + PADDING * 2} ${bottom - top + PADDING * 2}`
+  const width = (right - left + PADDING * 2) / zoom2d.value
+  const height = (bottom - top + PADDING * 2) / zoom2d.value
+  const cx = (left + right) / 2 + pan.value.x
+  const cz = (top + bottom) / 2 + pan.value.z
+  return `${cx - width / 2} ${cz - height / 2} ${width} ${height}`
 })
 const issues = computed(() => findPlacementIssues({ rooms: rooms.value, furniture: furniture.value }))
 const selected = computed(() => furniture.value.find(({ id }) => id === selectedId.value))
@@ -149,7 +189,10 @@ function unlisten() {
   window.removeEventListener('pointermove', onMove)
   window.removeEventListener('pointerup', onUp)
 }
-onBeforeUnmount(unlisten)
+onBeforeUnmount(() => {
+  unlisten()
+  endPan()
+})
 
 /** 도면의 가구를 오른쪽 카드로 뺀다. */
 function toTray(id: string) {
@@ -204,7 +247,15 @@ const fill = (item: Furniture) =>
         </div>
       </div>
       <div ref="planArea" class="plan-area">
+      <div class="zoom" role="group" aria-label="화면 크기">
+        <button type="button" aria-label="확대" @click="zoom(1.25)"><Plus class="icon" aria-hidden="true" /></button>
+        <button type="button" aria-label="축소" @click="zoom(0.8)"><Minus class="icon" aria-hidden="true" /></button>
+        <button type="button" aria-label="전체 보기" @click="fit">
+          <Maximize class="icon" aria-hidden="true" />
+        </button>
+      </div>
       <LayoutViewer3D
+        ref="viewer3d"
         v-if="mode === '3d' && !failed3d"
         class="viewer3d"
         :rooms="rooms"
@@ -222,9 +273,10 @@ const fill = (item: Furniture) =>
         role="img"
         aria-label="거실과 침실 예시 도면. 가구를 끌어 옮길 수 있다."
         class="plan"
+        @pointerdown="startPan"
       >
         <g v-for="room in rooms" :key="room.id">
-          <rect :x="room.x" :y="room.z" :width="room.width" :height="room.depth" fill="#e8ecdf" />
+          <rect class="room-floor" :x="room.x" :y="room.z" :width="room.width" :height="room.depth" fill="#e8ecdf" />
           <rect
             :x="room.x - WALL_THICKNESS / 2"
             :y="room.z - WALL_THICKNESS / 2"
@@ -380,6 +432,33 @@ const fill = (item: Furniture) =>
 .plan-area {
   position: relative;
 }
+.zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+.zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--deep, #173f34);
+}
+.zoom button:hover {
+  background: #f0f0f0;
+}
+.plan-area {
+  overflow: hidden;
+}
 .viewer3d {
   height: 460px;
   margin-top: 8px;
@@ -388,6 +467,7 @@ const fill = (item: Furniture) =>
   touch-action: none;
 }
 .plan {
+  cursor: move;
   display: block;
   width: 100%;
   height: auto;

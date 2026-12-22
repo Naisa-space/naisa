@@ -52,6 +52,9 @@ onMounted(() => {
 })
 watch(() => [props.rooms, props.furniture, props.selectedId, props.collisionIds], sync)
 onBeforeUnmount(() => viewer?.dispose())
+
+/** 확대·축소 단추용. factor가 1보다 크면 가까이 간다. */
+defineExpose({ zoom: (factor: number) => viewer?.zoom(factor), fit: () => viewer?.fit() })
 </script>
 
 <template>
