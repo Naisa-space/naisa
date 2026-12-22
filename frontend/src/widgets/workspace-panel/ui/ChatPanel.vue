@@ -48,6 +48,23 @@ function preview(message: DisplayMessage, index: number) {
       : '이 프로젝트의 워크스페이스를 열면 미리 볼 수 있어요.'
 }
 /** 미리보기 전에 요약만 읽는다. 형식 검사는 미리보기를 열 때 편집 화면이 한다. */
+/** 허용을 누르면 추천을 새 페이지(추천안)로 만든다. 원래 페이지는 그대로 두고, 실행 취소로 되돌릴 수 있다. */
+function createPage(message: DisplayMessage, index: number) {
+  const item = message.suggestions?.[index]
+  if (!item || item.created) return
+  if (editor.shared?.id !== projectId) {
+    item.error = '이 프로젝트의 워크스페이스를 열면 페이지를 만들 수 있어요.'
+    return
+  }
+  const error = editor.showSuggestion(item.value) ?? editor.saveSuggestionAsPage()
+  if (error) {
+    // 미리보기는 열렸는데 저장하지 못했으면(페이지 한도 등) 미리보기를 닫지 않고 이유를 보여 준다.
+    item.error = error
+    return
+  }
+  item.error = undefined
+  item.created = true
+}
 function summaryOf(value: unknown) {
   const summary = (value as { summary?: unknown } | null)?.summary
   return typeof summary === 'string' ? summary : ''
@@ -69,12 +86,22 @@ let temporaryId = 0
 const loadGate = createChatTaskGate()
 const actionGate = createChatTaskGate()
 const busy = computed(() => loading.value || sending.value || creating.value)
-/** 첫 화면에서 눌러 바로 보내는 예시 질문. 남이사가 쓰는 Tool(공간·배치·풍수 문서·MIBT)을 하나씩 보여 준다. */
-const starters = [
-  '침대는 어느 벽에 두는 게 좋을까요?',
-  '풍수로 보면 현관 앞에 거울을 둬도 되나요?',
-  '내 MIBT 취향에 맞게 거실 배치를 추천해 줘',
-  '소파와 TV 사이 거리는 얼마가 적당해요?',
+/**
+ * 첫 화면의 AI 배치 버튼. 누르면 prompt를 질문으로 보낸다.
+ * 서버 프롬프트(InteriorSystemPrompt)가 두 이름을 보고 기존 가구만 옮길지, 새 가구까지 놓을지 정한다.
+ */
+const actions = [
+  {
+    label: '가구 배치 추천',
+    description: '기존에 넣으신 가구들로만 배치 조합을 해 줘요.',
+    prompt: '가구 배치 추천: 지금 페이지에 있는 가구만 써서 더 나은 배치 조합을 추천해 줘. 새 가구는 넣지 마.',
+  },
+  {
+    label: '남이사 대신 도와주기',
+    description: '창문과 문 열리는 방향을 보고 필요한 가구까지 남이사가 알아서 골라 놓아요.',
+    prompt:
+      '남이사 대신 도와주기: 방 크기와 창문·문 위치, 문이 열리는 방향을 고려해서 필요한 가구를 직접 골라 넣고 배치까지 해 줘.',
+  },
 ]
 
 function errorMessage(value: unknown) {
@@ -354,15 +381,16 @@ onBeforeUnmount(() => {
           description="공간 치수, 가구 배치, 풍수 문서, MIBT 취향을 바탕으로 함께 고민해 드릴게요."
         />
         <!-- 첫 질문을 보내면 대화가 생기면서 사라진다. -->
-        <ul class="mt-5 flex w-full flex-col gap-2" aria-label="이렇게 물어보세요">
-          <li v-for="starter in starters" :key="starter">
+        <ul class="mt-6 flex w-full flex-col gap-3" aria-label="AI 가구 배치">
+          <li v-for="action in actions" :key="action.label">
             <button
               type="button"
-              class="w-full rounded-xl border border-gray200 bg-white px-4 py-3 text-left text-sm text-gray700 transition-colors hover:border-evergreen hover:bg-green50 hover:text-evergreen disabled:opacity-50"
+              class="w-full rounded-xl border-2 border-blue700 bg-white px-4 py-3 text-left transition-colors hover:bg-blue50 disabled:opacity-50"
               :disabled="busy"
-              @click="send(starter)"
+              @click="send(action.prompt)"
             >
-              {{ starter }}
+              <span class="block text-base font-bold text-blue700">{{ action.label }}</span>
+              <span class="mt-0.5 block text-xs text-gray700">{{ action.description }}</span>
             </button>
           </li>
         </ul>
@@ -422,7 +450,9 @@ onBeforeUnmount(() => {
             <ChatSuggestions
               v-if="message.suggestions?.length && !message.pending"
               :suggestions="message.suggestions"
+              :can-create="!editor.isViewer && !editor.locked"
               @preview="(index) => preview(message, index)"
+              @create="(index) => createPage(message, index)"
             />
           </div>
         </article>
@@ -477,10 +507,7 @@ onBeforeUnmount(() => {
           <Send v-else class="size-4" aria-hidden="true" />
         </UiButton>
       </form>
-      <p class="mt-2 flex justify-between gap-2 text-gray500-small">
-        <span>남이사는 실수할 수 있어요. 중요한 치수는 직접 확인해 주세요.</span>
-        <span v-if="draft.length" class="shrink-0">{{ draft.length }}/2000</span>
-      </p>
+      <p v-if="draft.length" class="mt-2 text-right text-gray500-small">{{ draft.length }}/2000</p>
     </template>
   </PanelFrame>
 </template>
