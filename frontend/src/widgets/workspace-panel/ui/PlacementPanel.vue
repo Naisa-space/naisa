@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, ChevronLeft, Pencil, RotateCw, Trash2 } from '@lucide/vue'
+import { Camera, ChevronLeft, ImageUp, Pencil, Plus, RotateCw, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal } from '@naisa/ui'
 import characterMeasure from '@naisa/ui/assets/character-measure.webp'
 import { computed, ref } from 'vue'
@@ -25,6 +25,7 @@ import {
 import { PhotoFurnitureDialog } from '@/features/scan-furniture'
 
 import PanelFrame from './PanelFrame.vue'
+import PanelSection from './PanelSection.vue'
 
 const emit = defineEmits<{ register: [] }>()
 const editor = useLayoutEditorStore()
@@ -74,10 +75,25 @@ function removeRoom() {
     </template>
 
     <template v-if="!editor.rooms.length">
-      <p class="mb-4 text-gray700-psm">
-        방 안쪽 치수를 입력해 주세요. 방은 나중에 더 추가할 수 있어요.
-      </p>
-      <RoomForm @submit="submitRoom" />
+      <!-- 평면도로 시작하는 것이 기본이다. 평면도가 없을 때만 방 치수를 직접 넣는다. -->
+      <div class="rounded-card bg-green50 p-5">
+        <p class="font-bold text-black">평면도를 넣고 시작해요</p>
+        <p class="mt-1 text-gray700-psm">
+          평면도 이미지를 올리면 AI가 방·문·창문을 읽어 바로 2D·3D로 만들어요.
+        </p>
+        <UiButton class="mt-4 w-full" :disabled="editor.readOnly" @click="emit('register')">
+          <ImageUp class="size-4" aria-hidden="true" />평면도 올리기
+        </UiButton>
+      </div>
+      <details class="mt-5 rounded-card border border-gray200 p-4">
+        <summary class="cursor-pointer text-sm font-semibold text-gray700">
+          평면도가 없으면 방 치수 직접 입력하기
+        </summary>
+        <p class="mt-3 mb-4 text-gray700-psm">
+          방 안쪽 치수를 입력해 주세요. 방은 나중에 더 추가할 수 있어요.
+        </p>
+        <RoomForm @submit="submitRoom" />
+      </details>
     </template>
 
     <template v-else-if="editor.selected">
@@ -110,111 +126,119 @@ function removeRoom() {
     </template>
 
     <template v-else>
-      <h3 class="text-black-h4">방</h3>
-      <!-- 이미지로 등록한 방은 그린 자리를 유지해야 하므로 평면도 위에서 고친다. -->
-      <div v-if="editor.page?.floorPlan" class="mt-2 flex flex-col gap-2">
-        <ul class="flex flex-wrap gap-2" aria-label="방 이름 바꾸기">
+      <!-- 방이 많으면(평면도 인식 등) 처음에는 접어 두어 아래 구역이 바로 보이게 한다. -->
+      <PanelSection title="방" :count="editor.rooms.length" :default-open="editor.rooms.length <= 6">
+        <!-- 이미지로 등록한 방은 그린 자리를 유지해야 하므로 평면도 위에서 고친다. -->
+        <div v-if="editor.page?.floorPlan" class="flex flex-col gap-3">
+          <ul class="flex flex-wrap gap-1.5" aria-label="방 이름 바꾸기">
+            <li v-for="room in editor.rooms" :key="room.id">
+              <button
+                type="button"
+                class="room-chip"
+                :aria-label="`${room.name} 이름 바꾸기`"
+                @click="openRename(room)"
+              >
+                {{ room.name }}
+                <span v-if="roomTypeHint(room)" class="text-xs font-normal text-gray500">
+                  {{ roomTypeHint(room) }}
+                </span>
+                <Pencil class="size-3 text-gray500" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+          <UiButton size="sm" variant="outline" class="self-start" @click="emit('register')">
+            평면도 수정
+          </UiButton>
+        </div>
+        <ul v-else class="flex flex-wrap gap-1.5">
           <li v-for="room in editor.rooms" :key="room.id">
-            <UiButton
-              size="sm"
-              variant="secondary"
-              :aria-label="`${room.name} 이름 바꾸기`"
-              @click="openRename(room)"
+            <button
+              type="button"
+              class="room-chip"
+              :aria-label="`${room.name} 수정`"
+              @click="openRoom(room)"
             >
-              {{ room.name }}
-              <span class="text-xs font-normal text-gray500">
-                {{ roomTypeHint(room) }}
-              </span>
-              <Pencil class="size-3" aria-hidden="true" />
-            </UiButton>
+              {{ room.name }}<Pencil class="size-3 text-gray500" aria-hidden="true" />
+            </button>
+          </li>
+          <li>
+            <button type="button" class="room-chip room-chip-add" @click="openRoom()">
+              <Plus class="size-3.5" aria-hidden="true" />방 추가
+            </button>
           </li>
         </ul>
-        <UiButton size="sm" variant="outline" class="self-start" @click="emit('register')">
-          평면도 수정
-        </UiButton>
-      </div>
-      <ul v-else class="mt-2 flex flex-wrap gap-2">
-        <li v-for="room in editor.rooms" :key="room.id">
+      </PanelSection>
+
+      <PanelSection title="생활 동선 · 콘센트">
+        <LivingSection
+          v-model:show-paths="editor.showLiving"
+          :rooms="editor.rooms"
+          :report="editor.living"
+          :read-only="editor.readOnly"
+          @outlets="editor.setOutlets"
+        />
+      </PanelSection>
+
+      <PanelSection title="벽지">
+        <WallpaperPicker
+          v-if="editor.page"
+          :model-value="editor.page.wallpaper"
+          @update:model-value="editor.setWallpaper"
+        />
+      </PanelSection>
+
+      <PanelSection title="가구 추가">
+        <template #action>
           <UiButton
             size="sm"
-            variant="secondary"
-            :aria-label="`${room.name} 수정`"
-            @click="openRoom(room)"
+            variant="outline"
+            :disabled="!photoProjectId || editor.readOnly"
+            :title="photoProjectId ? undefined : '함께 작업으로 옮긴 워크스페이스에서 쓸 수 있어요'"
+            @click="photoOpen = true"
           >
-            {{ room.name }}<Pencil class="size-3" aria-hidden="true" />
+            <Camera class="size-4" aria-hidden="true" />사진으로 추가
           </UiButton>
-        </li>
-        <li><UiButton size="sm" variant="outline" @click="openRoom()">방 추가</UiButton></li>
-      </ul>
+        </template>
+        <FurnitureCatalog @add="editor.addFurniture" />
+        <PhotoFurnitureDialog
+          v-if="photoProjectId"
+          v-model:open="photoOpen"
+          :project-id="photoProjectId"
+          @add="editor.addFurniture"
+        />
+      </PanelSection>
 
-      <LivingSection
-        v-model:show-paths="editor.showLiving"
-        class="mt-6"
-        :rooms="editor.rooms"
-        :report="editor.living"
-        :read-only="editor.readOnly"
-        @outlets="editor.setOutlets"
-      />
-
-      <h3 class="mt-6 text-black-h4">벽지</h3>
-      <WallpaperPicker
-        v-if="editor.page"
-        class="mt-2"
-        :model-value="editor.page.wallpaper"
-        @update:model-value="editor.setWallpaper"
-      />
-
-      <div class="mt-6 flex items-center justify-between gap-2">
-        <h3 class="text-black-h4">가구 추가</h3>
-        <UiButton
-          size="sm"
-          variant="outline"
-          :disabled="!photoProjectId || editor.readOnly"
-          :title="photoProjectId ? undefined : '함께 작업으로 옮긴 워크스페이스에서 쓸 수 있어요'"
-          @click="photoOpen = true"
-        >
-          <Camera class="size-4" aria-hidden="true" />사진으로 추가
-        </UiButton>
-      </div>
-      <FurnitureCatalog class="mt-2" @add="editor.addFurniture" />
-      <PhotoFurnitureDialog
-        v-if="photoProjectId"
-        v-model:open="photoOpen"
-        :project-id="photoProjectId"
-        @add="editor.addFurniture"
-      />
-
-      <h3 class="mt-6 text-black-h4">배치한 가구 {{ editor.furniture.length }}</h3>
-      <UiEmptyState
-        v-if="!editor.furniture.length"
-        class="mt-4"
-        :image="characterMeasure"
-        :image-height="100"
-        title="아직 배치한 가구가 없어요"
-        description="위에서 가구를 고르면 방 가운데에 놓여요."
-      />
-      <ul v-else class="-mx-2 mt-2">
-        <li v-for="item in editor.furniture" :key="item.id">
-          <button
-            type="button"
-            class="flex w-full items-center gap-2 rounded-input p-2 text-left -outline-offset-2"
-            @click="editor.select(item.id)"
-          >
-            <span class="w-5 text-xs font-bold text-evergreen tabular-nums">
-              {{ formatNumber(item.number) }}
-            </span>
-            <img :src="furnitureImage(item.kind)" alt="" class="size-12 object-contain" />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-semibold">{{ item.name }}</span>
-              <span class="block text-gray500-small">{{ formatSize(item) }}</span>
-            </span>
-            <UiBadge v-if="editor.issues.has(item.id)" variant="danger">확인 필요</UiBadge>
-            <UiBadge v-else :variant="statusBadge[item.status]">
-              {{ FURNITURE_STATUS_LABEL[item.status] }}
-            </UiBadge>
-          </button>
-        </li>
-      </ul>
+      <PanelSection title="배치한 가구" :count="editor.furniture.length">
+        <UiEmptyState
+          v-if="!editor.furniture.length"
+          :image="characterMeasure"
+          :image-height="100"
+          title="아직 배치한 가구가 없어요"
+          description="위에서 가구를 고르면 방 가운데에 놓여요."
+        />
+        <ul v-else class="-mx-2">
+          <li v-for="item in editor.furniture" :key="item.id">
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 rounded-input p-2 text-left -outline-offset-2 hover:bg-gray100"
+              @click="editor.select(item.id)"
+            >
+              <span class="w-5 text-xs font-bold text-evergreen tabular-nums">
+                {{ formatNumber(item.number) }}
+              </span>
+              <img :src="furnitureImage(item.kind)" alt="" class="size-12 object-contain" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold">{{ item.name }}</span>
+                <span class="block text-gray500-small">{{ formatSize(item) }}</span>
+              </span>
+              <UiBadge v-if="editor.issues.has(item.id)" variant="danger">확인 필요</UiBadge>
+              <UiBadge v-else :variant="statusBadge[item.status]">
+                {{ FURNITURE_STATUS_LABEL[item.status] }}
+              </UiBadge>
+            </button>
+          </li>
+        </ul>
+      </PanelSection>
     </template>
 
     <template v-if="editor.selected" #footer>
@@ -244,3 +268,30 @@ function removeRoom() {
     />
   </UiModal>
 </template>
+
+<style scoped>
+/* 방 칩: 작게 여러 개가 한눈에 들어오게 한다. */
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--color-gray200);
+  background: var(--color-gray100);
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-black);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.room-chip:hover {
+  border-color: var(--color-evergreen);
+  background: var(--color-green50);
+}
+.room-chip-add {
+  border-style: dashed;
+  border-color: var(--color-gray300);
+  background: var(--color-white);
+  color: var(--color-evergreen);
+}
+</style>
