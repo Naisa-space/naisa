@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Trash2 } from '@lucide/vue'
+import { Plus, Trash2 } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiEmptyState, UiModal, UiSkeleton } from '@naisa/ui'
 import characterPlan from '@naisa/ui/assets/character-plan.webp'
 import { computed, ref } from 'vue'
@@ -22,6 +22,30 @@ const selected = ref<Project | null>(null)
 const action = ref<'edit' | 'remove'>('edit')
 const managing = ref(false)
 const creating = ref(false)
+
+/** 오늘부터 이사 예정일까지 남은 날. 지난 날짜면 음수다. */
+function daysUntil(date: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  const target = new Date(year!, month! - 1, day!)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000)
+}
+/** 머리의 숫자 칸. 지금 불러온 프로젝트로 센다(전체 수만 서버 합계). */
+const stats = computed(() => {
+  const items = projects.items
+  const upcoming = items
+    .filter(({ moveDate }) => moveDate && daysUntil(moveDate) >= 0)
+    .sort((a, b) => a.moveDate!.localeCompare(b.moveDate!))[0]
+  const days = upcoming ? daysUntil(upcoming.moveDate!) : undefined
+  return [
+    { label: '프로젝트', value: String(projects.totalElements) },
+    { label: '소유', value: String(items.filter(({ role }) => role === 'OWNER').length) },
+    { label: '참여', value: String(items.filter(({ role }) => role !== 'OWNER').length) },
+    { label: '다음 이사', value: days === undefined ? '—' : days === 0 ? 'D-DAY' : `D-${days}` },
+    { label: '이 브라우저 작업', value: String(localWorkspaces.value.length) },
+  ]
+})
 
 function manage(project: Project, nextAction: 'edit' | 'remove'): void {
   selected.value = project
@@ -55,23 +79,27 @@ async function removeLocal() {
 
 <template>
   <section aria-labelledby="dashboard-title">
-    <header class="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <UiBadge variant="role">프로젝트 대시보드</UiBadge>
-          <span class="text-gray500-small">나의 이사 준비</span>
-        </div>
-        <h1 id="dashboard-title" class="mt-3 text-black-h1">내 프로젝트</h1>
-        <p class="mt-2 text-gray700-sub">
-          내가 소유하거나 참여한 프로젝트를 확인하고 워크스페이스로 이동하세요.
-        </p>
+    <header class="dashboard-head">
+      <div class="flex items-center justify-center gap-2">
+        <UiBadge variant="role">프로젝트 대시보드</UiBadge>
+        <span class="text-gray500-small">나의 이사 준비</span>
       </div>
-      <UiButton @click="creating = true">새 워크스페이스</UiButton>
+      <h1 id="dashboard-title" class="dashboard-title">내 프로젝트</h1>
+      <p class="text-gray700-sub">내가 소유하거나 참여한 프로젝트를 확인하고 워크스페이스로 이동하세요.</p>
+      <dl v-if="projects.status === 'ready'" class="stats">
+        <div v-for="stat in stats" :key="stat.label" class="stat">
+          <dt>{{ stat.label }}</dt>
+          <dd>{{ stat.value }}</dd>
+        </div>
+      </dl>
+      <UiButton size="lg" class="mt-2" @click="creating = true">
+        <Plus class="size-5" aria-hidden="true" /> 새 워크스페이스
+      </UiButton>
     </header>
 
     <CreateProjectForm v-model:open="creating" @created="projects.load(0)" />
 
-    <div v-if="projects.status === 'loading'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="프로젝트를 불러오는 중">
+    <div v-if="projects.status === 'loading'" class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="프로젝트를 불러오는 중">
       <UiSkeleton v-for="index in 3" :key="index" class="h-72" />
     </div>
     <UiAlert v-else-if="projects.status === 'error'" variant="danger" class="mt-6">
@@ -88,11 +116,19 @@ async function removeLocal() {
     >
       <UiButton @click="creating = true">새 워크스페이스</UiButton>
     </UiEmptyState>
-    <ul v-else-if="projects.status === 'ready'" class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul v-else-if="projects.status === 'ready'" class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       <ProjectCard
         v-for="project in projects.items" :key="project.id" :project="project"
+        :days-left="project.moveDate ? daysUntil(project.moveDate) : undefined"
         @edit="manage($event, 'edit')" @remove="manage($event, 'remove')"
       />
+      <li>
+        <button type="button" class="new-card" @click="creating = true">
+          <span class="new-plus"><Plus class="size-6" aria-hidden="true" /></span>
+          새 프로젝트 만들기
+          <span class="text-gray500-small">방 크기를 넣고 새집 배치를 시작해요</span>
+        </button>
+      </li>
     </ul>
     <nav v-if="projects.status === 'ready' && projects.totalPages > 1" class="mt-6 flex items-center justify-center gap-3" aria-label="프로젝트 페이지">
       <UiButton variant="outline" :disabled="projects.page === 0" @click="projects.load(projects.page - 1)">이전</UiButton>
@@ -170,3 +206,88 @@ async function removeLocal() {
     />
   </section>
 </template>
+
+<style scoped>
+.dashboard-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.dashboard-title {
+  font-family: 'Wanted Sans Variable', 'Wanted Sans', 'Pretendard Variable', Pretendard, sans-serif;
+  font-size: clamp(44px, 7vw, 88px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--color-black);
+}
+/* 칸을 나눈 숫자 표. 위는 이름, 아래는 큰 숫자. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--color-black);
+  border-radius: 12px;
+  background: var(--color-white);
+}
+.stat + .stat {
+  border-left: 1px solid var(--color-black);
+}
+.stat dt {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--color-black);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stat dd {
+  padding: 14px 18px;
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.new-card {
+  display: flex;
+  height: 100%;
+  min-height: 260px;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--color-gray300);
+  border-radius: 20px;
+  font-weight: 700;
+  color: var(--color-evergreen);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+.new-card:hover {
+  border-color: var(--color-evergreen);
+  background: var(--color-green50);
+}
+.new-plus {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-green50);
+}
+@media (max-width: 640px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stat:nth-child(4) {
+    border-left: 0;
+  }
+  .stat:nth-child(n + 4) {
+    border-top: 1px solid var(--color-black);
+  }
+}
+</style>

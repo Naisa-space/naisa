@@ -22,6 +22,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import collaborationShot from '../assets/workspace-collaboration.webp'
 import editor2dShot from '../assets/workspace-2d.webp'
 import editor3dShot from '../assets/workspace-3d.webp'
+import { BrandLogo } from '@/shared/ui'
+
 import HomeDemo from './HomeDemo.vue'
 
 /** 바꾸기 쉽게 라우트와 이미지를 맨 위에 모은다. 이미지는 실제 편집 화면 캡처다(docs/assets/workspace). */
@@ -155,7 +157,7 @@ onBeforeUnmount(() => observer?.disconnect())
       <img :src="IMAGES.character" alt="" class="character-sticker" aria-hidden="true" />
       <p class="sticker">웹에서 만들고, 링크로 공유</p>
       <nav class="pill-bar" aria-label="주요 기능">
-        <span class="pill-logo">나이사.</span>
+        <span class="pill-logo"><BrandLogo tone="light" :height="26" /></span>
         <span v-for="chip in heroChips" :key="chip.label" class="pill">
           <component :is="chip.icon" class="icon" aria-hidden="true" /> {{ chip.label }}
         </span>
@@ -356,8 +358,10 @@ onBeforeUnmount(() => observer?.disconnect())
   --display: 'Wanted Sans Variable', 'Wanted Sans', 'Pretendard Variable', Pretendard, sans-serif;
   --body: 'Pretendard Variable', Pretendard, 'Spoqa Han Sans Neo', sans-serif;
 
-  max-width: 1180px;
-  margin: -1rem auto 0;
+  /* 앱 본문 폭(1200px)보다 넓게 쓴다. 화면 가운데에 두고 좌우 24px은 남긴다. */
+  --home-width: min(1320px, calc(100vw - 48px));
+  width: var(--home-width);
+  margin: -1rem 0 0 calc(50% - var(--home-width) / 2);
   font-family: var(--body);
   color: var(--ink);
   word-break: keep-all;
@@ -615,11 +619,8 @@ onBeforeUnmount(() => observer?.disconnect())
   white-space: nowrap;
 }
 .pill-logo {
-  padding: 0 12px;
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 18px;
-  color: #ffffff;
+  display: inline-flex;
+  padding: 0 10px;
 }
 .pill {
   display: inline-flex;
@@ -958,7 +959,7 @@ onBeforeUnmount(() => observer?.disconnect())
   align-items: center;
   justify-content: space-between;
   gap: 32px;
-  max-width: 1180px;
+  width: var(--home-width);
   margin: 0 auto;
   padding: 80px 16px;
 }
