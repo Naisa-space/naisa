@@ -1,14 +1,30 @@
-# HTTPS 인증서를 Let's Encrypt에서 자동으로 받고, 모든 요청을 frontend nginx로 넘긴다.
-# /api, WebSocket, OAuth 경로는 nginx가 다시 backend로 나눈다.
+# API 서버. HTTPS 인증서를 Let's Encrypt에서 자동으로 받고 backend로 바로 넘긴다.
+# 화면은 Vercel이 맡으므로 여기서는 /api, WebSocket, OAuth, /mibt/images만 쓰인다.
 {$DOMAIN} {
 	encode zstd gzip
 
-	# 평면도·가구 사진 업로드(10MB)를 nginx까지 넘긴다.
+	# 평면도·가구 사진 업로드(10MB)를 backend까지 넘긴다. 10MB를 넘는 것은 backend가 413으로 알린다.
 	request_body {
 		max_size 12MB
 	}
 
-	reverse_proxy frontend:80
+	# 공유 링크 조회는 로그인 정보 없이 처리한다(로컬 nginx 규칙과 같다).
+	handle /api/public/layout-shares/* {
+		request_header -Authorization
+		request_header -Cookie
+		request_header -X-XSRF-TOKEN
+		header {
+			-Set-Cookie
+			Referrer-Policy "no-referrer"
+			Cache-Control "no-store"
+			X-Robots-Tag "noindex, nofollow"
+		}
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy backend:8080
+	}
 
 	header {
 		Strict-Transport-Security "max-age=31536000"

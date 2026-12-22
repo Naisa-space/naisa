@@ -1,5 +1,6 @@
 # 운영(EC2) 설정. compose.yaml 위에 겹쳐 쓴다.
 #   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# EC2는 db·backend·caddy만 띄운다. 화면(frontend)은 Vercel이 배포한다.
 # 값은 서버의 저장소 루트 .env에서 읽는다. 예시는 deploy/prod.env.example에 있다.
 
 services:
@@ -18,18 +19,23 @@ services:
       KAKAO_LOGIN_KEY: ${KAKAO_LOGIN_KEY:?Set KAKAO_LOGIN_KEY}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:?Set KAKAO_CLIENT_SECRET}
       KAKAO_REDIRECT_URI: https://${DOMAIN:?Set DOMAIN}/login/oauth2/code/kakao
-      FRONTEND_BASE_URL: https://${DOMAIN:?Set DOMAIN}
+      # Vercel 화면 주소. CORS·WebSocket 허용 출처와 로그인 뒤 돌아갈 곳으로 쓴다.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?Set FRONTEND_BASE_URL}
       SESSION_COOKIE_SECURE: "true"
       AUTH_COOKIE_SECURE: "true"
-      DEMO_LOGIN_ENABLED: "false"
-      # Caddy → nginx가 넘긴 X-Forwarded-Proto로 HTTPS 요청임을 안다.
+      # 화면(vercel.app)과 API(DOMAIN)가 다른 사이트라 쿠키를 SameSite=None; Secure로 보낸다.
+      AUTH_COOKIE_SAME_SITE: ${AUTH_COOKIE_SAME_SITE:-None}
+      # 로그인 화면의 아이디·비밀번호 로그인(#134). 기본으로 켜고, .env에서 false로 끌 수 있다.
+      # 계정과 임시 비밀번호는 서버의 .local/demo-credentials.properties에 만들어진다.
+      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-true}
+      # Caddy가 넘긴 X-Forwarded-Proto로 HTTPS 요청임을 안다.
       SERVER_FORWARD_HEADERS_STRATEGY: native
     restart: unless-stopped
 
   frontend:
-    # 밖에서는 Caddy로만 들어온다.
+    # 운영에서는 띄우지 않는다(Vercel). --profile frontend를 줄 때만 만든다.
+    profiles: ["frontend"]
     ports: !reset []
-    restart: unless-stopped
 
   caddy:
     image: caddy:2
@@ -45,7 +51,7 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      frontend:
+      backend:
         condition: service_healthy
     restart: unless-stopped
 
