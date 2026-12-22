@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiTooltip } from '@naisa/ui'
 import { nextTick } from 'vue'
 
 export type ChatTab = 'general' | 'project'
@@ -19,6 +20,7 @@ const tabs: { value: ChatTab; label: string }[] = [
   { value: 'general', label: '일반' },
   { value: 'project', label: '프로젝트' },
 ]
+const DISABLED_HINT = '프로젝트 관련 질문은 워크스페이스에 들어가서 이용해 주세요.'
 const disabled = (tab: ChatTab) => tab === 'project' && !projectEnabled
 
 function select(tab: ChatTab) {
@@ -38,21 +40,29 @@ async function move(event: KeyboardEvent) {
 
 <template>
   <div class="chat-tabs" role="tablist" aria-label="챗봇 종류" @keydown="move">
-    <button
+    <!-- 막힌 탭도 마우스를 올리면 이유를 보이도록 disabled 대신 aria-disabled로 막는다. -->
+    <component
+      :is="disabled(tab.value) ? UiTooltip : 'span'"
       v-for="tab in tabs"
-      :id="ids ? `naisa-chat-tab-${tab.value}` : undefined"
       :key="tab.value"
-      type="button"
-      role="tab"
-      class="chat-tab"
-      :aria-selected="active === tab.value"
-      :aria-controls="ids && active === tab.value ? `naisa-chat-panel-${tab.value}` : undefined"
-      :tabindex="active === tab.value ? 0 : -1"
-      :disabled="disabled(tab.value)"
-      @click="select(tab.value)"
+      v-bind="disabled(tab.value) ? { text: DISABLED_HINT } : {}"
+      class="flex flex-1"
     >
-      {{ tab.label }}
-    </button>
+      <button
+        :id="ids ? `naisa-chat-tab-${tab.value}` : undefined"
+        type="button"
+        role="tab"
+        class="chat-tab"
+        :aria-selected="active === tab.value"
+        :aria-controls="ids && active === tab.value ? `naisa-chat-panel-${tab.value}` : undefined"
+        :aria-disabled="disabled(tab.value) || undefined"
+        :aria-description="disabled(tab.value) ? DISABLED_HINT : undefined"
+        :tabindex="active === tab.value ? 0 : -1"
+        @click="select(tab.value)"
+      >
+        {{ tab.label }}
+      </button>
+    </component>
   </div>
   <p v-if="!projectEnabled" class="px-6 pb-2 text-gray500-small">
     프로젝트 탭은 워크스페이스에 들어가면 쓸 수 있어요.
@@ -68,7 +78,7 @@ async function move(event: KeyboardEvent) {
 }
 .chat-tab {
   position: relative;
-  flex: 1;
+  width: 100%;
   padding: 10px 0;
   font-size: 14px;
   font-weight: 700;
@@ -91,7 +101,7 @@ async function move(event: KeyboardEvent) {
 .chat-tab[aria-selected='true']::after {
   background: var(--color-evergreen);
 }
-.chat-tab:disabled {
+.chat-tab[aria-disabled='true'] {
   cursor: not-allowed;
   color: var(--color-gray300);
 }

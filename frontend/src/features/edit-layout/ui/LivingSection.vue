@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Plus, Trash2 } from '@lucide/vue'
+import { ChevronRight, Plus, Trash2 } from '@lucide/vue'
 import { UiAlert, UiButton, UiSelect } from '@naisa/ui'
 import { computed, useId } from 'vue'
 
@@ -55,13 +55,13 @@ function remove(room: Room, index: number) {
 <template>
   <section aria-labelledby="living-title">
     <div class="flex items-center justify-between gap-2">
-      <h3 id="living-title" class="text-black-h4">생활 동선</h3>
+      <h4 id="living-title" class="text-black-psm font-bold">생활 동선</h4>
       <label class="flex items-center gap-2 text-gray700-psm">
         <input v-model="showPaths" type="checkbox" class="size-4 accent-evergreen" />
         도면에 길 보기
       </label>
     </div>
-    <p class="mt-1 text-gray700-caption">
+    <p class="mt-1 text-sm leading-relaxed text-gray700">
       문과 문 사이에 {{ PASS_WIDTH / 10 }}cm 길이 있는지, {{ COMFORT_WIDTH / 10 }}cm보다 좁은 곳이 있는지
       봐요. 콘센트를 넣으면 가전이 {{ CORD_LENGTH / 1000 }}m 안에 있는지도 봐요.
     </p>
@@ -77,10 +77,19 @@ function remove(room: Room, index: number) {
     </ul>
 
     <h4 class="mt-5 text-black-psm font-bold">콘센트</h4>
-    <ul class="mt-2 flex flex-col gap-3">
-      <li v-for="room in rooms" :key="room.id" class="rounded-input bg-gray100 p-3">
-        <div class="flex items-center justify-between">
-          <span class="text-gray900-psm font-semibold">{{ room.name }}</span>
+    <ul class="mt-2 flex flex-col gap-2">
+      <!-- 방이 많아도 길어지지 않게 방마다 접어 두고, 콘센트 수만 보인다. -->
+      <li v-for="room in rooms" :key="room.id">
+        <details class="outlet-room rounded-input bg-gray100">
+          <summary class="flex cursor-pointer items-center gap-2 px-3 py-2.5">
+            <ChevronRight class="outlet-chevron size-4 shrink-0 text-gray500" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate text-gray900-psm font-semibold">{{ room.name }}</span>
+            <span class="text-xs font-semibold text-gray700 tabular-nums">
+              콘센트 {{ room.outlets?.length ?? 0 }}개
+            </span>
+          </summary>
+          <div class="px-3 pb-3">
+        <div class="flex items-center justify-end">
           <UiButton size="sm" variant="ghost" :disabled="readOnly" @click="add(room)">
             <Plus class="size-4" aria-hidden="true" />추가
           </UiButton>
@@ -124,7 +133,29 @@ function remove(room: Room, index: number) {
             <Trash2 class="size-4" aria-hidden="true" />
           </UiButton>
         </div>
+          </div>
+        </details>
       </li>
     </ul>
   </section>
 </template>
+
+<style scoped>
+.outlet-room summary {
+  list-style: none;
+}
+.outlet-room summary::-webkit-details-marker {
+  display: none;
+}
+.outlet-chevron {
+  transition: rotate 0.15s ease;
+}
+.outlet-room[open] .outlet-chevron {
+  rotate: 90deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .outlet-chevron {
+    transition: none;
+  }
+}
+</style>

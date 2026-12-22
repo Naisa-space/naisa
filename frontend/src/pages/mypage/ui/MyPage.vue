@@ -4,13 +4,13 @@ import { useRouter } from 'vue-router'
 
 import { ArrowUpRight, LayoutGrid, LogOut, Sparkles, Truck } from '@lucide/vue'
 import { UiAlert, UiBadge, UiButton, UiTextField } from '@naisa/ui'
-import characterWave from '@naisa/ui/assets/character-wave.webp'
 
 import { useAuthStore } from '@/entities/user'
 import { useWorkspaceStore } from '@/entities/workspace'
 import { updateProfile } from '@/features/edit-profile'
 import { logout } from '@/features/logout'
 import { ApiClientError } from '@/shared/api'
+import { BrandMark } from '@/shared/ui'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -122,7 +122,8 @@ async function signOut(): Promise<void> {
           </div>
         </dl>
       </div>
-      <img :src="characterWave" alt="" width="480" height="480" class="banner-character" />
+      <!-- 나이사 그림 로고를 흰 타일에 올려 둔다. -->
+      <span class="banner-mark"><BrandMark :size="140" /></span>
     </div>
 
     <nav aria-label="바로 가기" class="shortcuts">
@@ -269,12 +270,16 @@ async function signOut(): Promise<void> {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.banner-character {
-  width: 180px;
-  height: 180px;
+.banner-mark {
+  display: flex;
   flex-shrink: 0;
-  margin: -24px -8px -48px 0;
-  object-fit: contain;
+  align-items: center;
+  justify-content: center;
+  width: 176px;
+  height: 176px;
+  border-radius: 36px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 }
 /* 칸을 나눈 바로 가기 표 */
 .shortcuts {
@@ -331,13 +336,17 @@ async function signOut(): Promise<void> {
   .profile-banner {
     padding: 28px 24px;
   }
-  .banner-character {
+  .banner-mark {
     position: absolute;
-    right: -24px;
-    bottom: -32px;
-    width: 120px;
-    height: 120px;
-    opacity: 0.9;
+    right: -20px;
+    bottom: -24px;
+    width: 116px;
+    height: 116px;
+    border-radius: 26px;
+  }
+  .banner-mark svg {
+    width: 96px;
+    height: 96px;
   }
   .shortcuts {
     grid-template-columns: 1fr;

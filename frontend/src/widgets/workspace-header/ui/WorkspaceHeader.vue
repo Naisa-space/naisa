@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Redo2, Undo2 } from '@lucide/vue'
+import { Redo2, Share2, Undo2, UserPlus } from '@lucide/vue'
 import { UiBadge, UiButton, UiIconNav, UiTooltip } from '@naisa/ui'
 import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
@@ -22,6 +22,13 @@ const status = computed(() => {
     saved: editor.shared ? '서버에 저장됨' : '이 브라우저에 저장됨',
     failed: '저장하지 못했어요',
   }[editor.saveState]
+})
+const tone = computed(() => {
+  if (renameFailed.value || editor.saveState === 'failed') return 'bad'
+  if (editor.shared && editor.connection !== 'online') return 'bad'
+  if (editor.saveState === 'saving') return 'busy'
+  if (editor.saveState === 'saved') return 'good'
+  return 'idle'
 })
 /** 같은 사람이 여러 탭으로 들어와도 한 번만 보여 준다. */
 const people = computed(() => [
@@ -57,16 +64,22 @@ async function rename(event: Event) {
       aria-label="워크스페이스 이름"
       maxlength="40"
       :readonly="role !== 'OWNER'"
-      class="h-9 w-56 min-w-0 rounded-button border border-transparent px-2 text-black-h4"
+      class="h-9 w-56 min-w-0 rounded-button border border-transparent px-2 text-black-h4 read-only:cursor-default not-read-only:hover:border-gray200 not-read-only:focus:border-evergreen"
       @change="rename"
       @keydown.enter="($event.target as HTMLInputElement).blur()"
     />
     <UiBadge variant="role" class="max-md:hidden">{{ ROLE_LABEL[role] }}</UiBadge>
+    <!-- 저장 상태: 점 색으로 한눈에 본다(저장됨 초록, 저장 중 노랑, 실패·끊김 빨강). -->
     <p
       role="status"
-      class="text-xs font-medium whitespace-nowrap max-sm:hidden"
-      :class="editor.saveState === 'failed' || renameFailed ? 'text-red600-error' : 'text-gray500'"
+      class="flex items-center gap-1.5 rounded-full border border-gray200 bg-gray100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap max-sm:hidden"
+      :class="tone === 'bad' ? 'text-red600-error' : 'text-gray700'"
     >
+      <span
+        class="size-2 rounded-full"
+        :class="{ good: 'bg-evergreen', busy: 'animate-pulse bg-[#e0a800] motion-reduce:animate-none', bad: 'bg-red600', idle: 'bg-gray400' }[tone]"
+        aria-hidden="true"
+      />
       {{ status }}
     </p>
     <UiButton
@@ -106,7 +119,7 @@ async function rename(event: Event) {
         함께 작업
       </UiButton>
       <UiButton v-if="editor.shared" size="sm" variant="outline" @click="emit('invite')">
-        초대
+        <UserPlus class="size-4" aria-hidden="true" />초대
       </UiButton>
       <UiTooltip v-else text="함께 작업을 눌러 서버로 옮기면 초대할 수 있어요" class="max-lg:hidden">
         <UiButton size="sm" variant="outline" disabled>초대</UiButton>
@@ -116,7 +129,7 @@ async function rename(event: Event) {
         size="sm"
         variant="outline"
         @click="emit('layoutShare')"
-      >공유</UiButton>
+      ><Share2 class="size-4" aria-hidden="true" />공유</UiButton>
       <RouterLink to="/work-spaces" aria-label="work-spaces" class="group rounded-card">
         <UiIconNav :src="workspacesIcon" label="work-spaces" />
       </RouterLink>

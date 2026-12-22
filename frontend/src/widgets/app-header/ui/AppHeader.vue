@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Bell } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { UiAlert, UiButton, UiIconNav } from '@naisa/ui'
 import homeIcon from '@naisa/ui/assets/nav-home.webp'
 import mypageIcon from '@naisa/ui/assets/nav-mypage.webp'
+import notificationsIcon from '@naisa/ui/assets/nav-notifications.webp'
 import workspacesIcon from '@naisa/ui/assets/nav-workspaces.webp'
 
 import { useNotificationStore } from '@/entities/notification'
@@ -52,7 +52,7 @@ async function signOut(): Promise<void> {
 
 <template>
   <header class="relative z-20 border-b border-gray200 bg-white">
-    <div class="mx-auto flex min-h-header max-w-content flex-wrap items-center justify-between gap-2 px-4 py-2">
+    <div class="mx-auto flex min-h-header max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-8 lg:px-12">
       <RouterLink to="/" class="rounded-button"><BrandLogo /></RouterLink>
       <nav class="flex flex-wrap items-center justify-end gap-1 sm:gap-3" aria-label="주요 메뉴">
         <RouterLink
@@ -68,14 +68,14 @@ async function signOut(): Promise<void> {
           v-if="auth.user?.signupCompleted"
           to="/notifications"
           :aria-label="unread ? `알림, 읽지 않음 ${unread}개` : '알림'"
-          class="relative flex size-9 items-center justify-center rounded-button text-gray700"
-          active-class="text-evergreen"
+          class="group relative rounded-card"
         >
-          <Bell class="size-5" aria-hidden="true" />
+          <!-- 다른 메뉴처럼 3D 아이콘을 쓴다. -->
+          <UiIconNav :src="notificationsIcon" label="알림" :active="$route.path === '/notifications'" />
           <span
             v-if="unread"
             data-testid="unread-count"
-            class="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red600 px-1 text-center text-[0.625rem] leading-4 font-bold text-white"
+            class="absolute top-0.5 right-0.5 min-w-4 rounded-full bg-red600 px-1 text-center text-[0.625rem] leading-4 font-bold text-white"
             aria-hidden="true"
           >{{ unread > 99 ? '99+' : unread }}</span>
         </RouterLink>
@@ -95,7 +95,7 @@ async function signOut(): Promise<void> {
         >로그아웃</UiButton>
       </nav>
     </div>
-    <div v-if="logoutError" class="mx-auto max-w-content px-4 pb-3">
+    <div v-if="logoutError" class="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 pb-3">
       <UiAlert variant="danger">{{ logoutError }}</UiAlert>
     </div>
   </header>

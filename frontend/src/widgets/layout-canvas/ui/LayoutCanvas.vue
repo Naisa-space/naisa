@@ -118,7 +118,7 @@ function onKeydown(event: KeyboardEvent) {
       <UiEmptyState
         :image="characterPlan"
         title="이 집의 평면도를 등록해 주세요"
-        description="평면도 이미지가 없으면 작업 패널에 방 치수를 입력해도 돼요."
+        description="평면도 이미지를 올리면 AI가 방·문·창문을 읽어 줘요. 이미지가 없으면 작업 패널에서 방 치수를 직접 넣을 수도 있어요."
       >
         <div v-if="!editor.readOnly" class="flex flex-wrap justify-center gap-2">
           <UiButton @click="emit('register')">평면도 이미지 등록</UiButton>
