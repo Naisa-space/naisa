@@ -77,7 +77,7 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <UiModal v-model:open="open" title="새 워크스페이스" persistent>
+  <UiModal v-model:open="open" title="새 프로젝트 만들기" persistent>
     <form id="project-create-form" class="grid gap-4" novalidate @submit.prevent="submit">
       <UiTextField v-model="name" label="워크스페이스 이름" placeholder="워크스페이스 이름을 입력해 주세요" maxlength="100" :error="nameError" required />
       <UiDateField v-model="moveDate" label="이사 예정일 (선택)" :error="dateError" />

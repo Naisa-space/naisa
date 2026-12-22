@@ -115,9 +115,6 @@ async function removeLocal() {
           </dl>
         </section>
       </div>
-      <UiButton size="lg" class="mt-2" @click="creating = true">
-        <Plus class="size-5" aria-hidden="true" /> 새 워크스페이스
-      </UiButton>
     </header>
 
     <CreateProjectForm v-model:open="creating" @created="projects.load(0)" />
@@ -137,7 +134,7 @@ async function removeLocal() {
       title="아직 프로젝트가 없어요"
       description="첫 프로젝트를 만들고 새집 배치를 시작해 보세요."
     >
-      <UiButton @click="creating = true">새 워크스페이스</UiButton>
+      <UiButton @click="creating = true">새 프로젝트 만들기</UiButton>
     </UiEmptyState>
     <ul v-else-if="projects.status === 'ready'" class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       <ProjectCard
