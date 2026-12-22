@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Check } from '@lucide/vue'
 import type { MibtQuestion } from '@/entities/mibt'
+import { backendUrl } from '@/shared/config'
 
 defineProps<{
   question: MibtQuestion
@@ -42,7 +43,7 @@ const failedImages = ref<Record<string, boolean>>({})
         />
         <img
           v-if="option.imageUrl && !failedImages[option.id]"
-          :src="option.imageUrl"
+          :src="backendUrl(option.imageUrl)"
           :alt="`${question.text}: ${option.imageAlt ?? option.label}`"
           width="382"
           height="339"

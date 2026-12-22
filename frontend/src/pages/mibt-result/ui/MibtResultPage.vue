@@ -7,6 +7,7 @@ import { UiAlert, UiButton, UiSelect, UiSkeleton } from '@naisa/ui'
 import { applyMibtToProject, getMibtHistory, getMibtResult, type MibtResult } from '@/entities/mibt'
 import { useProjectStore } from '@/entities/project'
 import { ApiClientError } from '@/shared/api'
+import { backendUrl } from '@/shared/config'
 
 const route = useRoute()
 const result = ref<MibtResult | null>(null)
@@ -119,7 +120,7 @@ watch(
         >
           <img
             v-if="!failedImages[type.id]"
-            :src="type.imageUrl"
+            :src="backendUrl(type.imageUrl)"
             :alt="`${type.name} 유형의 인테리어 예시`"
             width="382"
             height="339"
