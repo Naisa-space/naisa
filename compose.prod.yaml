@@ -21,7 +21,9 @@ services:
       FRONTEND_BASE_URL: https://${DOMAIN:?Set DOMAIN}
       SESSION_COOKIE_SECURE: "true"
       AUTH_COOKIE_SECURE: "true"
-      DEMO_LOGIN_ENABLED: "false"
+      # 로그인 화면의 아이디·비밀번호 로그인(#134). 기본으로 켜고, .env에서 false로 끌 수 있다.
+      # 계정과 임시 비밀번호는 서버의 .local/demo-credentials.properties에 만들어진다.
+      DEMO_LOGIN_ENABLED: ${DEMO_LOGIN_ENABLED:-true}
       # Caddy → nginx가 넘긴 X-Forwarded-Proto로 HTTPS 요청임을 안다.
       SERVER_FORWARD_HEADERS_STRATEGY: native
     restart: unless-stopped
