@@ -30,7 +30,7 @@ const { tone = 'dark', height = 34 } = defineProps<{
 }
 .letters {
   font-family: NanumSquareRoundEB, NanumSquareRound, 'Pretendard Variable', Pretendard, sans-serif;
-  font-size: calc(var(--logo-height) * 0.64);
+  font-size: calc(var(--logo-height) * 0.86);
   font-weight: 800;
   letter-spacing: 0.1em;
   /* 같은 색 테두리를 한 번 더 둘러 글자를 통통하게 만든다. 자간을 조금 넓혀 획이 붙지 않게 한다. */
