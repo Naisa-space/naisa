@@ -79,7 +79,7 @@ NAISA_AI_EVAL=true GMS_KEY=... ./gradlew test --tests '*RagChatEvalTest' --rerun
 
 ## 이 측정으로 알 수 없는 것
 
-- 답변 품질 점수(RAGAS Faithfulness 등)는 아직 재지 않았다. [평가 방법](../rag/eval/README.md)의 Langfuse·RAGAS 연결은 다음 단계다.
+- 답변 품질 점수(RAGAS Faithfulness 등)는 이 측정에서 재지 않았다. 질문을 80개로 늘린 검색 비교와 RAGAS 평가는 [#193 측정](193-rag-retrieval-eval.md)에 있다.
 - 질문 30개는 문서를 쓴 사람이 만든 것이라 실제 사용자 질문보다 쉬울 수 있다.
 - GMS 지연은 시간대마다 다르다. 위 값은 한 시간대의 3회다.
 - 실제 대화 4개는 표본이다. 같은 질문도 다시 물으면 Tool 순서가 달라질 수 있다.
