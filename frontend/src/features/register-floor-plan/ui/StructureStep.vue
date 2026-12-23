@@ -1,13 +1,28 @@
 <script setup lang="ts">
 import { RefreshCcw, Trash2 } from '@lucide/vue'
-import { UiAlert, UiBadge, UiButton, UiSegmentedControl, UiTextField, UiTooltip } from '@naisa/ui'
+import {
+  UiAlert,
+  UiBadge,
+  UiButton,
+  UiSegmentedControl,
+  UiSelect,
+  UiTextField,
+  UiTooltip,
+} from '@naisa/ui'
 import { computed, ref, shallowRef } from 'vue'
 
 import {
-  doorSwingPath,
+  DOOR_TYPE_LABELS,
+  DOOR_TYPES,
+  doorSymbol,
+  type DoorType,
+  doorTypeOf,
+  isOpenBetween,
   nextDoorDirection,
   type Opening,
+  openStrips,
   type Room,
+  sharedEdge,
   WALL_THICKNESS,
   type WallSide,
 } from '@/entities/workspace'
@@ -18,7 +33,9 @@ import {
   findWall,
   moveRoom,
   type Point,
+  removeRoomFrom,
   resizeRoom,
+  setOpenBetween,
   type WallPoint,
 } from '../lib/structure'
 import PlanCanvas from './PlanCanvas.vue'
@@ -66,6 +83,22 @@ const sizes = [
 ] as const
 
 const selected = computed(() => rooms.value.find(({ id }) => id === selectedId.value))
+const doorTypes = DOOR_TYPES.map((value) => ({ value, label: DOOR_TYPE_LABELS[value] }))
+/** 고른 방과 맞닿은 방. 벽 없이 이을 수 있다. */
+const touching = computed(() => {
+  const room = selected.value
+  if (!room) return []
+  return rooms.value.filter((other) => other.id !== room.id && sharedEdge(room, other))
+})
+/** 이어진 두 방 사이 벽 자리. 방과 같은 색으로 칠해 한 공간으로 보이게 한다. */
+const strips = computed(() =>
+  openStrips(rooms.value).map((rect) => ({
+    x: rect.left,
+    y: rect.top,
+    width: rect.right - rect.left,
+    height: rect.bottom - rect.top,
+  })),
+)
 const shapes = computed(() => (draft.value ? [...rooms.value, draft.value] : rooms.value))
 
 const replace = (room: Room) =>
@@ -156,17 +189,43 @@ const turnDoor = (room: Room, index: number) =>
       i === index ? { ...item, ...nextDoorDirection(item) } : item,
     ),
   })
+const setDoorType = (room: Room, index: number, doorType: DoorType) =>
+  replace({
+    ...room,
+    openings: room.openings.map((item, i) => {
+      if (i !== index) return item
+      const next: Opening = { ...item, doorType }
+      // 여닫이는 기본값이라 적지 않는다.
+      if (doorType === 'swing') delete next.doorType
+      return next
+    }),
+  })
 /** 경첩 쪽은 벽을 방 안에서 바라본 왼쪽·오른쪽으로 말한다. */
-function doorDirection({ wall, hinge = 'start', swing = 'in' }: Opening) {
+function doorDirection(opening: Opening) {
+  const { wall, hinge = 'start', swing = 'in' } = opening
   // 방 안에서 보면 위쪽·오른쪽 벽은 offset이 왼쪽에서, 아래쪽·왼쪽 벽은 오른쪽에서 시작한다.
   const startIsLeft = wall === 'north' || wall === 'east'
   const left = (hinge === 'start') === startIsLeft
-  return `${swing === 'in' ? '안쪽' : '바깥쪽'}으로 열림 · 경첩 ${left ? '왼쪽' : '오른쪽'}`
+  const inward = swing === 'in' ? '안쪽' : '바깥쪽'
+  switch (doorTypeOf(opening)) {
+    case 'sliding':
+      return `${left ? '왼쪽' : '오른쪽'}으로 밀려 열림`
+    case 'double':
+      return `${inward}으로 양쪽이 열림`
+    case 'open':
+      return '문짝 없음'
+    case 'folding':
+      return `${inward}으로 접혀 열림 · ${left ? '왼쪽' : '오른쪽'}에 접힘`
+    default:
+      return `${inward}으로 열림 · 경첩 ${left ? '왼쪽' : '오른쪽'}`
+  }
 }
+const toggleOpen = (room: Room, other: Room, open: boolean) =>
+  (rooms.value = setOpenBetween(rooms.value, room.id, other.id, open))
 const removeOpening = (room: Room, index: number) =>
   replace({ ...room, openings: room.openings.filter((_, i) => i !== index) })
 function removeRoom(room: Room) {
-  rooms.value = rooms.value.filter(({ id }) => id !== room.id)
+  rooms.value = removeRoomFrom(rooms.value, room.id)
   selectedId.value = rooms.value[0]?.id
 }
 
@@ -200,6 +259,14 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
         @end="end"
       >
         <g :transform="`scale(${1 / scale})`">
+          <rect
+            v-for="(strip, index) in strips"
+            :key="index"
+            v-bind="strip"
+            fill-opacity="0.35"
+            class="fill-greenlily"
+            data-open-boundary
+          />
           <g v-for="room in shapes" :key="room.id">
             <rect
               :x="room.x"
@@ -222,11 +289,11 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
             <template v-for="(opening, index) in room.openings" :key="`swing-${index}`">
               <path
                 v-if="opening.type === 'door'"
-                :d="doorSwingPath(room, opening)"
+                :d="doorSymbol(room, opening).d"
                 fill="none"
                 class="stroke-orange700"
-                stroke-dasharray="6 5"
-                :stroke-width="1.5 * unit * scale"
+                :stroke-dasharray="doorSymbol(room, opening).solid ? undefined : '6 5'"
+                :stroke-width="(doorSymbol(room, opening).solid ? 3 : 1.5) * unit * scale"
               />
             </template>
             <text
@@ -252,6 +319,9 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
         </span>
         <span class="flex items-center gap-1.5">
           <span class="h-1.5 w-5 bg-blue700" aria-hidden="true" />창
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="h-3 w-5 bg-greenlily" aria-hidden="true" />벽 없이 이어진 곳
         </span>
       </p>
     </div>
@@ -300,8 +370,19 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
           <li
             v-for="(opening, index) in selected.openings"
             :key="index"
-            class="flex items-end gap-2"
+            class="flex flex-wrap items-end gap-2"
           >
+            <label
+              v-if="opening.type === 'door'"
+              class="flex w-full flex-col gap-1 text-gray700-label"
+            >
+              문 종류 · {{ wallNames[opening.wall] }}
+              <UiSelect
+                :model-value="doorTypeOf(opening)"
+                :options="doorTypes"
+                @update:model-value="setDoorType(selected, index, $event)"
+              />
+            </label>
             <div class="min-w-0 flex-1">
               <UiTextField
                 :model-value="opening.width || ''"
@@ -312,7 +393,7 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
               />
             </div>
             <UiTooltip
-              v-if="opening.type === 'door'"
+              v-if="opening.type === 'door' && doorTypeOf(opening) !== 'open'"
               :text="doorDirection(opening)"
               class="shrink-0"
             >
@@ -335,6 +416,26 @@ function openingLine(room: Room, { wall: side, offset, width }: Opening) {
             </button>
           </li>
         </ul>
+        <fieldset v-if="touching.length" class="flex flex-col gap-2">
+          <legend class="mb-1 text-gray700-label">벽 없이 이어진 공간</legend>
+          <p class="text-gray700-caption">
+            ㄱ자·+자 거실처럼 한 공간을 사각형 여러 개로 나눠 그렸다면, 맞닿은 방을 골라 경계의 벽을
+            없애요.
+          </p>
+          <label
+            v-for="other in touching"
+            :key="other.id"
+            class="flex min-h-11 items-center gap-2 text-black-psm"
+          >
+            <input
+              type="checkbox"
+              class="size-4 accent-evergreen"
+              :checked="isOpenBetween(selected, other)"
+              @change="toggleOpen(selected, other, ($event.target as HTMLInputElement).checked)"
+            />
+            {{ other.name || '이름 없음' }}과(와) 벽 없이 이어짐
+          </label>
+        </fieldset>
         <UiButton size="sm" variant="dangerline" class="self-start" @click="removeRoom(selected)">
           이 방 지우기
         </UiButton>

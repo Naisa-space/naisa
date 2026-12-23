@@ -52,7 +52,11 @@ export interface PublicLayoutPage {
       /** 문의 경첩 쪽·열리는 쪽. 정하지 않은 문은 null */
       hinge: 'start' | 'end' | null
       swing: 'in' | 'out' | null
+      /** 문 종류. 여닫이이거나 창이면 null */
+      doorType: 'swing' | 'double' | 'sliding' | 'folding' | 'open' | null
     }>
+    /** 벽 없이 이어진 옆방 ID. 없으면 빈 배열 */
+    openTo: string[]
   }>
   furniture: Array<{
     id: string

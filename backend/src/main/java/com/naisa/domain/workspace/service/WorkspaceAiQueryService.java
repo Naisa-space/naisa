@@ -32,7 +32,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WorkspaceAiQueryService {
 	private static final String[] ROOM_NUMBERS = {"x", "z", "width", "depth", "height"};
-	private static final String[] OPENING_TEXTS = {"type", "wall", "hinge", "swing"};
+	private static final String[] OPENING_TEXTS = {"type", "wall", "hinge", "swing", "doorType"};
 	private static final String[] OPENING_NUMBERS = {"offset", "width"};
 	private static final String[] FURNITURE_TEXTS = {"id", "kind", "name", "status"};
 	private static final String[] FURNITURE_NUMBERS = {"width", "depth", "height", "x", "z"};
@@ -75,6 +75,14 @@ public class WorkspaceAiQueryService {
 				ObjectNode roomOutput = rooms.addObject();
 				copyTexts(room, roomOutput, "id", "name", "type");
 				copyNumbers(room, roomOutput, ROOM_NUMBERS);
+				// 벽 없이 이어진 옆방. ㄱ자·+자 거실처럼 한 공간을 나눈 것이라 경계를 걸쳐 가구를 놓을 수 있다.
+				JsonNode openTo = room.get("openTo");
+				if (openTo != null && openTo.isArray() && !openTo.isEmpty()) {
+					ArrayNode linked = roomOutput.putArray("openTo");
+					openTo.forEach(id -> {
+						if (id.isString()) linked.add(id.stringValue());
+					});
+				}
 				ArrayNode openings = roomOutput.putArray("openings");
 				for (JsonNode opening : array(room.get("openings"))) {
 					ObjectNode openingOutput = openings.addObject();
@@ -85,6 +93,7 @@ public class WorkspaceAiQueryService {
 					if (type != null && type.isString() && "door".equals(type.stringValue())) {
 						if (!openingOutput.has("hinge")) openingOutput.put("hinge", "start");
 						if (!openingOutput.has("swing")) openingOutput.put("swing", "in");
+						if (!openingOutput.has("doorType")) openingOutput.put("doorType", "swing");
 					}
 				}
 			}

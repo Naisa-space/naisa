@@ -1,5 +1,13 @@
-import type { Furniture, FurnitureKind, Opening, Outlet, Page, Room, WallSide } from '../model/types'
-import { footprint, type Rect, WALL_THICKNESS } from './geometry'
+import type {
+  Furniture,
+  FurnitureKind,
+  Opening,
+  Outlet,
+  Page,
+  Room,
+  WallSide,
+} from '../model/types'
+import { footprint, isOpenBetween, type Rect, sharedEdge, WALL_THICKNESS } from './geometry'
 
 /** 격자 한 칸(mm). 통로 폭은 이 간격만큼 오차가 있다. */
 const CELL = 50
@@ -132,7 +140,15 @@ function doorwaysOf(room: Room, rooms: readonly Room[]): Doorway[] {
         return to > from && !known ? [{ wall: side, from, to, name: `${other.name} 쪽 문` }] : []
       })
   })
-  return [...own, ...shared]
+  // 벽 없이 이어진 옆방과의 경계는 통째로 드나드는 곳이다.
+  const open = rooms.flatMap((other): Doorway[] => {
+    if (!isOpenBetween(room, other)) return []
+    const edge = sharedEdge(room, other)
+    return edge
+      ? [{ wall: edge.side, from: edge.from, to: edge.to, name: `${other.name} 쪽으로 트인 곳` }]
+      : []
+  })
+  return [...own, ...shared, ...open]
 }
 
 /** 점에서 사각형까지 거리. 안에 있으면 0 */
@@ -221,7 +237,12 @@ function buildGrid(room: Room, obstacles: readonly Rect[], doorways: readonly Do
 }
 
 /** 사각형과 겹치는 칸의 열·행 범위 [첫 열, 끝 열, 첫 행, 끝 행]. 겹치지 않으면 끝이 처음보다 작다. */
-function cellRange(room: Room, columns: number, rows: number, rect: Rect): [number, number, number, number] {
+function cellRange(
+  room: Room,
+  columns: number,
+  rows: number,
+  rect: Rect,
+): [number, number, number, number] {
   const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max)
   return [
     clamp(Math.floor((rect.left - room.x) / CELL), columns - 1),
@@ -240,7 +261,10 @@ function entranceCells(grid: Grid, door: Doorway): number[] {
   const { columns, rows } = grid
   const cells: number[] = []
   const first = Math.floor(door.from / CELL)
-  const last = Math.min(Math.ceil(door.to / CELL) - 1, (door.wall === 'north' || door.wall === 'south' ? columns : rows) - 1)
+  const last = Math.min(
+    Math.ceil(door.to / CELL) - 1,
+    (door.wall === 'north' || door.wall === 'south' ? columns : rows) - 1,
+  )
   for (let along = Math.max(0, first); along <= last; along++) {
     switch (door.wall) {
       case 'north':
@@ -329,7 +353,12 @@ function standingArea(item: Furniture, rect: Rect): Rect[] {
   const near = 250
   const far = 450
   const bands: Record<WallSide, Rect> = {
-    south: { left: rect.left, right: rect.right, top: rect.bottom + near, bottom: rect.bottom + far },
+    south: {
+      left: rect.left,
+      right: rect.right,
+      top: rect.bottom + near,
+      bottom: rect.bottom + far,
+    },
     north: { left: rect.left, right: rect.right, top: rect.top - far, bottom: rect.top - near },
     east: { left: rect.right + near, right: rect.right + far, top: rect.top, bottom: rect.bottom },
     west: { left: rect.left - far, right: rect.left - near, top: rect.top, bottom: rect.bottom },

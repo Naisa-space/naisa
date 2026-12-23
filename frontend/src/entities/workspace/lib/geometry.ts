@@ -1,4 +1,4 @@
-import type { Furniture, Opening, Page, Room, Size } from '../model/types'
+import type { DoorType, Furniture, Opening, Page, Room, Size, WallSide } from '../model/types'
 
 export const WALL_THICKNESS = 120
 /** 러그처럼 위에 다른 가구를 올릴 수 있는 높이 */
@@ -51,38 +51,247 @@ const contains = (outer: Rect, inner: Rect) =>
   inner.top >= outer.top &&
   inner.bottom <= outer.bottom
 
+/** 벽 두께 두 배 안에 있는 두 방은 맞닿은 것으로 본다. */
+const TOUCH_DISTANCE = WALL_THICKNESS * 2
+
+export const DOOR_TYPE_LABELS: Record<DoorType, string> = {
+  swing: '여닫이문',
+  double: '양여닫이문',
+  sliding: '미닫이문(슬라이드)',
+  folding: '접이문',
+  open: '문 없는 출입구',
+}
+
+export const doorTypeOf = ({ doorType }: Pick<Opening, 'doorType'>): DoorType => doorType ?? 'swing'
+
 /**
- * 문이 지나가는 영역(문 폭의 정사각형으로 본다). 안쪽으로 열리면 방 안, 바깥으로 열리면 벽 너머에 둔다.
+ * 문이 열리며 바닥을 쓰는 깊이(문 폭에 곱한다). 여닫이는 문 폭만큼, 양여닫이·접이문은 절반을 쓰고
+ * 미닫이와 문 없는 출입구는 벽을 따라 열리거나 문짝이 없어 쓰지 않는다. 서버 PlacementRules와 같다.
+ */
+const DOOR_REACH: Record<DoorType, number> = {
+  swing: 1,
+  double: 0.5,
+  sliding: 0,
+  folding: 0.5,
+  open: 0,
+}
+
+/** 두 방이 벽 없이 이어졌는지. 한쪽 방에만 적혀 있어도 이어진 것으로 본다. */
+export const isOpenBetween = (a: Room, b: Room) =>
+  a.id !== b.id && (!!a.openTo?.includes(b.id) || !!b.openTo?.includes(a.id))
+
+export interface SharedEdge {
+  /** room의 어느 벽인지 */
+  side: WallSide
+  /** room 벽을 따라 잰 맞닿은 구간(문·창 offset과 같은 기준) */
+  from: number
+  to: number
+  /** 두 방 안쪽 면 사이 거리. 보통 벽 두께다. */
+  gap: number
+}
+
+/** room이 other와 맞닿은 벽과 구간. 맞닿지 않으면 undefined */
+export function sharedEdge(room: Room, other: Room): SharedEdge | undefined {
+  const near = (distance: number) => Math.abs(distance) <= TOUCH_DISTANCE
+  const rowFrom = Math.max(room.z, other.z)
+  const rowTo = Math.min(room.z + room.depth, other.z + other.depth)
+  if (rowTo > rowFrom) {
+    const span = { from: rowFrom - room.z, to: rowTo - room.z }
+    const east = other.x - room.x - room.width
+    if (near(east)) return { side: 'east', ...span, gap: east }
+    const west = room.x - other.x - other.width
+    if (near(west)) return { side: 'west', ...span, gap: west }
+  }
+  const columnFrom = Math.max(room.x, other.x)
+  const columnTo = Math.min(room.x + room.width, other.x + other.width)
+  if (columnTo > columnFrom) {
+    const span = { from: columnFrom - room.x, to: columnTo - room.x }
+    const south = other.z - room.z - room.depth
+    if (near(south)) return { side: 'south', ...span, gap: south }
+    const north = room.z - other.z - other.depth
+    if (near(north)) return { side: 'north', ...span, gap: north }
+  }
+  return undefined
+}
+
+/** room의 side 벽 가운데 옆방과 벽 없이 이어진 구간들 */
+export function openSpans(room: Room, side: WallSide, rooms: readonly Room[]): [number, number][] {
+  return rooms.flatMap((other): [number, number][] => {
+    if (!isOpenBetween(room, other)) return []
+    const edge = sharedEdge(room, other)
+    return edge?.side === side ? [[edge.from, edge.to]] : []
+  })
+}
+
+/** 맞닿은 경계의 벽 자리. 틈이 없으면 폭이 0이다. */
+function edgeRect(room: Room, { side, from, to, gap }: SharedEdge): Rect {
+  const width = Math.max(0, gap)
+  const right = room.x + room.width
+  const bottom = room.z + room.depth
+  switch (side) {
+    case 'east':
+      return { left: right, right: right + width, top: room.z + from, bottom: room.z + to }
+    case 'west':
+      return { left: room.x - width, right: room.x, top: room.z + from, bottom: room.z + to }
+    case 'south':
+      return { left: room.x + from, right: room.x + to, top: bottom, bottom: bottom + width }
+    case 'north':
+      return { left: room.x + from, right: room.x + to, top: room.z - width, bottom: room.z }
+  }
+}
+
+/** 벽 없이 이어진 두 방 사이의 바닥(원래 벽 자리). 2D 도면이 이 자리를 바닥색으로 칠한다. */
+export function openStrips(rooms: readonly Room[]): Rect[] {
+  return rooms.flatMap((room, index) =>
+    rooms.slice(index + 1).flatMap((other) => {
+      if (!isOpenBetween(room, other)) return []
+      const edge = sharedEdge(room, other)
+      return edge ? [edgeRect(room, edge)] : []
+    }),
+  )
+}
+
+/**
+ * 벽 없이 이어진 방끼리 묶은 공간. 공간마다 방 사각형과 그 사이 바닥 사각형을 담는다.
+ * 이어진 방이 없는 방은 혼자 한 공간이다.
+ */
+export function openSpaces(rooms: readonly Room[]): Rect[][] {
+  const parent = rooms.map((_, index) => index)
+  const find = (index: number): number =>
+    parent[index] === index ? index : (parent[index] = find(parent[index]!))
+  const strips: { index: number; rect: Rect }[] = []
+  rooms.forEach((room, i) =>
+    rooms.forEach((other, j) => {
+      if (j <= i || !isOpenBetween(room, other)) return
+      const edge = sharedEdge(room, other)
+      if (!edge) return
+      parent[find(j)] = find(i)
+      strips.push({ index: i, rect: edgeRect(room, edge) })
+    }),
+  )
+  const spaces = new Map<number, Rect[]>()
+  rooms.forEach((room, index) => {
+    const root = find(index)
+    spaces.set(root, [...(spaces.get(root) ?? []), roomRect(room)])
+  })
+  for (const { index, rect } of strips) spaces.get(find(index))!.push(rect)
+  return [...spaces.values()]
+}
+
+/** 사각형들을 합친 영역이 inner를 빈틈없이 덮는지 */
+export function covers(rects: readonly Rect[], inner: Rect): boolean {
+  if (rects.some((outer) => contains(outer, inner))) return true
+  const cuts = (lo: number, hi: number, edges: number[]) =>
+    [...new Set([lo, hi, ...edges.filter((value) => value > lo && value < hi)])].sort(
+      (a, b) => a - b,
+    )
+  const xs = cuts(
+    inner.left,
+    inner.right,
+    rects.flatMap(({ left, right }) => [left, right]),
+  )
+  const zs = cuts(
+    inner.top,
+    inner.bottom,
+    rects.flatMap(({ top, bottom }) => [top, bottom]),
+  )
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < zs.length; j++) {
+      const x = (xs[i - 1]! + xs[i]!) / 2
+      const z = (zs[j - 1]! + zs[j]!) / 2
+      if (
+        !rects.some(
+          (rect) => x >= rect.left && x <= rect.right && z >= rect.top && z <= rect.bottom,
+        )
+      )
+        return false
+    }
+  return true
+}
+
+/**
+ * 문이 지나가는 영역. 벽을 따라 문 폭, 벽에서 문 종류별 깊이(여닫이는 문 폭, 양여닫이·접이문은 절반)를 쓴다.
+ * 안쪽으로 열리면 방 안, 바깥으로 열리면 벽 너머에 둔다. 미닫이·문 없는 출입구는 영역이 없다.
  * 서버 PlacementRules.doorAreas와 같은 규칙이다.
  */
 export function doorAreas(room: Room): Rect[] {
   const rect = roomRect(room)
   return room.openings
     .filter(({ type }) => type === 'door')
-    .map(({ wall, offset, width, swing }) => {
+    .flatMap((opening) => {
+      const { wall, offset, width, swing } = opening
+      const reach = width * DOOR_REACH[doorTypeOf(opening)]
+      if (reach <= 0) return []
       const out = swing === 'out'
+      const horizontal = wall === 'north' || wall === 'south'
       let left = rect.left
       let top = rect.top
-      if (wall === 'north' || wall === 'south') left += offset
+      if (horizontal) left += offset
       else top += offset
-      if (wall === 'north') top = out ? rect.top - WALL_THICKNESS - width : rect.top
-      if (wall === 'south') top = out ? rect.bottom + WALL_THICKNESS : rect.bottom - width
-      if (wall === 'west') left = out ? rect.left - WALL_THICKNESS - width : rect.left
-      if (wall === 'east') left = out ? rect.right + WALL_THICKNESS : rect.right - width
-      return { left, top, right: left + width, bottom: top + width }
+      if (wall === 'north') top = out ? rect.top - WALL_THICKNESS - reach : rect.top
+      if (wall === 'south') top = out ? rect.bottom + WALL_THICKNESS : rect.bottom - reach
+      if (wall === 'west') left = out ? rect.left - WALL_THICKNESS - reach : rect.left
+      if (wall === 'east') left = out ? rect.right + WALL_THICKNESS : rect.right - reach
+      const [sizeX, sizeZ] = horizontal ? [width, reach] : [reach, width]
+      return [{ left, top, right: left + sizeX, bottom: top + sizeZ }]
     })
 }
 
 const INWARD = { north: [0, 1], south: [0, -1], west: [1, 0], east: [-1, 0] } as const
 
+interface PlanPoint {
+  x: number
+  z: number
+}
+
+/** 경첩(pivot)에서 normal 쪽으로 편 문짝 선과, 문짝 끝이 free 자리로 닫히며 지나는 호 */
+function swingArc(pivot: PlanPoint, free: PlanPoint, [nx, nz]: [number, number]): string {
+  const radius = Math.hypot(free.x - pivot.x, free.z - pivot.z)
+  const tip = { x: pivot.x + nx * radius, z: pivot.z + nz * radius }
+  // 경첩에서 본 문짝 끝 → 닫힌 자리의 회전 방향. 화면(y 아래) 기준으로 양수면 시계 방향이다.
+  const cross = (tip.x - pivot.x) * (free.z - pivot.z) - (tip.z - pivot.z) * (free.x - pivot.x)
+  return `M ${pivot.x} ${pivot.z} L ${tip.x} ${tip.z} A ${radius} ${radius} 0 0 ${cross > 0 ? 1 : 0} ${free.x} ${free.z}`
+}
+
+/** 문 표시(SVG path, 도면 mm). solid면 실선, 아니면 점선으로 그린다. 문 없는 출입구는 빈 문자열이다. */
+export interface DoorSymbol {
+  d: string
+  solid: boolean
+}
+
 /**
- * 문이 열리는 궤적(SVG path, 도면 mm). 경첩에서 문짝 끝까지 선을 긋고, 문짝 끝이 지나는 호를 그린다.
+ * 문 종류별 도면 기호.
+ * - 여닫이: 경첩에서 문짝 끝까지 선과 문짝 끝이 지나는 1/4 호. 양여닫이는 양 끝에서 반 폭씩.
+ * - 접이문: 경첩 쪽에 반 폭으로 접힌 두 짝(V자).
+ * - 미닫이: 벽 두께 안에 앞뒤로 겹친 두 짝(실선).
  * 바깥으로 열리는 문은 벽 바깥 면에서 그린다.
  */
-export function doorSwingPath(room: Room, { wall, offset, width, hinge, swing }: Opening): string {
-  const out = swing === 'out'
-  const [nx, nz] = INWARD[wall].map((value) => (out ? -value : value)) as [number, number]
+export function doorSymbol(room: Room, opening: Opening): DoorSymbol {
+  const { wall, offset, width, hinge, swing } = opening
+  const type = doorTypeOf(opening)
   const horizontal = wall === 'north' || wall === 'south'
+  if (type === 'open') return { d: '', solid: true }
+  if (type === 'sliding') {
+    // 벽 두께 가운데 선에서 앞뒤로 조금씩 비켜 두 짝을 겹쳐 그린다.
+    const center = {
+      north: room.z - WALL_THICKNESS / 2,
+      south: room.z + room.depth + WALL_THICKNESS / 2,
+      west: room.x - WALL_THICKNESS / 2,
+      east: room.x + room.width + WALL_THICKNESS / 2,
+    }[wall]
+    const shift = WALL_THICKNESS / 5
+    const origin = horizontal ? room.x + offset : room.z + offset
+    const leaf = (from: number, to: number, across: number) =>
+      horizontal
+        ? `M ${origin + from} ${center + across} L ${origin + to} ${center + across}`
+        : `M ${center + across} ${origin + from} L ${center + across} ${origin + to}`
+    return {
+      d: `${leaf(0, width * 0.55, -shift)} ${leaf(width * 0.45, width, shift)}`,
+      solid: true,
+    }
+  }
+  const out = swing === 'out'
+  const normal = INWARD[wall].map((value) => (out ? -value : value)) as [number, number]
   const face = out ? WALL_THICKNESS : 0
   // 벽 면 위의 문 양 끝
   const x = horizontal
@@ -97,18 +306,43 @@ export function doorSwingPath(room: Room, { wall, offset, width, hinge, swing }:
     : room.z + offset
   const start = { x, z }
   const end = horizontal ? { x: x + width, z } : { x, z: z + width }
+  const middle = { x: (start.x + end.x) / 2, z: (start.z + end.z) / 2 }
+  if (type === 'double')
+    return {
+      d: `${swingArc(start, middle, normal)} ${swingArc(end, middle, normal)}`,
+      solid: false,
+    }
   const [pivot, free] = hinge === 'end' ? [end, start] : [start, end]
-  const tip = { x: pivot.x + nx * width, z: pivot.z + nz * width }
-  // 경첩에서 본 문짝 끝 → 닫힌 자리의 회전 방향. 화면(y 아래) 기준으로 양수면 시계 방향이다.
-  const cross = (tip.x - pivot.x) * (free.z - pivot.z) - (tip.z - pivot.z) * (free.x - pivot.x)
-  return `M ${pivot.x} ${pivot.z} L ${tip.x} ${tip.z} A ${width} ${width} 0 0 ${cross > 0 ? 1 : 0} ${free.x} ${free.z}`
+  if (type === 'folding') {
+    // 경첩 쪽 반 폭에 두 짝이 60도쯤 접힌 모양
+    const along = { x: (free.x - pivot.x) / width, z: (free.z - pivot.z) / width }
+    const depth = width * 0.433
+    const apex = {
+      x: pivot.x + along.x * (width / 4) + normal[0] * depth,
+      z: pivot.z + along.z * (width / 4) + normal[1] * depth,
+    }
+    const fold = { x: pivot.x + along.x * (width / 2), z: pivot.z + along.z * (width / 2) }
+    return {
+      d: `M ${pivot.x} ${pivot.z} L ${apex.x} ${apex.z} L ${fold.x} ${fold.z}`,
+      solid: false,
+    }
+  }
+  return { d: swingArc(pivot, free, normal), solid: false }
 }
 
-/** 문 방향을 차례로 바꾼다: 안쪽·시작 → 안쪽·끝 → 바깥·끝 → 바깥·시작 */
-export function nextDoorDirection({
-  hinge = 'start',
-  swing = 'in',
-}: Opening): Pick<Opening, 'hinge' | 'swing'> {
+/** 여닫이 문이 열리는 궤적(SVG path). 문 종류를 따르는 doorSymbol의 d와 같다. */
+export const doorSwingPath = (room: Room, opening: Opening) => doorSymbol(room, opening).d
+
+/**
+ * 문 방향을 차례로 바꾼다. 여닫이·접이문: 안쪽·시작 → 안쪽·끝 → 바깥·끝 → 바깥·시작.
+ * 양여닫이는 안쪽·바깥쪽만, 미닫이는 밀리는 쪽(시작·끝)만 바꾼다.
+ */
+export function nextDoorDirection(opening: Opening): Pick<Opening, 'hinge' | 'swing'> {
+  const { hinge = 'start', swing = 'in' } = opening
+  const type = doorTypeOf(opening)
+  if (type === 'double') return { hinge, swing: swing === 'in' ? 'out' : 'in' }
+  if (type === 'sliding') return { hinge: hinge === 'start' ? 'end' : 'start', swing }
+  if (type === 'open') return { hinge, swing }
   if (swing === 'in')
     return hinge === 'start' ? { hinge: 'end', swing: 'in' } : { hinge: 'end', swing: 'out' }
   return hinge === 'end' ? { hinge: 'start', swing: 'out' } : { hinge: 'start', swing: 'in' }
@@ -125,7 +359,8 @@ export function findPlacementIssues({
 }: Pick<Page, 'rooms' | 'furniture'>): Map<string, PlacementIssue[]> {
   const issues = new Map<string, PlacementIssue[]>()
   // 끄는 동안 매번 모든 가구 쌍을 본다. 가구 100개면 쌍마다 영역을 다시 구하는 비용이 커서 한 번씩만 구한다.
-  const roomRects = rooms.map(roomRect)
+  // 벽 없이 이어진 방들은 한 공간으로 보고, 경계를 걸친 가구도 방 안으로 본다.
+  const spaces = openSpaces(rooms)
   const doors = rooms.map((room) => ({ room, areas: doorAreas(room) }))
   const rects = new Map(furniture.map((item) => [item.id, footprint(item)]))
 
@@ -133,7 +368,7 @@ export function findPlacementIssues({
     const rect = rects.get(item.id)!
     const found: PlacementIssue[] = []
 
-    if (!roomRects.some((outer) => contains(outer, rect))) {
+    if (!spaces.some((space) => covers(space, rect))) {
       found.push({ type: 'collision', message: '벽과 겹치거나 방 밖에 있어요' })
     }
     if (item.height > FLAT_HEIGHT) {
@@ -289,6 +524,8 @@ export function keepInRoom(item: Furniture, rooms: readonly Room[]): { x: number
   const room = findRoomAt(item, rooms)
   if (!room) return { x: item.x, z: item.z }
   const rect = footprint(item)
+  // 이어진 공간 안에 들어 있으면 경계를 걸쳐도 그대로 둔다.
+  if (openSpaces(rooms).some((space) => covers(space, rect))) return { x: item.x, z: item.z }
   const clamp = (value: number, size: number, start: number, length: number) =>
     size > length ? value : Math.min(Math.max(value, start + size / 2), start + length - size / 2)
   return {

@@ -78,10 +78,18 @@ export interface Opening {
   hinge?: DoorHinge
   /** 문이 열리는 쪽. in은 이 방 안쪽, out은 벽 바깥쪽. 없으면 in */
   swing?: DoorSwing
+  /** 문 종류. 없으면 여닫이(swing). 미닫이는 hinge 쪽으로 밀려 열린다. */
+  doorType?: DoorType
 }
 
 export type DoorHinge = 'start' | 'end'
 export type DoorSwing = 'in' | 'out'
+/**
+ * swing 여닫이, double 양여닫이, sliding 미닫이(슬라이드), folding 접이문, open 문 없는 출입구.
+ * 서버 PageContent.Opening.DOOR_TYPES와 같은 목록이다.
+ */
+export const DOOR_TYPES = ['swing', 'double', 'sliding', 'folding', 'open'] as const
+export type DoorType = (typeof DOOR_TYPES)[number]
 
 /** 벽에 붙은 콘센트. 위치는 문·창처럼 벽의 왼쪽(세로 벽은 위쪽) 끝에서 잰다. */
 export interface Outlet {
@@ -100,6 +108,11 @@ export interface Room extends Size {
   openings: Opening[]
   /** 넣은 콘센트. 넣지 않은 방은 없다. */
   outlets?: Outlet[]
+  /**
+   * 벽 없이 이어진 옆방 ID. ㄱ자·+자 거실처럼 사각형 여러 개로 나눈 한 공간이면 맞닿은 경계에 벽을 세우지 않는다.
+   * 어느 한쪽 방에만 적혀 있어도 이어진 것으로 본다. 맞닿지 않은 방이면 무시한다.
+   */
+  openTo?: string[]
 }
 
 /** 등록한 평면도 이미지. 왼쪽 위가 도면 좌표 (0, 0)이고 크기는 축척을 반영한 mm다. */

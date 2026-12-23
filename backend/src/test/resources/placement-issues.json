@@ -626,5 +626,234 @@
       "inside": "living",
       "outside": "hall"
     }
+  },
+  {
+    "name": "벽 없이 이어진 방의 경계를 걸친 가구는 방 안으로 본다",
+    "page": {
+      "rooms": [
+        {
+          "id": "living",
+          "name": "거실",
+          "x": 0,
+          "z": 0,
+          "width": 3000,
+          "depth": 3000,
+          "height": 2300,
+          "openings": [],
+          "openTo": [
+            "hall"
+          ]
+        },
+        {
+          "id": "hall",
+          "name": "거실 2",
+          "x": 3120,
+          "z": 500,
+          "width": 2000,
+          "depth": 2000,
+          "height": 2300,
+          "openings": []
+        }
+      ],
+      "furniture": [
+        {
+          "id": "sofa",
+          "number": 1,
+          "kind": "sofa",
+          "name": "소파",
+          "status": "OWNED",
+          "width": 1000,
+          "depth": 600,
+          "height": 800,
+          "x": 3060,
+          "z": 1500,
+          "rotation": 0
+        }
+      ]
+    },
+    "issues": {},
+    "roomOf": {
+      "sofa": null
+    }
+  },
+  {
+    "name": "이어진 구간을 벗어나 벽에 걸치면 알린다",
+    "page": {
+      "rooms": [
+        {
+          "id": "living",
+          "name": "거실",
+          "x": 0,
+          "z": 0,
+          "width": 3000,
+          "depth": 3000,
+          "height": 2300,
+          "openings": [],
+          "openTo": [
+            "hall"
+          ]
+        },
+        {
+          "id": "hall",
+          "name": "거실 2",
+          "x": 3120,
+          "z": 500,
+          "width": 2000,
+          "depth": 2000,
+          "height": 2300,
+          "openings": []
+        }
+      ],
+      "furniture": [
+        {
+          "id": "sofa",
+          "number": 1,
+          "kind": "sofa",
+          "name": "소파",
+          "status": "OWNED",
+          "width": 1000,
+          "depth": 600,
+          "height": 800,
+          "x": 3060,
+          "z": 450,
+          "rotation": 0
+        }
+      ]
+    },
+    "issues": {
+      "sofa": [
+        "벽과 겹치거나 방 밖에 있어요"
+      ]
+    },
+    "roomOf": {
+      "sofa": null
+    }
+  },
+  {
+    "name": "미닫이문과 문 없는 출입구는 가구를 막지 않는다",
+    "page": {
+      "rooms": [
+        {
+          "id": "living",
+          "name": "거실",
+          "x": 0,
+          "z": 0,
+          "width": 4000,
+          "depth": 3000,
+          "height": 2300,
+          "openings": [
+            {
+              "type": "door",
+              "wall": "south",
+              "offset": 0,
+              "width": 900,
+              "doorType": "sliding"
+            },
+            {
+              "type": "door",
+              "wall": "north",
+              "offset": 0,
+              "width": 900,
+              "doorType": "open"
+            }
+          ]
+        }
+      ],
+      "furniture": [
+        {
+          "id": "a",
+          "number": 1,
+          "kind": "shelf",
+          "name": "선반",
+          "status": "OWNED",
+          "width": 800,
+          "depth": 400,
+          "height": 1800,
+          "x": 450,
+          "z": 2750,
+          "rotation": 0
+        },
+        {
+          "id": "b",
+          "number": 2,
+          "kind": "shelf",
+          "name": "선반",
+          "status": "OWNED",
+          "width": 800,
+          "depth": 400,
+          "height": 1800,
+          "x": 450,
+          "z": 250,
+          "rotation": 0
+        }
+      ]
+    },
+    "issues": {},
+    "roomOf": {
+      "a": "living",
+      "b": "living"
+    }
+  },
+  {
+    "name": "양여닫이문은 문 폭의 절반 깊이까지만 막는다",
+    "page": {
+      "rooms": [
+        {
+          "id": "living",
+          "name": "거실",
+          "x": 0,
+          "z": 0,
+          "width": 4000,
+          "depth": 3000,
+          "height": 2300,
+          "openings": [
+            {
+              "type": "door",
+              "wall": "south",
+              "offset": 1000,
+              "width": 1200,
+              "doorType": "double"
+            }
+          ]
+        }
+      ],
+      "furniture": [
+        {
+          "id": "near",
+          "number": 1,
+          "kind": "shelf",
+          "name": "선반",
+          "status": "OWNED",
+          "width": 800,
+          "depth": 300,
+          "height": 1800,
+          "x": 1600,
+          "z": 2700,
+          "rotation": 0
+        },
+        {
+          "id": "far",
+          "number": 2,
+          "kind": "shelf",
+          "name": "선반",
+          "status": "OWNED",
+          "width": 800,
+          "depth": 300,
+          "height": 1800,
+          "x": 1600,
+          "z": 2250,
+          "rotation": 0
+        }
+      ]
+    },
+    "issues": {
+      "near": [
+        "거실 문이 열리는 자리예요"
+      ]
+    },
+    "roomOf": {
+      "near": "living",
+      "far": "living"
+    }
   }
 ]

@@ -1,6 +1,9 @@
 import { apiClient, type ApiSuccessResponse, getCsrfToken } from '@/shared/api'
 import type { PolledJob } from '@/shared/lib/waitForJob'
 
+/** 서버 PlanLayout.DOORS와 같다. entities를 가져오지 않으려고 따로 적는다. */
+type DoorType = 'swing' | 'double' | 'sliding' | 'folding' | 'open'
+
 /** AI가 읽은 평면도 구조. 서버 PlanLayout과 같다. 좌표는 이미지 기준 0~1000(벽 중심선)이다. */
 export interface ScannedLayout {
   /** 평면도가 아니면 false. 이때 rooms는 비어 있다. */
@@ -16,6 +19,8 @@ export interface ScannedRoom {
   y: number
   w: number
   h: number
+  /** 한 공간을 나눈 사각형끼리 같은 1 이상의 번호. 나누지 않은 방은 0. 예전 결과에는 없다. */
+  space?: number
   openings: ScannedOpening[]
 }
 
@@ -30,6 +35,8 @@ export interface ScannedOpening {
   to: number
   hinge: 'start' | 'end'
   swing: 'in' | 'out'
+  /** 문 종류. 예전 결과에는 없고, 없으면 여닫이다. */
+  door?: DoorType
 }
 
 export interface FloorPlanScan extends PolledJob {
