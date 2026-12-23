@@ -16,6 +16,8 @@ import {
 } from '@/entities/workspace'
 import { useLayoutEditorStore } from '@/features/edit-layout'
 
+import { keepInPlace } from '../lib/keepInPlace'
+
 const editor = useLayoutEditorStore()
 const svg = useTemplateRef<SVGSVGElement>('svg')
 /** 콘센트 표시 크기(mm). 벽 안쪽에 붙여 그린다. */
@@ -68,6 +70,8 @@ const blockedRooms = computed(() =>
 const view = reactive({ x: 0, z: 0, scale: 10, width: 0, height: 0 })
 let fitted = false
 let observer: ResizeObserver | undefined
+/** 지난번 캔버스 중심의 화면 좌표(px). 크기가 바뀔 때 평면도를 제자리에 두는 데 쓴다. */
+let lastCenter: { x: number; y: number } | undefined
 
 const statusFill: Record<FurnitureStatus, string> = {
   OWNED: 'fill-darkivy-owned',
@@ -101,7 +105,12 @@ onMounted(() => {
     if (!entry?.contentRect.width) return
     view.width = entry.contentRect.width
     view.height = entry.contentRect.height
+    const rect = svg.value!.getBoundingClientRect()
+    const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
     if (!fitted) fit()
+    // 패널을 접거나 목록 줄이 바뀌어 크기가 달라져도 평면도는 화면에서 같은 자리에 둔다.
+    else if (lastCenter) keepInPlace(view, lastCenter, center)
+    lastCenter = center
   })
   observer.observe(svg.value!)
 })

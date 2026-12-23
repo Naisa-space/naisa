@@ -50,6 +50,7 @@ const title = computed(() => {
 })
 const selectedIssues = computed(() => editor.issues.get(editor.selectedId ?? '') ?? [])
 const selectedLiving = computed(() => editor.living.furniture.get(editor.selectedId ?? '') ?? [])
+const selectedIssueCount = computed(() => selectedIssues.value.length + selectedLiving.value.length)
 
 function openRoom(room?: Room) {
   editingRoom.value = room
@@ -104,8 +105,27 @@ function removeRoom() {
             {{ FURNITURE_STATUS_LABEL[editor.selected.status] }}
           </UiBadge>
           <p class="mt-2 text-gray700-psm">{{ formatSize(editor.selected) }}</p>
+          <!-- 끌어 옮기는 동안 겹침이 생기고 풀려도 높이가 그대로인 한 줄 요약. 자세한 내용은 폼 아래에 둔다. -->
+          <p
+            class="mt-1 text-xs font-semibold"
+            :class="selectedIssueCount ? 'text-red600-error' : 'text-gray700'"
+            role="status"
+          >
+            {{
+              selectedIssueCount
+                ? `확인할 곳 ${selectedIssueCount}개 · 아래에서 확인`
+                : '겹치거나 막는 곳 없음'
+            }}
+          </p>
         </div>
       </div>
+      <FurnitureForm
+        :key="editor.selected.id"
+        class="mt-5"
+        :item="editor.selected"
+        @change="editor.updateFurniture(editor.selected.id, $event)"
+      />
+      <!-- 폼 아래에 두어, 경고가 생기거나 사라져도 입력 칸이 밀리지 않게 한다. -->
       <UiAlert
         v-for="issue in selectedIssues"
         :key="issue.message"
@@ -117,12 +137,6 @@ function removeRoom() {
       <UiAlert v-for="issue in selectedLiving" :key="issue.message" class="mt-3" variant="warning">
         {{ issue.message }}
       </UiAlert>
-      <FurnitureForm
-        :key="editor.selected.id"
-        class="mt-5"
-        :item="editor.selected"
-        @change="editor.updateFurniture(editor.selected.id, $event)"
-      />
     </template>
 
     <template v-else>

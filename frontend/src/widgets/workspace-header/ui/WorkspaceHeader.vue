@@ -113,9 +113,11 @@ async function rename(event: Event) {
           <component :is="action.icon" class="size-4" aria-hidden="true" />
         </button>
       </UiTooltip>
+      <!-- 저장할 때마다 사라졌다 나타나면 옆 버튼이 흔들리므로 자리는 남기고 감춘다. -->
       <UiButton
-        v-if="!editor.shared && editor.saveState === 'saved'"
+        v-if="!editor.shared"
         size="sm"
+        :class="{ invisible: editor.saveState !== 'saved' }"
         @click="emit('share')"
       >
         함께 작업
