@@ -9,7 +9,7 @@
 | 웹사이트 | <https://naisa-psi.vercel.app> |
 | API 서버 | <https://naisa-app.duckdns.org> |
 | GitHub | <https://github.com/Naisa-space/naisa> |
-| GitLab (SSAFY) | <https://lab.ssafy.com/s16/a11/project/finalproject/6> |
+
 
 ![나이사 첫 화면](docs/assets/readme/intro.png)
 
