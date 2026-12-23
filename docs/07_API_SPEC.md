@@ -2045,6 +2045,18 @@ POST 본문은 `{ "loginId": "demo-user", "password": "<local credential>" }`이
 | `401` | `COMMON_401` | 아이디 없음·비밀번호 불일치(같은 응답), 비로그인 요청의 CSRF 누락 |
 | `409` | `USER_LOGIN_ID_409` | 이미 사용 중인 아이디(가입·시연 아이디 포함) |
 
+# 방문자 통계 (#177)
+
+화면에는 보이지 않는 운영 통계다. 보는 방법은 [서비스 지표](18_SERVICE_METRICS.md)에 있다.
+
+| 메서드·경로 | 인증 | 성공 응답 |
+| --- | --- | --- |
+| `POST /api/visits` | 공개, 기존 CSRF 필수 | `204`, 본문 없음 |
+| `GET /api/admin/visit-stats?from=&to=` | ADMIN | `200`, 날짜별 집계와 오늘 현재 값 |
+
+- `POST /api/visits` 본문은 `{ "visitorId": "<브라우저 UUID>" }`이다. 화면이 로그인 확인 뒤 한국 날짜 기준 하루 한 번(익명·회원 각각) 보낸다. 로그인했으면 회원 번호로, 아니면 `visitorId`로 세고 SHA-256 해시만 저장한다. 같은 날 같은 방문자는 한 번만 센다. UUID 형식이 아니면 `400 COMMON_400`.
+- `GET /api/admin/visit-stats`의 `from`·`to`는 한국 날짜(양 끝 포함), 비우면 오늘까지 30일, 최대 366일이다. 응답 `data.days[]`는 `statDate`, `visitorCount`(그날 방문자), `memberVisitorCount`(그중 회원), `newVisitorCount`(처음 온 방문자), `cumulativeVisitorCount`(누적 방문자), `signupCount`(그날 가입), `cumulativeUserCount`(누적 회원)이다. `data.today`는 아직 집계 전인 오늘의 `date`, `visitorCount`, `memberVisitorCount`, `cumulativeVisitorCount`다.
+
 ## MIBT v2 확장 계약 (2026-12-21)
 
 기존 경로·인증·CSRF·응답 봉투는 유지한다. 위 v1 결과 예제는 과거 호환 응답이며 신규 응답은 아래 규칙을 추가 적용한다.
