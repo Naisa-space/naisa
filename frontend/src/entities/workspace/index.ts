@@ -1,3 +1,4 @@
+export { fetchInquiryWorkspace, fetchInquiryFloorPlan } from './api/inquiryWorkspaceApi'
 export {
   fetchFloorPlanImage,
   reuploadFloorPlanImages,

@@ -92,6 +92,8 @@ async function rename(event: Event) {
     </UiButton>
 
     <div class="ml-auto flex items-center gap-2">
+      <RouterLink :to="{ name: 'inquiry', query: editor.shared ? { workspaceId: editor.workspace?.id } : {} }"
+        class="btn btn-sm btn-white-outline">문의하기</RouterLink>
       <ul v-if="people.length" aria-label="함께 보는 사람" class="flex -space-x-2">
         <li v-for="person in people.slice(0, 4)" :key="person.userId">
           <ParticipantAvatar :participant="person" />

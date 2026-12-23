@@ -10,6 +10,7 @@ export {
   updatePartnerServiceStatus,
 } from './api/adminApi'
 export { changeInquiryStatus, fetchAdminInquiries } from './api/adminInquiryApi'
+export { default as InquiryPhotos } from './ui/InquiryPhotos.vue'
 export { fetchAdminMatch, fetchAdminMatches } from './api/adminMatchApi'
 export { fetchAdminQuoteOffers, fetchAdminQuoteRequest, fetchAdminQuoteRequests } from './api/adminQuoteApi'
 export { fetchAdminReport, fetchAdminReports, handleReport, hideReview } from './api/adminReportApi'

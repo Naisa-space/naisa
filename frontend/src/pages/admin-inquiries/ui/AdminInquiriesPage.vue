@@ -12,6 +12,7 @@ import {
   inquiryCategoryLabels,
   inquiryStatusBadges,
   inquiryStatusLabels,
+  InquiryPhotos,
   type InquiryStatus,
   pickOption,
   useAdminLoad,
@@ -38,6 +39,7 @@ const { data: result, failure, loading, load } = useAdminLoad(
 const memos = reactive<Record<number, string>>({})
 const saving = ref<number | null>(null)
 const saveFailed = ref<number | null>(null)
+const opened = reactive(new Set<number>())
 
 const memoOf = (row: AdminInquiry) => memos[row.id] ?? row.adminMemo ?? ''
 
@@ -77,6 +79,7 @@ async function change(row: AdminInquiry, next: InquiryStatus): Promise<void> {
           :key="row.id"
           class="card-white-base group"
           :data-testid="`inquiry-${row.id}`"
+          @toggle="($event.target as HTMLDetailsElement).open ? opened.add(row.id) : opened.delete(row.id)"
         >
           <summary class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
             <UiBadge :variant="inquiryStatusBadges[row.status]">{{ inquiryStatusLabels[row.status] }}</UiBadge>
@@ -87,6 +90,12 @@ async function change(row: AdminInquiry, next: InquiryStatus): Promise<void> {
           </summary>
           <div class="grid gap-4 border-t border-gray200 px-4 py-4">
             <p class="text-sm whitespace-pre-wrap text-gray700">{{ row.content }}</p>
+            <InquiryPhotos v-if="opened.has(row.id) && row.photoCount" :inquiry-id="row.id" />
+            <p v-else-if="!row.photoCount" class="text-gray500-small">첨부 사진이 없어요.</p>
+            <RouterLink v-if="row.workspaceAvailable"
+              :to="{ name: 'admin-inquiry-workspace', params: { inquiryId: row.id } }"
+              class="btn btn-md btn-evergreen-primary justify-self-start">워크스페이스 보기</RouterLink>
+            <p v-else class="text-gray500-small">{{ row.workspaceId ? '연결한 워크스페이스가 삭제되었어요.' : '연결한 워크스페이스가 없어요.' }}</p>
             <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
               <dt class="text-gray500">문의 번호</dt><dd>#{{ row.id }}</dd>
               <dt class="text-gray500">보낸 사람</dt><dd>{{ row.userName ? `${row.userName} (회원 #${row.userId})` : '비회원' }}</dd>
