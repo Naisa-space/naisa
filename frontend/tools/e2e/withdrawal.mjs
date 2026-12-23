@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright'
+import WebSocket from 'ws'
 
 const [base = 'http://localhost:5173', shots] = process.argv.slice(2)
 if (shots) mkdirSync(shots, { recursive: true })
@@ -16,6 +17,7 @@ const loginId = `e${randomUUID().replaceAll('-', '').slice(0, 12)}`
 const password = 'Withdraw-test-123!'
 const csrf = async () => (await (await context.request.get(`${base}/api/auth/csrf`)).json()).data.token
 let access
+let workspaceSocket
 async function api(method, path, data, token = access) {
   return context.request.fetch(`${base}/api${path}`, {
     method, data, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'X-XSRF-TOKEN': await csrf() },
@@ -35,6 +37,13 @@ try {
   const projectResponse = await api('POST', '/projects', { name: '탈퇴 검증 보존 작업', createKey: randomUUID() })
   assert.equal(projectResponse.status(), 200)
   const project = (await projectResponse.json()).data
+  workspaceSocket = new WebSocket(`${base.replace('http', 'ws')}/api/workspaces/${project.id}/socket`,
+    ['naisa', `naisa.jwt.${access}`], { origin: base })
+  await new Promise((resolve, reject) => {
+    workspaceSocket.on('message', (data) => { if (JSON.parse(String(data)).type === 'init') resolve() })
+    workspaceSocket.on('error', reject)
+  })
+  const socketClosed = new Promise((resolve) => workspaceSocket.once('close', (code) => resolve(code)))
   const inquiryResponse = await api('POST', '/inquiries', { category: 'QUESTION', title: '탈퇴 전 이력', content: '전용 계정의 보존 확인', workspaceId: project.id })
   assert.equal(inquiryResponse.status(), 201)
   const inquiryId = (await inquiryResponse.json()).data.id
@@ -88,6 +97,8 @@ try {
   await confirm.dblclick()
   await completed
   await page.waitForURL((url) => url.pathname === '/')
+  assert.equal(await Promise.race([socketClosed, new Promise((resolve) => setTimeout(() => resolve('timeout'), 5000))]), 4403,
+    'withdrawal closes an already open workspace connection after commit')
   assert.equal(withdrawalCalls, before + 1, 'duplicate confirmation cannot send a second request')
   await page.getByRole('link', { name: '로그인', exact: true }).waitFor()
   assert(!(await context.cookies()).some((cookie) => ['NAISA_REFRESH', 'NAISA_ACCESS_HANDOFF', 'JSESSIONID'].includes(cookie.name)))
@@ -105,5 +116,6 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS dedicated account withdrawal, home/logout, cookies, old access/refresh/login rejection and retained workspace/inquiry')
 } finally {
+  workspaceSocket?.terminate()
   await browser.close()
 }

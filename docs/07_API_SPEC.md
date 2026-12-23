@@ -236,12 +236,15 @@
   "layout": { "plan": true,
     "scale": { "x1": 120, "y1": 640, "x2": 168, "y2": 640, "mm": 900 },
     "rooms": [ { "name": "거실", "x": 400, "y": 300, "w": 210, "h": 390,
-                 "openings": [ { "type": "window", "wall": "south", "from": 430, "to": 570, "hinge": "start", "swing": "in" } ] } ] } }
+                 "space": 1,
+                 "openings": [ { "type": "window", "wall": "south", "from": 430, "to": 570, "hinge": "start", "swing": "in", "door": "swing" } ] } ] } }
 ```
 
 - 좌표는 이미지 기준 **0~1000 정수**(x 왼쪽→오른쪽, y 위→아래, 벽 중심선)다. 방은 축에 나란한 직사각형이고 최대 20개, 방마다 문·창 최대 10개다.
 - `openings[].from`·`to`는 벽을 따라 잰 좌표다(위·아래 벽은 x, 왼쪽·오른쪽 벽은 y). 방 사이 문은 한쪽 방에만 있다.
 - `openings[].hinge`는 문 경첩이 `from` 쪽(`start`)인지 `to` 쪽(`end`)인지, `swing`은 그 방 안(`in`)·밖(`out`)으로 열리는지다(#127, 프롬프트 v2). 창·미닫이·개구부는 `start`·`in`이다. 값이 틀리면 다시 묻지 않고 `start`·`in`으로 쓴다.
+- `openings[].door`는 문 종류(`swing` 여닫이·`double` 양여닫이·`sliding` 미닫이·`folding` 접이문·`open` 문 없는 출입구)다(#190). 미닫이의 `hinge`는 밀려 가는 쪽이다. 창은 `swing`이다. 값이 틀리면 `swing`으로 쓴다.
+- `rooms[].space`는 ㄱ자·트인 거실처럼 한 공간을 나눈 사각형끼리 같은 1 이상의 번호(최대 20)이고, 나누지 않은 방은 0이다(#190). 화면은 같은 번호끼리 맞닿은 방을 `openTo`로 이어 경계에 벽을 세우지 않는다. 없거나 틀리면 0이다.
 - `scale`은 실제 길이(`mm`, 300~50,000)를 아는 선분이다. 치수 글자 → 문 폭(실내문 900mm) → 침실 긴 변 3,300mm 순으로 고른다. 화면은 이 선을 기준 길이 단계에 그대로 보여 고치게 한다.
 - `plan: false`면 평면도가 아니라는 뜻이고 `rooms`는 비어 있다.
 - mm 변환, 벽 두께 맞춤(중심선에서 60mm씩 안쪽), 어긋난 경계 맞춤은 화면이 한다.
@@ -419,7 +422,7 @@
 | 링크 발급 | `POST /api/projects/{projectId}/layout-shares` | OWNER | `200`, 토큰과 공개 URL을 한 번 반환 |
 | 링크 폐기 | `DELETE /api/projects/{projectId}/layout-shares/{shareId}` | OWNER | `200` |
 | 링크 재발급 | `POST /api/projects/{projectId}/layout-shares/{shareId}/reissue` | OWNER | `200`, 새 토큰과 공개 URL을 한 번 반환 |
-| 공개 배치 조회 | `GET /api/public/layout-shares/{token}` | 비회원 허용 | `200`, 공개 배치와 방별 가이드. 방의 `openings[]`에는 `hinge`·`swing`(정하지 않은 문은 `null`)이 있다(#127). |
+| 공개 배치 조회 | `GET /api/public/layout-shares/{token}` | 비회원 허용 | `200`, 공개 배치와 방별 가이드. 방의 `openings[]`에는 `hinge`·`swing`(정하지 않은 문은 `null`)과 `doorType`(여닫이로 두었거나 창이면 `null`, #190)이, 방에는 `openTo`(벽 없이 이어진 옆방 ID, 없으면 빈 배열, #190)가 있다(#127). |
 
 ### 관리 요청·응답
 
@@ -1952,7 +1955,7 @@ Tool 결과의 `clientEvent`(`name`, `data`)는 모델에 돌려보내지 않고
 
 | 조회 | 페이지별 내용 |
 | --- | --- |
-| `findSpaces` | 페이지 `north`(도면 위쪽에서 시계 방향으로 잰 실제 북쪽 각도, 사용자가 정했을 때만) 또는 `northUnknown: true`(#150). 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`, 문이면 선택 `hinge` start·end, `swing` in·out). `offset`은 북·남쪽 벽이면 방 왼쪽 끝, 동·서쪽 벽이면 방 위쪽 끝에서 잰 mm |
+| `findSpaces` | 페이지 `north`(도면 위쪽에서 시계 방향으로 잰 실제 북쪽 각도, 사용자가 정했을 때만) 또는 `northUnknown: true`(#150). 방 `id`, `name`, `x`, `z`, `width`, `depth`, `height`, `openings[]`(`type` door·window, `wall`, `offset`, `width`, 문이면 `hinge` start·end, `swing` in·out, `doorType` swing·double·sliding·folding·open을 채워 준다(#190)). 벽 없이 이어진 옆방이 있으면 `openTo`(방 ID 목록, #190). `offset`은 북·남쪽 벽이면 방 왼쪽 끝, 동·서쪽 벽이면 방 위쪽 끝에서 잰 mm |
 | `findLayout` | 가구 `id`, `number`, `kind`, `name`, `status`, `width`, `depth`, `height`, `x`, `z`, `rotation`, `room`(중심점이 있는 방 이름, 없으면 `null`), `issues[]`(`type` collision·door, `message`) |
 
 `issues`는 편집 화면과 같은 규칙(`findPlacementIssues`, 서버는 `PlacementRules`)으로 계산하며 간섭이 없는 가구에는

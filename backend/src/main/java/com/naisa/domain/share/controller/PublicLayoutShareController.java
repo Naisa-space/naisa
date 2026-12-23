@@ -81,25 +81,32 @@ public class PublicLayoutShareController {
 	public record PublicFloorPlan(double width, double depth) {
 	}
 
+	/** openTo는 벽 없이 이어진 옆방 ID다. 없으면 빈 목록이다. */
 	public record PublicRoom(String id, String name, double width, double depth, double height,
-		double x, double z, List<PublicOpening> openings) {
+		double x, double z, List<PublicOpening> openings, List<String> openTo) {
 
 		static PublicRoom from(JsonNode room) {
 			List<PublicOpening> openings = new ArrayList<>();
 			room.get("openings").forEach(opening -> openings.add(PublicOpening.from(opening)));
+			List<String> openTo = new ArrayList<>();
+			JsonNode linked = room.get("openTo");
+			if (linked != null && linked.isArray()) linked.forEach(id -> openTo.add(id.stringValue()));
 			return new PublicRoom(text(room, "id"), text(room, "name"), decimal(room, "width"),
-				decimal(room, "depth"), decimal(room, "height"), decimal(room, "x"), decimal(room, "z"), openings);
+				decimal(room, "depth"), decimal(room, "height"), decimal(room, "x"), decimal(room, "z"), openings,
+				openTo);
 		}
 	}
 
+	/** doorType은 문 종류다. 여닫이로 정해 두었거나 창이면 null이다. */
 	public record PublicOpening(String type, String wall, double offset, double width, String hinge,
-		String swing) {
+		String swing, String doorType) {
 
 		static PublicOpening from(JsonNode opening) {
 			return new PublicOpening(text(opening, "type"), text(opening, "wall"),
 				decimal(opening, "offset"), decimal(opening, "width"),
 				opening.hasNonNull("hinge") ? text(opening, "hinge") : null,
-				opening.hasNonNull("swing") ? text(opening, "swing") : null);
+				opening.hasNonNull("swing") ? text(opening, "swing") : null,
+				opening.hasNonNull("doorType") ? text(opening, "doorType") : null);
 		}
 	}
 

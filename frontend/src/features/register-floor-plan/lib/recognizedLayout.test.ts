@@ -4,7 +4,7 @@ import { WALL_THICKNESS } from '@/entities/workspace'
 
 import type { ScannedLayout } from '../api/floorPlanScanApi'
 import { scaleLineOf, scaleOf, toRooms } from './recognizedLayout'
-import { findStructureErrors } from './structure'
+import { findStructureErrors, removeRoomFrom, setOpenBetween } from './structure'
 
 /** 1000 × 500px 이미지. 기준선 100px = 1000mm라 1px = 10mm다. */
 const image = { width: 1000, height: 500 }
@@ -102,5 +102,68 @@ describe('toRooms', () => {
       10,
     )
     expect(rooms.map(({ name }) => name)).toEqual(['욕실'])
+  })
+})
+
+describe('한 공간을 나눈 사각형과 문 종류', () => {
+  it('같은 space 번호끼리 맞닿은 방은 벽 없이 잇고, 문 종류를 옮긴다', () => {
+    const rooms = toRooms(
+      layout([
+        {
+          name: '거실',
+          x: 100,
+          y: 100,
+          w: 400,
+          h: 600,
+          space: 1,
+          openings: [
+            {
+              type: 'door',
+              wall: 'west',
+              from: 300,
+              to: 400,
+              hinge: 'end',
+              swing: 'in',
+              door: 'sliding',
+            },
+            {
+              type: 'door',
+              wall: 'south',
+              from: 200,
+              to: 300,
+              hinge: 'start',
+              swing: 'in',
+              door: 'swing',
+            },
+          ],
+        },
+        { name: '주방', x: 500, y: 100, w: 300, h: 300, space: 1, openings: [] },
+        { name: '방', x: 500, y: 400, w: 300, h: 300, space: 0, openings: [] },
+      ]),
+      image,
+      10,
+    )
+    const [living, kitchen, bedroom] = rooms
+    expect(living?.openTo).toEqual([kitchen?.id])
+    expect(kitchen?.openTo).toEqual([living?.id])
+    expect(bedroom?.openTo).toBeUndefined()
+    expect(living?.openings.map(({ doorType }) => doorType)).toEqual(['sliding', undefined])
+  })
+
+  it('잇고 끊을 때 양쪽 기록을 맞추고, 지운 방과의 연결도 지운다', () => {
+    const base = toRooms(
+      layout([
+        { name: '거실', x: 100, y: 100, w: 400, h: 600, openings: [] },
+        { name: '주방', x: 500, y: 100, w: 300, h: 300, openings: [] },
+      ]),
+      image,
+      10,
+    )
+    const [a, b] = base.map(({ id }) => id) as [string, string]
+    const joined = setOpenBetween(base, a, b, true)
+    expect(joined[0]?.openTo).toEqual([b])
+    const cut = setOpenBetween(setOpenBetween(joined, b, a, true), a, b, false)
+    expect(cut.every(({ openTo }) => openTo === undefined)).toBe(true)
+    expect(removeRoomFrom(joined, b)).toEqual([{ ...base[0] }])
   })
 })

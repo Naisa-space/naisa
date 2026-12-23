@@ -24,11 +24,13 @@ function update() {
     // 공개 응답은 정하지 않은 문 방향을 null로 준다. 화면 모델은 비워 둔 것으로 본다.
     rooms: props.page.rooms.map((room) => ({
       ...room,
-      openings: room.openings.map(({ hinge, swing, ...opening }) => ({
+      openings: room.openings.map(({ hinge, swing, doorType, ...opening }) => ({
         ...opening,
         hinge: hinge ?? undefined,
         swing: swing ?? undefined,
+        doorType: doorType ?? undefined,
       })),
+      openTo: room.openTo ?? [],
     })),
     furniture: props.page.furniture,
     wallpaper: props.page.wallpaper,

@@ -48,9 +48,10 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 	/**
 	 * @param type    원래 공간 종류(방, 욕실…). 이름을 바꿔도 무슨 공간인지 보여 주려고 남긴다. 없을 수 있다.
 	 * @param outlets 넣은 콘센트. 넣지 않았으면 없다.
+	 * @param openTo  벽 없이 이어진 옆방 ID. 한쪽 방에만 적혀 있어도 이어진 것으로 본다. 없을 수 있다.
 	 */
 	record Room(String id, String name, String type, Double width, Double depth, Double height, Double x, Double z,
-		List<Opening> openings, List<Outlet> outlets) {
+		List<Opening> openings, List<Outlet> outlets, List<String> openTo) {
 
 		Room {
 			requireId(id);
@@ -63,6 +64,8 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requirePosition(z);
 			requireItems(openings, 50, "문과 창 목록");
 			require(outlets == null || outlets.size() <= 30 && outlets.stream().noneMatch(Objects::isNull), "콘센트 목록");
+			require(openTo == null || openTo.size() <= MAX_ROOMS && openTo.stream().allMatch(PageContent::isId),
+				"이어진 방 목록");
 		}
 	}
 
@@ -74,13 +77,19 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 		}
 	}
 
-	/** hinge·swing은 문의 경첩 쪽(start·end)과 열리는 쪽(in·out). 없으면 start·in으로 본다. */
-	record Opening(String type, String wall, Double offset, Double width, String hinge, String swing) {
+	/**
+	 * hinge·swing은 문의 경첩 쪽(start·end)과 열리는 쪽(in·out). 없으면 start·in으로 본다.
+	 * doorType은 문 종류(여닫이 swing·양여닫이 double·미닫이 sliding·접이문 folding·문 없는 출입구 open). 없으면 swing.
+	 */
+	record Opening(String type, String wall, Double offset, Double width, String hinge, String swing,
+		String doorType) {
 
 		private static final Set<String> TYPES = Set.of("door", "window");
 		private static final Set<String> WALLS = Set.of("north", "east", "south", "west");
 		private static final Set<String> HINGES = Set.of("start", "end");
 		private static final Set<String> SWINGS = Set.of("in", "out");
+		/** 화면 model/types.ts의 DOOR_TYPES와 같다. */
+		static final Set<String> DOOR_TYPES = Set.of("swing", "double", "sliding", "folding", "open");
 
 		Opening {
 			require(type != null && TYPES.contains(type), "문과 창 종류");
@@ -89,6 +98,7 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 			requireLength(width);
 			require(hinge == null || HINGES.contains(hinge), "문 경첩 쪽");
 			require(swing == null || SWINGS.contains(swing), "문 열리는 쪽");
+			require(doorType == null || DOOR_TYPES.contains(doorType), "문 종류");
 		}
 	}
 
@@ -128,7 +138,11 @@ record PageContent(String id, String name, String wallpaper, FloorPlan floorPlan
 	}
 
 	private static void requireId(String id) {
-		require(id != null && id.matches("[0-9A-Za-z-]{1,64}"), "ID");
+		require(isId(id), "ID");
+	}
+
+	private static boolean isId(String id) {
+		return id != null && id.matches("[0-9A-Za-z-]{1,64}");
 	}
 
 	private static void requireText(String text, int max) {

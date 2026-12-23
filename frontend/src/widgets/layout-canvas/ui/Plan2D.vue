@@ -2,12 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue'
 
 import {
-  doorSwingPath,
+  doorSymbol,
   footprint,
   formatNumber,
   type Furniture,
   type FurnitureStatus,
   type Opening,
+  openStrips,
   outletPoint,
   planBounds,
   type Room,
@@ -24,7 +25,11 @@ const outlets = computed(() =>
     (room.outlets ?? []).map((outlet, index) => {
       const { x, z } = outletPoint(room, outlet)
       const inward = { north: [0, 1], south: [0, -1], west: [1, 0], east: [-1, 0] }[outlet.wall]
-      return { key: `${room.id}-${index}`, x: x + (inward[0]! * OUTLET) / 2, z: z + (inward[1]! * OUTLET) / 2 }
+      return {
+        key: `${room.id}-${index}`,
+        x: x + (inward[0]! * OUTLET) / 2,
+        z: z + (inward[1]! * OUTLET) / 2,
+      }
     }),
   ),
 )
@@ -42,6 +47,15 @@ const livingSegments = computed(() =>
         })),
       )
     : [],
+)
+/** 벽 없이 이어진 방 사이의 원래 벽 자리. 바닥색으로 덮어 한 공간으로 보이게 한다. */
+const strips = computed(() =>
+  openStrips(editor.rooms).map((rect) => ({
+    x: rect.left,
+    y: rect.top,
+    width: rect.right - rect.left,
+    height: rect.bottom - rect.top,
+  })),
 )
 const blockedRooms = computed(() =>
   editor.showLiving
@@ -253,6 +267,13 @@ defineExpose({ fit, zoom })
           :height="room.depth + WALL_THICKNESS * 2"
         />
       </g>
+      <rect
+        v-for="(strip, index) in strips"
+        :key="index"
+        v-bind="strip"
+        class="fill-aloewash-floor"
+        data-open-boundary
+      />
       <g v-for="room in editor.rooms" :key="room.id">
         <rect
           :class="editor.focusedRoomId === room.id ? 'fill-greenlily-room' : 'fill-aloewash-floor'"
@@ -269,11 +290,11 @@ defineExpose({ fit, zoom })
           />
           <path
             v-if="opening.type === 'door'"
-            :d="doorSwingPath(room, opening)"
+            :d="doorSymbol(room, opening).d"
             fill="none"
-            class="stroke-gray500"
-            stroke-dasharray="6 5"
-            stroke-width="1.5"
+            :class="doorSymbol(room, opening).solid ? 'stroke-gray700' : 'stroke-gray500'"
+            :stroke-dasharray="doorSymbol(room, opening).solid ? undefined : '6 5'"
+            :stroke-width="doorSymbol(room, opening).solid ? 3 : 1.5"
             vector-effect="non-scaling-stroke"
           />
         </template>

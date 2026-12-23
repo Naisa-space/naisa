@@ -10,11 +10,12 @@
 
 ## 검증
 
-- `scripts/verify-frontend.ps1`: lint·타입 검사·단위/Storybook 테스트·Vite/Storybook 빌드 통과.
-- `scripts/verify-backend.ps1`: clean test build 통과. 기존 Docker/MySQL 및 외부 AI 평가·측정 조건부 테스트는 실행 환경이 없어 제외하며 PR에 개수를 기록한다.
+- 최신 `main`(`dece997`, 문 종류·연결 공간 변경)을 통합한 뒤 전체 검증했다.
+- `scripts/verify-frontend.ps1`: lint·타입 검사·단위/Storybook 테스트 940개·Vite/Storybook 빌드 통과.
+- `scripts/verify-backend.ps1`: clean test build 통과. 637개 중 606개 통과, 기존 Docker/MySQL 22개 및 외부 AI 평가·측정 조건부 9개는 실행 환경이 없어 제외했다. MySQL 마이그레이션 실행은 검증하지 않았다.
 - `AccountWithdrawalIntegrationTest`: 서버 문구의 정확한 공백·마침표·현재 닉네임 검사, 요청 ID 위조 방지, 로그인/CSRF, 전 기기 토큰 폐기·쿠키 정리, 이전 Access/Refresh/handoff·재로그인 차단, 소유 작업·문의·거래 보존, 진행 중 견적·모든 매칭 상태의 양쪽 당사자 차단, 갱신/탈퇴 동시 실행을 검사한다.
 - `WithdrawAccount.stories.ts`: 버튼이 모달만 여는지, 오타·마침표·공백 불일치, 취소/닫기 초기화, 실패 안내·입력 보존을 확인했다.
-- 실제 FE·BE 연동 `withdrawal.mjs`: 입력칸 Enter도 탈퇴 요청을 보내지 않는지, 서버 닉네임 변경 시 이전 확인 문구가 거부되는지, 명시적인 확정·중복 클릭 방지, 성공 후 홈·로그인 초기화·인증 쿠키 제거, 이전 토큰 거부 및 관리자 문의/워크스페이스 보존을 확인했다.
+- 실제 FE·BE 연동 `withdrawal.mjs`: 입력칸 Enter도 탈퇴 요청을 보내지 않는지, 서버 닉네임 변경 시 이전 확인 문구가 거부되는지, 명시적인 확정·중복 클릭 방지, 성공 후 홈·로그인 초기화·인증 쿠키 제거, 이전 토큰 거부 및 관리자 문의/워크스페이스 보존을 확인했다. 탈퇴 전에 이미 열린 워크스페이스 WebSocket도 커밋 후 4403으로 닫혔다.
 - 기존 `inquiry.mjs` 실제 연동도 다시 실행해 사진 첨부·관리자 열람·수정 API/WebSocket 차단·삭제 상태를 확인했다.
 
 ## 재현

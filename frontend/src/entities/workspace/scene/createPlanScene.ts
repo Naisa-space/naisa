@@ -68,9 +68,10 @@ const motionOf = (object: Object3D | null | undefined): OpeningMotion | undefine
 }
 const valueOf = ({ target, property }: OpeningMotion) =>
   property === 'rotation' ? target.rotation.y : target.position.x
-function setValue({ target, property }: OpeningMotion, value: number) {
+function setValue({ target, property, follower }: OpeningMotion, value: number) {
   if (property === 'rotation') target.rotation.y = value
   else target.position.x = value
+  if (follower) follower.target.rotation.y = value * follower.factor
 }
 
 export interface PlanSun {
@@ -172,7 +173,9 @@ export function createPlanScene({
   const models = new Map<string, Group>()
   for (const item of furniture) {
     // 사진으로 넣어 실물 색을 아는 가구는 그 색으로, 나머지는 보유 상태 색으로 칠한다.
-    const accent = item.tone ? FURNITURE_TONES[item.tone].color : tokenColor(STATUS_TOKEN[item.status])
+    const accent = item.tone
+      ? FURNITURE_TONES[item.tone].color
+      : tokenColor(STATUS_TOKEN[item.status])
     const model = createFurnitureModel(item.kind, item, accent)
     model.userData.furnitureId = item.id
     positionFurniture(model, item)

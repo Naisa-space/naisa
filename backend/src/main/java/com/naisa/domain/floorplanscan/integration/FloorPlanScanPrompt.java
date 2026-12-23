@@ -30,8 +30,9 @@ public final class FloorPlanScanPrompt {
 		stairs, lot or setback lines, roads, dimension lines, title boxes, legends, north arrows. Ignore drawn \
 		furniture, fixtures, tiles and hatching.
 		Each room is one rectangle (x, y = top-left corner; w, h = size). Split an L-shaped or open-plan space \
-		(living + dining + kitchen + hall) into 2-4 rectangles that meet on a shared line, named by use. \
-		Rooms must not overlap; neighbors share the same wall line.
+		(living + dining + kitchen + hall) into 2-4 rectangles that meet on a shared line, named by use, \
+		and give those rectangles the same space number (1, 2, ...) so the editor draws no wall between them. \
+		space = 0 for a room that is not split. Rooms must not overlap; neighbors share the same wall line.
 		name: the label printed in the room, max 10 characters, in the plan's language (e.g. 방, 침실1, 거실, \
 		주방, 욕실, 현관, 다용도실, 발코니). If unlabeled, name it by use in Korean. Number repeated names: 방1, 방2.
 
@@ -41,7 +42,10 @@ public final class FloorPlanScanPrompt {
 		y for west/east). A door between two rooms goes on one room only. Skip cabinet and shower doors and \
 		open boundaries between parts of one split space. For a swing door read its arc: hinge = start if the \
 		hinge (arc center) is at from, end if at to; swing = in if the arc lies inside this room, out if \
-		outside. For windows, sliding doors and doorways use start and in.
+		outside. door = swing for one arc, double for two arcs meeting in the middle, sliding for a sliding \
+		door (offset parallel panels, no arc), folding for a folding door, open for a doorway with no door. \
+		For a sliding door hinge = the end it slides toward. For windows use door swing. For windows and \
+		doorways use start and in.
 
 		scale: one segment with a known real length in mm. Prefer a printed dimension (3600, 3,600 or 3.6 means \
 		3600 mm) with the endpoints of its dimension line. Otherwise use the width of a clear interior door \

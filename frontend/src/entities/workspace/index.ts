@@ -34,9 +34,20 @@ export { formatUpdatedAt } from './lib/formatUpdatedAt'
 export { roomTypeHint, roomTypeOf } from './lib/roomType'
 export { furnitureImage, openingImage } from './lib/furnitureImage'
 export {
+  covers,
+  DOOR_TYPE_LABELS,
   doorAreas,
+  type DoorSymbol,
+  doorSymbol,
   doorSwingPath,
+  doorTypeOf,
+  isOpenBetween,
   nextDoorDirection,
+  openSpaces,
+  openSpans,
+  openStrips,
+  type SharedEdge,
+  sharedEdge,
   findPlacementIssues,
   findRoomAt,
   footprint,
