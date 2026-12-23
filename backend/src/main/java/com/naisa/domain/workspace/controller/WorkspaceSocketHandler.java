@@ -129,7 +129,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
 		if (!visitorOf(session).accessExpiresAt().isAfter(clock.instant())) {
-			closeQuietly(session, ACCESS_LOST);
+			close(session, ACCESS_LOST);
 			return;
 		}
 		Request request;
@@ -137,7 +137,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 			request = objectMapper.readValue(message.getPayload(), Request.class);
 		}
 		catch (JacksonException exception) {
-			closeQuietly(session, CloseStatus.BAD_DATA);
+			close(session, CloseStatus.BAD_DATA);
 			return;
 		}
 		Visitor visitor = visitorOf(session);
@@ -147,7 +147,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 		}
 		inRoom(visitor.projectId(), () -> {
 			if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
-				closeQuietly(session, ACCESS_LOST);
+				close(session, ACCESS_LOST);
 				return;
 			}
 			Map<String, WorkspaceConnection> room = rooms.get(visitor.projectId());
@@ -216,7 +216,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 				project = documentService.findProject(projectId, visitor.userId());
 			}
 			catch (BusinessException exception) {
-				closeQuietly(session, ACCESS_LOST);
+				close(session, ACCESS_LOST);
 				return;
 			}
 			if (project.role() != ProjectRole.OWNER) {
@@ -228,7 +228,7 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 					return;
 				}
 				if (!visitor.accessExpiresAt().isAfter(clock.instant())) {
-					closeQuietly(session, ACCESS_LOST);
+					close(session, ACCESS_LOST);
 					return;
 				}
 				if (project.name().equals(names.get(projectId))) {
@@ -321,6 +321,24 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 
 	private static Visitor visitorOf(WebSocketSession session) {
 		return (Visitor) session.getAttributes().get(WorkspaceHandshakeInterceptor.VISITOR);
+	}
+
+	/**
+	 * 방에 들어온 연결이면 그 연결의 전송 스레드가 닫게 한다. 보내던 메시지와 닫기가 겹치지 않아 상태 코드가 그대로 간다.
+	 * 아직 방에 없는 세션은 보낼 것도 없어 바로 닫는다.
+	 */
+	private void close(WebSocketSession session, CloseStatus status) {
+		Long projectId = visitorOf(session).projectId();
+		inRoom(projectId, () -> {
+			Map<String, WorkspaceConnection> room = rooms.get(projectId);
+			WorkspaceConnection connection = room == null ? null : room.get(session.getId());
+			if (connection != null) {
+				connection.close(status);
+			}
+			else {
+				closeQuietly(session, status);
+			}
+		});
 	}
 
 	private static void closeQuietly(WebSocketSession session, CloseStatus status) {
