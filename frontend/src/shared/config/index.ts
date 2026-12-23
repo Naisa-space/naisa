@@ -1,6 +1,7 @@
 export const env = {
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? '/api',
-  backendBaseUrl: import.meta.env.VITE_BACKEND_BASE_URL ?? window.location.origin,
+  // 빈 값도 기본값으로 본다(Docker 빌드는 VITE_BACKEND_BASE_URL을 비워 같은 출처를 쓴다).
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/api',
+  backendBaseUrl: import.meta.env.VITE_BACKEND_BASE_URL || window.location.origin,
 } as const
 
 /**
