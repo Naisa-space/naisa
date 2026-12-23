@@ -14,6 +14,9 @@ COPY . .
 
 ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+# .env.production의 Vercel용 백엔드 주소를 쓰지 않고 같은 출처를 쓴다(빈 값이면 화면 주소).
+ARG VITE_BACKEND_BASE_URL=
+ENV VITE_BACKEND_BASE_URL=${VITE_BACKEND_BASE_URL}
 
 RUN pnpm run lint:check \
     && pnpm run type-check \

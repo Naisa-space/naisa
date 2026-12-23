@@ -47,10 +47,11 @@
 | --- | --- |
 | Root Directory | `frontend` |
 | Build Command / Output | `pnpm build` / `dist` |
-| `VITE_API_BASE_URL` | `https://naisa-app.duckdns.org/api` |
-| `VITE_BACKEND_BASE_URL` | `https://naisa-app.duckdns.org` |
+| 백엔드 주소 | `frontend/.env.production`에 있다(`VITE_API_BASE_URL=https://naisa-app.duckdns.org/api`, `VITE_BACKEND_BASE_URL=https://naisa-app.duckdns.org`). Vercel 환경변수를 따로 넣지 않아도 된다 |
 
-환경변수는 빌드할 때 들어가므로 바꾼 뒤 다시 배포한다.
+- Vercel 환경변수에 같은 이름을 넣으면 그 값이 먼저 쓰인다. 값은 빌드할 때 들어가므로 바꾼 뒤 다시 배포한다.
+- 이 값이 없으면 화면이 API를 자기 도메인(`vercel.app/api`)으로 불러 HTML을 받고, 로그인 폼과 모든 API가 동작하지 않는다.
+- Docker 빌드는 `Dockerfile`이 같은 출처(`/api`)로 덮어쓴다.
 
 ### 카카오 개발자 콘솔
 
