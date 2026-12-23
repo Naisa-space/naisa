@@ -12,7 +12,8 @@ const { data: stats, failure, loading, load } = useAdminLoad(
   fetchVisitStats,
 )
 
-const number = (value: number) => value.toLocaleString('ko-KR')
+const number = (value: number | null | undefined) =>
+  typeof value === 'number' ? value.toLocaleString('ko-KR') : '-'
 
 const todayCards = computed(() => {
   const today = stats.value?.today
