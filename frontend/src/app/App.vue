@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 
 import { useAuthStore } from '@/entities/user'
 import { useNotificationSync } from '@/features/sync-notifications'
-import { ConfirmHost } from '@/shared/ui'
+import { ConfirmHost, LoginPromptHost } from '@/shared/ui'
 import { AppHeader } from '@/widgets/app-header'
 import { ChatLauncher } from '@/widgets/workspace-panel'
 
@@ -32,5 +32,7 @@ const showChat = computed(
   </template>
   <!-- 브라우저 기본 확인창 대신 쓰는 앱 확인창. 모든 화면이 함께 쓴다. -->
   <ConfirmHost />
+  <!-- 로그인이 필요한 화면에 들어가려 할 때 띄우는 안내. -->
+  <LoginPromptHost />
   <ChatLauncher v-if="showChat" />
 </template>

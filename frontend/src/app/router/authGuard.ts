@@ -2,15 +2,18 @@ import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
 
 import { fetchMyApplication, type PartnerApplication } from '@/entities/partner'
 import { useAuthStore } from '@/entities/user'
+import { requestLogin } from '@/shared/ui'
 
 type AuthStore = ReturnType<typeof useAuthStore>
 type LoadApplication = () => Promise<PartnerApplication | null>
+type PromptLogin = typeof requestLogin
 
 export function createAuthGuard(
   getAuth: () => AuthStore = useAuthStore,
   loadApplication: LoadApplication = fetchMyApplication,
+  promptLogin: PromptLogin = requestLogin,
 ) {
-  return async (to: RouteLocationNormalized) => {
+  return async (to: RouteLocationNormalized, from?: RouteLocationNormalized) => {
     if (to.meta.anonymous) return true
     const auth = getAuth()
     const status = await auth.checkAuth(Boolean(to.meta.requiresAuth || to.meta.requiresRole))
@@ -43,13 +46,11 @@ export function createAuthGuard(
 
     if (!to.meta.requiresAuth && !to.meta.requiresRole) return true
 
-    return {
-      name: 'login',
-      query: {
-        next: to.fullPath,
-        ...(status === 'error' ? { error: 'auth_unavailable' } : {}),
-      },
-    }
+    // 로그인 화면으로 바로 보내지 않고, 지금 화면 위에 로그인 안내 모달을 띄운다.
+    // 주소를 직접 열어 보던 화면이 없으면 홈을 깔고 그 위에 띄운다.
+    promptLogin(to.fullPath, status === 'error' ? 'error' : 'anonymous')
+    const hasCurrentPage = Boolean(from?.matched.length)
+    return hasCurrentPage ? false : { name: 'home' }
   }
 }
 
