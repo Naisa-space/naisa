@@ -16,6 +16,11 @@ public class KnowledgeProperties {
 	private int topK = 4;
 	/** 이 점수보다 낮은 조각은 근거로 쓰지 않는다(코사인 유사도). */
 	private double minScore = 0.2;
+	/**
+	 * 임베딩 검색에서 순위를 매길 때 더하는 키워드 점수 가중치. 순위 점수 = 코사인 유사도 + 가중치 × 키워드 점수(0~1).
+	 * 질문 80개 비교(#193)에서 0.3이 가장 좋았다(hit@4 0.914 → 0.986, MRR 0.852 → 0.969). 0이면 임베딩만 쓴다.
+	 */
+	private double keywordWeight = 0.3;
 	/** 임베딩이 실패한 뒤 다시 시도하기까지 기다리는 시간. 그동안은 키워드 검색만 한다. */
 	private Duration retryAfter = Duration.ofMinutes(5);
 
@@ -32,6 +37,11 @@ public class KnowledgeProperties {
 	}
 	public double getMinScore() { return minScore; }
 	public void setMinScore(double minScore) { this.minScore = minScore; }
+	public double getKeywordWeight() { return keywordWeight; }
+	public void setKeywordWeight(double keywordWeight) {
+		if (keywordWeight < 0 || keywordWeight > 1) throw new IllegalArgumentException("keywordWeight must be 0..1");
+		this.keywordWeight = keywordWeight;
+	}
 	public Duration getRetryAfter() { return retryAfter; }
 	public void setRetryAfter(Duration retryAfter) { this.retryAfter = retryAfter; }
 }

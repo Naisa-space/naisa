@@ -42,6 +42,8 @@ naisa:
     embedding-model: ${KNOWLEDGE_EMBEDDING_MODEL:text-embedding-3-small}
     top-k: ${KNOWLEDGE_TOP_K:4}
     min-score: ${KNOWLEDGE_MIN_SCORE:0.2}
+    # 순위 점수 = 코사인 유사도 + 가중치 × 키워드 점수(#193). 0이면 임베딩만 쓴다.
+    keyword-weight: ${KNOWLEDGE_KEYWORD_WEIGHT:0.3}
     warm-up: ${KNOWLEDGE_WARM_UP:true}
   furniture-scan:
     # 사진 가구 분석(#112). AI 공급자·키는 naisa.ai를 쓴다.
