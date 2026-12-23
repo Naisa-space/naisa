@@ -13,10 +13,15 @@ import com.naisa.domain.project.domain.ProjectRole;
 /**
  * 연결 하나. 보낼 메시지를 따로 쌓아 두어 느린 사람이 다른 사람의 편집을 막지 않는다.
  * 너무 많이 밀리면 연결을 끊는다. 화면은 다시 연결하면서 최신 상태를 받는다.
+ *
+ * <p>세션에 쓰는 일(보내기·닫기)은 전송 스레드 하나만 한다. 보내는 중에 다른 스레드가 닫으면
+ * 닫는 코드가 깨져 화면이 권한 회수(4403)를 알아채지 못한다(#175).
  */
 class WorkspaceConnection {
 
 	private static final int MAX_WAITING = 512;
+	/** 큐에 넣는 닫기 신호. 내용이 아니라 같은 객체인지로 알아본다. */
+	private static final TextMessage CLOSE = new TextMessage("close");
 
 	private final WebSocketSession session;
 	private final Visitor visitor;
@@ -25,6 +30,7 @@ class WorkspaceConnection {
 	private final Thread sender;
 	private volatile String pageId;
 	private volatile boolean closing;
+	private volatile CloseStatus closeStatus;
 
 	WorkspaceConnection(WebSocketSession session, Visitor visitor, ProjectRole role) {
 		this.session = session;
@@ -60,18 +66,22 @@ class WorkspaceConnection {
 		}
 	}
 
-	/** 부른 뒤로는 밀려 있던 메시지도 보내지 않는다. */
+	/**
+	 * 부른 뒤로는 밀려 있던 메시지도 보내지 않는다. 지금 보내는 메시지가 있으면 그걸 마친 뒤 전송 스레드가 닫는다.
+	 * 부른 쪽은 기다리지 않아 다른 편집을 막지 않는다. 처음 부른 상태 코드로 닫는다.
+	 */
 	void close(CloseStatus status) {
-		closing = true;
-		// 닫는 동안 다른 편집이 기다리지 않도록 따로 실행한다.
-		Thread.startVirtualThread(() -> {
-			try {
-				session.close(status);
+		synchronized (this) {
+			if (closing) {
+				return;
 			}
-			catch (IOException ignored) {
-				// 이미 끊긴 연결이다.
-			}
-		});
+			closeStatus = status;
+			closing = true;
+		}
+		waiting.clear();
+		while (!waiting.offer(CLOSE)) {
+			waiting.poll();
+		}
 	}
 
 	void stop() {
@@ -82,6 +92,10 @@ class WorkspaceConnection {
 		try {
 			while (true) {
 				TextMessage message = waiting.take();
+				if (message == CLOSE) {
+					closeSession(closeStatus);
+					return;
+				}
 				if (!closing) {
 					session.sendMessage(message);
 				}
@@ -91,7 +105,17 @@ class WorkspaceConnection {
 			Thread.currentThread().interrupt();
 		}
 		catch (IOException | IllegalStateException disconnected) {
-			close(CloseStatus.SERVER_ERROR);
+			closing = true;
+			closeSession(CloseStatus.SERVER_ERROR);
+		}
+	}
+
+	private void closeSession(CloseStatus status) {
+		try {
+			session.close(status);
+		}
+		catch (IOException | IllegalStateException ignored) {
+			// 이미 끊긴 연결이다.
 		}
 	}
 }
