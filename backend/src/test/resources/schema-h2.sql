@@ -646,3 +646,28 @@ CREATE TABLE IF NOT EXISTS knowledge_embedding (
     created_at DATETIME(3) NOT NULL,
     PRIMARY KEY (content_hash, model)
 );
+
+CREATE TABLE IF NOT EXISTS site_visitor (
+    visitor_hash CHAR(64) NOT NULL PRIMARY KEY,
+    first_visit_date DATE NOT NULL,
+    created_at DATETIME(3) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS site_visit (
+    visit_date DATE NOT NULL,
+    visitor_hash CHAR(64) NOT NULL,
+    member BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at DATETIME(3) NOT NULL,
+    PRIMARY KEY (visit_date, visitor_hash)
+);
+
+CREATE TABLE IF NOT EXISTS daily_visit_stat (
+    stat_date DATE NOT NULL PRIMARY KEY,
+    visitor_count INT NOT NULL,
+    member_visitor_count INT NOT NULL,
+    new_visitor_count INT NOT NULL,
+    cumulative_visitor_count BIGINT NOT NULL,
+    signup_count INT NOT NULL,
+    cumulative_user_count BIGINT NOT NULL,
+    created_at DATETIME(3) NOT NULL
+);
