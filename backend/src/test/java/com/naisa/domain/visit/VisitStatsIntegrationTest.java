@@ -1,6 +1,7 @@
 package com.naisa.domain.visit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -114,7 +115,10 @@ class VisitStatsIntegrationTest {
 		mvc.perform(get("/api/admin/visit-stats").header("Authorization", "Bearer " + token))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.data.days.length()").value(1))
-			.andExpect(jsonPath("$.data.today.date").value(LocalDate.now(VisitService.KST).toString()));
+			.andExpect(jsonPath("$.data.today.date").value(LocalDate.now(VisitService.KST).toString()))
+			.andExpect(jsonPath("$.data.today.newVisitorCount").value(greaterThanOrEqualTo(0)))
+			.andExpect(jsonPath("$.data.today.signupCount").value(greaterThanOrEqualTo(1)))
+			.andExpect(jsonPath("$.data.today.cumulativeUserCount").value(greaterThanOrEqualTo(1)));
 		mvc.perform(get("/api/admin/visit-stats").param("from", "2026-12-10").param("to", "2026-12-01")
 			.header("Authorization", "Bearer " + token)).andExpect(status().isBadRequest());
 	}

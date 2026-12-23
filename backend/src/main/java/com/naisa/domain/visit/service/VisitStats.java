@@ -8,6 +8,8 @@ import java.util.List;
  */
 public record VisitStats(List<DailyVisitStat> days, Today today) {
 
-	public record Today(LocalDate date, int visitorCount, int memberVisitorCount, long cumulativeVisitorCount) {
+	/** 오늘(한국 날짜) 지금까지의 값. 가입·누적 회원 수도 같은 한국 날짜 경계로 센다. */
+	public record Today(LocalDate date, int visitorCount, int memberVisitorCount, int newVisitorCount,
+		long cumulativeVisitorCount, int signupCount, long cumulativeUserCount) {
 	}
 }
