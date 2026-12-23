@@ -312,6 +312,11 @@ export const router = createRouter({
       component: () => import('@/pages/login').then((m) => m.LoginPage),
     },
     {
+      path: '/signup',
+      name: 'signup',
+      component: () => import('@/pages/signup').then((m) => m.SignupPage),
+    },
+    {
       path: '/auth/callback',
       name: 'auth-callback',
       component: () => import('@/pages/auth-callback').then((m) => m.AuthCallbackPage),
