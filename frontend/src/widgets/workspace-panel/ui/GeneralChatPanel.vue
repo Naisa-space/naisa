@@ -14,6 +14,7 @@ import {
   saveGeneralChats,
   type GeneralConversation,
 } from '../model/generalChats'
+import ChatMarkdown from './ChatMarkdown.vue'
 import ChatSources from './ChatSources.vue'
 import PanelFrame from './PanelFrame.vue'
 
@@ -284,7 +285,7 @@ onBeforeUnmount(() => controller?.abort())
                   </span>
                   생각하고 있어요…
                 </span>
-                <template v-else>{{ message.content }}</template>
+                <ChatMarkdown v-else :content="message.content" />
               </div>
               <ChatSources
                 v-if="message.sources?.length && !message.pending"

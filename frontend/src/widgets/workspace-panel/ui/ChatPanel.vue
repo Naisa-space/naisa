@@ -18,6 +18,7 @@ import { ApiClientError } from '@/shared/api'
 import { FengshuiBox } from '@/shared/ui'
 
 import { createChatTaskGate, type ChatTask } from '../model/chatTask'
+import ChatMarkdown from './ChatMarkdown.vue'
 import ChatSources from './ChatSources.vue'
 import ChatSuggestions, { type ChatSuggestionItem } from './ChatSuggestions.vue'
 import PanelFrame from './PanelFrame.vue'
@@ -442,7 +443,7 @@ onBeforeUnmount(() => {
                 </span>
                 공간을 살펴보고 있어요…
               </span>
-              <template v-else>{{ message.content }}</template>
+              <ChatMarkdown v-else :content="message.content" />
             </div>
             <template v-else>{{ message.content }}</template>
             <ChatSources
