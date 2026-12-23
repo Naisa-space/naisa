@@ -250,59 +250,6 @@ onBeforeUnmount(() => {
       @invite="inviting = true"
       @layout-share="layoutSharing = true"
     />
-    <UiAlert v-if="moveSkipped" variant="danger" class="rounded-none">
-      서버 프로젝트에 이미 다른 배치가 있어 옮기지 않았어요. 작업은 이 브라우저에 그대로 있어요.
-      <template #action>
-        <UiButton size="sm" variant="dangerline" @click="moveSkipped = false">닫기</UiButton>
-      </template>
-    </UiAlert>
-    <UiAlert v-if="moveFailed" variant="danger" class="rounded-none">
-      서버로 옮기지 못했어요. 작업은 이 브라우저에 그대로 있어요.
-      <template #action>
-        <UiButton size="sm" variant="dangerline" @click="moveFailed = false">닫기</UiButton>
-      </template>
-    </UiAlert>
-    <UiAlert
-      v-if="editor.shared && editor.connection === 'login'"
-      variant="danger"
-      class="rounded-none"
-    >
-      로그인이 풀렸어요. 새 탭에서 로그인하고 돌아오면 이어서 저장돼요.
-      <template #action>
-        <RouterLink :to="loginLink" target="_blank" class="btn btn-sm btn-red600-dangerline"
-          >로그인하기</RouterLink
-        >
-      </template>
-    </UiAlert>
-    <UiAlert
-      v-else-if="editor.shared && editor.connection === 'denied'"
-      variant="danger"
-      class="rounded-none"
-    >
-      이 워크스페이스에 접근할 수 없게 됐어요. 이후 작업은 저장되지 않아요.
-    </UiAlert>
-    <UiAlert
-      v-else-if="editor.shared && editor.connection === 'offline'"
-      variant="warning"
-      class="rounded-none"
-    >
-      연결이 끊겨 다시 연결하는 중이에요. 지금 고친 내용은 연결되면 저장돼요.
-    </UiAlert>
-    <UiAlert v-if="editor.rejected" variant="danger" class="rounded-none">
-      저장할 수 없는 변경이 있어 되돌렸어요.
-      <template #action>
-        <UiButton size="sm" variant="dangerline" @click="editor.rejected = false">닫기</UiButton>
-      </template>
-    </UiAlert>
-    <SuggestionBar
-      v-if="editor.suggestionReport"
-      :report="editor.suggestionReport"
-      :can-apply="!editor.isViewer && !editor.locked"
-      :save-error="suggestionSaveError"
-      @apply="editor.applySuggestion"
-      @save="suggestionSaveError = editor.saveSuggestionAsPage()"
-      @cancel="editor.cancelSuggestion"
-    />
     <main
       class="grid min-h-0 flex-1 max-lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)]"
     >
@@ -316,7 +263,87 @@ onBeforeUnmount(() => {
       <!-- 넓은 화면에서는 페이지 목록이 왼쪽, 좁으면 위에 놓인다. -->
       <div class="flex min-h-0 min-w-0 max-xl:flex-col">
         <PageList />
-        <LayoutCanvas class="flex-1" @register="registering = true" />
+        <div class="relative flex min-h-0 min-w-0 flex-1">
+          <LayoutCanvas class="flex-1" @register="registering = true" />
+          <!-- 알림과 AI 추천 미리보기는 캔버스 위에 띄운다. 캔버스 위쪽 흐름에 끼우면 나타나고 사라질 때마다
+               캔버스 높이가 바뀌어 평면도와 패널이 밀린다(Layout Shift, #197).
+               넓은 화면에서는 오른쪽 아래 챗봇 버튼을 가리지 않게 비켜 둔다. -->
+          <div
+            class="pointer-events-none absolute right-4 bottom-4 left-4 z-20 flex flex-col items-center gap-2 lg:right-24"
+          >
+            <UiAlert
+              v-if="moveSkipped"
+              variant="danger"
+              class="pointer-events-auto w-full max-w-3xl shadow-card"
+            >
+              서버 프로젝트에 이미 다른 배치가 있어 옮기지 않았어요. 작업은 이 브라우저에 그대로
+              있어요.
+              <template #action>
+                <UiButton size="sm" variant="dangerline" @click="moveSkipped = false"
+                  >닫기</UiButton
+                >
+              </template>
+            </UiAlert>
+            <UiAlert
+              v-if="moveFailed"
+              variant="danger"
+              class="pointer-events-auto w-full max-w-3xl shadow-card"
+            >
+              서버로 옮기지 못했어요. 작업은 이 브라우저에 그대로 있어요.
+              <template #action>
+                <UiButton size="sm" variant="dangerline" @click="moveFailed = false">닫기</UiButton>
+              </template>
+            </UiAlert>
+            <UiAlert
+              v-if="editor.shared && editor.connection === 'login'"
+              variant="danger"
+              class="pointer-events-auto w-full max-w-3xl shadow-card"
+            >
+              로그인이 풀렸어요. 새 탭에서 로그인하고 돌아오면 이어서 저장돼요.
+              <template #action>
+                <RouterLink :to="loginLink" target="_blank" class="btn btn-sm btn-red600-dangerline"
+                  >로그인하기</RouterLink
+                >
+              </template>
+            </UiAlert>
+            <UiAlert
+              v-else-if="editor.shared && editor.connection === 'denied'"
+              variant="danger"
+              class="pointer-events-auto w-full max-w-3xl shadow-card"
+            >
+              이 워크스페이스에 접근할 수 없게 됐어요. 이후 작업은 저장되지 않아요.
+            </UiAlert>
+            <UiAlert
+              v-else-if="editor.shared && editor.connection === 'offline'"
+              variant="warning"
+              class="pointer-events-auto w-full max-w-3xl shadow-card"
+            >
+              연결이 끊겨 다시 연결하는 중이에요. 지금 고친 내용은 연결되면 저장돼요.
+            </UiAlert>
+            <UiAlert
+              v-if="editor.rejected"
+              variant="danger"
+              class="pointer-events-auto w-full max-w-3xl shadow-card"
+            >
+              저장할 수 없는 변경이 있어 되돌렸어요.
+              <template #action>
+                <UiButton size="sm" variant="dangerline" @click="editor.rejected = false"
+                  >닫기</UiButton
+                >
+              </template>
+            </UiAlert>
+            <SuggestionBar
+              v-if="editor.suggestionReport"
+              class="pointer-events-auto max-h-[40dvh] w-full max-w-3xl overflow-y-auto shadow-card"
+              :report="editor.suggestionReport"
+              :can-apply="!editor.isViewer && !editor.locked"
+              :save-error="suggestionSaveError"
+              @apply="editor.applySuggestion"
+              @save="suggestionSaveError = editor.saveSuggestionAsPage()"
+              @cancel="editor.cancelSuggestion"
+            />
+          </div>
+        </div>
       </div>
       <!-- 작은 화면에서는 아래 시트로 바뀐다. -->
       <aside class="relative border-gray200 bg-white max-lg:order-2 max-lg:border-t lg:border-l">

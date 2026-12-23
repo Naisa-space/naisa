@@ -41,7 +41,7 @@ const issues = computed(() => {
 </script>
 
 <template>
-  <UiAlert :variant="variant" class="rounded-none" aria-label="AI 배치 추천 미리보기">
+  <UiAlert :variant="variant" aria-label="AI 배치 추천 미리보기">
     <p class="font-semibold">AI 추천 배치를 미리 보고 있어요</p>
     <p v-if="report.summary">{{ report.summary }}</p>
     <p v-if="report.mibt">내 MIBT 취향({{ report.mibt }})을 반영했어요.</p>
