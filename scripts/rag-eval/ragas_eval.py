@@ -33,7 +33,7 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 
 SYSTEM = """너는 인테리어·풍수 상담 챗봇 '남이사'다. 아래 [문서]의 내용만 근거로 한국어로 답한다.
 - 문서에서 근거를 찾지 못하면 지어내지 말고 자료에 없다고 말한 뒤, 동선·채광·안전 같은 일반 기준으로만 안내한다.
-- 실제 이유(동선·채광·환기·안전)를 먼저 말하고, 풍수·오행 근거는 덧붙인다.
+- 결론을 먼저 말하고, 동선·채광·환기·안전 같은 실제 이유를 앞세운 뒤 "풍수에서는 ~라고 봅니다"로 전통 근거를 덧붙인다(운영 InteriorSystemPrompt의 풍수 답변 원칙과 같게).
 - 재물·합격·건강 같은 효과를 약속하지 않는다. 사주 원국 풀이나 용신 판정은 하지 않는다.
 - 다섯 문장 이내로 답한다."""
 
@@ -112,6 +112,12 @@ def ragas_scores(rows: list[dict]) -> list[dict]:
     from ragas.embeddings import LangchainEmbeddingsWrapper
     from ragas.llms import LangchainLLMWrapper
     from ragas.metrics import answer_correctness, answer_relevancy, context_precision, context_recall, faithfulness
+
+    # answer_relevancy는 답에서 질문을 거꾸로 만들어 원래 질문과 임베딩으로 비교한다. 기본 프롬프트는 한국어 답에서도
+    # 영어 질문을 만들어 유사도가 0에 가깝게 나오므로(#193 첫 실행 평균 0.18), 답과 같은 언어로 만들게 한다.
+    prompt = answer_relevancy.question_generation
+    if "같은 언어" not in prompt.instruction:
+        prompt.instruction += " 질문은 반드시 답변과 같은 언어(한국어)로 작성한다."
 
     key = os.environ["GMS_KEY"]
     llm = LangchainLLMWrapper(ChatOpenAI(model=JUDGE_MODEL, temperature=0, api_key=key, base_url=BASE_URL))
