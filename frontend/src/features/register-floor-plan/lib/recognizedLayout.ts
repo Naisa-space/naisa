@@ -2,6 +2,7 @@ import {
   type Opening,
   type Room,
   roomTypeOf,
+  sharedEdge,
   WALL_THICKNESS,
   type WallSide,
 } from '@/entities/workspace'
@@ -115,6 +116,7 @@ function withoutOverlaps(openings: Opening[]): Opening[] {
  * 1. 거의 같은 벽 선을 하나로 맞춘다.
  * 2. 벽 중심선 사각형을 벽 두께의 절반씩 안으로 줄여 방 안쪽으로 만든다. 맞닿은 방은 정확히 벽 하나만큼 떨어진다.
  * 3. 문·창은 벽 위 위치로 바꾸고, 최소 폭을 맞추고, 겹치면 버린다.
+ * 4. 한 공간을 나눈 사각형(같은 space 번호)끼리 맞닿았으면 벽 없이 잇는다.
  * 너무 작은 방(벽장·덕트처럼)은 버린다. 남은 문제는 편집 단계의 "확인 필요"가 알려 준다.
  *
  * @param mmPerPixel 이미지 1px이 나타내는 mm
@@ -127,7 +129,8 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
   const inset = WALL_THICKNESS / 2
   const names = uniqueNames(layout.rooms)
 
-  return layout.rooms.flatMap((scanned, index): Room[] => {
+  const spaces = new Map<string, number>()
+  const rooms = layout.rooms.flatMap((scanned, index): Room[] => {
     const left = round(mmX(xs.get(scanned.x)!) + inset)
     const right = round(mmX(xs.get(scanned.x + scanned.w)!) - inset)
     const top = round(mmZ(ys.get(scanned.y)!) + inset)
@@ -145,7 +148,7 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
       openings: [],
     }
     const openings = scanned.openings.flatMap(
-      ({ type, wall, from, to, hinge, swing }): Opening[] => {
+      ({ type, wall, from, to, hinge, swing, door }): Opening[] => {
         const horizontal = wall === 'north' || wall === 'south'
         const toMm = horizontal ? mmX : mmZ
         const origin = horizontal ? room.x : room.z
@@ -157,9 +160,27 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
         if (!fitted) return []
         const opening: Opening = { type, wall, offset: fitted[0], width: fitted[1] }
         // from·to와 offset은 같은 방향으로 잰다. 그래서 AI의 경첩 쪽을 그대로 쓴다.
-        return [type === 'door' ? { ...opening, hinge, swing } : opening]
+        if (type !== 'door') return [opening]
+        // 여닫이는 기본값이라 적지 않는다.
+        return [
+          door && door !== 'swing'
+            ? { ...opening, hinge, swing, doorType: door }
+            : { ...opening, hinge, swing },
+        ]
       },
     )
+    if (scanned.space) spaces.set(room.id, scanned.space)
     return [{ ...room, openings: withoutOverlaps(openings) }]
+  })
+  return rooms.map((room) => {
+    const space = spaces.get(room.id)
+    if (!space) return room
+    const openTo = rooms
+      .filter(
+        (other) =>
+          other.id !== room.id && spaces.get(other.id) === space && sharedEdge(room, other),
+      )
+      .map(({ id }) => id)
+    return openTo.length ? { ...room, openTo } : room
   })
 }

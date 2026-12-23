@@ -235,3 +235,33 @@ export function findStructureErrors(rooms: readonly Room[]): Map<string, string[
   }
   return errors
 }
+
+/** 두 방을 벽 없이 잇거나(open) 다시 벽으로 막는다. 막을 때는 양쪽에 남은 기록을 모두 지운다. */
+export function setOpenBetween(
+  rooms: readonly Room[],
+  roomId: string,
+  otherId: string,
+  open: boolean,
+): Room[] {
+  return rooms.map((room) => {
+    if (room.id !== roomId && room.id !== otherId) return room
+    const target = room.id === roomId ? otherId : roomId
+    const rest = (room.openTo ?? []).filter((id) => id !== target)
+    const next = open && room.id === roomId ? [...rest, target] : rest
+    const base: Room = { ...room, openTo: next }
+    if (!next.length) delete base.openTo
+    return base
+  })
+}
+
+/** 방을 지우고, 다른 방에 남은 그 방과의 연결도 지운다. */
+export function removeRoomFrom(rooms: readonly Room[], roomId: string): Room[] {
+  return rooms
+    .filter(({ id }) => id !== roomId)
+    .map((room) => {
+      if (!room.openTo?.includes(roomId)) return room
+      const { openTo, ...base } = room
+      const rest = openTo.filter((id) => id !== roomId)
+      return rest.length ? { ...base, openTo: rest } : base
+    })
+}
