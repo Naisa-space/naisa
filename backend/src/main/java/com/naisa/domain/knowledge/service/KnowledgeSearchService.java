@@ -32,7 +32,9 @@ import com.naisa.domain.knowledge.repository.KnowledgeEmbeddingRepository;
  *
  * <ol>
  *   <li>처음 검색할 때 문서를 '## ' 단위로 나누고, DB에 없는 조각만 임베딩해 저장한다(서버를 다시 켜도 재사용).</li>
- *   <li>질문을 임베딩해 코사인 유사도가 높은 조각 topK개를 돌려준다.</li>
+ *   <li>질문을 임베딩해 코사인 유사도가 하한(minScore) 이상인 조각 가운데, 코사인 유사도 + keywordWeight × 키워드 점수가
+ *       높은 조각 topK개를 돌려준다. 임베딩은 뜻이 비슷한 조각을, 키워드는 질문의 낱말(한자어·고유명사)이 그대로 든
+ *       조각을 잘 찾아 둘을 섞는다(#193).</li>
  *   <li>임베딩을 쓸 수 없으면(키 없음, 장애, 시간 초과) 두 글자 묶음 키워드 검색으로 답한다.
  *       실패한 뒤 retryAfter 동안은 임베딩을 다시 부르지 않아 챗봇 응답이 늦어지지 않게 한다.</li>
  * </ol>
@@ -65,6 +67,7 @@ public class KnowledgeSearchService {
 
 	public enum Mode { EMBEDDING, KEYWORD }
 
+	/** score는 순위 점수다. 임베딩 검색이면 코사인 유사도에 키워드 점수를 더한 값, 키워드 검색이면 키워드 점수다. */
 	public record Hit(KnowledgeChunk chunk, double score) { }
 
 	public record Result(Mode mode, List<Hit> hits) { }
@@ -100,8 +103,19 @@ public class KnowledgeSearchService {
 		if (current.vectors != null && embeddingAllowed()) {
 			try {
 				float[] queryVector = embeddingClient.embed(List.of(trimmed)).getFirst();
-				return new Result(Mode.EMBEDDING, top(current, i -> KnowledgeVectors.cosine(queryVector, current.vectors[i]),
-					topK, properties.getMinScore()));
+				double weight = properties.getKeywordWeight();
+				double minScore = properties.getMinScore();
+				return new Result(Mode.EMBEDDING, IntStream.range(0, current.chunks.size())
+					.mapToObj(i -> {
+						double cosine = KnowledgeVectors.cosine(queryVector, current.vectors[i]);
+						// 하한은 임베딩 유사도에 건다. 키워드만 겹치고 뜻이 먼 조각은 근거로 쓰지 않는다.
+						return cosine < minScore ? null
+							: new Hit(current.chunks.get(i), cosine + weight * current.keywords.score(trimmed, i));
+					})
+					.filter(java.util.Objects::nonNull)
+					.sorted(Comparator.comparingDouble(Hit::score).reversed())
+					.limit(topK)
+					.toList());
 			}
 			catch (EmbeddingUnavailableException exception) {
 				pauseEmbedding(exception);

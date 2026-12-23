@@ -40,6 +40,26 @@ class KnowledgeSearchServiceTest {
 	}
 
 	@Test
+	void addsKeywordScoreToRankButFiltersByEmbeddingSimilarity() {
+		String query = "마당 한가운데 나무를 심으면 한곤";
+		properties.setKeywordWeight(0);
+		KnowledgeSearchService.Result embeddingOnly = service().search(query);
+		properties.setKeywordWeight(0.3);
+		KnowledgeSearchService.Result hybrid = service().search(query);
+
+		assertThat(embeddingOnly.hits()).allSatisfy(hit -> assertThat(hit.score()).isLessThanOrEqualTo(1.0));
+		// 순위 점수 = 코사인 + 0.3 × 키워드. 낱말이 그대로 든 조각이 맨 위로 온다.
+		assertThat(hybrid.hits().getFirst().chunk().section()).isEqualTo("나무 심기 규칙");
+		assertThat(hybrid.hits().getFirst().score()).isGreaterThan(embeddingOnly.hits().getFirst().score());
+
+		// 하한은 코사인에 건다. 키워드 점수를 더해 넘더라도 뜻이 먼 조각은 근거로 쓰지 않는다.
+		properties.setKeywordWeight(1);
+		KnowledgeSearchService strict = new KnowledgeSearchService(properties, client, repository, clock);
+		properties.setMinScore(0.99);
+		assertThat(strict.search(query).hits()).isEmpty();
+	}
+
+	@Test
 	void storesEmbeddingsOnceAndReusesThemAfterRestart() {
 		KnowledgeSearchService first = service();
 		first.search("배산임수");
