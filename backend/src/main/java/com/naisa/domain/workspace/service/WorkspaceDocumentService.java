@@ -44,6 +44,16 @@ public class WorkspaceDocumentService {
 		return projectService.getProject(projectId, userId).role();
 	}
 
+	/** 문의 서비스가 문의 연결·관리자 권한을 확인한 후 사용하는 저장 문서 조회. 세션이나 멤버십을 만들지 않는다. */
+	@Transactional(readOnly = true)
+	public JsonNode readForInquiry(Long projectId) {
+		if (!projectService.isActiveProject(projectId)) {
+			throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
+		}
+		return documentRepository.find(projectId).map(document -> WorkspaceDocument.parse(document.pages()).pages())
+			.orElseGet(() -> WorkspaceDocument.create().pages());
+	}
+
 	@Transactional
 	public Snapshot open(Long projectId, Long userId) {
 		ProjectDetails project = projectService.getProject(projectId, userId);

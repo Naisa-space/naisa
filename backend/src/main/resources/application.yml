@@ -9,6 +9,10 @@ spring:
   sql:
     init:
       mode: never
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 31MB
   flyway:
     enabled: true
     baseline-on-migrate: true

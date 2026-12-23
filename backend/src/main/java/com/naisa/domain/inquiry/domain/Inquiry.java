@@ -7,7 +7,8 @@ import java.time.LocalDateTime;
  * 도배 방지용 해시는 담지 않는다.
  */
 public record Inquiry(Long id, Long userId, String userName, InquiryCategory category, String title, String content,
-	String email, InquiryStatus status, String adminMemo, LocalDateTime handledAt, LocalDateTime createdAt) {
+	String email, InquiryStatus status, String adminMemo, LocalDateTime handledAt, LocalDateTime createdAt,
+	Long workspaceId, boolean workspaceAvailable, int photoCount) {
 
 	public static final int TITLE_MAX = 100;
 	public static final int CONTENT_MAX = 2000;

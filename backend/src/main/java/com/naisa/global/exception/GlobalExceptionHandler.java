@@ -18,6 +18,18 @@ import lombok.extern.slf4j.Slf4j;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+	@ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+	public ResponseEntity<ApiResponse<Void>> handleUploadSize(Exception e) {
+		ErrorCode code = ErrorCode.INQUIRY_PHOTO_TOO_LARGE;
+		return ResponseEntity.status(code.getStatus()).body(ApiResponse.fail(code.getCode(), code.getMessage()));
+	}
+
+	@ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+	public ResponseEntity<ApiResponse<Void>> handleMissingPart(Exception e) {
+		ErrorCode code = ErrorCode.INVALID_INPUT;
+		return ResponseEntity.badRequest().body(ApiResponse.fail(code.getCode(), code.getMessage()));
+	}
+
 	@ExceptionHandler(BusinessException.class)
 	public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
 		ErrorCode code = e.getErrorCode();

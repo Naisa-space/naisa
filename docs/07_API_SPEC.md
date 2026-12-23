@@ -2118,3 +2118,23 @@ PUT 본문은 `{ "resultId": 41 }`이다. 양의 정수만 허용한다. 다른 
 배열·점수는 축약한 예제다. 실제 `primaryTypes`에는 공동 대표 전부, `secondaryTypes`에는 `nearbyTypes` 전부, `types`·`scores`에는 12개 유형 전부가 포함된다. TypeRecommendation 필드는 위와 같다. 단독 1위일 때 기존 `resultType`·`recommendation` 필드는 유지한다. 공동 1위에서는 둘 다 `null`이다. `/api/users/me.latestMibtResult.type`도 신규 공동 결과는 `null`이다.
 
 과거 결과의 단일 대표 등은 변경하지 않는다. 과거 점수는 저장된 적이 없으므로 `preference.scores={}`로 표시하고 현재 가중치로 복원하지 않는다. 신규/과거 이미지 경로를 구분하여 기존 표시를 보존한다. 점수는 확률이 아닌 독립적인 일치도이며 백엔드 저장값을 반환한다.
+
+
+## 문의 사진·워크스페이스 첨부 (#189, 팀 요청 추가 결정)
+
+Notion 원문에 없는 팀 요청이다. 기존 JSON 접수와 비회원 텍스트 문의는 유지한다.
+
+- `POST /api/inquiries` JSON에 선택 `workspaceId`(양의 정수)를 추가한다. 사진이 있으면 `multipart/form-data`로 `request`(같은 JSON, application/json)와 반복 `photos` 파일 파트를 보낸다. 첨부는 로그인한 가입 완료 회원만 가능하다. OWNER/EDITOR/VIEWER 모두 본인이 접근 가능한 활성 워크스페이스를 연결할 수 있다.
+- 사진은 최대 3장, 장당 10MiB, 실제 JPEG/PNG·5천만 화소 이하만 받는다. 서버가 공통 이미지 검증기로 디코딩하고 긴 변 최대 2048px JPEG로 변환해 메타데이터를 제거한 뒤 기존 비공개 FileStorage에 저장한다. MIME·파일명은 신뢰하지 않는다. 문의와 사진 메타데이터는 같은 트랜잭션이며 실패하면 저장 파일을 정리한다.
+- 관리자 문의 응답에 `workspaceId: number|null`, `workspaceAvailable: boolean`, `photoCount: number`를 추가한다. 기존 문의는 null/false/0이다. 삭제된 프로젝트 ID는 참고 값으로 보존하되 조회는 불가하다.
+
+| 메서드·경로 | 권한 | 응답 |
+| --- | --- | --- |
+| `GET /api/inquiries/{inquiryId}/photos` | 작성자 또는 현재 ADMIN | `200`, `data: [{id}]`; 파일 위치는 공개하지 않음 |
+| `GET /api/inquiries/{inquiryId}/photos/{photoId}` | 작성자 또는 현재 ADMIN | `200 image/jpeg`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| `GET /api/admin/inquiries/{inquiryId}/workspace` | 현재 ADMIN + 해당 문의에 연결된 활성 워크스페이스 | `200`, `data: {workspaceId, pages}`; 현재 서버에 저장된 평면도 구조·가구 배치, 미저장 문서는 빈 페이지 |
+| `GET /api/admin/inquiries/{inquiryId}/workspace/floor-plan-images/{imageId}` | 위 권한 + 현재 저장 페이지가 참조하는 이미지 | `200 image/png` 또는 `image/jpeg`, 캐시 금지; 임의 이미지 ID는 404 |
+
+워크스페이스 조회는 문의 ID만 받고 프로젝트 ID를 임의로 지정할 수 없다. 프로젝트 멤버십·공유 토큰·실시간 세션을 생성하지 않는다. 기존 프로젝트 수정·초대·공유·버전 저장과 WebSocket 접속은 계속 기존 프로젝트 권한으로 검사한다. 관리자 역할 회수는 다음 요청부터 적용된다.
+
+오류: 비로그인 첨부 `401 COMMON_401`, 타인 사진·미가입 첨부 `403 COMMON_403`, 접근 불가 워크스페이스 `403 PROJECT_403`, 없는/삭제된 워크스페이스 `404 PROJECT_404`, 없는 문의/해당 문의에 없는 사진/워크스페이스 미연결 `404 INQUIRY_404`, 잘못된 사진·개수 `400 INQUIRY_PHOTO_400`, 파일·multipart 요청 크기 초과 `413 INQUIRY_PHOTO_413`.
