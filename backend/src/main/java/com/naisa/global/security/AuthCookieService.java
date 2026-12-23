@@ -29,6 +29,7 @@ public class AuthCookieService {
 
 	public void clearRefresh(HttpServletResponse response) { write(response, REFRESH_COOKIE, "", "/api/auth", Duration.ZERO); }
 	public void clearAccessHandoff(HttpServletResponse response) { write(response, ACCESS_HANDOFF_COOKIE, "", "/api/auth/exchange", Duration.ZERO); }
+	public void clearSession(HttpServletResponse response) { write(response, "JSESSIONID", "", "/", Duration.ZERO); }
 
 	public String read(HttpServletRequest request, String name) {
 		if (request.getCookies() == null) return null;

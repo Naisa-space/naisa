@@ -29,7 +29,9 @@ public class UserService {
 
 	@Transactional
 	public AppUser updateProfile(Long userId, String displayName) {
-		AppUser user = findUser(userId);
+		AppUser user = appUserRepository.findByIdForUpdate(userId)
+			.filter(account -> account.getWithdrawnAt() == null)
+			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		if (!user.isSignupCompleted()) {
 			throw new BusinessException(ErrorCode.SIGNUP_INCOMPLETE);
 		}
@@ -107,6 +109,7 @@ public class UserService {
 
 	private AppUser findUser(Long userId) {
 		return appUserRepository.findById(userId)
+			.filter(user -> user.getWithdrawnAt() == null)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}
 }

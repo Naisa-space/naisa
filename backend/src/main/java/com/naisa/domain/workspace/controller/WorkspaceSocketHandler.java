@@ -26,6 +26,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import com.naisa.domain.member.domain.MemberAccessChanged;
+import com.naisa.domain.user.domain.AccountWithdrawn;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectDetails;
 import com.naisa.domain.workspace.domain.EditOperation;
@@ -266,6 +267,15 @@ public class WorkspaceSocketHandler extends TextWebSocketHandler implements SubP
 	@TransactionalEventListener(fallbackExecution = true)
 	void onAccessChanged(MemberAccessChanged event) {
 		checkAccess(event.projectId());
+	}
+
+	/** Immediately stop every tab of a withdrawn account, including idle viewers. */
+	@TransactionalEventListener
+	void onAccountWithdrawn(AccountWithdrawn event) {
+		rooms.keySet().forEach(projectId -> inRoom(projectId, () ->
+			rooms.getOrDefault(projectId, Map.of()).values().stream()
+				.filter(connection -> connection.visitor().userId().equals(event.userId())).toList()
+				.forEach(connection -> connection.close(ACCESS_LOST))));
 	}
 
 	private void checkAccess(Long projectId) {

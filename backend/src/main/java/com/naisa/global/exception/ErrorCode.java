@@ -14,6 +14,8 @@ public enum ErrorCode {
 
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "COMMON_400", "잘못된 요청입니다."),
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "COMMON_401", "로그인이 필요합니다."),
+	WITHDRAWAL_CONFIRMATION(HttpStatus.BAD_REQUEST, "USER_WITHDRAWAL_400", "현재 닉네임과 띄어쓰기·마지막 마침표를 포함한 탈퇴 확인 문구가 정확히 일치해야 합니다."),
+	WITHDRAWAL_ACTIVE_BUSINESS(HttpStatus.CONFLICT, "USER_WITHDRAWAL_409", "진행 중인 견적·매칭이 있어 탈퇴할 수 없습니다. 견적을 취소·철회하거나 매칭을 취소·완료한 뒤 다시 시도해 주세요."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON_403", "권한이 없습니다."),
 	SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "USER_403", "가입 정보를 입력해 주세요."),
 	SIGNUP_ALREADY_COMPLETED(HttpStatus.CONFLICT, "USER_409", "이미 가입을 완료했습니다."),

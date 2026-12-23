@@ -14,6 +14,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.naisa.domain.project.domain.ProjectRole;
 import com.naisa.domain.project.repository.ProjectDetails;
 import com.naisa.domain.project.service.ProjectService;
+import com.naisa.domain.user.service.UserService;
 import com.naisa.domain.workspace.domain.EditOperation;
 import com.naisa.domain.workspace.domain.WorkspaceDocument;
 import com.naisa.domain.workspace.repository.EditEventRepository;
@@ -35,12 +36,14 @@ public class WorkspaceDocumentService {
 	private static final int KEPT_EVENT_DAYS = 30;
 
 	private final ProjectService projectService;
+	private final UserService userService;
 	private final WorkspaceDocumentRepository documentRepository;
 	private final EditEventRepository eventRepository;
 	private final VersionService versionService;
 	private final ObjectMapper objectMapper;
 
 	public ProjectRole requireAccess(Long projectId, Long userId) {
+		requireActiveAccount(userId);
 		return projectService.getProject(projectId, userId).role();
 	}
 
@@ -56,6 +59,7 @@ public class WorkspaceDocumentService {
 
 	@Transactional
 	public Snapshot open(Long projectId, Long userId) {
+		requireActiveAccount(userId);
 		ProjectDetails project = projectService.getProject(projectId, userId);
 		StoredDocument document = documentRepository.find(projectId).orElseGet(() -> {
 			documentRepository.insertIfAbsent(projectId, WorkspaceDocument.create().toJson(), now());
@@ -68,6 +72,7 @@ public class WorkspaceDocumentService {
 	/** 화면이 보낸 이름은 믿지 않고 저장된 이름과 역할을 읽는다. 열 권한이 없으면 예외가 난다. */
 	@Transactional(readOnly = true)
 	public ProjectDetails findProject(Long projectId, Long userId) {
+		requireActiveAccount(userId);
 		return projectService.getProject(projectId, userId);
 	}
 
@@ -109,6 +114,10 @@ public class WorkspaceDocumentService {
 	private StoredDocument load(Long projectId) {
 		return documentRepository.findForUpdate(projectId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.PROJECT_NOT_FOUND));
+	}
+
+	private void requireActiveAccount(Long userId) {
+		if (userService.findAccess(userId).isEmpty()) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 	}
 
 	public record Snapshot(long seq, JsonNode pages, ProjectRole role, String name) {

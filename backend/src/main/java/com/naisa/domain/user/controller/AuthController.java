@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.naisa.global.response.ApiResponse;
 import com.naisa.domain.user.service.TokenService;
+import com.naisa.domain.user.service.UserService;
 import com.naisa.domain.user.service.TokenService.TokenPair;
 import com.naisa.global.exception.BusinessException;
 import com.naisa.global.exception.ErrorCode;
@@ -26,6 +27,7 @@ public class AuthController {
 	private final TokenService tokenService;
 	private final JwtTokenService jwtTokenService;
 	private final AuthCookieService cookieService;
+	private final UserService userService;
 
 	@GetMapping("/csrf")
 	public ApiResponse<CsrfResponse> csrf(CsrfToken csrfToken) {
@@ -43,6 +45,7 @@ public class AuthController {
 			throw new BusinessException(ErrorCode.UNAUTHORIZED);
 		}
 		cookieService.clearAccessHandoff(response);
+		if (userService.findAccess(verified.userId()).isEmpty()) throw new BusinessException(ErrorCode.UNAUTHORIZED);
 		return ApiResponse.ok(new TokenResponse(accessToken, "Bearer",
 			jwtTokenService.remainingSeconds(verified)));
 	}

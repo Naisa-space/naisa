@@ -12,6 +12,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import com.naisa.domain.user.service.UserService;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;
@@ -26,6 +27,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	private final JwtTokenService tokenService;
 	private final JsonAuthenticationEntryPoint authenticationEntryPoint;
+	private final UserService userService;
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -40,6 +42,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		String token = bearerToken(request);
 		if (token == null) token = webSocketToken(request);
 		if (token == null) {
+			var authentication = SecurityContextHolder.getContext().getAuthentication();
+			if (authentication != null && authentication.getPrincipal() instanceof NaisaOAuth2User user
+				&& userService.findAccess(user.userId()).isEmpty()) {
+				SecurityContextHolder.clearContext();
+				reject(request, response);
+				return;
+			}
 			chain.doFilter(request, response);
 			return;
 		}
@@ -49,6 +58,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		}
 		try {
 			JwtTokenService.VerifiedToken verified = tokenService.verifyAccessToken(token);
+			if (userService.findAccess(verified.userId()).isEmpty()) {
+				SecurityContextHolder.clearContext();
+				reject(request, response);
+				return;
+			}
 			NaisaOAuth2User principal = new NaisaOAuth2User(verified.userId(), null, Map.of(),
 				List.of(new SimpleGrantedAuthority("ROLE_USER")));
 			UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

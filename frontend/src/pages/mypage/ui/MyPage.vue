@@ -9,6 +9,7 @@ import { useAuthStore } from '@/entities/user'
 import { useWorkspaceStore } from '@/entities/workspace'
 import { updateProfile } from '@/features/edit-profile'
 import { logout } from '@/features/logout'
+import { WithdrawAccount } from '@/features/withdraw-account'
 import { ApiClientError } from '@/shared/api'
 import { BrandMark } from '@/shared/ui'
 
@@ -92,6 +93,11 @@ async function signOut(): Promise<void> {
   } finally {
     loggingOut.value = false
   }
+}
+
+async function withdrawn(): Promise<void> {
+  auth.clearAuth()
+  await router.replace('/')
 }
 </script>
 
@@ -196,6 +202,7 @@ async function signOut(): Promise<void> {
         <LogOut class="size-4" aria-hidden="true" /> 로그아웃
       </UiButton>
     </section>
+    <WithdrawAccount :display-name="auth.user?.displayName ?? ''" :disabled="saving || loggingOut" @withdrawn="withdrawn" />
   </section>
 </template>
 

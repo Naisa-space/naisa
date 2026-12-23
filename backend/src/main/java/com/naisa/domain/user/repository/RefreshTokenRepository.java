@@ -52,6 +52,9 @@ public interface RefreshTokenRepository {
 		""")
 	int revokeSession(@Param("sessionId") String sessionId, @Param("now") LocalDateTime now);
 
+	@Update("UPDATE auth_refresh_token SET revoked_at = #{now} WHERE user_id = #{userId} AND revoked_at IS NULL")
+	int revokeAll(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+
 	@Delete("DELETE FROM auth_refresh_token")
 	int deleteAll();
 }

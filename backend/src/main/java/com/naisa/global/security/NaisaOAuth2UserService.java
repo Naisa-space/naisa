@@ -38,6 +38,7 @@ public class NaisaOAuth2UserService implements OAuth2UserService<OAuth2UserReque
 			user = socialLoginService.findExistingKakaoUser(profile.subject());
 		}
 
+		if (user.getWithdrawnAt() != null) throw new OAuth2AuthenticationException("탈퇴한 계정입니다.");
 		return new NaisaOAuth2User(
 			user.getId(),
 			user.getDisplayName(),

@@ -892,3 +892,9 @@ Notion OAuth 원문과 별도로 팀 요청에 따라 `V40__demo_login.sql`에�
 팀 요청으로 `inquiry.workspace_id BIGINT UNSIGNED NULL`을 추가한다. 삭제된 워크스페이스 연결을 구분하기 위한 참고 ID라 FK를 두지 않는다. 조회 때 활성 프로젝트를 다시 확인하며 기존 문의는 NULL이다.
 
 `inquiry_photo`는 `id BIGINT UNSIGNED PK AUTO_INCREMENT`, `inquiry_id BIGINT UNSIGNED NOT NULL FK → inquiry.id ON DELETE CASCADE`, `object_key VARCHAR(255) NOT NULL UNIQUE`로 구성한다. 저장소는 기존 FileStorage를 재사용하고 내용은 메타데이터를 제거한 JPEG다. 원본 파일명과 공개 URL은 저장하지 않는다. 작성자와 현재 ADMIN만 조회한다. 문의 트랜잭션 롤백 시 파일도 정리한다.
+
+## 회원탈퇴 (V48, 팀 요청)
+
+`app_user.withdrawn_at DATETIME(3) NULL`을 추가한다. NULL이면 활성 계정, UTC 시각이 있으면 탈퇴 계정이다. 회원 행·인증 식별자·연관 데이터의 연쇄 삭제는 하지 않는다. 기존 FK와 소유권·이력 참조를 보존한다. `auth_refresh_token.revoked_at`으로 전 기기의 갱신 토큰을 폐기하며 탈퇴와 갱신은 계정 행 잠금으로 직렬화한다.
+
+사용자 확인 기준은 **계정 비활성화·관련 데이터 보존, 진행 중 거래 시 차단**이다. 보존 기간·워크스페이스 소유권 이전·문의 사진 등 최종 삭제/익명화·재가입은 미정이며 자동 정리하지 않는다.

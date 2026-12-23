@@ -29,6 +29,7 @@ public class AppUser {
 	private String loginId;
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
+	private LocalDateTime withdrawnAt;
 
 	public AppUser(String displayName, String email) {
 		this.displayName = requireDisplayName(displayName);

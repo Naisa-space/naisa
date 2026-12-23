@@ -23,6 +23,12 @@ public class PartnerAccessService {
 
 	private final MovingCompanyRepository companyRepository;
 
+	/** A draft or suspended company also participates in the withdrawal check. */
+	@Transactional
+	public void lockForWithdrawal(Long userId) {
+		companyRepository.lockByManager(userId);
+	}
+
 	/** 승인되고 서비스 이용 중인 업체의 관리 회원이면 true */
 	@Transactional(readOnly = true)
 	public boolean isOperable(Long userId) {
