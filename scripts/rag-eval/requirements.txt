@@ -3,3 +3,4 @@ langchain-openai
 datasets
 # 선택: LANGFUSE_* 키가 있을 때만 쓴다.
 # langfuse<3
+matplotlib==3.11.2  # compare_runs.py 그래프

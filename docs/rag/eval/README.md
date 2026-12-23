@@ -63,7 +63,9 @@
 | 실행 | faithfulness | answer_relevancy | context_precision | context_recall | answer_correctness | negative | policy |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | baseline(재정렬 없음) | 0.771 | 0.428 | 0.843 | 0.850 | 0.480 | 10/10 | 9/9 |
-| improved(하이브리드 0.3) | 채점 못 함(GMS 토큰 소진) | | | | | | |
+| improved(하이브리드 0.3) | LLM 채점 못 함(GMS 토큰 소진) | | | | | | |
+
+모델 호출 없이 비교하면(`compare_runs.py`) RAGAS ID 기반 검색 정밀도 0.576 → 0.637, 재현율 0.798 → 0.883, 답-기대 답 겹침 0.226 → 0.247이다. 그래프는 [img/](img/)에 있다.
 
 answer_relevancy는 "자료에 없다"·"참고로만" 같은 단서를 붙인 답을 0점으로 보므로(70개 중 28개), 지어내지 않게 하는 원칙과 부딪힌다. faithfulness와 negative·policy 판정을 우선해서 본다.
 
@@ -91,6 +93,12 @@ NAISA_RAG_EVAL=true GMS_KEY=... ./gradlew test --tests '*KnowledgeRetrievalExper
 ```bash
 python -m venv .venv && .venv/Scripts/pip install -r scripts/rag-eval/requirements.txt
 GMS_KEY=... .venv/Scripts/python scripts/rag-eval/ragas_eval.py baseline improved   # 호출 비용 발생
+```
+
+비교 그래프(`img/*.png`)와 `build/rag-eval/compare.json`은 API 없이 다시 만들 수 있다.
+
+```bash
+.venv/Scripts/python scripts/rag-eval/compare_runs.py
 ```
 
 `LANGFUSE_PUBLIC_KEY`·`LANGFUSE_SECRET_KEY`(·`LANGFUSE_HOST`)가 있으면 질문마다 트레이스를 남기고 RAGAS 점수를 붙인다. `gradlew clean`은 `build/rag-eval/`을 지우므로 결과는 따로 복사해 둔다.
