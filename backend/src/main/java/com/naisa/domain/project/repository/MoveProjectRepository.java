@@ -16,6 +16,9 @@ import com.naisa.domain.project.domain.MoveProject;
 @Mapper
 public interface MoveProjectRepository {
 
+	@Select("SELECT id FROM move_project WHERE owner_id = #{userId} AND deleted_at IS NULL ORDER BY id FOR UPDATE")
+	List<Long> lockOwnedForWithdrawal(Long userId);
+
 	@Insert("""
 		INSERT INTO move_project
 			(owner_id, name, move_date, address, create_key, head_seq, created_at, updated_at)

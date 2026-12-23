@@ -3,6 +3,17 @@ import { apiClient, type ApiSuccessResponse, getCsrfToken } from '@/shared/api'
 import type { AdminInquiry, InquiryStatus } from '../model/inquiry'
 import type { Page } from '../model/types'
 
+export async function fetchInquiryPhotos(inquiryId: number): Promise<{ id: number }[]> {
+  const { data } = await apiClient.get<ApiSuccessResponse<{ id: number }[]>>(`/inquiries/${inquiryId}/photos`)
+  return data.data
+}
+
+export async function fetchInquiryPhoto(inquiryId: number, photoId: number): Promise<Blob> {
+  const { data } = await apiClient.get<Blob>(`/inquiries/${inquiryId}/photos/${photoId}`, { responseType: 'blob' })
+  return data
+}
+
+
 /** 문의 목록. 최근 접수 순 */
 export async function fetchAdminInquiries(
   query: { status?: InquiryStatus; page?: number; size?: number },

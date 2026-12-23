@@ -3,10 +3,11 @@ import { UiAlert } from '@naisa/ui'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { PublicLayoutPage } from '@/entities/layout-share'
+import type { Page } from '@/entities/workspace'
 
 import { createViewer, type Viewer, type ViewerLabel } from '../lib/createViewer'
 
-const props = defineProps<{ page: PublicLayoutPage }>()
+const props = defineProps<{ page: PublicLayoutPage | Page }>()
 const emit = defineEmits<{ failed: [] }>()
 const container = ref<HTMLElement>()
 const failed = ref(false)
@@ -73,7 +74,7 @@ onBeforeUnmount(() => viewer?.dispose())
       {{ furnitureNumber(label.id) }}
     </span>
     <UiAlert v-if="failed" variant="danger" class="absolute inset-x-4 top-4">
-      이 기기에서 3D 배치도를 표시하지 못했어요. 아래 현장 가이드는 계속 확인할 수 있어요.
+      이 기기에서 3D 배치도를 표시하지 못했어요. 다른 브라우저에서 다시 확인해 주세요.
     </UiAlert>
     <div
       v-else-if="!page.rooms.length"

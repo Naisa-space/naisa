@@ -26,6 +26,12 @@ public class ProjectService {
 	private final MoveProjectRepository moveProjectRepository;
 	private final ProjectCreationExecutor projectCreationExecutor;
 
+	/** Serialize withdrawal with quote publishing, selection and project deletion. */
+	@Transactional
+	public void lockOwnedForWithdrawal(Long userId) {
+		moveProjectRepository.lockOwnedForWithdrawal(userId);
+	}
+
 	@Transactional(readOnly = true)
 	public ProjectPage getProjects(Long userId, int page, int size) {
 		long totalElements = moveProjectRepository.countAccessibleProjects(userId);

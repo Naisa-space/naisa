@@ -15,4 +15,7 @@ export interface AdminInquiry {
   adminMemo: string | null
   handledAt: string | null
   createdAt: string
+  workspaceId: number | null
+  workspaceAvailable: boolean
+  photoCount: number
 }

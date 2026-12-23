@@ -285,6 +285,11 @@ export const router = createRouter({
           props: true,
         },
         {
+          path: 'inquiries/:inquiryId(\\d+)/workspace',
+          name: 'admin-inquiry-workspace',
+          component: () => import('@/pages/admin-inquiry-workspace').then((m) => m.AdminInquiryWorkspacePage),
+        },
+        {
           path: 'inquiries',
           name: 'admin-inquiries',
           component: () => import('@/pages/admin-inquiries').then((m) => m.AdminInquiriesPage),

@@ -32,10 +32,10 @@ public interface AppUserRepository {
 	void setLocalCredentials(@Param("id") Long id, @Param("loginId") String loginId, @Param("hash") String hash);
 
 
-	@Select("SELECT demo_login_id, login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
+	@Select("SELECT demo_login_id, login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at, withdrawn_at FROM app_user WHERE id = #{id}")
 	Optional<AppUser> findById(Long id);
 
-	@Select("SELECT signup_completed, role FROM app_user WHERE id = #{id}")
+	@Select("SELECT signup_completed, role FROM app_user WHERE id = #{id} AND withdrawn_at IS NULL")
 	Optional<UserAccess> findAccess(Long id);
 
 	@Update("UPDATE app_user SET role = #{role}, updated_at = #{updatedAt} WHERE id = #{id} AND role = #{expected}")
@@ -44,8 +44,11 @@ public interface AppUserRepository {
 		@Param("role") UserRole role,
 		@Param("updatedAt") LocalDateTime updatedAt);
 
-	@Select("SELECT demo_login_id, login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
+	@Select("SELECT demo_login_id, login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at, withdrawn_at FROM app_user WHERE id = #{id} FOR UPDATE")
 	Optional<AppUser> findByIdForUpdate(Long id);
+
+	@Update("UPDATE app_user SET withdrawn_at = #{now}, updated_at = #{now} WHERE id = #{id} AND withdrawn_at IS NULL")
+	int withdraw(@Param("id") Long id, @Param("now") LocalDateTime now);
 
 	@Insert("""
 		INSERT INTO app_user (email, display_name, signup_completed, mibt_onboarding_status,

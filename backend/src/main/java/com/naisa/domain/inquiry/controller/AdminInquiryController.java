@@ -1,6 +1,9 @@
 package com.naisa.domain.inquiry.controller;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +36,22 @@ import lombok.RequiredArgsConstructor;
 public class AdminInquiryController {
 
 	private final InquiryService inquiryService;
+
+	@GetMapping("/{inquiryId}/workspace/floor-plan-images/{imageId}")
+	public ResponseEntity<byte[]> floorPlan(@AuthenticationPrincipal NaisaOAuth2User principal,
+		@PathVariable @Positive Long inquiryId, @PathVariable String imageId) {
+		var content = inquiryService.floorPlan(principal.userId(), inquiryId, imageId);
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+			.contentType(MediaType.parseMediaType(content.image().mimeType()))
+			.header("X-Content-Type-Options", "nosniff").body(content.content());
+	}
+
+	@GetMapping("/{inquiryId}/workspace")
+	public ResponseEntity<ApiResponse<InquiryService.InquiryWorkspace>> workspace(
+		@AuthenticationPrincipal NaisaOAuth2User principal, @PathVariable @Positive Long inquiryId) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+			.body(ApiResponse.ok(inquiryService.workspace(principal.userId(), inquiryId)));
+	}
 
 	/** 최근 접수 순 */
 	@GetMapping

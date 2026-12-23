@@ -21,11 +21,14 @@ public interface InquiryRepository {
 
 	/** {@link Inquiry}의 항목 순서와 같아야 한다. */
 	String SELECT = "SELECT q.id, q.user_id, u.display_name AS user_name, q.category, q.title, q.content, q.email, "
-		+ "q.status, q.admin_memo, q.handled_at, q.created_at FROM inquiry q LEFT JOIN app_user u ON u.id = q.user_id ";
+		+ "q.status, q.admin_memo, q.handled_at, q.created_at, q.workspace_id, "
+		+ "EXISTS(SELECT 1 FROM move_project p WHERE p.id = q.workspace_id AND p.deleted_at IS NULL) AS workspace_available, "
+		+ "(SELECT COUNT(*) FROM inquiry_photo ph WHERE ph.inquiry_id = q.id) AS photo_count "
+		+ "FROM inquiry q LEFT JOIN app_user u ON u.id = q.user_id ";
 
 	@Insert("""
-		INSERT INTO inquiry (user_id, category, title, content, email, client_hash, created_at)
-		VALUES (#{row.userId}, #{row.category}, #{row.title}, #{row.content}, #{row.email}, #{row.clientHash}, #{row.now})
+		INSERT INTO inquiry (user_id, category, title, content, email, client_hash, created_at, workspace_id)
+		VALUES (#{row.userId}, #{row.category}, #{row.title}, #{row.content}, #{row.email}, #{row.clientHash}, #{row.now}, #{row.workspaceId})
 		""")
 	@Options(useGeneratedKeys = true, keyProperty = "row.id", keyColumn = "id")
 	int insert(@Param("row") NewInquiry row);
@@ -57,6 +60,7 @@ public interface InquiryRepository {
 	final class NewInquiry {
 		public Long id;
 		public Long userId;
+		public Long workspaceId;
 		public InquiryCategory category;
 		public String title;
 		public String content;

@@ -14,6 +14,8 @@ public enum ErrorCode {
 
 	INVALID_INPUT(HttpStatus.BAD_REQUEST, "COMMON_400", "잘못된 요청입니다."),
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "COMMON_401", "로그인이 필요합니다."),
+	WITHDRAWAL_CONFIRMATION(HttpStatus.BAD_REQUEST, "USER_WITHDRAWAL_400", "현재 닉네임과 띄어쓰기·마지막 마침표를 포함한 탈퇴 확인 문구가 정확히 일치해야 합니다."),
+	WITHDRAWAL_ACTIVE_BUSINESS(HttpStatus.CONFLICT, "USER_WITHDRAWAL_409", "진행 중인 견적·매칭이 있어 탈퇴할 수 없습니다. 견적을 취소·철회하거나 매칭을 취소·완료한 뒤 다시 시도해 주세요."),
 	FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON_403", "권한이 없습니다."),
 	SIGNUP_INCOMPLETE(HttpStatus.FORBIDDEN, "USER_403", "가입 정보를 입력해 주세요."),
 	SIGNUP_ALREADY_COMPLETED(HttpStatus.CONFLICT, "USER_409", "이미 가입을 완료했습니다."),
@@ -103,6 +105,8 @@ public enum ErrorCode {
 	REPORT_DUPLICATE(HttpStatus.CONFLICT, "REPORT_409", "이미 신고한 대상입니다. 처리 결과를 기다려 주세요."),
 	REPORT_STATE_CONFLICT(HttpStatus.CONFLICT, "REPORT_STATE_409", "이미 다른 결과로 처리된 신고입니다."),
 	INQUIRY_NOT_FOUND(HttpStatus.NOT_FOUND, "INQUIRY_404", "문의를 찾을 수 없습니다."),
+	INQUIRY_PHOTO_INVALID(HttpStatus.BAD_REQUEST, "INQUIRY_PHOTO_400", "사진은 JPG·PNG로 최대 3장까지 첨부할 수 있습니다."),
+	INQUIRY_PHOTO_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "INQUIRY_PHOTO_413", "사진은 한 장에 10MB 이하여야 합니다."),
 	INQUIRY_RATE_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "INQUIRY_429", "문의를 짧은 시간에 너무 많이 보냈어요. 1시간 뒤에 다시 보내 주세요."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");

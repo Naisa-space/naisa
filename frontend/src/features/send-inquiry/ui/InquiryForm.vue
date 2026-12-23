@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
-import { UiAlert, UiButton, UiSegmentedControl, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiSegmentedControl, UiSelect, UiTextField } from '@naisa/ui'
 
 import {
   INQUIRY_CONTENT_MAX,
@@ -15,6 +15,10 @@ import type { InquiryCategory, InquiryDraft, InquiryResult } from '../model/type
 const props = defineProps<{
   /** 보내기 요청. 성공하면 sent 이벤트를 낸다. */
   submit: (draft: InquiryDraft) => Promise<InquiryResult>
+  canAttach?: boolean
+  workspaces?: { id: number; name: string }[]
+  initialWorkspaceId?: number
+  workspacesLoading?: boolean
 }>()
 const emit = defineEmits<{ sent: [] }>()
 
@@ -27,6 +31,35 @@ const submitted = ref(false)
 const submitting = ref(false)
 const result = ref<InquiryResult | null>(null)
 const contentId = useId()
+const photoId = useId()
+const workspaceId = useId()
+const selectedWorkspace = ref('')
+const photos = ref<{ file: File; url: string }[]>([])
+const photoError = ref('')
+watch(() => props.initialWorkspaceId, (id) => {
+  selectedWorkspace.value = id ? String(id) : ''
+  draft.value.workspaceId = id
+}, { immediate: true })
+watch(selectedWorkspace, (id) => { draft.value.workspaceId = id ? Number(id) : undefined })
+
+function selectPhotos(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  photoError.value = ''
+  if (photos.value.length + files.length > 3 || files.some((file) =>
+    !['image/jpeg', 'image/png'].includes(file.type) || file.size > 10 * 1024 * 1024 || !file.size)) {
+    photoError.value = 'JPG·PNG 사진을 최대 3장, 한 장에 10MB 이하로 골라 주세요.'
+  } else {
+    photos.value.push(...files.map((file) => ({ file, url: URL.createObjectURL(file) })))
+  }
+  input.value = ''
+}
+function removePhoto(index: number): void {
+  const [photo] = photos.value.splice(index, 1)
+  if (photo) URL.revokeObjectURL(photo.url)
+  photoError.value = ''
+}
+onBeforeUnmount(() => photos.value.forEach((photo) => URL.revokeObjectURL(photo.url)))
 
 const errors = computed(() => (submitted.value ? validateInquiry(draft.value) : {}))
 
@@ -50,7 +83,10 @@ async function onSubmit(): Promise<void> {
   submitting.value = true
   result.value = null
   try {
-    result.value = await props.submit(draft.value)
+    result.value = await props.submit({
+      ...draft.value,
+      ...(photos.value.length ? { photos: photos.value.map((photo) => photo.file) } : {}),
+    })
     if (result.value === 'ok') emit('sent')
   } finally {
     submitting.value = false
@@ -97,7 +133,32 @@ async function onSubmit(): Promise<void> {
       :error="errors.email"
       hint="답변이 필요할 때만 적어 주세요. 문의 답변에만 쓰고, 처리한 뒤에는 다른 곳에 쓰지 않아요."
     />
-    <UiAlert v-if="result === 'limited'" variant="warning">
+    <template v-if="canAttach">
+      <div class="grid gap-2">
+        <label :for="workspaceId" class="text-gray700-label">관련 워크스페이스 (선택)</label>
+        <UiSelect :id="workspaceId" v-model="selectedWorkspace" :disabled="submitting || workspacesLoading"
+          :options="[{ value: '', label: workspacesLoading ? '불러오는 중…' : '선택 안 함' }, ...(workspaces ?? []).map((item) => ({ value: String(item.id), label: item.name }))]" />
+        <p class="text-gray500-small">선택하면 관리자가 저장된 평면도와 가구 배치를 읽기 전용으로 확인할 수 있어요.</p>
+      </div>
+      <div class="grid gap-2">
+        <label :for="photoId" class="text-gray700-label">사진 첨부 (선택)</label>
+        <input :id="photoId" type="file" accept="image/jpeg,image/png" multiple :disabled="submitting"
+          :aria-describedby="`${photoId}-hint`" @change="selectPhotos" />
+        <p :id="`${photoId}-hint`" class="text-gray500-small">JPG·PNG, 최대 3장, 한 장에 10MB 이하. 작성자와 관리자만 볼 수 있어요.</p>
+        <p v-if="photoError" role="alert" class="text-sm text-red600-error">{{ photoError }}</p>
+        <ul v-if="photos.length" class="flex flex-wrap gap-3" aria-label="첨부 사진 미리보기">
+          <li v-for="(photo, index) in photos" :key="photo.url" class="grid w-28 gap-1">
+            <img :src="photo.url" :alt="`첨부 사진 ${index + 1} 미리보기`" class="h-24 w-28 rounded-card object-cover" />
+            <UiButton size="sm" variant="outline" :disabled="submitting" :aria-label="`사진 ${index + 1} 제거`" @click="removePhoto(index)">제거</UiButton>
+          </li>
+        </ul>
+      </div>
+    </template>
+    <p v-else class="text-gray500-small">사진과 워크스페이스는 로그인한 뒤 첨부할 수 있어요.</p>
+    <UiAlert v-if="result === 'invalid-attachment'" variant="danger">
+      첨부를 확인해 주세요. 사진은 JPG·PNG, 한 장에 10MB 이하이며 접근 가능한 워크스페이스만 연결할 수 있어요. 로그인 상태도 확인해 주세요.
+    </UiAlert>
+    <UiAlert v-else-if="result === 'limited'" variant="warning">
       문의를 짧은 시간에 너무 많이 보냈어요. 1시간 뒤에 다시 보내 주세요.
     </UiAlert>
     <UiAlert v-else-if="result === 'failed'" variant="danger">

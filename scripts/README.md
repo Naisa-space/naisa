@@ -1,5 +1,9 @@
 # 검증 스크립트
 
+문의 사진·관리자 읽기 전용 열람의 실제 FE·BE 검증은 [문의 첨부 검증](../docs/measurements/189-inquiry-attachments.md)의 실행 방법과 화면을 참고한다.
+
+마이페이지 회원탈퇴는 [회원탈퇴 검증](../docs/measurements/account-withdrawal.md)에 전용 계정 기반 실제 연동·정책·검증 명령을 기록한다.
+
 로컬과 CI는 같은 PowerShell 스크립트를 호출한다. 모든 경로는 현재 셸 위치가 아니라 `scripts/`의 위치에서 저장소 루트를 계산한다.
 
 ## Windows PowerShell / PowerShell 7

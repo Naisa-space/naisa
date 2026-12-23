@@ -16,6 +16,23 @@ type Story = StoryObj<typeof meta>
 
 export const Empty: Story = {}
 
+export const Attachments: Story = {
+  args: { canAttach: true, workspaces: [{ id: 7, name: '새집' }], initialWorkspaceId: 7 },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement)
+    const photo = new File(['test image'], 'photo.png', { type: 'image/png' })
+    await userEvent.upload(canvas.getByLabelText('사진 첨부 (선택)'), photo)
+    await expect(canvas.getByAltText('첨부 사진 1 미리보기')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: '사진 1 제거' }))
+    await expect(canvas.queryByAltText('첨부 사진 1 미리보기')).not.toBeInTheDocument()
+    await userEvent.upload(canvas.getByLabelText('사진 첨부 (선택)'), photo)
+    await userEvent.type(canvas.getByLabelText('제목'), '배치 확인')
+    await userEvent.type(canvas.getByLabelText('내용'), '사진과 함께 문의해요')
+    await userEvent.click(canvas.getByRole('button', { name: '문의 보내기' }))
+    await expect(args.submit).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: 7, photos: [photo] }))
+  },
+}
+
 export const ShowsErrorsOnSubmit: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement)

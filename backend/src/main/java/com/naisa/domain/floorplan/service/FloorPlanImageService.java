@@ -75,6 +75,16 @@ public class FloorPlanImageService {
 	/** 참여자 누구나 받는다. */
 	public PlanImageContent download(Long projectId, Long userId, String imageId) {
 		projectService.getProject(projectId, userId);
+		return readStored(projectId, imageId);
+	}
+
+	/** 문의 서비스가 관리자·연결·저장 문서의 이미지 참조를 확인한 후 사용한다. */
+	public PlanImageContent readForInquiry(Long projectId, String imageId) {
+		if (!projectService.isActiveProject(projectId)) throw new BusinessException(ErrorCode.PROJECT_NOT_FOUND);
+		return readStored(projectId, imageId);
+	}
+
+	private PlanImageContent readStored(Long projectId, String imageId) {
 		StoredPlanImage image = imageRepository.find(projectId, normalizeId(imageId))
 			.orElseThrow(() -> new BusinessException(ErrorCode.FLOOR_PLAN_IMAGE_NOT_FOUND));
 		if (!image.storageType().equals(storage.type())) {

@@ -33,3 +33,21 @@ it('maps failures to form results', async () => {
   mocks.post.mockRejectedValueOnce(new Error('network'))
   expect(await trySubmitInquiry(draft)).toBe('failed')
 })
+
+it('sends photos and workspace in one multipart request without a client supplied owner', async () => {
+  const photo = new File(['png'], 'photo.png', { type: 'image/png' })
+  await submitInquiry({ ...draft, workspaceId: 7, photos: [photo] })
+  const [path, body, options] = mocks.post.mock.calls[0]!
+  expect(path).toBe('/inquiries')
+  expect(body).toBeInstanceOf(FormData)
+  expect(JSON.parse(await body.get('request').text())).toEqual({
+    category: 'QUESTION', title: '질문', content: '내용', workspaceId: 7,
+  })
+  expect(body.getAll('photos')).toHaveLength(1)
+  expect(options.headers).toEqual({ 'X-XSRF-TOKEN': 'csrf' })
+})
+
+it.each([400, 401, 403, 404, 413])('keeps an attachment rejection visible (%i)', async (status) => {
+  mocks.post.mockRejectedValueOnce(new ApiClientError('rejected', 'invalid', status))
+  expect(await trySubmitInquiry(draft)).toBe('invalid-attachment')
+})
