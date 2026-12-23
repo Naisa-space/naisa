@@ -1,0 +1,5 @@
+ragas==0.4.4
+langchain-openai
+datasets
+# 선택: LANGFUSE_* 키가 있을 때만 쓴다.
+# langfuse<3
