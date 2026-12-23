@@ -6,16 +6,19 @@ import { useAuthStore } from '@/entities/user'
 import { useNotificationSync } from '@/features/sync-notifications'
 import { ConfirmHost, LoginPromptHost } from '@/shared/ui'
 import { AppHeader } from '@/widgets/app-header'
+import { isOnboardingRoute, OnboardingLayout } from '@/widgets/onboarding-layout'
 import { ChatLauncher } from '@/widgets/workspace-panel'
 
 useNotificationSync()
 const route = useRoute()
 const auth = useAuthStore()
+const onboarding = computed(() => isOnboardingRoute(route))
 /** 로그인한 사용자 화면에서 떠 있는 챗봇을 띄운다. 워크스페이스는 자기 프로젝트로 따로 띄우고, 업체·관리자 화면은 뺀다. */
 const showChat = computed(
   () =>
     auth.status === 'authenticated' &&
     !route.meta.layout &&
+    !onboarding.value &&
     !route.path.startsWith('/partner') &&
     !route.path.startsWith('/admin'),
 )
@@ -24,6 +27,10 @@ const showChat = computed(
 <template>
   <!-- 워크스페이스는 자체 헤더와 전체 화면 레이아웃을 쓴다. -->
   <RouterView v-if="$route.meta.layout === 'workspace' || $route.meta.layout === 'shared'" />
+  <!-- 가입 직후 MIBT 온보딩은 헤더 없이 화면 전체를 쓴다. 마치거나 건너뛰면 일반 화면으로 돌아간다. -->
+  <OnboardingLayout v-else-if="onboarding">
+    <RouterView />
+  </OnboardingLayout>
   <template v-else>
     <AppHeader />
     <main class="mx-auto max-w-content px-4 py-12 max-sm:py-8">
