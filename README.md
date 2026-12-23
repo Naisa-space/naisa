@@ -2,6 +2,36 @@
 
 평면도와 가구 배치를 중심으로 이사 준비를 돕는 서비스입니다. AI 챗봇과 기타 AI 기능을 MVP에 포함하고, 이삿짐·부피 계산·처분·견적 기능은 확장 범위로 관리합니다.
 
+**🔗 서비스 바로가기: <https://naisa-psi.vercel.app>**
+
+| 구분 | 주소 |
+| --- | --- |
+| 웹사이트 | <https://naisa-psi.vercel.app> |
+| API 서버 | <https://naisa-app.duckdns.org> |
+| GitHub | <https://github.com/Naisa-space/naisa> |
+| GitLab (SSAFY) | <https://lab.ssafy.com/s16/a11/project/finalproject/6> |
+
+![나이사 첫 화면](docs/assets/readme/intro.png)
+
+## 주요 화면
+
+| 가구 배치 (3D) | 평면도 (2D) |
+| --- | --- |
+| ![3D로 가구를 배치하고 겹침을 알려 주는 워크스페이스](docs/assets/workspace/workspace-3d.webp) | ![방 크기와 문 위치를 그린 2D 평면도](docs/assets/workspace/floor-plan-2d.webp) |
+| 방 크기와 가구 치수로 3D 배치를 미리 보고, 겹치는 가구를 바로 알려 줍니다. | 방 크기·문·창 위치를 2D로 그려 새집 구조를 만듭니다. |
+
+| 실시간 협업 | MIBT 인테리어 취향 검사 |
+| --- | --- |
+| ![여러 명이 함께 편집하는 워크스페이스와 벽지·가구 추가 패널](docs/assets/workspace/workspace-collaboration.webp) | ![사진을 골라 답하는 MIBT 검사 문항](docs/assets/mibt/live-living-room.png) |
+| 가족·동거인을 초대해 같은 배치를 함께 고치고 페이지·버전을 관리합니다. | 사진을 골라 답하면 12가지 인테리어 취향 유형 중 나에게 맞는 유형을 찾아 줍니다. |
+
+<details>
+<summary>MIBT 결과 화면 보기</summary>
+
+![MIBT 결과: 추천 스타일·소재·색상과 유형별 일치도](docs/assets/mibt/result-desktop.png)
+
+</details>
+
 ## 프로젝트 구조
 
 ```text
@@ -176,10 +206,9 @@ node tools/measure/api.mjs http://127.0.0.1:8080 100 50 10
 
 ## 배포 상태
 
-현재 저장소에서 확인된 배포 경로는 루트 `compose.yaml`로 Frontend·Backend·MySQL 이미지를 빌드하고
-기동하는 단계까지입니다. CI는 PR과 `main` push에서 FE·BE·Docker 검증을 실행하지만, 원격 호스팅에
-배포하는 CD 워크플로와 운영 인프라 정의는 아직 없습니다. 운영 배포 전에는 HTTPS 도메인, 영속 볼륨,
-백업, 비밀 저장소, `AUTH_COOKIE_SECURE=true`, 카카오 운영 Redirect URI와 실제 `JWT_SECRET`을 준비해야 합니다.
+- Frontend: Vercel이 `main` 브랜치를 자동 배포합니다. → <https://naisa-psi.vercel.app>
+- Backend·MySQL: `main` CI가 통과하면 GitHub Actions Deploy 워크플로가 GHCR 이미지를 만들어 AWS EC2에 배포합니다. → <https://naisa-app.duckdns.org>
+- 배포 절차와 운영 설정은 [운영 배포(AWS EC2)](docs/17_DEPLOYMENT.md), 방문자 통계와 부하 테스트는 [서비스 지표](docs/18_SERVICE_METRICS.md)를 참고합니다.
 
 ## 문서
 
@@ -197,6 +226,7 @@ node tools/measure/api.mjs http://127.0.0.1:8080 100 50 10
 - [팀 역할](docs/11_TEAM_OWNERSHIP.md)
 - [Phase 0 도메인·기술 결정](docs/13_PHASE0_DECISIONS.md)
 - [운영 배포(AWS EC2)](docs/17_DEPLOYMENT.md)
+- [서비스 지표·부하 테스트](docs/18_SERVICE_METRICS.md)
 - [공통 개발 가이드](docs/ENGINEERING_GUIDE.md)
 - [Git·GitHub 협업 규칙](docs/12_GIT_CONVENTION.md)
 
