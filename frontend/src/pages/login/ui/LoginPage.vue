@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { UiAlert, UiButton, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiPasswordField, UiTextField } from '@naisa/ui'
 import loginCharacters from '@naisa/ui/assets/login-characters.webp'
 
 import { startKakaoLogin } from '@/features/kakao-login'
@@ -73,7 +73,7 @@ function login(): void {
       <UiAlert v-if="errorMessage" variant="danger" class="mt-6">{{ errorMessage }}</UiAlert>
       <form class="mt-8 space-y-4" novalidate @submit.prevent="submitLogin">
         <UiTextField v-model="loginId" label="아이디" placeholder="아이디를 입력해 주세요" autocomplete="username" required maxlength="60" />
-        <UiTextField v-model="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" type="password" autocomplete="current-password" required maxlength="72" />
+        <UiPasswordField v-model="password" label="비밀번호" placeholder="비밀번호를 입력해 주세요" autocomplete="current-password" required maxlength="72" />
         <UiAlert v-if="loginError" variant="danger">{{ loginError }}</UiAlert>
         <UiButton type="submit" size="lg" class="w-full" :loading="submitting" loading-text="로그인 중…">로그인</UiButton>
       </form>

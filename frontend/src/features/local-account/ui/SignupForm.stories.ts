@@ -96,3 +96,19 @@ export const RequestFailed: Story = {
     await expect(await canvas.findByText('회원가입하지 못했어요. 잠시 후 다시 시도해 주세요.')).toBeVisible()
   },
 }
+
+export const RevealPasswords: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(canvas.getByLabelText('비밀번호'), 'abc12345!')
+    await userEvent.type(canvas.getByLabelText('비밀번호 확인'), 'abc12345!')
+    await expect(canvas.getByLabelText('비밀번호')).toHaveAttribute('type', 'password')
+
+    await userEvent.click(canvas.getByRole('button', { name: '비밀번호 보기' }))
+    await expect(canvas.getByLabelText('비밀번호')).toHaveAttribute('type', 'text')
+    // 두 칸은 따로 켜고 끈다.
+    await expect(canvas.getByLabelText('비밀번호 확인')).toHaveAttribute('type', 'password')
+    await userEvent.click(canvas.getByRole('button', { name: '비밀번호 확인 보기' }))
+    await expect(canvas.getByLabelText('비밀번호 확인')).toHaveAttribute('type', 'text')
+  },
+}

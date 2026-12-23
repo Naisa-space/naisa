@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Check, Circle } from '@lucide/vue'
 
-import { UiAlert, UiButton, UiTextField } from '@naisa/ui'
+import { UiAlert, UiButton, UiPasswordField, UiTextField } from '@naisa/ui'
 
 import { isValidLoginId, isValidPassword, LOGIN_ID_HINT, passwordRuleResults } from '../lib/credentialRules'
 import type { SignupResult } from '../model/types'
@@ -89,11 +89,10 @@ async function onSubmit(): Promise<void> {
       @blur="touched.loginId = true"
     />
     <div class="space-y-2">
-      <UiTextField
+      <UiPasswordField
         v-model="password"
         label="비밀번호"
         placeholder="비밀번호를 입력해 주세요"
-        type="password"
         autocomplete="new-password"
         maxlength="64"
         :error="passwordError"
@@ -115,11 +114,10 @@ async function onSubmit(): Promise<void> {
       </ul>
       <p class="sr-only" aria-live="polite">비밀번호 조건 {{ rules.length }}개 중 {{ metCount }}개 충족</p>
     </div>
-    <UiTextField
+    <UiPasswordField
       v-model="passwordConfirm"
       label="비밀번호 확인"
       placeholder="비밀번호를 한 번 더 입력해 주세요"
-      type="password"
       autocomplete="new-password"
       maxlength="64"
       :error="passwordConfirmError"
