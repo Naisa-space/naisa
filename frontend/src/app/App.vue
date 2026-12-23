@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAuthStore } from '@/entities/user'
 import { useNotificationSync } from '@/features/sync-notifications'
+import { trackVisit } from '@/features/track-visit'
 import { ConfirmHost, LoginPromptHost } from '@/shared/ui'
 import { AppHeader } from '@/widgets/app-header'
 import { isOnboardingRoute, OnboardingLayout } from '@/widgets/onboarding-layout'
@@ -13,6 +14,15 @@ useNotificationSync()
 const route = useRoute()
 const auth = useAuthStore()
 const onboarding = computed(() => isOnboardingRoute(route))
+// 방문자 통계(#177). 로그인 확인이 끝난 뒤 하루 한 번 알린다. 화면에는 보이지 않는다.
+watch(
+  () => [auth.status, auth.user?.id] as const,
+  ([status, userId]) => {
+    if (status === 'authenticated' && userId != null) void trackVisit(`user:${userId}`)
+    else if (status === 'anonymous') void trackVisit('anon')
+  },
+  { immediate: true },
+)
 /** 로그인한 사용자 화면에서 떠 있는 챗봇을 띄운다. 워크스페이스는 자기 프로젝트로 따로 띄우고, 업체·관리자 화면은 뺀다. */
 const showChat = computed(
   () =>

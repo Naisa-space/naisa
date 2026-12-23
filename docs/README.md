@@ -23,6 +23,7 @@
 | [14_MIBT_SPEC.md](14_MIBT_SPEC.md) | MIBT 사용자 흐름·데이터·채점·저장·API·화면 통합 명세 |
 | [16_PARTNER_ADMIN_GUIDE.md](16_PARTNER_ADMIN_GUIDE.md) | 이사업체·관리자용 화면 이용 가이드 |
 | [17_DEPLOYMENT.md](17_DEPLOYMENT.md) | AWS EC2 운영 배포, HTTPS, GitHub Actions 자동 배포 |
+| [18_SERVICE_METRICS.md](18_SERVICE_METRICS.md) | 방문자 통계 보는 법, k6 부하 테스트 실행·기록 |
 | [MIBT_TYPES.md](MIBT_TYPES.md) | MIBT 12개 유형과 추천 스타일·색상 |
 | [MIBT_QUESTIONS.md](MIBT_QUESTIONS.md) | MIBT 간단·심층 문항 및 선택지 계약 |
 | [MIBT_SCORING.md](MIBT_SCORING.md) | MIBT 점수·동점·검증·저장 규칙 |

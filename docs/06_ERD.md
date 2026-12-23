@@ -840,6 +840,18 @@ Notion OAuth 원문과 별도로 팀 요청에 따라 `V40__demo_login.sql`에�
 가입 시 `display_name`은 아이디로 정하고 `signup_completed`는 TRUE, `mibt_onboarding_status`는 기본값 `PENDING`이다.
 아이디는 `demo_login_id`와도 겹치지 않게 서비스에서 확인한다.
 
+# 방문자 통계 (#177, V44)
+
+`V44__visit_stats.sql`에서 세 테이블을 추가한다. 다른 테이블과 FK로 잇지 않는다. 방문자 키(`user:<회원 번호>` 또는 `anon:<브라우저 UUID>`)는 SHA-256 해시(`CHAR(64)`)만 저장한다.
+
+| 테이블 | 키 | 내용 |
+| --- | --- | --- |
+| `site_visitor` | `visitor_hash` | 처음 온 한국 날짜 `first_visit_date`(인덱스). 누적 방문자 수를 센다 |
+| `site_visit` | (`visit_date`, `visitor_hash`) | 날짜별 방문 한 번, 회원 여부 `member`. 90일이 지나면 지운다 |
+| `daily_visit_stat` | `stat_date` | 하루가 끝난 뒤 저장한 방문자·회원 방문자·신규·누적 방문자·가입·누적 회원 수. 지우지 않는다 |
+
+집계는 한국 시간 0시 5분에 전날을 다시 세어 저장하고(같은 날짜는 한 줄), 최근 7일 중 빠진 날을 채운다. 가입·누적 회원 수는 `app_user.created_at`(UTC)을 한국 날짜 경계로 바꿔 센다.
+
 ## MIBT v2 스냅샷 확장 (V41)
 
 실행 마이그레이션은 `V41__mibt_v2_snapshots.sql`이다. V9·V10 및 과거 결과 행을 수정하지 않는다.

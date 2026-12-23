@@ -83,6 +83,8 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(HttpMethod.GET, "/mibt/images/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/public/layout-shares/**").permitAll()
+				// 방문 알림은 로그인 전에도 보낸다(#177). CSRF는 그대로 확인한다.
+				.requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
 				.requestMatchers(
 					"/", "/error", "/favicon.ico",
 					"/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",
