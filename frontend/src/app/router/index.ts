@@ -285,6 +285,11 @@ export const router = createRouter({
           props: true,
         },
         {
+          path: 'inquiries',
+          name: 'admin-inquiries',
+          component: () => import('@/pages/admin-inquiries').then((m) => m.AdminInquiriesPage),
+        },
+        {
           path: 'stats',
           name: 'admin-stats',
           component: () => import('@/pages/admin-stats').then((m) => m.AdminStatsPage),
@@ -310,6 +315,12 @@ export const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('@/pages/login').then((m) => m.LoginPage),
+    },
+    {
+      // 문의·피드백(#181). 로그인하지 않아도 보낼 수 있다.
+      path: '/inquiry',
+      name: 'inquiry',
+      component: () => import('@/pages/inquiry').then((m) => m.InquiryPage),
     },
     {
       path: '/signup',
