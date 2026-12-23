@@ -132,6 +132,16 @@ dc exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction
 - 계정(`demo-user`, `demo-partner-a`, `demo-partner-b`, `demo-admin`)과 임시 비밀번호는 첫 기동 때 서버의 `~/naisa/.local/demo-credentials.properties`에 만들어진다. 비밀번호는 이 파일에서만 확인하고 저장소나 채팅에 옮기지 않는다.
 - 끄려면 `.env`에 `DEMO_LOGIN_ENABLED=false`를 두고 `bash deploy/deploy.sh`로 다시 띄운다.
 
+### 운영 관리자 계정
+
+관리자를 지정하는 화면은 없다. 운영 관리자는 아이디 `koadmin`, `kimadmin`이며(#183), 회원가입으로 만든 뒤 `V46__grant_admin_accounts.sql`이 역할을 `ADMIN`으로 바꾼다. 비밀번호는 저장소에 두지 않고 관리하는 사람의 로컬 `.local/admin-credentials.properties`(Git 제외)에만 둔다. 관리자는 `/admin`의 `문의 관리`와 `GET /api/admin/visit-stats`(방문자 통계)를 쓴다.
+
+관리자를 더 늘리거나 바꿀 때는 새 마이그레이션을 추가하거나, EC2 Instance Connect에서 직접 바꾼다.
+
+```bash
+dc exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" naisa -e "UPDATE app_user SET role = \"ADMIN\" WHERE login_id = \"아이디\""'
+```
+
 ## 7. 로컬에서 운영 구성 확인
 
 가짜 값으로 `.env` 대신 쓸 파일을 만들고 **다른 프로젝트 이름(`-p naisaprod`)**으로 띄운다. 이름을 빼면 `compose.yaml`의 `naisa`가 쓰여 로컬 개발 컨테이너를 덮어쓴다. `DOMAIN=localhost`면 Caddy가 자체 인증서를 쓴다. `FRONTEND_BASE_URL`에는 아무 https 주소나 넣는다. 운영 구성은 backend를 빌드하지 않으므로 이미지를 먼저 만들어 `BACKEND_IMAGE`·`BACKEND_TAG`로 가리킨다.
