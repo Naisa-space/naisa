@@ -14,6 +14,7 @@ export { fetchAdminMatch, fetchAdminMatches } from './api/adminMatchApi'
 export { fetchAdminQuoteOffers, fetchAdminQuoteRequest, fetchAdminQuoteRequests } from './api/adminQuoteApi'
 export { fetchAdminReport, fetchAdminReports, handleReport, hideReview } from './api/adminReportApi'
 export { fetchCompanyOperationStats, fetchOperationStats } from './api/adminStatsApi'
+export { fetchVisitStats } from './api/adminVisitApi'
 export { auditActionLabels, auditTargetLabels, quoteStatusBadges, reviewEventLabels } from './lib/labels'
 export { INQUIRY_MEMO_MAX, inquiryCategoryLabels, inquiryStatusBadges, inquiryStatusLabels } from './lib/inquiry'
 export { type AdminFailure, pickOption } from './lib/listQuery'
@@ -30,6 +31,7 @@ export {
 export { type Metric, metricLink, metrics } from './lib/stats'
 export type { AdminInquiry, InquiryCategory as AdminInquiryCategory, InquiryStatus } from './model/inquiry'
 export type { AdminMatch, AdminMatchDetail, MatchBasis } from './model/match'
+export type { DailyVisitStat, TodayVisitStat, VisitStats } from './model/visit'
 export type { AdminListQuery, AdminQuoteDetail, AdminQuoteOffer, AdminQuoteRequest, AdminQuoteStatus } from './model/quote'
 export type {
   AdminReport,

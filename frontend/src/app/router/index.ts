@@ -294,6 +294,11 @@ export const router = createRouter({
           name: 'admin-stats',
           component: () => import('@/pages/admin-stats').then((m) => m.AdminStatsPage),
         },
+        {
+          path: 'visits',
+          name: 'admin-visits',
+          component: () => import('@/pages/admin-visits').then((m) => m.AdminVisitsPage),
+        },
       ],
     },
     {

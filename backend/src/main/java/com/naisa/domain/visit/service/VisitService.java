@@ -115,8 +115,11 @@ public class VisitService {
 			throw new BusinessException(ErrorCode.INVALID_INPUT, "기간은 시작이 끝보다 늦지 않고 366일 이내여야 합니다.");
 		}
 		List<DailyVisitStat> days = visits.findStats(start, end);
+		LocalDateTime todayStart = startOfDay(today);
+		LocalDateTime tomorrowStart = startOfDay(today.plusDays(1));
 		VisitStats.Today live = new VisitStats.Today(today, visits.countVisitors(today),
-			visits.countMemberVisitors(today), visits.countVisitorsUntil(today));
+			visits.countMemberVisitors(today), visits.countNewVisitors(today), visits.countVisitorsUntil(today),
+			visits.countSignups(todayStart, tomorrowStart), visits.countUsersBefore(tomorrowStart));
 		return new VisitStats(days, live);
 	}
 
