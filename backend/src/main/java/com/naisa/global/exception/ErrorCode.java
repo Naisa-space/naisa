@@ -102,6 +102,8 @@ public enum ErrorCode {
 	REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "REPORT_404", "신고를 찾을 수 없습니다."),
 	REPORT_DUPLICATE(HttpStatus.CONFLICT, "REPORT_409", "이미 신고한 대상입니다. 처리 결과를 기다려 주세요."),
 	REPORT_STATE_CONFLICT(HttpStatus.CONFLICT, "REPORT_STATE_409", "이미 다른 결과로 처리된 신고입니다."),
+	INQUIRY_NOT_FOUND(HttpStatus.NOT_FOUND, "INQUIRY_404", "문의를 찾을 수 없습니다."),
+	INQUIRY_RATE_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "INQUIRY_429", "문의를 짧은 시간에 너무 많이 보냈어요. 1시간 뒤에 다시 보내 주세요."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "COMMON_404", "대상을 찾을 수 없습니다."),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500", "서버 오류가 발생했습니다.");
 

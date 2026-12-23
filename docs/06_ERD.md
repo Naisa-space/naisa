@@ -852,6 +852,24 @@ Notion OAuth 원문과 별도로 팀 요청에 따라 `V40__demo_login.sql`에�
 
 집계는 한국 시간 0시 5분에 전날을 다시 세어 저장하고(같은 날짜는 한 줄), 최근 7일 중 빠진 날을 채운다. 가입·누적 회원 수는 `app_user.created_at`(UTC)을 한국 날짜 경계로 바꿔 센다.
 
+
+# 문의·피드백 (#181, V45)
+
+`V45__inquiry.sql`에서 `inquiry`를 추가한다. 로그인하지 않아도 보낼 수 있어 `user_id`는 비울 수 있다.
+
+| 컬럼 | 타입 | 내용 |
+| --- | --- | --- |
+| `id` | BIGINT UNSIGNED PK | 문의 번호 |
+| `user_id` | BIGINT UNSIGNED NULL FK → `app_user` (ON DELETE SET NULL) | 보낸 회원. 비회원이면 NULL |
+| `category` | VARCHAR(16) CHECK | `QUESTION`·`BUG`·`SUGGESTION`·`OTHER` |
+| `title` / `content` | VARCHAR(100) / VARCHAR(2000) | 제목·내용 |
+| `email` | VARCHAR(254) NULL | 답변 받을 이메일(선택) |
+| `client_hash` | CHAR(64) | `user:<회원 번호>` 또는 `ip:<IP>`의 SHA-256. 1시간 5건 제한을 셀 때만 쓴다. (`client_hash`, `created_at`) 인덱스 |
+| `status` | VARCHAR(16) CHECK, 기본 `RECEIVED` | `RECEIVED`·`RESOLVED`. (`status`, `id`) 인덱스 |
+| `admin_memo` | VARCHAR(500) NULL | 관리자만 보는 메모 |
+| `handled_by` / `handled_at` | BIGINT UNSIGNED NULL FK → `app_user` / DATETIME(3) NULL | 처리 완료한 관리자와 시각(UTC). 다시 접수로 돌리면 비운다 |
+| `created_at` | DATETIME(3) | 접수 시각(UTC) |
+
 ## MIBT v2 스냅샷 확장 (V41)
 
 실행 마이그레이션은 `V41__mibt_v2_snapshots.sql`이다. V9·V10 및 과거 결과 행을 수정하지 않는다.

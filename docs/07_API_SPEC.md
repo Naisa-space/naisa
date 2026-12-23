@@ -2057,6 +2057,30 @@ POST 본문은 `{ "loginId": "demo-user", "password": "<local credential>" }`이
 - `POST /api/visits` 본문은 `{ "visitorId": "<브라우저 UUID>" }`이다. 화면이 로그인 확인 뒤 한국 날짜 기준 하루 한 번(익명·회원 각각) 보낸다. 로그인했으면 회원 번호로, 아니면 `visitorId`로 세고 SHA-256 해시만 저장한다. 같은 날 같은 방문자는 한 번만 센다. UUID 형식이 아니면 `400 COMMON_400`.
 - `GET /api/admin/visit-stats`의 `from`·`to`는 한국 날짜(양 끝 포함), 비우면 오늘까지 30일, 최대 366일이다. 응답 `data.days[]`는 `statDate`, `visitorCount`(그날 방문자), `memberVisitorCount`(그중 회원), `newVisitorCount`(처음 온 방문자), `cumulativeVisitorCount`(누적 방문자), `signupCount`(그날 가입), `cumulativeUserCount`(누적 회원)이다. `data.today`는 아직 집계 전인 오늘의 `date`, `visitorCount`, `memberVisitorCount`, `cumulativeVisitorCount`다.
 
+
+# 문의·피드백 계약 (#181)
+
+메인 `자주 묻는 질문` 옆 `문의하기`와 `/inquiry` 화면이 쓴다. 들어온 문의는 관리자 `문의 관리`에서 본다.
+
+| 메서드·경로 | 인증 | 성공 응답 |
+| --- | --- | --- |
+| `POST /api/inquiries` | 공개, 기존 CSRF 필수 | `201`, `data.id`·`data.createdAt`(UTC) |
+| `GET /api/admin/inquiries?status=&page=&size=` | ADMIN | `200`, 최근 접수 순 `AdminPage` |
+| `GET /api/admin/inquiries/{inquiryId}` | ADMIN | `200`, 문의 한 건 |
+| `POST /api/admin/inquiries/{inquiryId}/status` | ADMIN, CSRF | `200`, 바뀐 문의 한 건 |
+
+- 접수 본문은 `{ "category": "QUESTION|BUG|SUGGESTION|OTHER", "title": "1~100자", "content": "1~2000자", "email": "선택, 254자" }`다. 앞뒤 공백은 지우고 저장하며, 빈 이메일은 저장하지 않는다. 로그인했으면 회원 번호를 함께 남긴다.
+- 같은 사람(회원이면 회원 번호, 아니면 요청 IP)은 1시간에 5건까지 받는다. 넘으면 `429 INQUIRY_429`. 회원 번호와 IP는 SHA-256 해시(`client_hash`)만 저장하고 응답에 내보내지 않는다. 운영에서는 Caddy가 넘긴 `X-Forwarded-For`(`SERVER_FORWARD_HEADERS_STRATEGY=native`)로 실제 IP를 쓴다.
+- 관리자 응답 항목은 `id`, `userId`(비회원 `null`), `userName`(지금 표시 이름), `category`, `title`, `content`, `email`, `status`(`RECEIVED`·`RESOLVED`), `adminMemo`, `handledAt`, `createdAt`이다. `status`는 `RECEIVED`·`RESOLVED` 중 하나로 거르며, 비우면 전체다. `size`는 1~100, 기본 20.
+- 상태 변경 본문은 `{ "status": "RESOLVED|RECEIVED", "memo": "선택, 500자" }`다. `RESOLVED`면 처리한 관리자와 시각을 남기고, `RECEIVED`로 돌리면 둘 다 비운다. 메모는 보낸 값으로 바꾼다.
+
+| HTTP | 코드 | 조건 |
+| --- | --- | --- |
+| `400` | `COMMON_400` | 종류 누락·잘못된 종류, 제목·내용 공백이나 길이 초과, 이메일 형식 오류 |
+| `401`·`403` | `COMMON_401`·`COMMON_403` | CSRF 누락(접수), 관리자 API의 비로그인·ADMIN 아님 |
+| `404` | `INQUIRY_404` | 없는 문의 |
+| `429` | `INQUIRY_429` | 같은 사람이 1시간에 5건 넘게 보냄 |
+
 ## MIBT v2 확장 계약 (2026-12-21)
 
 기존 경로·인증·CSRF·응답 봉투는 유지한다. 위 v1 결과 예제는 과거 호환 응답이며 신규 응답은 아래 규칙을 추가 적용한다.

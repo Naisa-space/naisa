@@ -7,6 +7,7 @@ import {
   DoorOpen,
   History,
   Link2,
+  Mail,
   MessageCircle,
   MousePointerClick,
   Package,
@@ -311,7 +312,15 @@ onBeforeUnmount(() => observer?.disconnect())
 
     <!-- 자주 묻는 질문 -->
     <section class="section faq" aria-labelledby="faq-title" data-reveal>
-      <h2 id="faq-title" class="section-title">자주 묻는 질문</h2>
+      <div class="faq-head">
+        <h2 id="faq-title" class="section-title">자주 묻는 질문</h2>
+        <div class="faq-ask">
+          <p>찾는 답이 없나요?</p>
+          <RouterLink to="/inquiry" class="button button-soft faq-ask-button">
+            <Mail class="icon" aria-hidden="true" /> 문의하기
+          </RouterLink>
+        </div>
+      </div>
       <div class="faq-list">
         <details v-for="item in faqs" :key="item.q" class="card faq-item">
           <summary>
@@ -916,6 +925,25 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 /* FAQ */
+.faq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.faq-ask {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--sub);
+  font-size: 16px;
+}
+.faq-ask-button {
+  height: 48px;
+  padding: 0 22px;
+  font-size: 16px;
+}
 .faq-list {
   display: grid;
   gap: 12px;

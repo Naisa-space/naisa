@@ -85,6 +85,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/public/layout-shares/**").permitAll()
 				// 방문 알림은 로그인 전에도 보낸다(#177). CSRF는 그대로 확인한다.
 				.requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
+				// 문의는 로그인하지 않아도 보낸다(#181). 보낸 횟수는 서비스에서 제한한다.
+				.requestMatchers(HttpMethod.POST, "/api/inquiries").permitAll()
 				.requestMatchers(
 					"/", "/error", "/favicon.ico",
 					"/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**",

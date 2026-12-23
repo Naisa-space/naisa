@@ -9,11 +9,13 @@ export {
   rejectApplication,
   updatePartnerServiceStatus,
 } from './api/adminApi'
+export { changeInquiryStatus, fetchAdminInquiries } from './api/adminInquiryApi'
 export { fetchAdminMatch, fetchAdminMatches } from './api/adminMatchApi'
 export { fetchAdminQuoteOffers, fetchAdminQuoteRequest, fetchAdminQuoteRequests } from './api/adminQuoteApi'
 export { fetchAdminReport, fetchAdminReports, handleReport, hideReview } from './api/adminReportApi'
 export { fetchCompanyOperationStats, fetchOperationStats } from './api/adminStatsApi'
 export { auditActionLabels, auditTargetLabels, quoteStatusBadges, reviewEventLabels } from './lib/labels'
+export { INQUIRY_MEMO_MAX, inquiryCategoryLabels, inquiryStatusBadges, inquiryStatusLabels } from './lib/inquiry'
 export { type AdminFailure, pickOption } from './lib/listQuery'
 export {
   ADMIN_REASON_MAX,
@@ -26,6 +28,7 @@ export {
   reportTargetLabels,
 } from './lib/report'
 export { type Metric, metricLink, metrics } from './lib/stats'
+export type { AdminInquiry, InquiryCategory as AdminInquiryCategory, InquiryStatus } from './model/inquiry'
 export type { AdminMatch, AdminMatchDetail, MatchBasis } from './model/match'
 export type { AdminListQuery, AdminQuoteDetail, AdminQuoteOffer, AdminQuoteRequest, AdminQuoteStatus } from './model/quote'
 export type {
