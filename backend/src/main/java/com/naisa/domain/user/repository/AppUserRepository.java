@@ -24,8 +24,15 @@ public interface AppUserRepository {
  @Update("UPDATE app_user SET demo_login_id = #{loginId}, password_hash = #{hash} WHERE id = #{id}")
  void setDemoCredentials(Long id, String loginId, String hash);
 
+	@Select("SELECT * FROM app_user WHERE login_id = #{loginId}")
+	Optional<AppUser> findByLoginId(String loginId);
 
-	@Select("SELECT demo_login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
+	/** 아이디·비밀번호 계정의 자격증명. 아이디가 겹치면 DB 유일 제약이 막는다. */
+	@Update("UPDATE app_user SET login_id = #{loginId}, password_hash = #{hash} WHERE id = #{id}")
+	void setLocalCredentials(@Param("id") Long id, @Param("loginId") String loginId, @Param("hash") String hash);
+
+
+	@Select("SELECT demo_login_id, login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id}")
 	Optional<AppUser> findById(Long id);
 
 	@Select("SELECT signup_completed, role FROM app_user WHERE id = #{id}")
@@ -37,7 +44,7 @@ public interface AppUserRepository {
 		@Param("role") UserRole role,
 		@Param("updatedAt") LocalDateTime updatedAt);
 
-	@Select("SELECT demo_login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
+	@Select("SELECT demo_login_id, login_id, id, email, display_name, signup_completed, mibt_onboarding_status, role, latest_mibt_result_id, password_hash, created_at, updated_at FROM app_user WHERE id = #{id} FOR UPDATE")
 	Optional<AppUser> findByIdForUpdate(Long id);
 
 	@Insert("""
