@@ -134,7 +134,7 @@ dc exec db sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction
 
 ### 운영 관리자 계정
 
-관리자를 지정하는 화면은 없다. 운영 관리자는 아이디 `koadmin`, `kimadmin`이며(#183), 회원가입으로 만든 뒤 `V46__grant_admin_accounts.sql`이 역할을 `ADMIN`으로 바꾼다. 비밀번호는 저장소에 두지 않고 관리하는 사람의 로컬 `.local/admin-credentials.properties`(Git 제외)에만 둔다. 관리자는 `/admin`의 `문의 관리`와 `GET /api/admin/visit-stats`(방문자 통계)를 쓴다.
+관리자를 지정하는 화면은 없다. 운영 관리자는 아이디 `koadmin`, `kimadmin`이며(#183), 회원가입으로 만든 뒤 `V46__grant_admin_accounts.sql`이 역할을 `ADMIN`으로 바꾼다. 비밀번호는 저장소에 두지 않고 관리하는 사람의 로컬 `.local/admin-credentials.properties`(Git 제외)에만 둔다. 관리자는 `/admin`의 `문의 관리`와 `방문자 통계`(`/admin/visits`, #185)를 쓴다.
 
 관리자를 더 늘리거나 바꿀 때는 새 마이그레이션을 추가하거나, EC2 Instance Connect에서 직접 바꾼다.
 

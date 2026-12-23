@@ -1,6 +1,6 @@
 # 서비스 지표: 방문자 통계와 부하 테스트
 
-운영 중인 서비스(https://naisa-psi.vercel.app, API https://naisa-app.duckdns.org)의 이용 규모와 서버 한계를 재고 남기는 방법이다. 두 지표 모두 화면에는 보이지 않는다.
+운영 중인 서비스(https://naisa-psi.vercel.app, API https://naisa-app.duckdns.org)의 이용 규모와 서버 한계를 재고 남기는 방법이다. 방문자 통계는 관리자 화면 `/admin/visits`에서 보고(#185), 부하 테스트 결과는 화면에 보이지 않는다.
 
 ## 1. 방문자 통계 (#177)
 
@@ -27,16 +27,18 @@
 
 ### 보는 방법
 
-**A. 관리자 API (권장)**: 관리자 계정으로 로그인한 상태에서 연다.
+**A. 관리자 화면 (권장, #185)**: 관리자 계정으로 로그인한 뒤 https://naisa-psi.vercel.app/admin/visits (관리자 메뉴 `방문자 통계`)를 연다. 오늘 방문자·회원 방문자·신규 방문자·가입·누적 방문자·누적 회원 카드와 날짜별 기록 표가 나온다.
+
+**B. 관리자 API**: 같은 값을 JSON으로 받으려면 관리자 계정으로 로그인한 상태에서 연다.
 
 ```text
 GET https://naisa-app.duckdns.org/api/admin/visit-stats              # 오늘까지 30일
 GET https://naisa-app.duckdns.org/api/admin/visit-stats?from=2026-12-01&to=2026-12-31
 ```
 
-응답의 `data.days`가 저장된 날짜별 집계, `data.today`가 아직 집계 전인 오늘의 현재 값이다. 필드 설명은 [API 명세](07_API_SPEC.md#방문자-통계-177)에 있다. 화면은 아직 없으므로 브라우저 개발자 도구의 네트워크 탭이나 관리자 토큰을 넣은 `curl`로 확인한다.
+응답의 `data.days`가 저장된 날짜별 집계, `data.today`가 아직 집계 전인 오늘의 현재 값이다. 필드 설명은 [API 명세](07_API_SPEC.md#방문자-통계-177)에 있다. 브라우저 개발자 도구의 네트워크 탭이나 관리자 토큰을 넣은 `curl`로 확인한다.
 
-**B. 서버 DB 직접 조회**: AWS 콘솔 → EC2 → 인스턴스 → 연결 → EC2 Instance Connect로 서버 터미널을 연다.
+**C. 서버 DB 직접 조회**: AWS 콘솔 → EC2 → 인스턴스 → 연결 → EC2 Instance Connect로 서버 터미널을 연다.
 
 ```bash
 cd ~/naisa

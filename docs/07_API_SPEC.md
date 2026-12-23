@@ -2055,7 +2055,7 @@ POST 본문은 `{ "loginId": "demo-user", "password": "<local credential>" }`이
 | `GET /api/admin/visit-stats?from=&to=` | ADMIN | `200`, 날짜별 집계와 오늘 현재 값 |
 
 - `POST /api/visits` 본문은 `{ "visitorId": "<브라우저 UUID>" }`이다. 화면이 로그인 확인 뒤 한국 날짜 기준 하루 한 번(익명·회원 각각) 보낸다. 로그인했으면 회원 번호로, 아니면 `visitorId`로 세고 SHA-256 해시만 저장한다. 같은 날 같은 방문자는 한 번만 센다. UUID 형식이 아니면 `400 COMMON_400`.
-- `GET /api/admin/visit-stats`의 `from`·`to`는 한국 날짜(양 끝 포함), 비우면 오늘까지 30일, 최대 366일이다. 응답 `data.days[]`는 `statDate`, `visitorCount`(그날 방문자), `memberVisitorCount`(그중 회원), `newVisitorCount`(처음 온 방문자), `cumulativeVisitorCount`(누적 방문자), `signupCount`(그날 가입), `cumulativeUserCount`(누적 회원)이다. `data.today`는 아직 집계 전인 오늘의 `date`, `visitorCount`, `memberVisitorCount`, `cumulativeVisitorCount`다.
+- `GET /api/admin/visit-stats`의 `from`·`to`는 한국 날짜(양 끝 포함), 비우면 오늘까지 30일, 최대 366일이다. 응답 `data.days[]`는 `statDate`, `visitorCount`(그날 방문자), `memberVisitorCount`(그중 회원), `newVisitorCount`(처음 온 방문자), `cumulativeVisitorCount`(누적 방문자), `signupCount`(그날 가입), `cumulativeUserCount`(누적 회원)이다. `data.today`는 아직 집계 전인 오늘의 `date`, `visitorCount`, `memberVisitorCount`, `newVisitorCount`, `cumulativeVisitorCount`, `signupCount`, `cumulativeUserCount`다(#185에서 신규 방문자·가입·누적 회원을 더했다). 관리자 화면 `/admin/visits`가 이 응답을 보여 준다.
 
 
 # 문의·피드백 계약 (#181)
