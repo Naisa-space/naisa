@@ -8,7 +8,7 @@ export interface CurrentUser {
   displayName: string
   email: string | null
   signupCompleted: boolean
-  provider: 'KAKAO' | 'DEMO'
+  provider: 'KAKAO' | 'DEMO' | 'LOCAL'
   createdAt: string
   mibtOnboardingStatus: 'PENDING' | 'COMPLETED' | 'SKIPPED'
   /** 서비스 계정 역할. 화면 안내용이며 서버가 요청마다 다시 확인한다. */

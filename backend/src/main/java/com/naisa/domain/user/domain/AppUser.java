@@ -25,6 +25,8 @@ public class AppUser {
 
 	private String passwordHash;
 	private String demoLoginId;
+	/** 아이디·비밀번호로 가입한 계정의 아이디(#169). 카카오·시연 계정은 null. */
+	private String loginId;
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 

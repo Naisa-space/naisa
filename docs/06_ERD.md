@@ -833,6 +833,13 @@ Notion OAuth 원문과 별도로 팀 요청에 따라 `V40__demo_login.sql`에�
 시연 계정은 가입 완료·MIBT 건너뜀 상태로 초기화하며 두 업체는 기존 업체·지역·서비스 테이블을 사용한다.
 새 칼럼은 모든 환경에서 마이그레이션하지만 데이터 초기화는 명시적으로 활성화한 로컬·시연 환경에 한정한다.
 
+# 아이디·비밀번호 계정 (#169, V43)
+
+`V43__local_account.sql`에서 `app_user.login_id`(`VARCHAR(20) NULL`, UNIQUE `uk_app_user_login_id`)를 추가한다.
+아이디로 가입한 계정만 값을 가지며 카카오·시연 계정은 NULL이다. 비밀번호는 기존 `password_hash`에 BCrypt 해시로 저장한다.
+가입 시 `display_name`은 아이디로 정하고 `signup_completed`는 TRUE, `mibt_onboarding_status`는 기본값 `PENDING`이다.
+아이디는 `demo_login_id`와도 겹치지 않게 서비스에서 확인한다.
+
 ## MIBT v2 스냅샷 확장 (V41)
 
 실행 마이그레이션은 `V41__mibt_v2_snapshots.sql`이다. V9·V10 및 과거 결과 행을 수정하지 않는다.
