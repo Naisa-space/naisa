@@ -150,11 +150,90 @@ describe('한 공간을 나눈 사각형과 문 종류', () => {
     expect(living?.openings.map(({ doorType }) => doorType)).toEqual(['sliding', undefined])
   })
 
+  it('space 번호가 없어도 맞닿은 거실·주방·복도 사이에 문이 없으면 벽 없이 잇는다', () => {
+    const rooms = toRooms(
+      layout([
+        { name: '거실', x: 100, y: 100, w: 400, h: 600, space: 0, openings: [] },
+        { name: '주방', x: 500, y: 100, w: 300, h: 300, space: 0, openings: [] },
+        {
+          name: '복도',
+          x: 500,
+          y: 400,
+          w: 300,
+          h: 300,
+          space: 0,
+          // 거실과 맞닿은 벽에 문이 있으면 따로 나뉜 공간이다.
+          openings: [
+            {
+              type: 'door',
+              wall: 'west',
+              from: 500,
+              to: 600,
+              hinge: 'start',
+              swing: 'in',
+              door: 'swing',
+            },
+          ],
+        },
+        { name: '침실', x: 800, y: 100, w: 150, h: 600, space: 0, openings: [] },
+      ]),
+      image,
+      10,
+    )
+    const [living, kitchen, hall, bedroom] = rooms
+    expect(living?.openTo).toEqual([kitchen?.id])
+    expect(kitchen?.openTo).toEqual([living?.id, hall?.id])
+    expect(hall?.openTo).toEqual([kitchen?.id])
+    expect(bedroom?.openTo).toBeUndefined()
+  })
+
+  it('1.3m보다 넓은 여닫이는 미닫이로 본다', () => {
+    const [room] = toRooms(
+      layout([
+        {
+          name: '거실',
+          x: 100,
+          y: 100,
+          w: 500,
+          h: 600,
+          space: 0,
+          openings: [
+            {
+              type: 'door',
+              wall: 'south',
+              from: 150,
+              to: 300,
+              hinge: 'start',
+              swing: 'out',
+              door: 'swing',
+            },
+            {
+              type: 'door',
+              wall: 'north',
+              from: 200,
+              to: 290,
+              hinge: 'start',
+              swing: 'in',
+              door: 'swing',
+            },
+          ],
+        },
+      ]),
+      image,
+      10,
+    )
+    expect(room?.openings.map(({ wall, width, doorType }) => [wall, width, doorType])).toEqual([
+      ['south', 1500, 'sliding'],
+      ['north', 900, undefined],
+    ])
+  })
+
   it('잇고 끊을 때 양쪽 기록을 맞추고, 지운 방과의 연결도 지운다', () => {
     const base = toRooms(
       layout([
-        { name: '거실', x: 100, y: 100, w: 400, h: 600, openings: [] },
-        { name: '주방', x: 500, y: 100, w: 300, h: 300, openings: [] },
+        // 공용 공간(거실·주방)은 저절로 이어지므로 따로 나뉜 방으로 확인한다.
+        { name: '방', x: 100, y: 100, w: 400, h: 600, openings: [] },
+        { name: '서재', x: 500, y: 100, w: 300, h: 300, openings: [] },
       ]),
       image,
       10,

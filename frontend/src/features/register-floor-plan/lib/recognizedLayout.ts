@@ -26,6 +26,14 @@ const GRID = 1000
  */
 const ALIGN = 12
 
+/**
+ * 문 없이 트여 있는 경우가 많은 공용 공간. AI는 도면에 벽선이 없어도 이름이 다르면 다른 방으로 나누곤 해서,
+ * 맞닿은 두 공용 공간 사이에 문이 없으면 벽 없이 잇는다(#199). 현관은 단 차이·중문이 있어 넣지 않는다.
+ */
+const COMMON_SPACE = /거실|주방|부엌|식당|다이닝|복도|홀|LDK|living|kitchen|dining|hall/i
+/** 이보다 넓은 한 짝 여닫이는 거의 없다. AI가 여닫이로 읽어도 미닫이(대개 유리 미닫이)로 본다(#199). */
+const SWING_MAX = 1300
+
 interface Size {
   width: number
   height: number
@@ -117,6 +125,7 @@ function withoutOverlaps(openings: Opening[]): Opening[] {
  * 2. 벽 중심선 사각형을 벽 두께의 절반씩 안으로 줄여 방 안쪽으로 만든다. 맞닿은 방은 정확히 벽 하나만큼 떨어진다.
  * 3. 문·창은 벽 위 위치로 바꾸고, 최소 폭을 맞추고, 겹치면 버린다.
  * 4. 한 공간을 나눈 사각형(같은 space 번호)끼리 맞닿았으면 벽 없이 잇는다.
+ *    맞닿은 공용 공간(거실·주방·복도 등) 사이에 문이 없어도 벽 없이 잇는다.
  * 너무 작은 방(벽장·덕트처럼)은 버린다. 남은 문제는 편집 단계의 "확인 필요"가 알려 준다.
  *
  * @param mmPerPixel 이미지 1px이 나타내는 mm
@@ -161,10 +170,11 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
         const opening: Opening = { type, wall, offset: fitted[0], width: fitted[1] }
         // from·to와 offset은 같은 방향으로 잰다. 그래서 AI의 경첩 쪽을 그대로 쓴다.
         if (type !== 'door') return [opening]
+        const doorType = door === 'swing' && opening.width > SWING_MAX ? 'sliding' : door
         // 여닫이는 기본값이라 적지 않는다.
         return [
-          door && door !== 'swing'
-            ? { ...opening, hinge, swing, doorType: door }
+          doorType && doorType !== 'swing'
+            ? { ...opening, hinge, swing, doorType }
             : { ...opening, hinge, swing },
         ]
       },
@@ -172,15 +182,36 @@ export function toRooms(layout: ScannedLayout, image: Size, mmPerPixel: number):
     if (scanned.space) spaces.set(room.id, scanned.space)
     return [{ ...room, openings: withoutOverlaps(openings) }]
   })
-  return rooms.map((room) => {
+  const sameSpace = (room: Room, other: Room) => {
     const space = spaces.get(room.id)
-    if (!space) return room
+    return !!space && spaces.get(other.id) === space
+  }
+  const bothCommon = (room: Room, other: Room) =>
+    COMMON_SPACE.test(room.name) && COMMON_SPACE.test(other.name) && !doorBetween(room, other)
+  return rooms.map((room) => {
     const openTo = rooms
       .filter(
         (other) =>
-          other.id !== room.id && spaces.get(other.id) === space && sharedEdge(room, other),
+          other.id !== room.id &&
+          !!sharedEdge(room, other) &&
+          (sameSpace(room, other) || bothCommon(room, other)),
       )
       .map(({ id }) => id)
     return openTo.length ? { ...room, openTo } : room
   })
+}
+
+/** 맞닿은 두 방의 경계에 문이 있는가. 문은 두 방 중 한쪽에만 적혀 있다. */
+function doorBetween(room: Room, other: Room): boolean {
+  const doorOn = (owner: Room, neighbor: Room) => {
+    const edge = sharedEdge(owner, neighbor)
+    return (
+      !!edge &&
+      owner.openings.some(
+        ({ type, wall, offset, width }) =>
+          type === 'door' && wall === edge.side && offset < edge.to && edge.from < offset + width,
+      )
+    )
+  }
+  return doorOn(room, other) || doorOn(other, room)
 }

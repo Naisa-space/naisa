@@ -9,12 +9,14 @@ package com.naisa.domain.floorplanscan.integration;
  *   <li>무엇이 방인가: 한 세대 안의 실내만. 공용 계단·엘리베이터·실외기 자리·대지 경계·도로·치수선은 뺀다.</li>
  *   <li>모양: 모든 방은 축에 나란한 직사각형. L자·트인 공간은 직사각형 여러 개로 나눈다(화면의 방 모델이 직사각형이다).</li>
  *   <li>축척: 치수 글자 → 문 폭(실내문 900mm) → 침실 긴 변 3300mm 순으로 고른다. 결과는 화면의 기준 길이 단계에서 고칠 수 있다.</li>
+ *   <li>벽: 두 방 사이에 굵은 벽선이 없으면 이름이 달라도(거실·주방·복도) 같은 space로 묶는다. 화면도 맞닿은 공용 공간을 한 번 더 잇는다(#199).</li>
+ *   <li>문: 1/4 원호가 보일 때만 여닫이다. 원호 없이 벽을 따라 그린 얇은 판·선은 미닫이다(#199).</li>
  * </ul>
  * 영어로 쓴다. 같은 내용이면 한국어보다 토큰이 적다. 방 이름만 도면의 글자(대개 한국어)를 그대로 쓰게 한다.
  */
 public final class FloorPlanScanPrompt {
 
-	public static final int VERSION = 2;
+	public static final int VERSION = 3;
 
 	public static final String TEXT = """
 		You convert one floor plan image of a single home into axis-aligned rectangles for a simple room editor. \
@@ -32,6 +34,10 @@ public final class FloorPlanScanPrompt {
 		Each room is one rectangle (x, y = top-left corner; w, h = size). Split an L-shaped or open-plan space \
 		(living + dining + kitchen + hall) into 2-4 rectangles that meet on a shared line, named by use, \
 		and give those rectangles the same space number (1, 2, ...) so the editor draws no wall between them. \
+		Check every boundary between two neighboring rooms: if no thick wall line is drawn along it (open floor, \
+		maybe a counter, a floor finish change or a label only), the two rooms are one open space and must share \
+		a space number even when their names differ, e.g. living + kitchen, kitchen + hallway, living + hallway. \
+		Only a drawn wall (with or without a door in it) separates rooms. \
 		space = 0 for a room that is not split. Rooms must not overlap; neighbors share the same wall line.
 		name: the label printed in the room, max 10 characters, in the plan's language (e.g. 방, 침실1, 거실, \
 		주방, 욕실, 현관, 다용도실, 발코니). If unlabeled, name it by use in Korean. Number repeated names: 방1, 방2.
@@ -42,8 +48,11 @@ public final class FloorPlanScanPrompt {
 		y for west/east). A door between two rooms goes on one room only. Skip cabinet and shower doors and \
 		open boundaries between parts of one split space. For a swing door read its arc: hinge = start if the \
 		hinge (arc center) is at from, end if at to; swing = in if the arc lies inside this room, out if \
-		outside. door = swing for one arc, double for two arcs meeting in the middle, sliding for a sliding \
-		door (offset parallel panels, no arc), folding for a folding door, open for a doorway with no door. \
+		outside. Decide door from the symbol, never by default: swing only when a quarter-circle arc is drawn; \
+		double for two arcs meeting in the middle; sliding when there is no arc and the door is drawn as one or \
+		two thin panels or lines running along the wall (often offset, overlapping or inside a wall pocket), \
+		which is common for dress rooms, utility rooms, balconies and wide glass doors; folding for a zigzag; \
+		open for a gap in the wall with no door symbol. \
 		For a sliding door hinge = the end it slides toward. For windows use door swing. For windows and \
 		doorways use start and in.
 
