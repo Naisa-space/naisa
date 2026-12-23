@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { UiAlert, UiButton, UiSkeleton } from '@naisa/ui'
+import characterWave from '@naisa/ui/assets/character-wave.webp'
 
 import {
   getMibtQuestions,
@@ -108,8 +109,19 @@ watch(
           >{{ currentIndex + 1 }} / {{ total }} · 응답 {{ answeredCount }}</span
         >
       </div>
+      <!-- 진행률을 따라 캐릭터가 걸어간다. -->
+      <div class="relative mt-3 h-10" aria-hidden="true">
+        <img
+          :src="characterWave"
+          alt=""
+          width="40"
+          height="40"
+          class="absolute bottom-0 size-10 -translate-x-1/2 object-contain transition-[left] duration-500 motion-reduce:transition-none"
+          :style="{ left: `clamp(20px, ${progress}%, calc(100% - 20px))` }"
+        />
+      </div>
       <div
-        class="mt-3 h-2 overflow-hidden rounded-full bg-gray200"
+        class="mt-1 h-2 overflow-hidden rounded-full bg-gray200"
         role="progressbar"
         aria-label="검사 진행률"
         :aria-valuenow="currentIndex + 1"
